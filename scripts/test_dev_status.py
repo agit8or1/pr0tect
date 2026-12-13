@@ -1,0 +1,72 @@
+"""Checks for project reporting, independent of any gateway implementation."""
+import json
+import re
+import unittest
+import xml.etree.ElementTree as ET
+
+from dev_status import ROOT, measures, report, summarize, validate
+
+
+class ReportingTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = json.loads((ROOT / 'docs/roadmap.json').read_text(encoding='utf-8'))
+        self.item = self.plan['phases'][0]['items'][0]
+
+    def test_inventory(self):
+        validate(self.plan)
+        self.assertEqual(json.loads((ROOT / 'docs/dev-status.json').read_text(encoding='utf-8')),
+                         json.loads(json.dumps(report(self.plan))))
+
+    def test_evidence_required(self):
+        self.item.update(development=25, evidence={})
+        with self.assertRaisesRegex(ValueError, 'evidence'):
+            validate(self.plan)
+
+    def test_repeated_id(self):
+        self.plan['phases'][0]['items'].append(self.item)
+        with self.assertRaisesRegex(ValueError, 'duplicate'):
+            validate(self.plan)
+
+    def test_production_prerequisites(self):
+        self.item.update(production=True, lab=False, evidence={'production': 'review'})
+        with self.assertRaises(ValueError):
+            validate(self.plan)
+
+    def test_separate_measures(self):
+        self.item.update(development=100, ci=True, lab=False, production=False, blocked=False)
+        self.assertEqual(measures(self.item), (100, 50, 0))
+        self.item.update(lab=True, production=True)
+        self.assertEqual(measures(self.item), (100, 100, 100))
+        self.item.update(blocked=True)
+        self.assertEqual(measures(self.item), (100, 100, 0))
+        other = dict(self.item, development=0, ci=False, lab=False, production=False)
+        self.assertEqual(summarize([self.item, other, other])['percentages'], [33, 33, 0])
+
+    def test_later_work_excluded(self):
+        before = report(self.plan)['pilot']
+        future = next(p for p in self.plan['phases'] if p['scope'] == 'future')
+        future['items'][0]['development'] = 100
+        self.assertEqual(report(self.plan)['pilot'], before)
+
+    def test_local_links(self):
+        links = re.compile(r'\]\(([^)]+)\)|(?:href|src|srcset)="([^"]+)"')
+        for page in ROOT.rglob('*.md'):
+            for pair in links.findall(page.read_text(encoding='utf-8')):
+                link = pair[0] or pair[1]
+                if '://' in link or link.startswith('mailto:'):
+                    continue
+                path, _, anchor = link.partition('#')
+                dest = page.parent / path if path else page
+                self.assertTrue(dest.is_file(), f'{page.name} -> {link}')
+                if anchor:
+                    source = dest.read_text(encoding='utf-8')
+                    ids = re.findall(r'<a (?:name|id)="([^"]+)"', source)
+                    for title in re.findall(r'^#+ (.+)$', source, re.M):
+                        ids.append(re.sub(r'[^\w -]', '', title.lower()).replace(' ', '-'))
+                    self.assertIn(anchor, ids, f'{page.name} -> {link}')
+
+    def test_svg(self):
+        for svg in (ROOT / 'docs').rglob('*.svg'):
+            root = ET.parse(svg).getroot()
+            self.assertIn('viewBox', root.attrib)
+            self.assertIsNotNone(root.find('{http://www.w3.org/2000/svg}title'))

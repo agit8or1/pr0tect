@@ -1,0 +1,916 @@
+{
+  "asOf": "2026-12-13",
+  "phases": [
+    {
+      "id": "P1",
+      "scope": "pilot",
+      "title": "Service inventory and access",
+      "goal": "Agree on what the pilot can see and change before it handles traffic.",
+      "gate": "A second operator can reproduce the configuration and confirm which service is in scope.",
+      "items": [
+        {
+          "id": "P1-01",
+          "name": "Service record",
+          "acceptance": "Save the service owner, public hostname, upstream, product, version source and review date. Flag incomplete records.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P1-02",
+          "name": "Exposure mapping",
+          "acceptance": "Separate public and private listeners. Show whether alternate routes can bypass the gateway and record how the owner checked them.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P1-03",
+          "name": "Operator access",
+          "acceptance": "Require MFA for privileged access. Verify that a viewer can read a policy but cannot change or promote it.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P1-04",
+          "name": "Policy history",
+          "acceptance": "Record the author, reason and previous revision for each change. Reject edits based on an outdated revision.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P1-05",
+          "name": "Secrets and certificates",
+          "acceptance": "Keep private keys out of exports and logs. Rotate a test certificate without interrupting the active service.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P1-06",
+          "name": "Safe defaults",
+          "acceptance": "A fresh installation exposes no management listener to the public network and starts new services in monitor mode.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "scope": "pilot",
+      "title": "Web gateway and service policies",
+      "goal": "Route one test site through the gateway with blocking disabled.",
+      "gate": "A representative web workload runs without unexpected changes to response codes, headers or bodies.",
+      "items": [
+        {
+          "id": "P2-01",
+          "name": "Reverse proxy",
+          "acceptance": "Route only configured hostnames to approved upstreams. Reject unknown hosts and validate upstream TLS identities.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P2-02",
+          "name": "Web server compatibility",
+          "acceptance": "Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P2-03",
+          "name": "HTTP semantics",
+          "acceptance": "Test HTTP/1.1 and HTTP/2 handling. Reject ambiguous requests consistently and document unsupported upgrades.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P2-04",
+          "name": "Web rule engine",
+          "acceptance": "Load a pinned web ruleset, record its version and show the rule ID and service for each match.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P2-05",
+          "name": "API policies",
+          "acceptance": "Apply method, route, body size and content type policies independently to two API endpoints.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P2-06",
+          "name": "Inspection limits",
+          "acceptance": "Bound body buffering, decompression, parsing time and concurrency. Report skipped inspection without declaring it clean.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P2-07",
+          "name": "Source policy",
+          "acceptance": "Test trusted proxy handling, IPv4 and IPv6 allowlists, reputation feeds, country restrictions and unknown locations.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P2-08",
+          "name": "Request limits",
+          "acceptance": "Verify service and route limits with bursty legitimate traffic and clients sharing a public IP.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "P3",
+      "scope": "pilot",
+      "title": "Threat intelligence and matching",
+      "goal": "Match an advisory to a specific service and show the evidence behind the decision.",
+      "gate": "A test advisory identifies the affected service, leaves an unrelated service alone and flags a missing version for review.",
+      "items": [
+        {
+          "id": "P3-01",
+          "name": "Feed adapters",
+          "acceptance": "Import two independent sources, starting with a vendor feed and CISA KEV. Track source, terms, timestamp and retrieval status.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P3-02",
+          "name": "Hourly refresh",
+          "acceptance": "Support scheduled and manual refreshes. Retain the last valid dataset on failure and display its age.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P3-03",
+          "name": "Advisory history",
+          "acceptance": "Deduplicate records by identifiers and aliases. Preserve revisions, conflicts and withdrawals.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P3-04",
+          "name": "Version matching",
+          "acceptance": "Test affected ranges, vendor backports and unknown versions. Show the evidence used for each decision.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P3-05",
+          "name": "Prioritization",
+          "acceptance": "Separate known exploitation, likelihood estimates and severity from local exposure. Missing inputs remain visible.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P3-06",
+          "name": "Coverage report",
+          "acceptance": "Distinguish affected, unknown and unaffected versions from whether a rule is absent, observing, enforcing or expired.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "P4",
+      "scope": "pilot",
+      "title": "Rule authoring and validation",
+      "goal": "Turn advisory evidence into a candidate that can be rejected independently of its author.",
+      "gate": "An invalid or excessively broad candidate cannot reach enforcement even if both models approve it.",
+      "items": [
+        {
+          "id": "P4-01",
+          "name": "Manual import",
+          "acceptance": "Review an existing signature and complete the rule workflow with all model providers disabled.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P4-02",
+          "name": "Model isolation",
+          "acceptance": "Run a local provider with network access disabled. Verify that untrusted advisory text cannot invoke tools or change policy.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P4-03",
+          "name": "Independent review",
+          "acceptance": "Store separate model identifiers, candidate scope, objections and unresolved assumptions. Flag missing reviews.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P4-04",
+          "name": "Data minimization",
+          "acceptance": "Restrict model input to approved advisory fields and synthetic cases. Confirm that customer payloads and credentials are absent.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P4-05",
+          "name": "Rule format",
+          "acceptance": "Validate a restricted, versioned rule format. Reject unknown actions, missing scope, unsupported fields and invalid expirations.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P4-06",
+          "name": "Regression suite",
+          "acceptance": "Use isolated fixtures with expected positives and legitimate logins, uploads and API requests. Record false positives and missed cases.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P4-07",
+          "name": "Cost limits",
+          "acceptance": "Measure worst-case rule time and memory on bounded samples. Quarantine candidates that exceed the agreed budget.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P4-08",
+          "name": "Bundle verification",
+          "acceptance": "Sign approved bundles separately from generation. Reject tampering, unexpected issuers and stale revisions.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "P5",
+      "scope": "pilot",
+      "title": "Enforcement and recovery",
+      "goal": "Move from observation to a narrowly approved block with a reliable way back.",
+      "gate": "Demonstrate a false positive, restore service and reconstruct every change from the audit history.",
+      "items": [
+        {
+          "id": "P5-01",
+          "name": "Monitor mode",
+          "acceptance": "Record what would have matched without denying a request. Show counts and observation windows by service and revision.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P5-02",
+          "name": "Promotion approval",
+          "acceptance": "Display a policy diff and test results. Bind approval to the exact service, rule digest and time window.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P5-03",
+          "name": "Staged rollout",
+          "acceptance": "Allow one selected service to enforce while a second remains in monitor mode. Reject scope expansion without a new approval.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P5-04",
+          "name": "Health checks",
+          "acceptance": "Compare request spikes, traffic drops, errors, latency and synthetic health checks against a baseline. Mark insufficient data explicitly.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P5-05",
+          "name": "Rollback",
+          "acceptance": "Trigger a controlled regression, restore the previous known-good bundle and record the reason. Prevent automatic reactivation.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P5-06",
+          "name": "Emergency controls",
+          "acceptance": "Disable a single rule locally during a management outage without turning off unrelated protections.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P5-07",
+          "name": "Exception expiry",
+          "acceptance": "Require an owner and end time for exceptions. Restore the previous behavior on expiry and log the change.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P5-08",
+          "name": "Patch follow-up",
+          "acceptance": "Match fresh patch evidence to the advisory, recheck exposure and require a retirement decision before removing the rule.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "P6",
+      "scope": "pilot",
+      "title": "Pilot operations and release review",
+      "goal": "Prove the gateway can be operated, observed and removed in an isolated environment.",
+      "gate": "Publish reproducible lab results, supported configurations, open risks and recovery instructions before offering a pilot build.",
+      "items": [
+        {
+          "id": "P6-01",
+          "name": "Event privacy",
+          "acceptance": "Verify in-memory inspection, redacted event fields, log rotation and retention limits using synthetic sensitive values.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P6-02",
+          "name": "Operator reporting",
+          "acceptance": "Export a service-level timeline linking advisory, tests, decision, rule revision, rollback and unresolved coverage.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P6-03",
+          "name": "Notifications",
+          "acceptance": "Deduplicate repeated events, deliver a recovery notice and test bounded retries when the destination is offline.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P6-04",
+          "name": "Outage handling",
+          "acceptance": "Test controller, feed, model, disk and upstream failures. Document the observed client response for each failure mode.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P6-05",
+          "name": "Capacity testing",
+          "acceptance": "Publish hardware, workload, throughput, memory, CPU and p50, p95 and p99 latency with inspection enabled and disabled.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P6-06",
+          "name": "Install and upgrade",
+          "acceptance": "Repeat a clean install, in-place upgrade and reversal on a supported Linux VM. Publish exact prerequisites.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P6-07",
+          "name": "Backup and restore",
+          "acceptance": "Restore configuration, trust material and policies on a fresh isolated host. Verify that stale policies stay inactive.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P6-08",
+          "name": "Release review",
+          "acceptance": "Publish a dependency inventory, signed build checks, independent review findings, support limits and unresolved release blockers.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "F1",
+      "scope": "future",
+      "title": "Remote access and authentication",
+      "goal": "Extend the policy model to remote access after the web pilot.",
+      "gate": "Publish separate compatibility and visibility results for each supported client and transport.",
+      "items": [
+        {
+          "id": "F1-01",
+          "name": "SSH",
+          "acceptance": "Validate source restrictions, connection limits and authentication event correlation without collecting credentials.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F1-02",
+          "name": "RDP",
+          "acceptance": "Test native client compatibility, source policies and session metadata. Show when the gateway cannot see authentication outcomes.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F1-03",
+          "name": "RD Gateway",
+          "acceptance": "Validate HTTPS transport, long-lived sessions and optional UDP paths separately. Mark unverified paths as uncovered.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F1-04",
+          "name": "Authentication signals",
+          "acceptance": "Correlate trusted failure events, detect repeated failures and apply time-limited restrictions with shared-IP safeguards.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F1-05",
+          "name": "Identity integration",
+          "acceptance": "Verify MFA at supported identity boundaries. Preview restricted access, test timed recovery and identify unsupported clients.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "F2",
+      "scope": "future",
+      "title": "Mail, DNS and voice",
+      "goal": "Introduce one protocol parser at a time with its own compatibility tests.",
+      "gate": "Each published profile states exactly what it parses before and after encryption.",
+      "items": [
+        {
+          "id": "F2-01",
+          "name": "SMTP",
+          "acceptance": "Test relay compatibility, command sequencing, STARTTLS transitions and mail queue health without storing message bodies.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F2-02",
+          "name": "IMAP and POP3",
+          "acceptance": "Measure login and synchronization behavior over supported TLS modes. Document where only connection metadata is visible.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F2-03",
+          "name": "DNS",
+          "acceptance": "Check request format, response handling and policy exceptions across UDP and TCP. Verify large valid responses.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F2-04",
+          "name": "SIP",
+          "acceptance": "Validate registration and call signaling with a lab PBX. Keep media payloads out of inspection logs.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "F3",
+      "scope": "future",
+      "title": "Other network services",
+      "goal": "Offer a clearly labeled network policy when a service has no application parser.",
+      "gate": "A coverage report distinguishes connection controls from verified application inspection.",
+      "items": [
+        {
+          "id": "F3-01",
+          "name": "TCP and UDP",
+          "acceptance": "Test allowed peers, session limits, idle expiry and behavior after a gateway restart for both transports.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F3-02",
+          "name": "VPN and encrypted tunnels",
+          "acceptance": "Evaluate WireGuard, IPsec and OpenVPN compatibility. Report outer connection controls separately from tunnel contents.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F3-03",
+          "name": "Database and file services",
+          "acceptance": "Evaluate restrictions for database, SFTP and SMB listeners on private networks. Document protocol-specific gaps.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F3-04",
+          "name": "Infrastructure and IoT",
+          "acceptance": "Evaluate LDAP, SNMP and MQTT individually. Publish a tested visibility matrix before advertising any deep inspection.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "F4",
+      "scope": "future",
+      "title": "MSP management and integrations",
+      "goal": "Coordinate protection across sites with explicit tenant boundaries.",
+      "gate": "A two-customer test proves that actions, secrets, exports and alerts cannot cross customer boundaries.",
+      "items": [
+        {
+          "id": "F4-01",
+          "name": "Tenant isolation",
+          "acceptance": "Scope users, technicians, service accounts, secrets, policy bundles and audits to their assigned customers.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F4-02",
+          "name": "Policy templates",
+          "acceptance": "Preview inherited settings, customer overrides and proposed changes before a staged fleet rollout.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F4-03",
+          "name": "Agit8or Connect",
+          "acceptance": "Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F4-04",
+          "name": "Clientst0r",
+          "acceptance": "Map an event to Customer 360, open one incident per condition and update the ticket on recovery.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F4-05",
+          "name": "Rem0te",
+          "acceptance": "Import approved inventory and patch evidence with timestamps. Treat stale data as unknown.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F4-06",
+          "name": "OPNManager",
+          "acceptance": "Test approved, expiring firewall actions and rollback separately on OPNsense and pfSense where supported.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F4-07",
+          "name": "m0nitor",
+          "acceptance": "Link gateway health changes to network observations without sharing raw request contents.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F4-08",
+          "name": "Client reporting",
+          "acceptance": "Export a per-customer summary of exposed services, coverage gaps, temporary rules and outstanding updates.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "F5",
+      "scope": "future",
+      "title": "Deployment and availability",
+      "goal": "Expand deployment choices after the pilot has a repeatable recovery procedure.",
+      "gate": "Document supported topologies and recovery times for each tested platform.",
+      "items": [
+        {
+          "id": "F5-01",
+          "name": "Virtual appliances",
+          "acceptance": "Validate fresh provisioning and restore on Proxmox, Hyper-V and VMware independently.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F5-02",
+          "name": "Container deployment",
+          "acceptance": "Publish a least-privilege configuration for supported proxy modes and document networking limits.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F5-03",
+          "name": "High availability",
+          "acceptance": "Test failover, network partitions, policy consistency and service restoration across a redundant pair.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F5-04",
+          "name": "Disconnected operation",
+          "acceptance": "Import signed updates offline, handle key rotation and warn about stale feeds without requiring cloud registration.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "F6",
+      "scope": "future",
+      "title": "Optional intelligence exchange",
+      "goal": "Share useful signals without depending on a central service.",
+      "gate": "A clean install sends no telemetry. Revoking participation stops future sends and clears pending submissions.",
+      "items": [
+        {
+          "id": "F6-01",
+          "name": "Opt-in sharing",
+          "acceptance": "Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F6-02",
+          "name": "Abuse resistance",
+          "acceptance": "Quarantine duplicate, conflicting or untrusted submissions. Require independent corroboration and local tests.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F6-03",
+          "name": "Distribution and recall",
+          "acceptance": "Sign vetted updates, support revocation and test recovery from a compromised publishing key.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F6-04",
+          "name": "Hosted AI providers",
+          "acceptance": "Allow explicit provider selection and enforce per-customer data limits, spending ceilings and a local fallback.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "asOf": "2026-12-13",
+  "labels": [
+    "Development",
+    "Testing and validation",
+    "Production readiness"
+  ],
+  "pilot": {
+    "items": 44,
+    "percentages": [
+      0,
+      0,
+      0
+    ],
+    "blocked": 0
+  },
+  "futureItems": 29,
+  "phases": {
+    "P1": {
+      "items": 6,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "P2": {
+      "items": 8,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "P3": {
+      "items": 6,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "P4": {
+      "items": 8,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "P5": {
+      "items": 8,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "P6": {
+      "items": 8,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F1": {
+      "items": 5,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F2": {
+      "items": 4,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F3": {
+      "items": 4,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F4": {
+      "items": 8,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F5": {
+      "items": 4,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F6": {
+      "items": 4,
+      "percentages": [
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    }
+  }
+}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="422" height="112" viewBox="0 0 422 112" role="img" aria-labelledby="title">
+  <title id="title">pr0tect — self-hosted security gateway</title>
+  <g transform="translate(6 8)">
+    <path fill="#60A5FA" d="M44 0 85 17v29Q85 76 44 96 3 76 3 46V17Z"/>
+    <path stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" d="M23 33h42M23 47h22m15 0h5M23 61h8m14 0h20"/>
+  </g>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <text x="111" y="65" font-size="80" font-weight="700" letter-spacing="-2" fill="#E6EDF3">pr<tspan fill="#60A5FA">0</tspan>tect</text>
+    <text x="115" y="99" font-size="15" letter-spacing="1.2" font-weight="500" fill="#AFBDCE">SELF-HOSTED SECURITY GATEWAY</text>
+  </g>
+</svg>
