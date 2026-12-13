@@ -269,6 +269,12 @@ async def launch(state, inventory, args):
         examples = ASSETS.parents[1] / 'examples'
         for source, kind in [('atlas-vendor', 'osv'), ('atlas-catalog', 'kev')]:
             refresh(inventory, source, kind, 'Fictional lab data', examples / f'atlas-{kind}.json')
+        # Date the fictional EPSS sample at capture so the freshness rule also runs offline.
+        estimate = state / 'atlas-epss.json'
+        estimate.write_text(json.dumps(dict(status='OK', total=1, offset=0, data=[
+            dict(cve='CVE-2099-0001', date=utcnow().date().isoformat(), epss='0.0532')
+        ])), encoding='utf-8')
+        refresh(inventory, 'atlas-likelihood', 'epss', 'Fictional lab data', estimate)
         dashboard.intel = exposure_review(inventory, 'portal', 'LAB-2099-1')
         if args.export:
             data = document(dashboard.snapshot())

@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [per-instance advisory evidence](docs/ADVISORIES.md#interpreting-the-review), semantic version boundaries, exact backport references, conflicts and a separate EPSS likelihood display.
+
 - Kept certificate listing and offline reports available without optional TLS packages. Repeated imports retain the previous distinct fingerprint.
 
 - Started P3 with [advisory imports and earlier activity](docs/ADVISORIES.md), hourly local file checks, last valid data on failure, withdrawal history, a service review and interactive evidence panels.

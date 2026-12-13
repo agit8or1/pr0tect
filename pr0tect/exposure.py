@@ -3,41 +3,31 @@ import json
 from collections import Counter
 
 from .advisories import feeds, groups
-from .profile import FRESHNESS, Invalid, _utc
+from .profile import Invalid, _utc
+from .versions import assess
 from .store import stamp, utcnow
 
 
-def assess(record, when, advisory):
-    if not record or not record['approved_sha256'] or _utc(record['saved_at']) > when:
-        return 'Missing approved inventory for this time', []
-    if advisory['conflict']:
-        return 'Sources disagree on versions or withdrawal', []
-    claims = [c for c in advisory['claims'] if c['kind'] == 'osv' and not c['withdrawn']]
-    if not claims:
-        return 'No active vendor record', []
-    profile = record['profile']
-    evidence = []
-    for obs in profile['observations']:
-        if 'package' not in obs:
+def signals(match, now):
+    labels, scores, evidence = set(), set(), []
+    for claim in match['claims']:
+        if claim['withdrawn']:
             continue
-        for claim in claims:
-            for package in claim['packages']:
-                if (obs['ecosystem'], obs['package']) != (package['ecosystem'], package['name']):
-                    continue
-                age = when - _utc(obs['observed_at'])
-                if age.total_seconds() < 0 or age > FRESHNESS:
-                    return 'Version evidence missing at the relevant time', []
-                if any((x['instance'], x['component']) == (obs['instance'], obs['component']) and
-                       (x['build'], x.get('package'), x.get('ecosystem')) !=
-                       (obs['build'], obs['package'], obs['ecosystem']) for x in profile['observations']):
-                    return 'Inventory sources disagree', []
-                if obs['source'] != profile.get('version_source'):
-                    continue
-                if obs['build'] in package['versions']:
-                    evidence.append(dict(obs, advisory=claim['id'], feed=claim['source']))
-    if evidence:
-        return 'Exact package, ecosystem and build listed by vendor', evidence
-    return 'No exact affected build established. Ranges and backports need review', []
+        source = dict(source=claim['source'], id=claim['id'], revision=claim['revision'],
+                      at=claim['modified'])
+        if claim['kind'] == 'epss':
+            age = (now.date() - _utc(claim['modified'][:19] + 'Z').date()).days
+            fresh = 0 <= age <= 7
+            evidence.append(dict(source, signal='EPSS', value=claim['probability'], fresh=fresh))
+            if fresh:
+                scores.add(claim['probability'])
+        if claim.get('severity'):
+            labels.add(claim['severity'])
+            evidence.append(dict(source, signal='Vendor severity', value=claim['severity']))
+    severity = next(iter(labels)) if len(labels) == 1 else 'conflicting' if labels else 'unknown'
+    likelihood = (f'{next(iter(scores)):.2%} · 30 days' if len(scores) == 1 else
+                  'conflicting' if scores else 'unknown')
+    return dict(severity=severity, likelihood=likelihood, signals=evidence)
 
 
 def review(inventory, service, identifier):
@@ -46,15 +36,16 @@ def review(inventory, service, identifier):
     match = next((g for g in groups(sources) if identifier in g['identifiers']), None)
     if not match:
         raise Invalid('Advisory not present in the current snapshots.')
-    limit = max(c['event_limit'] for c in match['claims'])
+    limit = max((c['event_limit'] for c in match['claims'] if c['kind'] != 'epss'), default=0)
     now = utcnow()
-    reason, evidence = assess(current, now, match)
+    version_status, reason, decisions = assess(current, now, match)
+    evidence = [d for d in decisions if d['status'] == 'affected']
     rows = inventory._db.execute("""SELECT id,at,metadata FROM events
         WHERE tenant=? AND service=? AND kind='request' ORDER BY id DESC LIMIT 1000""",
         (inventory.tenant, service)).fetchall()
     profiles = {current['revision']: current}
     missing = Counter()
-    first, count, earlier = None, 0, 0
+    first, count, earlier, unaffected = None, 0, 0, 0
     if len(rows) == 1000:
         missing['Retention limit reached'] += 1
     if not rows:
@@ -80,14 +71,17 @@ def review(inventory, service, identifier):
                 profiles[revision] = inventory.show(service, revision)
             except Invalid:
                 profiles[revision] = None
-        issue, matched = assess(profiles[revision], _utc(row['at']), match)
-        if not matched:
+        status, issue, instances = assess(profiles[revision], _utc(row['at']), match)
+        if status == 'unaffected':
+            unaffected += 1
+            continue
+        if status == 'unknown':
             missing[issue] += 1
             continue
         count += 1
         if first is None or row['at'] < first['at']:
             first = dict(at=row['at'], method=data['method'], route=data['route'],
-                         profile_revision=revision, versions=matched)
+                         profile_revision=revision, versions=[d for d in instances if d['status'] == 'affected'])
     paths = current['profile']['listeners']
     gaps = sum(item['via'] != 'gateway' or not item.get('check') for item in paths)
     if gaps or not paths:
@@ -100,8 +94,9 @@ def review(inventory, service, identifier):
     return dict(tenant=inventory.tenant, service=service, id=match['id'], identifiers=match['identifiers'],
                 as_of=stamp(now), sources=state, conflict=match['conflict'],
                 exploitation='KEV listed' if match['listed'] else 'unknown',
-                severity='unknown', likelihood='unknown', policy=current['profile']['mode'],
-                version='listed build' if evidence else 'unknown', reason=reason, evidence=evidence,
+                **signals(match, now), policy=current['profile']['mode'],
+                instances=decisions, version_status=version_status, unaffected=unaffected,
+                version='listed build' if evidence else version_status, reason=reason, evidence=evidence,
                 mitigation='unverified', investigation='review needed' if count else 'unknown',
                 patch='unverified', retained=len(rows), reviewed=earlier, leads=count, earliest=first,
                 gaps={k: n for k, n in missing.items() if n},

@@ -1,4 +1,4 @@
-"""Local, operator-selected KEV and vendor OSV snapshots. No network or rule changes."""
+"""Local, operator-selected KEV, EPSS and vendor OSV snapshots. No network or rule changes."""
 import hashlib
 import json
 import os
@@ -9,9 +9,10 @@ from datetime import date, datetime, timezone
 
 from .profile import Invalid, _unique, _utc, identifier, note
 from .store import stamp, utcnow
+from .versions import check_range
 
 MAX_BYTES = 16 * 1024 * 1024
-KINDS = ('kev', 'osv')
+KINDS = ('kev', 'osv', 'epss')
 REVISIONS = """CREATE TABLE IF NOT EXISTS feed_revisions (
  tenant TEXT NOT NULL REFERENCES workspace(tenant), source TEXT NOT NULL,
  revision INTEGER NOT NULL, kind TEXT NOT NULL, author TEXT NOT NULL, terms TEXT NOT NULL,
@@ -66,6 +67,23 @@ def _kev(data, now):
                    title=note(row['vulnerabilityName']), packages=[])
 
 
+def _epss(data, now):
+    rows = _items(data['data'])
+    if (data['status'] != 'OK' or type(data['total']) is not int or data['total'] != len(rows)
+            or data.get('offset', 0) != 0):
+        raise Invalid('Expected a complete EPSS response.')
+    for row in rows:
+        key, value = _id(row['cve']), row['epss']
+        if not re.fullmatch(r'CVE-[0-9]{4}-[0-9]{4,}', key):
+            raise Invalid('Invalid CVE.')
+        if type(value) not in (str, float, int) or not re.fullmatch(r'(?:0(?:\.[0-9]{1,16})?|1(?:\.0+)?)', str(value)):
+            raise Invalid('Invalid EPSS probability.')
+        day = date.fromisoformat(row['date'])
+        released = _timestamp(day.isoformat() + 'T00:00:00Z', now)
+        yield dict(id=key, aliases=[], modified=released, withdrawn=None, probability=float(value),
+                   packages=[], title=key)
+
+
 def _osv(data, now):
     for row in _items(data if isinstance(data, list) else [data]):
         key = _id(row['id'])
@@ -81,7 +99,7 @@ def _osv(data, now):
             ranges = _items(item.get('ranges', []), 256)
             if not versions and not ranges:
                 raise Invalid('Incomplete version evidence.')
-            # Keep uncertain ranges visible without treating them as exact versions.
+            normalized = []
             for interval in ranges:
                 if interval['type'] not in ('SEMVER', 'ECOSYSTEM', 'GIT') or not _items(interval['events']):
                     raise Invalid('Invalid version range.')
@@ -90,10 +108,20 @@ def _osv(data, now):
                             not set(event) <= {'introduced', 'fixed', 'limit', 'last_affected'}):
                         raise Invalid('Invalid version event.')
                     note(next(iter(event.values())))
+                if interval['type'] == 'SEMVER':
+                    check_range(interval['events'])
+                normalized.append(dict(type=interval['type'], events=interval['events']))
+            backports = []
+            for b in _items(item.get('database_specific', {}).get('pr0tect_backports', []), 128):
+                backports.append(dict(build=note(b['build']), reference=note(b['reference'])))
             packages.append(dict(name=note(pkg['name']), ecosystem=note(pkg['ecosystem']),
-                                 versions=versions, has_ranges=bool(ranges)))
+                                 versions=sorted(set(versions)), has_ranges=bool(ranges),
+                                 ranges=normalized, backports=backports))
+        label = row.get('database_specific', {}).get('severity')
+        severity = (label.upper() if isinstance(label, str) and
+                    label.upper() in ('LOW', 'MEDIUM', 'MODERATE', 'HIGH', 'CRITICAL') else None)
         yield dict(id=key, aliases=aliases, modified=modified, withdrawn=withdrawn,
-                   title=note(row.get('summary', key)), packages=packages)
+                   title=note(row.get('summary', key)), packages=packages, severity=severity)
 
 
 def _invalid_constant(value):
@@ -107,7 +135,8 @@ def parse(kind, raw, now):
         data = json.loads(raw.decode('utf-8'), object_pairs_hook=_unique,
                           parse_constant=_invalid_constant)
         records = {}
-        for row in (_kev if kind == 'kev' else _osv)(data, now):
+        adapter = {'kev': _kev, 'osv': _osv, 'epss': _epss}[kind]
+        for row in adapter(data, now):
             if row['id'] in records:
                 raise Invalid('Duplicate advisory.')
             records[row['id']] = row
@@ -137,6 +166,10 @@ def _validate_update(kind, before, after):
         if new['withdrawn'] and not new['aliases']:
             # A withdrawal can omit its former aliases. Keep the link to the affected catalog.
             new['aliases'] = old['aliases']
+        if kind == 'osv' and 'severity' not in old:
+            # Legacy snapshots retained only whether ranges existed.
+            old = dict(old, severity=None, packages=[
+                dict(p, ranges=[], backports=[], versions=sorted(set(p['versions']))) for p in old['packages']])
         if new['modified'] < old['modified'] or (new['modified'] == old['modified'] and new != old):
             raise Invalid('Older or inconsistent advisory revision.')
 
@@ -181,7 +214,8 @@ def refresh(inventory, source, kind, terms, path):
             succeeded = status['succeeded'] if status else None
         else:
             succeeded = checked
-            if previous and sha == previous['sha256'] and terms == previous['terms']:
+            if (previous and sha == previous['sha256'] and terms == previous['terms']
+                    and (kind != 'osv' or all('severity' in r for r in json.loads(previous['records']).values()))):
                 result = 'unchanged'
             else:
                 result = 'updated'
@@ -278,9 +312,12 @@ def groups(snapshots):
         vendors = [c for c in bundle if c['kind'] == 'osv']
         versions = {}
         for claim in vendors:
+            by_package = {}
             for pkg in claim['packages']:
                 key = (pkg['ecosystem'], pkg['name'])
-                versions.setdefault(key, set()).add((frozenset(pkg['versions']), pkg['has_ranges']))
+                by_package.setdefault(key, set()).add(json.dumps(pkg, sort_keys=True))
+            for key, definitions in by_package.items():
+                versions.setdefault(key, set()).add(frozenset(definitions))
         conflict = (len({bool(c['withdrawn']) for c in vendors}) > 1 or
                     any(len(evidence) > 1 for evidence in versions.values()))
         yield dict(id=next((k for k in ids if k.startswith('CVE-')), ids[0]),

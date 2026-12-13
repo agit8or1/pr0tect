@@ -215,13 +215,28 @@ function intelPage(){
  <h3>Evidence gaps</h3>${missing.length?dl(missing):'<p>No recorded gaps. Capture completeness remains unknown.</p>'}
  </section><section class="surface"><div class="heading"><h2>Advisory sources</h2><span class="muted">Local snapshots</span></div>
  ${r.sources.map((s,i)=>`<button class="setting" data-action="source:${i}"><span class="tile">${icon('layers')}</span>
- <span class="grow"><b>${s.kind==='kev'?'KEV catalog':'Vendor advisory · OSV'}</b>
+ <span class="grow"><b>${s.kind==='kev'?'KEV catalog':s.kind==='epss'?'Likelihood · EPSS':'Vendor advisory · OSV'}</b>
  <small>${esc(s.source)} · Rev ${s.revision} · ${esc(s.status)}</small></span>${icon('right')}</button>`).join('')}
- </section></div><div class="stack"><section class="surface"><h2>Service exposure</h2>
- ${dl([['Version evidence',r.version],['Policy mode',r.policy],['Mitigation',r.mitigation],['Investigation',r.investigation],['Patch status',r.patch]])}
- <p>${esc(r.reason)}</p></section><section class="surface"><h2>Advisory signals</h2>
+ </section></div><div class="stack"><section class="surface"><div class="heading"><h2>Service exposure</h2>${headerLink('buildEvidence','Build evidence')}</div>
+ ${dl([['Version status',r.version_status],['Policy mode',r.policy],['Mitigation',r.mitigation],['Investigation',r.investigation],['Patch status',r.patch]])}
+ <p>${esc(r.reason)}</p></section><section class="surface"><div class="heading"><h2>Advisory signals</h2>${headerLink('signalEvidence','Sources')}</div>
  ${dl([['Exploitation',r.exploitation],['Severity',r.severity],['Likelihood',r.likelihood]])}
  <p>The example catalog is fictional. A listing alone cannot identify an affected local build.</p></section></div></div>`;
+}
+function buildEvidence(){
+ const r=data.intel;
+ show('Build evidence', '<p>'+esc(timeLabel(r.as_of))+' · '+esc(r.reason)+'</p>'+
+  r.instances.map(v=>'<h3>'+esc(v.instance+' · '+v.component)+'</h3>'+dl([
+   ['Decision',v.status],['Package',v.package?v.ecosystem+' · '+v.package:'Unknown'],['Build',v.build],
+   ['Observed',timeLabel(v.observed_at)],['Inventory source',v.source],['Reason',v.reason],
+   ['Advisory',v.advisory?v.advisory+' · '+v.feed+' rev '+v.revision:'Unknown']])).join(''));
+}
+function signalEvidence(){
+ const r=data.intel;
+ show('Advisory signals','<p>EPSS estimates the chance of observed exploitation in the next 30 days across the wider population. It cannot establish a local incident.</p>'+
+  r.signals.map(s=>'<h3>'+esc(s.signal)+'</h3>'+dl([['Source',s.source],['Identifier',s.id],['Revision',s.revision],
+   ['Dated',s.at.slice(0,10)],['Value',s.signal==='EPSS'?(s.value*100).toFixed(2)+'%'+(s.fresh?'':' · stale'):s.value]])).join('')+
+   '<p>All displayed scores and source records are fictional.</p>');
 }
 function sourceDetail(index){
  const s=data.intel.sources[index];

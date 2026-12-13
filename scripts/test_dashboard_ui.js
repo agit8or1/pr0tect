@@ -39,6 +39,10 @@ assert.match($('workspacePage').innerHTML,/CVE-2099-0001/);
 assert.match($('workspacePage').innerHTML,/Unverified or alternate listener paths/);
 assert.match($('workspacePage').innerHTML,/unconfirmed/);
 assert.equal(initial.intel.leads,124);
+assert.match($('workspacePage').innerHTML,/5.32% · 30 days/);
+assert.match($('workspacePage').innerHTML,/HIGH/);
+click('signalEvidence');assert.match($('sheetBody').innerHTML,/atlas-likelihood/);click('close');
+click('buildEvidence');assert.match($('sheetBody').innerHTML,/demo-1/);click('close');
 assert.equal(initial.intel.earliest.profile_revision,1);
 click('earliest');assert.match($('sheetBody').innerHTML,/example.org\/atlas\/portal/);click('close');
 for(const [index,source] of initial.intel.sources.entries()){

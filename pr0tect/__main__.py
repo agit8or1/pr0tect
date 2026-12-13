@@ -100,7 +100,7 @@ def arguments(argv):
     for name in ('advisory-import', 'advisory-watch'):
         adapter = commands.add_parser(name, help='read a local advisory snapshot once or hourly')
         adapter.add_argument('source')
-        adapter.add_argument('kind', choices=('kev', 'osv'))
+        adapter.add_argument('kind', choices=('kev', 'osv', 'epss'))
         adapter.add_argument('file', type=Path)
         adapter.add_argument('--terms', required=True)
     commands.add_parser('advisory-list', help='review feed age, status and grouped identifiers')

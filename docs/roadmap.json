@@ -324,7 +324,7 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Two local adapters](pr0tect/advisories.py) import KEV catalogs and vendor OSV records with source, terms, digest and receipt status.",
+            "development": "[Local KEV, OSV and EPSS adapters](docs/ADVISORIES.md#supported-snapshots) record source, terms, digest and read status.",
             "ci": "[Advisory tests](scripts/test_advisories.py) · Two independent fictional snapshots group into one advisory with both claims."
           }
         },
@@ -339,7 +339,7 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Manual and hourly file refresh](docs/ADVISORIES.md#two-input-formats) retains the latest successful revision and its age. Publishers are retrieved separately.",
+            "development": "[Manual and hourly file refresh](docs/ADVISORIES.md#supported-snapshots) retains the latest successful revision and its age. Publishers are retrieved separately.",
             "ci": "[Advisory tests](scripts/test_advisories.py) · Failed reads, stale or damaged updates, unchanged content, scheduled recovery and revoked access."
           }
         },
@@ -347,45 +347,45 @@
           "id": "P3-03",
           "name": "Advisory history",
           "acceptance": "Deduplicate records by identifiers and aliases. Preserve revisions, conflicts and withdrawals.",
-          "development": 75,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Revision history](pr0tect/advisories.py) preserves exact aliases, withdrawals and explicit version conflicts. Range conflicts remain open.",
-            "ci": "[Advisory tests](scripts/test_advisories.py) · Transitive aliases, differing lists and retained pre-withdrawal evidence."
+            "development": "[Source revisions](pr0tect/advisories.py) group aliases, retain withdrawals and flag disagreements over exact versions, ranges and backports.",
+            "ci": "[Version and signal tests](scripts/test_versions.py) · Range disagreements plus [transitive aliases and withdrawals](scripts/test_advisories.py)."
           }
         },
         {
           "id": "P3-04",
           "name": "Version matching",
           "acceptance": "Test affected ranges, vendor backports and unknown versions. Show the evidence used for each decision.",
-          "development": 25,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Exact version evidence](pr0tect/exposure.py) requires a fresh package, ecosystem and build. Version ranges, unaffected builds and backports remain open.",
-            "ci": "[Advisory tests](scripts/test_advisories.py) · Missing evidence, unknown ranges and stale inventory."
+            "development": "[Per-instance version decisions](pr0tect/versions.py) cover semantic intervals, explicit versions, exact vendor backports and unresolved evidence.",
+            "ci": "[Version and signal tests](scripts/test_versions.py) · Boundary inclusion, prerelease order, reintroduction, mixed builds, unsupported ranges and backports."
           }
         },
         {
           "id": "P3-05",
           "name": "Prioritization",
           "acceptance": "Separate known exploitation, likelihood estimates and severity from local exposure. Missing inputs remain visible.",
-          "development": 25,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Advisory signals](docs/ADVISORIES.md#interpreting-the-review) separate KEV status from local evidence. Likelihood and severity inputs are pending.",
-            "ci": "[Advisory tests](scripts/test_advisories.py) · A catalog listing alone leaves the local version unknown."
+            "development": "[Independent advisory signals](docs/ADVISORIES.md#interpreting-the-review) distinguish KEV, dated EPSS estimates and vendor severity from local evidence.",
+            "ci": "[Version and signal tests](scripts/test_versions.py) · Absent, stale, conflicting and invalid inputs. An unaffected build can still have a high vendor severity."
           }
         },
         {

@@ -273,6 +273,8 @@ function action(value){
  switch(cmd){
  case 'close':$('sheet').close();break;
  case 'intel':visit('intel');break;
+ case 'buildEvidence':buildEvidence();break;
+ case 'signalEvidence':signalEvidence();break;
  case 'source':sourceDetail(Number(key));break;
  case 'earliest':firstLead();break;
  case 'identity':identityDetail(Number(key));break;
