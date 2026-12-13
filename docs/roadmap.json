@@ -72,13 +72,16 @@
           "id": "P1-05",
           "name": "Secrets and certificates",
           "acceptance": "Keep private keys out of exports and logs. Rotate a test certificate without interrupting the active service.",
-          "development": 0,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[TLS implementation](pr0tect/certificates.py) · Private key handling and validated context rotation.",
+            "ci": "[Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence)."
+          }
         },
         {
           "id": "P1-06",
@@ -129,13 +132,16 @@
           "id": "P1-09",
           "name": "Certificate lifecycle",
           "acceptance": "Automate issuance and renewal with a test issuer. Alert on impending expiry, failed renewal or upstream identity mismatch. Retain the last valid certificate when replacement fails.",
-          "development": 0,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[TLS implementation](pr0tect/certificates.py) · Local issuer, scheduled renewal, expiry and failure events, last valid leaf and verified origin identity.",
+            "ci": "[Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence)."
+          }
         }
       ]
     },

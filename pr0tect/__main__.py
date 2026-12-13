@@ -87,6 +87,12 @@ def arguments(argv):
             command.add_argument('--revision', type=int)
         if name in ('run', 'result'):
             command.add_argument('job')
+    probe = commands.add_parser('probe', help='verify a loopback HTTPS origin identity')
+    probe.add_argument('service')
+    probe.add_argument('--ca', required=True, type=Path)
+    cert = commands.add_parser('certificate', help='issue or refresh a private lab certificate')
+    cert.add_argument('service')
+    cert.add_argument('--rotate', action='store_true')
     report = commands.add_parser('report', help='write an offline HTML snapshot')
     report.add_argument('output', type=Path)
     sample = commands.add_parser('demo', help='generate a fictional HTML report without saving state')
@@ -127,6 +133,12 @@ def run(args):
 
 
 def execute(args, inventory):
+    if args.command == 'probe':
+        from .certificates import probe_upstream
+        return probe_upstream(inventory, args.service, args.ca)
+    if args.command == 'certificate':
+        from .certificates import LabTLS
+        return LabTLS(args.state, inventory, args.service).refresh(rotate=args.rotate)
     if args.command == 'add-viewer':
         inventory.require(admin=True)
         viewer, _ = prompt(f'{inventory.tenant}/{args.name}', new=True)
@@ -167,6 +179,8 @@ def main(argv=None):
         return 0
     except Invalid as error:
         message = str(error)
+    except ImportError:
+        message = 'Install the lab dependencies from requirements.txt.'
     except FileExistsError:
         message = 'Destination exists. Choose a new directory or output file.'
     except FileNotFoundError:

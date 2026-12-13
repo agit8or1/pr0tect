@@ -87,7 +87,7 @@ The importer rejects unknown fields, duplicate keys, invalid values, future date
 
 ## Automated check record
 
-The December 13, 2026 Linux run used Python 3.12.16 and SQLite 3.53.1. Reproduce the checks from the repository root.
+The December 13, 2026 Linux run used Python 3.12.16 and SQLite 3.53.1. Install the [lab dependencies](TLS_LAB.md) before reproducing the full suite from the repository root.
 
 ```sh
 python3 -m unittest discover -s scripts -v

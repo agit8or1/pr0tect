@@ -34,9 +34,11 @@ python3 -m pr0tect demo
 
 Open `pr0tect-demo.html` and expand **portal** to see the private route and conflicting version evidence. The [inventory commands](docs/INVENTORY.md#keep-an-inventory) save service profiles, track revisions and generate a report for one tenant. The gateway does not handle traffic yet.
 
+The [private certificate lab](docs/TLS_LAB.md) exercises issuance, live rotation and upstream TLS verification. The first phase has local automated evidence. Independent pilot review remains open.
+
 ## Interface mockups
 
-These three design concepts use fictional customers and sample data. The figures illustrate the proposed workflow. No gateway tests have run.
+These three design concepts use fictional customers and sample data. The figures illustrate the proposed workflow. The mockup figures do not represent test results.
 
 [![Dashboard mockup showing service coverage, pending reviews, request activity and gateway health across customers](docs/images/mockups/dashboard-dark.png)](docs/images/mockups/dashboard-dark.png)
 
@@ -114,13 +116,13 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| [P1](ROADMAP.md#p1) · Service inventory and access (9) | 77% | 38% | 0% | 0% |
+| [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 0% | 0% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 0% | 0% | 0% | 0% |
-| **Overall (60 items)** | **11%** | **5%** | **0%** | **0%** |
+| **Overall (60 items)** | **15%** | **7%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 

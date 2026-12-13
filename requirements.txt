@@ -1,0 +1,2 @@
+# Local TLS lab. The inventory-only commands use the Python standard library.
+cryptography==50.0.0
