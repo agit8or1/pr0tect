@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="438" viewBox="0 0 880 438" role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">
 <title id="t">pr0tect · Web pilot progress</title>
-<desc id="d">Development 53%, Testing and validation 37%, Pilot readiness 0%, Production use 0%. P1 development 100%, validation 50%. P2 development 100%, validation 60%. P3 development 100%, validation 100%. P4 development 29%, validation 18%. P5 development 7%, validation 5%. P6 development 13%, validation 15%</desc>
+<desc id="d">Development 81%, Testing and validation 68%, Pilot readiness 0%, Production use 0%. P1 development 100%, validation 50%. P2 development 100%, validation 60%. P3 development 100%, validation 100%. P4 development 100%, validation 100%. P5 development 100%, validation 100%. P6 development 13%, validation 15%</desc>
 <rect x="1" y="1" width="878" height="436" rx="15" fill="#0e1b2c" stroke="#2b4158"/>
 <text x="26" y="39" text-anchor="start" font-size="24" font-weight="700" fill="#f3f8ff">Web pilot progress</text>
 <text x="853" y="38" text-anchor="end" font-size="16" font-weight="400" fill="#b7c9db">Updated 2026-12-13</text>
@@ -11,11 +11,11 @@
 <g id="overall">
 <text x="26" y="119" text-anchor="start" font-size="19" font-weight="700" fill="#f3f8ff">Overall · 61 items</text>
 <rect x="354" y="109" width="168" height="10" rx="5" fill="#2b4158"/>
-<rect x="354" y="109" width="89.04" height="10" rx="5" fill="#61adff"/>
-<text x="584" y="120" text-anchor="end" font-size="20" font-weight="700" fill="#61adff">53%</text>
+<rect x="354" y="109" width="136.08" height="10" rx="5" fill="#61adff"/>
+<text x="584" y="120" text-anchor="end" font-size="20" font-weight="700" fill="#61adff">81%</text>
 <rect x="622" y="109" width="168" height="10" rx="5" fill="#2b4158"/>
-<rect x="622" y="109" width="62.16" height="10" rx="5" fill="#30d5bb"/>
-<text x="852" y="120" text-anchor="end" font-size="20" font-weight="700" fill="#30d5bb">37%</text>
+<rect x="622" y="109" width="114.24" height="10" rx="5" fill="#30d5bb"/>
+<text x="852" y="120" text-anchor="end" font-size="20" font-weight="700" fill="#30d5bb">68%</text>
 </g>
 <g id="P1">
 <text x="26" y="162" text-anchor="start" font-size="16" font-weight="700" fill="#b7c9db">P1</text>
@@ -51,21 +51,21 @@
 <text x="26" y="279" text-anchor="start" font-size="16" font-weight="700" fill="#b7c9db">P4</text>
 <text x="70" y="279" text-anchor="start" font-size="17" font-weight="400" fill="#f3f8ff">Rule validation</text>
 <rect x="354" y="269" width="168" height="10" rx="5" fill="#2b4158"/>
-<rect x="354" y="269" width="48.72" height="10" rx="5" fill="#61adff"/>
-<text x="584" y="280" text-anchor="end" font-size="17" font-weight="700" fill="#61adff">29%</text>
+<rect x="354" y="269" width="168.00" height="10" rx="5" fill="#61adff"/>
+<text x="584" y="280" text-anchor="end" font-size="17" font-weight="700" fill="#61adff">100%</text>
 <rect x="622" y="269" width="168" height="10" rx="5" fill="#2b4158"/>
-<rect x="622" y="269" width="30.24" height="10" rx="5" fill="#30d5bb"/>
-<text x="852" y="280" text-anchor="end" font-size="17" font-weight="700" fill="#30d5bb">18%</text>
+<rect x="622" y="269" width="168.00" height="10" rx="5" fill="#30d5bb"/>
+<text x="852" y="280" text-anchor="end" font-size="17" font-weight="700" fill="#30d5bb">100%</text>
 </g>
 <g id="P5">
 <text x="26" y="318" text-anchor="start" font-size="16" font-weight="700" fill="#b7c9db">P5</text>
 <text x="70" y="318" text-anchor="start" font-size="17" font-weight="400" fill="#f3f8ff">Enforcement and recovery</text>
 <rect x="354" y="308" width="168" height="10" rx="5" fill="#2b4158"/>
-<rect x="354" y="308" width="11.76" height="10" rx="5" fill="#61adff"/>
-<text x="584" y="319" text-anchor="end" font-size="17" font-weight="700" fill="#61adff">7%</text>
+<rect x="354" y="308" width="168.00" height="10" rx="5" fill="#61adff"/>
+<text x="584" y="319" text-anchor="end" font-size="17" font-weight="700" fill="#61adff">100%</text>
 <rect x="622" y="308" width="168" height="10" rx="5" fill="#2b4158"/>
-<rect x="622" y="308" width="8.40" height="10" rx="5" fill="#30d5bb"/>
-<text x="852" y="319" text-anchor="end" font-size="17" font-weight="700" fill="#30d5bb">5%</text>
+<rect x="622" y="308" width="168.00" height="10" rx="5" fill="#30d5bb"/>
+<text x="852" y="319" text-anchor="end" font-size="17" font-weight="700" fill="#30d5bb">100%</text>
 </g>
 <g id="P6">
 <text x="26" y="357" text-anchor="start" font-size="16" font-weight="700" fill="#b7c9db">P6</text>

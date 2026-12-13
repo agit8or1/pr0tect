@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [scoped pilot trials](docs/TRIAL.md) with isolated rule review, delegated signing, separate operator approval, monitor windows, health checks, local rollback and patch follow-up. The regular gateway remains in monitor mode.
+
 - Completed [Phase 3 validation](docs/ADVISORIES.md#phase-3-acceptance) with accelerated local refresh, independent publisher history, simulated mitigation outcomes and an inventory gap across three server types.
 
 - Started P4 with a restricted [offline method comparison](docs/GATEWAY.md#method-replay). The dashboard displays projected decisions, missing evidence and missed or misclassified workflows. No imported rule can be deployed.

@@ -454,52 +454,65 @@
           "id": "P4-01",
           "name": "Manual import",
           "acceptance": "Review an existing signature and complete the rule workflow with all model providers disabled.",
-          "development": 50,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Manual draft and review](pr0tect/simulation.py) uses a saved assessment and the existing WEB-001 policy with model providers absent. Approval and publication are pending.",
-            "ci": "[Offline comparisons](scripts/test_simulation.py) · Manual import and preview complete with network access disabled and no database changes."
+            "development": "[Validation and publication](docs/TRIAL.md#rule-review) · Validate an imported method proposal through review and publication with the worker disabled.",
+            "ci": "[Rule validation tests](scripts/test_validation.py) · Validate an imported method proposal through review and publication with the worker disabled.",
+            "lab": "[Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Validate an imported method proposal through review and publication with the worker disabled."
           }
         },
         {
           "id": "P4-02",
           "name": "Model isolation",
           "acceptance": "Run a local provider with network access disabled. Verify that untrusted advisory text cannot invoke tools or change policy.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Validation and publication](docs/TRIAL.md#rule-review) · Run fixed local classifiers in a Linux worker with a system call allowlist, empty environment and no socket or file access after initialization.",
+            "ci": "[Rule validation tests](scripts/test_validation.py) · Run fixed local classifiers in a Linux worker with a system call allowlist, empty environment and no socket or file access after initialization.",
+            "lab": "[Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Run fixed local classifiers in a Linux worker with a system call allowlist, empty environment and no socket or file access after initialization."
+          }
         },
         {
           "id": "P4-03",
           "name": "Independent review",
           "acceptance": "Store separate model identifiers, candidate scope, objections and unresolved assumptions. Flag missing reviews.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Validation and publication](docs/TRIAL.md#rule-review) · Preserve distinct author and reviewer identities, service scope, assumptions, objections and missing votes.",
+            "ci": "[Rule validation tests](scripts/test_validation.py) · Preserve distinct author and reviewer identities, service scope, assumptions, objections and missing votes.",
+            "lab": "[Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Preserve distinct author and reviewer identities, service scope, assumptions, objections and missing votes."
+          }
         },
         {
           "id": "P4-04",
           "name": "Data minimization",
           "acceptance": "Restrict model input to approved advisory fields and synthetic cases. Confirm that customer payloads and credentials are absent.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Validation and publication](docs/TRIAL.md#rule-review) · Project the approved assessment to eight binary features. No strings, headers, payloads or credentials reach inference.",
+            "ci": "[Rule validation tests](scripts/test_validation.py) · Project the approved assessment to eight binary features. No strings, headers, payloads or credentials reach inference.",
+            "lab": "[Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Project the approved assessment to eight binary features. No strings, headers, payloads or credentials reach inference."
+          }
         },
         {
           "id": "P4-05",
@@ -507,65 +520,79 @@
           "acceptance": "Validate a restricted, versioned rule format. Reject unknown actions, missing scope, unsupported fields and invalid expirations.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Method rule format v1](docs/GATEWAY.md#method-replay) restricts route, action, size, scope and expiry. The format cannot enable enforcement.",
-            "ci": "[Offline comparisons](scripts/test_simulation.py) · Invalid actions, unexpected fields, conflicting or stale scope, invalid times, oversize files, unsupported fields and withdrawals are rejected."
+            "development": "[Validation and publication](docs/TRIAL.md#rule-review) · Require one literal route, the current policy and a restricted allowlist. Broader or invalid proposals cannot pass.",
+            "ci": "[Offline comparison tests](scripts/test_simulation.py) and [route checks](scripts/test_rollout.py).",
+            "lab": "[Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Require one literal route, the current policy and a restricted allowlist. Broader or invalid proposals cannot pass."
           }
         },
         {
           "id": "P4-06",
           "name": "Regression suite",
           "acceptance": "Use isolated fixtures with expected positives and legitimate logins, uploads and API requests. Record false positives and missed cases.",
-          "development": 75,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Seven isolated workflow cases](pr0tect/simulation.py) check methods for login, upload, JSON, reads and unexpected methods. Full application-level regression fixtures remain open.",
-            "ci": "[Offline comparisons](scripts/test_simulation.py) · The proposed change causes one false positive and misses one expected rejection. Unconfigured routes remain untested."
+            "development": "[Validation and publication](docs/TRIAL.md#rule-review) · Check seven method contracts plus HTTPS sign-in, upload and JSON echo fixtures. Reject a HEAD regression.",
+            "ci": "[Offline comparison tests](scripts/test_simulation.py) and [route checks](scripts/test_rollout.py).",
+            "lab": "[Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Check seven method contracts plus HTTPS sign-in, upload and JSON echo fixtures. Reject a HEAD regression."
           }
         },
         {
           "id": "P4-07",
           "name": "Cost limits",
           "acceptance": "Measure worst-case rule time and memory on bounded samples. Quarantine candidates that exceed the agreed budget.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Validation and publication](docs/TRIAL.md#rule-review) · Measure CPU and Python allocations for 1,024 decisions. Quarantine a candidate when either limit is exceeded.",
+            "ci": "[Rule validation tests](scripts/test_validation.py) · Measure CPU and Python allocations for 1,024 decisions. Quarantine a candidate when either limit is exceeded.",
+            "lab": "[Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Measure CPU and Python allocations for 1,024 decisions. Quarantine a candidate when either limit is exceeded."
+          }
         },
         {
           "id": "P4-08",
           "name": "Bundle verification",
           "acceptance": "Sign approved bundles separately from generation. Reject tampering, unexpected issuers and stale revisions.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Validation and publication](docs/TRIAL.md#rule-review) · Verify a separately signed monitor bundle with issuer, expiry, revision, scope and digest checks.",
+            "ci": "[Rule validation tests](scripts/test_validation.py) · Verify a separately signed monitor bundle with issuer, expiry, revision, scope and digest checks.",
+            "lab": "[Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Verify a separately signed monitor bundle with issuer, expiry, revision, scope and digest checks."
+          }
         },
         {
           "id": "P4-09",
           "name": "Signing key recovery",
           "acceptance": "Rotate and revoke the pilot publisher key using an independent trust root. Reject new artifacts from the old key, verify offline recovery and prevent a restore from reviving revoked trust.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Validation and publication](docs/TRIAL.md#rule-review) · Recover using an independent root, increasing trust epoch, revoked keys and a ledger outside application backups.",
+            "ci": "[Rule validation tests](scripts/test_validation.py) · Recover using an independent root, increasing trust epoch, revoked keys and a ledger outside application backups.",
+            "lab": "[Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Recover using an independent root, increasing trust epoch, revoked keys and a ledger outside application backups."
+          }
         },
         {
           "id": "P4-10",
@@ -573,26 +600,31 @@
           "acceptance": "Compare current and proposed decisions on identical approved fixtures and eligible historical metadata. Count new denials, new allowances, unchanged and unevaluable cases by route. Leave active policy untouched.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Method-level simulation](docs/GATEWAY.md#method-replay) compares active and proposed decisions on the same fixtures and eligible historical metadata. Results include unevaluable cases and per-route counts.",
-            "ci": "[Offline comparisons](scripts/test_simulation.py) · The 1,000-request fixture yields 2 new denials, 1 new allowance, 987 unchanged and 10 unevaluable. The active revision stays intact."
+            "development": "[Validation and publication](docs/TRIAL.md#rule-review) · Compare proposed and current outcomes by route without forwarding history. Preserve unknowns and separate changed decisions.",
+            "ci": "[Offline comparison tests](scripts/test_simulation.py) and [route checks](scripts/test_rollout.py).",
+            "lab": "[Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Compare proposed and current outcomes by route without forwarding history. Preserve unknowns and separate changed decisions."
           }
         },
         {
           "id": "P4-11",
           "name": "Optional AI roles",
           "acceptance": "Exercise research, drafting, independent review, compatibility review and incident analysis on synthetic records. Require source references and record disagreements. Repeat the workflow with all models disabled.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Validation and publication](docs/TRIAL.md#rule-review) · Run five optional roles on synthetic evidence, retain the sources and objections, then repeat with the providers disabled.",
+            "ci": "[Rule validation tests](scripts/test_validation.py) · Run five optional roles on synthetic evidence, retain the sources and objections, then repeat with the providers disabled.",
+            "lab": "[Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Run five optional roles on synthetic evidence, retain the sources and objections, then repeat with the providers disabled."
+          }
         }
       ]
     },
@@ -607,124 +639,161 @@
           "id": "P5-01",
           "name": "Monitor mode",
           "acceptance": "Record what would have matched without denying a request. Show counts and observation windows by service and revision.",
-          "development": 75,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Revision history](docs/GATEWAY.md#policy-review) keeps observations and time windows for one synthetic service. Broader service-level reporting remains open.",
-            "ci": "[Policy change tests](scripts/test_dashboard.py) and [comparison checks](scripts/test_dashboard_ui.js) include stale versions, request outcomes, restoration and gaps."
+            "development": "[Local recovery](docs/TRIAL.md#local-control) · Count observed and matching methods by service, digest, revision and time window.",
+            "ci": "[Scoped gateway checks](scripts/test_rollout.py) · Count observed and matching methods by service, digest, revision and time window.",
+            "lab": "[TLS acceptance](docs/TRIAL.md#acceptance-record) · Count observed and matching methods by service, digest, revision and time window."
           }
         },
         {
           "id": "P5-02",
           "name": "Promotion approval",
           "acceptance": "Display a policy diff and test results. Bind approval to the exact service, rule digest and time window.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Local recovery](docs/TRIAL.md#local-control) · Require exact approval of the test summary, rule diff, scope, observed window and end time.",
+            "ci": "[Scoped gateway checks](scripts/test_rollout.py) · Require exact approval of the test summary, rule diff, scope, observed window and end time.",
+            "lab": "[TLS acceptance](docs/TRIAL.md#acceptance-record) · Require exact approval of the test summary, rule diff, scope, observed window and end time."
+          }
         },
         {
           "id": "P5-03",
           "name": "Staged rollout",
           "acceptance": "Enforce for the selected lab service while a synthetic control stays in monitor mode. Reject scope expansion without a new approval.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Local recovery](docs/TRIAL.md#local-control) · Apply one signed method trial to a selected loopback gateway while leaving a second service in monitor mode.",
+            "ci": "[Scoped gateway checks](scripts/test_rollout.py) · Apply one signed method trial to a selected loopback gateway while leaving a second service in monitor mode.",
+            "lab": "[TLS acceptance](docs/TRIAL.md#acceptance-record) · Apply one signed method trial to a selected loopback gateway while leaving a second service in monitor mode."
+          }
         },
         {
           "id": "P5-04",
           "name": "Health checks",
           "acceptance": "Compare request spikes, traffic drops, errors, latency and synthetic health checks against a baseline. Mark insufficient data explicitly.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Local recovery](docs/TRIAL.md#local-control) · Detect spikes, drops, elevated errors, p95 increases, failed probes and inadequate windows.",
+            "ci": "[Scoped gateway checks](scripts/test_rollout.py) · Detect spikes, drops, elevated errors, p95 increases, failed probes and inadequate windows.",
+            "lab": "[TLS acceptance](docs/TRIAL.md#acceptance-record) · Detect spikes, drops, elevated errors, p95 increases, failed probes and inadequate windows."
+          }
         },
         {
           "id": "P5-05",
           "name": "Rollback",
           "acceptance": "Trigger a controlled regression and restore the last authorized behavior within the recovery budget. Preserve revocations and audit the reason. Quarantine the failed revision.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Local recovery](docs/TRIAL.md#local-control) · Restore the signed trial’s monitor baseline and quarantine the failed candidate in an independent ledger.",
+            "ci": "[Scoped gateway checks](scripts/test_rollout.py) · Restore the signed trial’s monitor baseline and quarantine the failed candidate in an independent ledger.",
+            "lab": "[TLS acceptance](docs/TRIAL.md#acceptance-record) · Restore the signed trial’s monitor baseline and quarantine the failed candidate in an independent ledger."
+          }
         },
         {
           "id": "P5-06",
           "name": "Emergency controls",
           "acceptance": "Disable a single rule locally during a management outage without turning off unrelated protections.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Local recovery](docs/TRIAL.md#local-control) · Disable just the selected trial locally while preserving the separate access restriction.",
+            "ci": "[Scoped gateway checks](scripts/test_rollout.py) · Disable just the selected trial locally while preserving the separate access restriction.",
+            "lab": "[TLS acceptance](docs/TRIAL.md#acceptance-record) · Disable just the selected trial locally while preserving the separate access restriction."
+          }
         },
         {
           "id": "P5-07",
           "name": "Exception expiry",
           "acceptance": "Require an owner and end time for exceptions. Restore the previous behavior on expiry and log the change.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Local recovery](docs/TRIAL.md#local-control) · Attach an owner and deadline to a scoped exception, then restore behavior and record expiry.",
+            "ci": "[Scoped gateway checks](scripts/test_rollout.py) · Attach an owner and deadline to a scoped exception, then restore behavior and record expiry.",
+            "lab": "[TLS acceptance](docs/TRIAL.md#acceptance-record) · Attach an owner and deadline to a scoped exception, then restore behavior and record expiry."
+          }
         },
         {
           "id": "P5-08",
           "name": "Patch follow-up",
           "acceptance": "Verify every affected instance against fresh post-update inventory and any required restart. Retest the service and review residual exposure before retiring a rule. Keep investigations open independently.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Local recovery](docs/TRIAL.md#local-control) · Require all original components, new approved inventory, required restarts, a successful retest and explicit residual review.",
+            "ci": "[Scoped gateway checks](scripts/test_rollout.py) · Require all original components, new approved inventory, required restarts, a successful retest and explicit residual review.",
+            "lab": "[TLS acceptance](docs/TRIAL.md#acceptance-record) · Require all original components, new approved inventory, required restarts, a successful retest and explicit residual review."
+          }
         },
         {
           "id": "P5-09",
           "name": "Emergency lockdown",
           "acceptance": "Activate a preapproved, time-limited profile for verified administrators, sources or VPN access. Preview impact, preserve recovery access and test local cancellation and automatic expiry through a restart.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Local recovery](docs/TRIAL.md#local-control) · Preview and approve a short direct-source restriction, persist its deadline and support cancellation and expiry across a local restart.",
+            "ci": "[Scoped gateway checks](scripts/test_rollout.py) · Preview and approve a short direct-source restriction, persist its deadline and support cancellation and expiry across a local restart.",
+            "lab": "[TLS acceptance](docs/TRIAL.md#acceptance-record) · Preview and approve a short direct-source restriction, persist its deadline and support cancellation and expiry across a local restart."
+          }
         },
         {
           "id": "P5-10",
           "name": "Continuous protection verification",
           "acceptance": "Check each declared path and applied digest on a schedule and after changes. Use harmless test requests. Detect routing changes, lost inspection and stale checks. Alert and recompute coverage on recovery.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Local recovery](docs/TRIAL.md#local-control) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes.",
+            "ci": "[Scoped gateway checks](scripts/test_rollout.py) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes.",
+            "lab": "[TLS acceptance](docs/TRIAL.md#acceptance-record) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes."
+          }
         }
       ]
     },

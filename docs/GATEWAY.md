@@ -35,7 +35,7 @@ The dashboard's Method replay panel compares toggling POST on the preview route.
 | [1,000-event policy test](../scripts/test_simulation.py) | 2 | 1 | 987 | 10 |
 | [Initial method panel](../scripts/test_dashboard_ui.js) | 0 | 5 | 119 | 16 |
 
-The 1,000-event test removes HEAD and adds POST on the preview route. The separate seven-case fixture suite flags one legitimate HEAD request as a false positive and one unexpected POST as missed. It also checks the method expected for sign-in, upload and JSON submission. Fixtures without configured routes are marked untested. These are method contracts only. Authentication, file processing, response semantics, provider review, signing and enforcement require separate checks.
+The 1,000-event test removes HEAD and adds POST on the preview route. The separate seven-case fixture suite flags one legitimate HEAD request as a false positive and one unexpected POST as missed. It also checks the method expected for sign-in, upload and JSON submission. Fixtures without configured routes are marked untested. These are method contracts only. The [separate loopback trial](TRIAL.md) checks review, signing and enforcement. Echo fixtures cannot establish application authentication or file-processing correctness.
 
 ## Gateway validation
 

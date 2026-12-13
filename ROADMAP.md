@@ -15,10 +15,10 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 60% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
-| [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 29% | 18% | 0% | 0% |
-| [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
+| [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
+| [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
-| **Overall (61 items)** | **53%** | **37%** | **0%** | **0%** |
+| **Overall (61 items)** | **81%** | **68%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -186,30 +186,55 @@ Turn advisory evidence into a candidate that can be rejected independently of it
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| P4-01 | Manual import | Review an existing signature and complete the rule workflow with all model providers disabled. | 50% / 50% / 0% / 0% |
-| P4-02 | Model isolation | Run a local provider with network access disabled. Verify that untrusted advisory text cannot invoke tools or change policy. | 0% / 0% / 0% / 0% |
-| P4-03 | Independent review | Store separate model identifiers, candidate scope, objections and unresolved assumptions. Flag missing reviews. | 0% / 0% / 0% / 0% |
-| P4-04 | Data minimization | Restrict model input to approved advisory fields and synthetic cases. Confirm that customer payloads and credentials are absent. | 0% / 0% / 0% / 0% |
-| P4-05 | Rule format | Validate a restricted, versioned rule format. Reject unknown actions, missing scope, unsupported fields and invalid expirations. | 100% / 50% / 0% / 0% |
-| P4-06 | Regression suite | Use isolated fixtures with expected positives and legitimate logins, uploads and API requests. Record false positives and missed cases. | 75% / 50% / 0% / 0% |
-| P4-07 | Cost limits | Measure worst-case rule time and memory on bounded samples. Quarantine candidates that exceed the agreed budget. | 0% / 0% / 0% / 0% |
-| P4-08 | Bundle verification | Sign approved bundles separately from generation. Reject tampering, unexpected issuers and stale revisions. | 0% / 0% / 0% / 0% |
-| P4-09 | Signing key recovery | Rotate and revoke the pilot publisher key using an independent trust root. Reject new artifacts from the old key, verify offline recovery and prevent a restore from reviving revoked trust. | 0% / 0% / 0% / 0% |
-| P4-10 | Policy simulation | Compare current and proposed decisions on identical approved fixtures and eligible historical metadata. Count new denials, new allowances, unchanged and unevaluable cases by route. Leave active policy untouched. | 100% / 50% / 0% / 0% |
-| P4-11 | Optional AI roles | Exercise research, drafting, independent review, compatibility review and incident analysis on synthetic records. Require source references and record disagreements. Repeat the workflow with all models disabled. | 0% / 0% / 0% / 0% |
+| P4-01 | Manual import | Review an existing signature and complete the rule workflow with all model providers disabled. | 100% / 100% / 0% / 0% |
+| P4-02 | Model isolation | Run a local provider with network access disabled. Verify that untrusted advisory text cannot invoke tools or change policy. | 100% / 100% / 0% / 0% |
+| P4-03 | Independent review | Store separate model identifiers, candidate scope, objections and unresolved assumptions. Flag missing reviews. | 100% / 100% / 0% / 0% |
+| P4-04 | Data minimization | Restrict model input to approved advisory fields and synthetic cases. Confirm that customer payloads and credentials are absent. | 100% / 100% / 0% / 0% |
+| P4-05 | Rule format | Validate a restricted, versioned rule format. Reject unknown actions, missing scope, unsupported fields and invalid expirations. | 100% / 100% / 0% / 0% |
+| P4-06 | Regression suite | Use isolated fixtures with expected positives and legitimate logins, uploads and API requests. Record false positives and missed cases. | 100% / 100% / 0% / 0% |
+| P4-07 | Cost limits | Measure worst-case rule time and memory on bounded samples. Quarantine candidates that exceed the agreed budget. | 100% / 100% / 0% / 0% |
+| P4-08 | Bundle verification | Sign approved bundles separately from generation. Reject tampering, unexpected issuers and stale revisions. | 100% / 100% / 0% / 0% |
+| P4-09 | Signing key recovery | Rotate and revoke the pilot publisher key using an independent trust root. Reject new artifacts from the old key, verify offline recovery and prevent a restore from reviving revoked trust. | 100% / 100% / 0% / 0% |
+| P4-10 | Policy simulation | Compare current and proposed decisions on identical approved fixtures and eligible historical metadata. Count new denials, new allowances, unchanged and unevaluable cases by route. Leave active policy untouched. | 100% / 100% / 0% / 0% |
+| P4-11 | Optional AI roles | Exercise research, drafting, independent review, compatibility review and incident analysis on synthetic records. Require source references and record disagreements. Repeat the workflow with all models disabled. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · An invalid or excessively broad candidate cannot reach enforcement even if both models approve it.
 
 ### Evidence for P4
 
-- **P4-01 (development)** [Manual draft and review](pr0tect/simulation.py) uses a saved assessment and the existing WEB-001 policy with model providers absent. Approval and publication are pending.
-- **P4-01 (ci)** [Offline comparisons](scripts/test_simulation.py) · Manual import and preview complete with network access disabled and no database changes.
-- **P4-05 (development)** [Method rule format v1](docs/GATEWAY.md#method-replay) restricts route, action, size, scope and expiry. The format cannot enable enforcement.
-- **P4-05 (ci)** [Offline comparisons](scripts/test_simulation.py) · Invalid actions, unexpected fields, conflicting or stale scope, invalid times, oversize files, unsupported fields and withdrawals are rejected.
-- **P4-06 (development)** [Seven isolated workflow cases](pr0tect/simulation.py) check methods for login, upload, JSON, reads and unexpected methods. Full application-level regression fixtures remain open.
-- **P4-06 (ci)** [Offline comparisons](scripts/test_simulation.py) · The proposed change causes one false positive and misses one expected rejection. Unconfigured routes remain untested.
-- **P4-10 (development)** [Method-level simulation](docs/GATEWAY.md#method-replay) compares active and proposed decisions on the same fixtures and eligible historical metadata. Results include unevaluable cases and per-route counts.
-- **P4-10 (ci)** [Offline comparisons](scripts/test_simulation.py) · The 1,000-request fixture yields 2 new denials, 1 new allowance, 987 unchanged and 10 unevaluable. The active revision stays intact.
+- **P4-01 (development)** [Validation and publication](docs/TRIAL.md#rule-review) · Validate an imported method proposal through review and publication with the worker disabled.
+- **P4-01 (ci)** [Rule validation tests](scripts/test_validation.py) · Validate an imported method proposal through review and publication with the worker disabled.
+- **P4-01 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Validate an imported method proposal through review and publication with the worker disabled.
+- **P4-02 (development)** [Validation and publication](docs/TRIAL.md#rule-review) · Run fixed local classifiers in a Linux worker with a system call allowlist, empty environment and no socket or file access after initialization.
+- **P4-02 (ci)** [Rule validation tests](scripts/test_validation.py) · Run fixed local classifiers in a Linux worker with a system call allowlist, empty environment and no socket or file access after initialization.
+- **P4-02 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Run fixed local classifiers in a Linux worker with a system call allowlist, empty environment and no socket or file access after initialization.
+- **P4-03 (development)** [Validation and publication](docs/TRIAL.md#rule-review) · Preserve distinct author and reviewer identities, service scope, assumptions, objections and missing votes.
+- **P4-03 (ci)** [Rule validation tests](scripts/test_validation.py) · Preserve distinct author and reviewer identities, service scope, assumptions, objections and missing votes.
+- **P4-03 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Preserve distinct author and reviewer identities, service scope, assumptions, objections and missing votes.
+- **P4-04 (development)** [Validation and publication](docs/TRIAL.md#rule-review) · Project the approved assessment to eight binary features. No strings, headers, payloads or credentials reach inference.
+- **P4-04 (ci)** [Rule validation tests](scripts/test_validation.py) · Project the approved assessment to eight binary features. No strings, headers, payloads or credentials reach inference.
+- **P4-04 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Project the approved assessment to eight binary features. No strings, headers, payloads or credentials reach inference.
+- **P4-05 (development)** [Validation and publication](docs/TRIAL.md#rule-review) · Require one literal route, the current policy and a restricted allowlist. Broader or invalid proposals cannot pass.
+- **P4-05 (ci)** [Offline comparison tests](scripts/test_simulation.py) and [route checks](scripts/test_rollout.py).
+- **P4-05 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Require one literal route, the current policy and a restricted allowlist. Broader or invalid proposals cannot pass.
+- **P4-06 (development)** [Validation and publication](docs/TRIAL.md#rule-review) · Check seven method contracts plus HTTPS sign-in, upload and JSON echo fixtures. Reject a HEAD regression.
+- **P4-06 (ci)** [Offline comparison tests](scripts/test_simulation.py) and [route checks](scripts/test_rollout.py).
+- **P4-06 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Check seven method contracts plus HTTPS sign-in, upload and JSON echo fixtures. Reject a HEAD regression.
+- **P4-07 (development)** [Validation and publication](docs/TRIAL.md#rule-review) · Measure CPU and Python allocations for 1,024 decisions. Quarantine a candidate when either limit is exceeded.
+- **P4-07 (ci)** [Rule validation tests](scripts/test_validation.py) · Measure CPU and Python allocations for 1,024 decisions. Quarantine a candidate when either limit is exceeded.
+- **P4-07 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Measure CPU and Python allocations for 1,024 decisions. Quarantine a candidate when either limit is exceeded.
+- **P4-08 (development)** [Validation and publication](docs/TRIAL.md#rule-review) · Verify a separately signed monitor bundle with issuer, expiry, revision, scope and digest checks.
+- **P4-08 (ci)** [Rule validation tests](scripts/test_validation.py) · Verify a separately signed monitor bundle with issuer, expiry, revision, scope and digest checks.
+- **P4-08 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Verify a separately signed monitor bundle with issuer, expiry, revision, scope and digest checks.
+- **P4-09 (development)** [Validation and publication](docs/TRIAL.md#rule-review) · Recover using an independent root, increasing trust epoch, revoked keys and a ledger outside application backups.
+- **P4-09 (ci)** [Rule validation tests](scripts/test_validation.py) · Recover using an independent root, increasing trust epoch, revoked keys and a ledger outside application backups.
+- **P4-09 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Recover using an independent root, increasing trust epoch, revoked keys and a ledger outside application backups.
+- **P4-10 (development)** [Validation and publication](docs/TRIAL.md#rule-review) · Compare proposed and current outcomes by route without forwarding history. Preserve unknowns and separate changed decisions.
+- **P4-10 (ci)** [Offline comparison tests](scripts/test_simulation.py) and [route checks](scripts/test_rollout.py).
+- **P4-10 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Compare proposed and current outcomes by route without forwarding history. Preserve unknowns and separate changed decisions.
+- **P4-11 (development)** [Validation and publication](docs/TRIAL.md#rule-review) · Run five optional roles on synthetic evidence, retain the sources and objections, then repeat with the providers disabled.
+- **P4-11 (ci)** [Rule validation tests](scripts/test_validation.py) · Run five optional roles on synthetic evidence, retain the sources and objections, then repeat with the providers disabled.
+- **P4-11 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Run five optional roles on synthetic evidence, retain the sources and objections, then repeat with the providers disabled.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 
@@ -221,23 +246,51 @@ Move from observation to a narrowly approved block with a reliable way back.
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| P5-01 | Monitor mode | Record what would have matched without denying a request. Show counts and observation windows by service and revision. | 75% / 50% / 0% / 0% |
-| P5-02 | Promotion approval | Display a policy diff and test results. Bind approval to the exact service, rule digest and time window. | 0% / 0% / 0% / 0% |
-| P5-03 | Staged rollout | Enforce for the selected lab service while a synthetic control stays in monitor mode. Reject scope expansion without a new approval. | 0% / 0% / 0% / 0% |
-| P5-04 | Health checks | Compare request spikes, traffic drops, errors, latency and synthetic health checks against a baseline. Mark insufficient data explicitly. | 0% / 0% / 0% / 0% |
-| P5-05 | Rollback | Trigger a controlled regression and restore the last authorized behavior within the recovery budget. Preserve revocations and audit the reason. Quarantine the failed revision. | 0% / 0% / 0% / 0% |
-| P5-06 | Emergency controls | Disable a single rule locally during a management outage without turning off unrelated protections. | 0% / 0% / 0% / 0% |
-| P5-07 | Exception expiry | Require an owner and end time for exceptions. Restore the previous behavior on expiry and log the change. | 0% / 0% / 0% / 0% |
-| P5-08 | Patch follow-up | Verify every affected instance against fresh post-update inventory and any required restart. Retest the service and review residual exposure before retiring a rule. Keep investigations open independently. | 0% / 0% / 0% / 0% |
-| P5-09 | Emergency lockdown | Activate a preapproved, time-limited profile for verified administrators, sources or VPN access. Preview impact, preserve recovery access and test local cancellation and automatic expiry through a restart. | 0% / 0% / 0% / 0% |
-| P5-10 | Continuous protection verification | Check each declared path and applied digest on a schedule and after changes. Use harmless test requests. Detect routing changes, lost inspection and stale checks. Alert and recompute coverage on recovery. | 0% / 0% / 0% / 0% |
+| P5-01 | Monitor mode | Record what would have matched without denying a request. Show counts and observation windows by service and revision. | 100% / 100% / 0% / 0% |
+| P5-02 | Promotion approval | Display a policy diff and test results. Bind approval to the exact service, rule digest and time window. | 100% / 100% / 0% / 0% |
+| P5-03 | Staged rollout | Enforce for the selected lab service while a synthetic control stays in monitor mode. Reject scope expansion without a new approval. | 100% / 100% / 0% / 0% |
+| P5-04 | Health checks | Compare request spikes, traffic drops, errors, latency and synthetic health checks against a baseline. Mark insufficient data explicitly. | 100% / 100% / 0% / 0% |
+| P5-05 | Rollback | Trigger a controlled regression and restore the last authorized behavior within the recovery budget. Preserve revocations and audit the reason. Quarantine the failed revision. | 100% / 100% / 0% / 0% |
+| P5-06 | Emergency controls | Disable a single rule locally during a management outage without turning off unrelated protections. | 100% / 100% / 0% / 0% |
+| P5-07 | Exception expiry | Require an owner and end time for exceptions. Restore the previous behavior on expiry and log the change. | 100% / 100% / 0% / 0% |
+| P5-08 | Patch follow-up | Verify every affected instance against fresh post-update inventory and any required restart. Retest the service and review residual exposure before retiring a rule. Keep investigations open independently. | 100% / 100% / 0% / 0% |
+| P5-09 | Emergency lockdown | Activate a preapproved, time-limited profile for verified administrators, sources or VPN access. Preview impact, preserve recovery access and test local cancellation and automatic expiry through a restart. | 100% / 100% / 0% / 0% |
+| P5-10 | Continuous protection verification | Check each declared path and applied digest on a schedule and after changes. Use harmless test requests. Detect routing changes, lost inspection and stale checks. Alert and recompute coverage on recovery. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · Demonstrate a false positive, recover locally during a controller outage, expire a temporary restriction and reconstruct each decision from the audit history.
 
 ### Evidence for P5
 
-- **P5-01 (development)** [Revision history](docs/GATEWAY.md#policy-review) keeps observations and time windows for one synthetic service. Broader service-level reporting remains open.
-- **P5-01 (ci)** [Policy change tests](scripts/test_dashboard.py) and [comparison checks](scripts/test_dashboard_ui.js) include stale versions, request outcomes, restoration and gaps.
+- **P5-01 (development)** [Local recovery](docs/TRIAL.md#local-control) · Count observed and matching methods by service, digest, revision and time window.
+- **P5-01 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Count observed and matching methods by service, digest, revision and time window.
+- **P5-01 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Count observed and matching methods by service, digest, revision and time window.
+- **P5-02 (development)** [Local recovery](docs/TRIAL.md#local-control) · Require exact approval of the test summary, rule diff, scope, observed window and end time.
+- **P5-02 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Require exact approval of the test summary, rule diff, scope, observed window and end time.
+- **P5-02 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Require exact approval of the test summary, rule diff, scope, observed window and end time.
+- **P5-03 (development)** [Local recovery](docs/TRIAL.md#local-control) · Apply one signed method trial to a selected loopback gateway while leaving a second service in monitor mode.
+- **P5-03 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Apply one signed method trial to a selected loopback gateway while leaving a second service in monitor mode.
+- **P5-03 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Apply one signed method trial to a selected loopback gateway while leaving a second service in monitor mode.
+- **P5-04 (development)** [Local recovery](docs/TRIAL.md#local-control) · Detect spikes, drops, elevated errors, p95 increases, failed probes and inadequate windows.
+- **P5-04 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Detect spikes, drops, elevated errors, p95 increases, failed probes and inadequate windows.
+- **P5-04 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Detect spikes, drops, elevated errors, p95 increases, failed probes and inadequate windows.
+- **P5-05 (development)** [Local recovery](docs/TRIAL.md#local-control) · Restore the signed trial’s monitor baseline and quarantine the failed candidate in an independent ledger.
+- **P5-05 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Restore the signed trial’s monitor baseline and quarantine the failed candidate in an independent ledger.
+- **P5-05 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Restore the signed trial’s monitor baseline and quarantine the failed candidate in an independent ledger.
+- **P5-06 (development)** [Local recovery](docs/TRIAL.md#local-control) · Disable just the selected trial locally while preserving the separate access restriction.
+- **P5-06 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Disable just the selected trial locally while preserving the separate access restriction.
+- **P5-06 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Disable just the selected trial locally while preserving the separate access restriction.
+- **P5-07 (development)** [Local recovery](docs/TRIAL.md#local-control) · Attach an owner and deadline to a scoped exception, then restore behavior and record expiry.
+- **P5-07 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Attach an owner and deadline to a scoped exception, then restore behavior and record expiry.
+- **P5-07 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Attach an owner and deadline to a scoped exception, then restore behavior and record expiry.
+- **P5-08 (development)** [Local recovery](docs/TRIAL.md#local-control) · Require all original components, new approved inventory, required restarts, a successful retest and explicit residual review.
+- **P5-08 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Require all original components, new approved inventory, required restarts, a successful retest and explicit residual review.
+- **P5-08 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Require all original components, new approved inventory, required restarts, a successful retest and explicit residual review.
+- **P5-09 (development)** [Local recovery](docs/TRIAL.md#local-control) · Preview and approve a short direct-source restriction, persist its deadline and support cancellation and expiry across a local restart.
+- **P5-09 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Preview and approve a short direct-source restriction, persist its deadline and support cancellation and expiry across a local restart.
+- **P5-09 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Preview and approve a short direct-source restriction, persist its deadline and support cancellation and expiry across a local restart.
+- **P5-10 (development)** [Local recovery](docs/TRIAL.md#local-control) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes.
+- **P5-10 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes.
+- **P5-10 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 
