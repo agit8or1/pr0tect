@@ -17,8 +17,8 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 4% | 4% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
-| [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 2% | 4% | 0% | 0% |
-| **Overall (60 items)** | **30%** | **18%** | **0%** | **0%** |
+| [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
+| **Overall (61 items)** | **32%** | **20%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -213,7 +213,7 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| P6-01 | Event privacy | Verify in-memory inspection, redacted event fields, log rotation and retention limits using synthetic sensitive values. | 0% / 0% / 0% / 0% |
+| P6-01 | Event privacy | Verify in-memory inspection, redacted event fields, log rotation and retention limits using synthetic sensitive values. | 50% / 50% / 0% / 0% |
 | P6-02 | Operator reporting | Export a service-level timeline linking advisory, tests, decision, rule revision, rollback and unresolved coverage. | 0% / 0% / 0% / 0% |
 | P6-03 | Notifications | Deduplicate repeated events, deliver a recovery notice and test bounded retries when the destination is offline. | 0% / 0% / 0% / 0% |
 | P6-04 | Outage handling | Test controller, feed, model, disk and upstream failures. Document the observed client response for each failure mode. | 0% / 0% / 0% / 0% |
@@ -221,17 +221,24 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 | P6-06 | Install and upgrade | Repeat a clean install, in-place upgrade and reversal on a supported Linux VM. Publish exact prerequisites. | 25% / 50% / 0% / 0% |
 | P6-07 | Backup and restore | Restore configuration, trust material and policies on a fresh isolated host. Verify that stale policies stay inactive. | 0% / 0% / 0% / 0% |
 | P6-08 | Release review | Publish a dependency inventory, signed build checks, independent review findings, support limits and unresolved release blockers. | 0% / 0% / 0% / 0% |
-| P6-09 | Incident response mode | Open one scoped case, preserve authorized redacted evidence with integrity hashes and build a UTC timeline. Verify ownership, export, retention and independent investigation closure. | 0% / 0% / 0% / 0% |
+| P6-09 | Incident response mode | Open one scoped case, preserve authorized redacted evidence with integrity hashes and build a UTC timeline. Verify ownership, export, retention and independent investigation closure. | 25% / 50% / 0% / 0% |
 | P6-10 | Configuration drift | Compare the approved configuration with active routes, trust, certificate identities and policy digests. Detect a lab mismatch, suppress duplicate alerts and verify reconciliation without silent overwrites. | 0% / 0% / 0% / 0% |
 | P6-11 | Automated backup verification | Schedule isolated restores of encrypted backups. Detect corruption, obsolete keys and stale policies. Record backup age, last successful restore, recovery time and alerts on failure. | 0% / 0% / 0% / 0% |
 | P6-12 | MSP integration contracts | Test tenant-scoped pairing, inventory import, incident updates, expiring firewall requests and health events against local test doubles. Reject duplicates, revoked permissions and mismatched tenants. Repeat with integrations disabled. | 0% / 0% / 0% / 0% |
+| P6-13 | Passive honeypot | Keep the HTTPS decoy off by default and isolated from real services. Verify redacted evidence collection, safe shutdown, separate reporting consent and listener isolation under load. | 75% / 50% / 0% / 0% |
 
 **Exit criterion** · Publish reproducible lab results, supported configurations, open risks and recovery instructions before offering a pilot build.
 
 ### Evidence for P6
 
+- **P6-01 (development)** [Redacted decoy records](docs/HONEYPOT.md#local-evidence) have per-service age and count limits. Whole-system rotation remains open.
+- **P6-01 (ci)** [Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector.
 - **P6-06 (development)** [Package integrity and isolated runtime](docs/DEVELOPMENT_STATUS.md#packaging-evidence). Upgrade and reversal are pending.
 - **P6-06 (ci)** [Linux packaging check](docs/DEVELOPMENT_STATUS.md#packaging-evidence) using a local archive and packages.
+- **P6-09 (development)** [Authenticated evidence bundles](pr0tect/evidence.py) contain a service-scoped UTC timeline. Case management, holds and independent closure remain open.
+- **P6-09 (ci)** [Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector.
+- **P6-13 (development)** [Separate passive sensor](pr0tect/honeypot.py) with bounded requests, local evidence and no upstream. Independent load tests remain open.
+- **P6-13 (ci)** [Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 
@@ -333,12 +340,17 @@ Share useful signals without depending on a central service.
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| F6-01 | Opt-in sharing | Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded. | 0% / 0% / 0% / 0% |
+| F6-01 | Opt-in sharing | Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded. | 75% / 50% / 0% / 0% |
 | F6-02 | Abuse resistance | Quarantine duplicate, conflicting or untrusted submissions. Require independent corroboration and local tests. | 0% / 0% / 0% / 0% |
 | F6-03 | Distribution and recall | Extend P4-09 to shared updates. Recall a signed community artifact across installations and verify that local enforcement never accepts a recalled copy after reconnection. | 0% / 0% / 0% / 0% |
 | F6-04 | Hosted AI providers | Allow explicit provider selection and enforce per-customer data limits, spending ceilings and a local fallback. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · A clean install sends no telemetry. Revoking participation stops future sends and clears pending submissions.
+
+### Evidence for F6
+
+- **F6-01 (development)** [One-time report consent](docs/HONEYPOT.md#optional-reporting) binds an administrator to an exact destination, retained records and aggregate body. Live collector validation is pending.
+- **F6-01 (ci)** [Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 

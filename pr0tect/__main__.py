@@ -101,6 +101,19 @@ def arguments(argv):
     serve.add_argument('service')
     serve.add_argument('--ca', required=True, type=Path)
     serve.add_argument('--port', type=int, default=9443)
+    trap = commands.add_parser('honeypot', help='start an isolated, passive loopback decoy')
+    trap.add_argument('service')
+    trap.add_argument('--port', type=int, default=0)
+    for name in ('evidence', 'evidence-export', 'evidence-verify', 'report-preview',
+                 'report-send', 'report-cancel'):
+        cmd = commands.add_parser(name)
+        cmd.add_argument('service')
+        if name in ('evidence-export', 'evidence-verify'):
+            cmd.add_argument('file', type=Path)
+        if name in ('report-preview', 'report-send'):
+            cmd.add_argument('--destination', required=True)
+        if name == 'report-send':
+            cmd.add_argument('--approval', required=True)
     compat = commands.add_parser('compatibility', help='compare a dedicated loopback fixture and gateway')
     compat.add_argument('service')
     compat.add_argument('--fixture', required=True, choices=('IIS', 'Apache', 'Nginx'))
@@ -174,6 +187,27 @@ def execute(args, inventory):
         import asyncio
         from .gateway import serve
         return asyncio.run(serve(args.state, inventory, args.service, args.ca, args.port))
+    if args.command == 'honeypot':
+        import asyncio
+        from .honeypot import serve
+        return asyncio.run(serve(args.state, inventory, args.service, args.port))
+    if args.command in ('evidence', 'evidence-export', 'evidence-verify', 'report-preview',
+                        'report-send', 'report-cancel'):
+        from .evidence import Evidence, MAX_EXPORT
+        from . import reporting
+        evidence = Evidence(inventory, args.service)
+        if args.command == 'evidence':
+            return evidence.summary()
+        if args.command == 'evidence-export':
+            return evidence.save(args.file)
+        if args.command == 'evidence-verify':
+            with args.file.open('rb') as source:
+                return evidence.verify(source.read(MAX_EXPORT + 1))
+        if args.command == 'report-preview':
+            return reporting.preview(evidence, args.destination)
+        if args.command == 'report-cancel':
+            return reporting.cancel(evidence)
+        return reporting.deliver(evidence, args.destination, args.approval)
     if args.command == 'compatibility':
         import asyncio
         from .compatibility import check

@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=6399ae73252c">
-  <img src="docs/dev-status.svg?v=6399ae73252c" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=0735999a703a">
+  <img src="docs/dev-status.svg?v=0735999a703a" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
 </picture></a>
 
 <sub>[Progress by phase](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -113,8 +113,8 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 4% | 4% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
-| [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 2% | 4% | 0% | 0% |
-| **Overall (60 items)** | **30%** | **18%** | **0%** | **0%** |
+| [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
+| **Overall (61 items)** | **32%** | **20%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -126,6 +126,7 @@ Start with the roadmap for delivery order or the feature plan for coverage by se
 
 | Guide | What it covers |
 | --- | --- |
+| [Passive honeypot](docs/HONEYPOT.md) | Evidence scope, integrity checks, retention and optional reporting |
 | [Local inventory](docs/INVENTORY.md) | Service profiles, evidence checks and revision history |
 | [Roadmap](ROADMAP.md) | Milestones, dependencies and acceptance criteria for each item |
 | [First web pilot](docs/PILOT.md) | An example exposure report, lab scenarios, performance targets and recovery exercises |

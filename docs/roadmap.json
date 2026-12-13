@@ -696,13 +696,16 @@
           "id": "P6-01",
           "name": "Event privacy",
           "acceptance": "Verify in-memory inspection, redacted event fields, log rotation and retention limits using synthetic sensitive values.",
-          "development": 0,
-          "ci": false,
+          "development": 50,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Redacted decoy records](docs/HONEYPOT.md#local-evidence) have per-service age and count limits. Whole-system rotation remains open.",
+            "ci": "[Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector."
+          }
         },
         {
           "id": "P6-02",
@@ -795,13 +798,16 @@
           "id": "P6-09",
           "name": "Incident response mode",
           "acceptance": "Open one scoped case, preserve authorized redacted evidence with integrity hashes and build a UTC timeline. Verify ownership, export, retention and independent investigation closure.",
-          "development": 0,
-          "ci": false,
+          "development": 25,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Authenticated evidence bundles](pr0tect/evidence.py) contain a service-scoped UTC timeline. Case management, holds and independent closure remain open.",
+            "ci": "[Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector."
+          }
         },
         {
           "id": "P6-10",
@@ -838,6 +844,21 @@
           "production": false,
           "blocked": false,
           "evidence": {}
+        },
+        {
+          "id": "P6-13",
+          "name": "Passive honeypot",
+          "acceptance": "Keep the HTTPS decoy off by default and isolated from real services. Verify redacted evidence collection, safe shutdown, separate reporting consent and listener isolation under load.",
+          "development": 75,
+          "ci": true,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {
+            "development": "[Separate passive sensor](pr0tect/honeypot.py) with bounded requests, local evidence and no upstream. Independent load tests remain open.",
+            "ci": "[Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector."
+          }
         }
       ]
     },
@@ -1197,13 +1218,16 @@
           "id": "F6-01",
           "name": "Opt-in sharing",
           "acceptance": "Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded.",
-          "development": 0,
-          "ci": false,
+          "development": 75,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[One-time report consent](docs/HONEYPOT.md#optional-reporting) binds an administrator to an exact destination, retained records and aggregate body. Live collector validation is pending.",
+            "ci": "[Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector."
+          }
         },
         {
           "id": "F6-02",
