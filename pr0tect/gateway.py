@@ -10,8 +10,10 @@ import h11
 
 from .certificates import LabTLS, lab_name
 from .monitor import Monitor
+from .journal import RequestJournal, retain
 from .http2 import H2Error, Stream
 from .profile import Invalid
+from .store import utcnow
 from .transport import (MAX_HEADERS, IdleClose, OriginSession, Refused, _tokens, forward,
                         read_request, send_response)
 
@@ -31,6 +33,8 @@ class Gateway:
             raise Invalid('Select between 1 and 4096 sequential requests per connection.')
         if type(event_wal) is not bool:
             raise Invalid('The event journal option must be explicit.')
+        self.directory = directory
+        self.journal = None
         self.event_wal = event_wal
         self.connections = connections
         self.session_requests = session_requests
@@ -83,23 +87,29 @@ class Gateway:
             raise Invalid('Use a valid lab port.')
         if port and port == (self.origin.port or 443):
             raise Invalid('The origin and listener cannot share a port.')
-        if self.event_wal:
-            db = self.inventory._db
-            if db.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
-                raise Invalid('The selected workspace does not support the requested journal mode.')
-            db.execute('PRAGMA synchronous=FULL')
         # A covering index keeps bounded retention off the full event table.
         self.inventory._db.execute("""CREATE INDEX IF NOT EXISTS request_window
             ON events(tenant,service,id) WHERE kind='request'""")
         self.tls.refresh()
         self.server = await asyncio.start_server(
             self.handle, '127.0.0.1', port, ssl=self.tls.context, ssl_handshake_timeout=5,
-            limit=MAX_HEADERS, backlog=max(64, self.connections or MAX_ACTIVE))
+            limit=MAX_HEADERS, backlog=max(64, self.connections or MAX_ACTIVE), start_serving=False)
         self.port = self.server.sockets[0].getsockname()[1]
         if self.port == (self.origin.port or 443):
             self.server.close()
             await self.server.wait_closed()
             raise Invalid('Origin port collision. Choose a different lab port.')
+        try:
+            if self.event_wal:
+                self.journal = RequestJournal(self.directory, self.inventory, self.service)
+            await self.server.start_serving()
+        except BaseException:
+            self.server.close()
+            await self.server.wait_closed()
+            if self.journal:
+                await self.journal.close()
+                self.journal = None
+            raise
         self.watcher = asyncio.create_task(self.tls.watch())
         self.inventory._db.execute('PRAGMA busy_timeout=25')
         if self.stage:
@@ -125,6 +135,10 @@ class Gateway:
             task.cancel()
         await asyncio.gather(*list(self.active), return_exceptions=True)
         await self.server.wait_closed()
+        if self.journal:
+            await self.journal.close()
+            self.lost_events += self.journal.lost
+            self.journal = None
         self.inventory._db.execute('PRAGMA busy_timeout=5000')
 
     def record(self, kind, metadata):
@@ -135,14 +149,17 @@ class Gateway:
                 self.inventory._event(self.service, kind, {
                     **metadata, 'profile_revision': self.revision, 'lost_events': self.lost_events})
                 if kind == 'request':
-                    self.inventory._db.execute("""
-                        DELETE FROM events WHERE tenant=? AND service=? AND kind='request'
-                        AND id <= (SELECT id FROM events WHERE tenant=? AND service=?
-                                   AND kind='request' ORDER BY id DESC LIMIT 1 OFFSET 1000)
-                        """, (self.inventory.tenant, self.service) * 2)
+                    retain(self.inventory, self.service)
             self.lost_events = 0
         except (sqlite3.Error, Invalid):
             self.lost_events += 1
+
+    async def record_request(self, metadata):
+        if not self.journal:
+            self.record('request', metadata)
+            return not self.lost_events
+        losses, self.lost_events = self.lost_events, 0
+        return await self.journal.write(dict(metadata, profile_revision=self.revision, lost_events=losses))
 
     def remember_origin(self, der):
         # Retain only the latest successfully authenticated public leaf in memory.
@@ -194,14 +211,19 @@ class Gateway:
             stream = Stream(reader, writer, reusable=self.session_requests > 1)
         session = OriginSession() if self.session_requests > 1 else None
         loop = asyncio.get_running_loop()
-        end = loop.time() + MAX_SESSION_SECONDS
+        life = MAX_SESSION_SECONDS
+        if session and getattr(self.tls, 'active', None):
+            life = min(life, (self.tls.active[0].not_valid_after_utc - utcnow()).total_seconds())
+        end = loop.time() + life
         limit = self.connections if self.connections is not None else MAX_ACTIVE
         admitted = len(self.active) < limit
         if admitted:
             self.active.add(task)
         try:
             for index in range(self.session_requests):
-                reuse = index + 1 < self.session_requests and loop.time() + DEADLINE < end
+                if index and loop.time() + DEADLINE >= end:
+                    break
+                reuse = index + 1 < self.session_requests and loop.time() + 2 * DEADLINE < end
                 if not await self._one(reader, writer, stream, session, admitted, reuse, index > 0):
                     break
         finally:
@@ -246,7 +268,7 @@ class Gateway:
             except (OSError, asyncio.TimeoutError):
                 writer.transport.abort()
                 status, again = 499, False
-        self.record('request', dict(metadata, status=status))
+        await self.record_request(dict(metadata, status=status))
         return again and not writer.is_closing()
 
 

@@ -1,5 +1,6 @@
 """Fixed, local-only capacity exercise. No target, credential or remote endpoint input."""
 import argparse
+import hashlib
 import asyncio
 from contextlib import contextmanager, suppress
 import json
@@ -136,14 +137,14 @@ class ObservedGateway(Gateway):
         self.seen = self.gaps = self.matches = self.errors = self.lost = 0
         self.start_cpu = time.process_time()
 
-    def record(self, kind, metadata):
-        super().record(kind, metadata)
-        if kind == 'request':
-            self.seen += 1
-            self.gaps += bool(metadata['gaps'])
-            self.matches += bool(metadata['matches'])
-            self.errors += metadata['status'] != 200
-            self.lost += bool(self.lost_events)
+    async def record_request(self, metadata):
+        ok = await super().record_request(metadata)
+        self.seen += 1
+        self.gaps += bool(metadata['gaps'])
+        self.matches += bool(metadata['matches'])
+        self.errors += metadata['status'] != 200
+        self.lost += not ok
+        return ok
 
     def report(self):
         return dict(observed=self.seen, gaps=self.gaps, matches=self.matches, errors=self.errors,
@@ -277,7 +278,10 @@ async def trial(port, ca, channel, protocol, enabled, warm, seconds):
             if ask(channel, 'stats')['observed'] == expected:
                 break
             await asyncio.sleep(.01)
-        require(ask(channel, 'stats')['observed'] == expected, 'Warm-up accounting mismatch')
+        inventory = ask(channel, 'stats')
+        require(inventory['observed'] == expected and not (inventory['errors'] or inventory['lost']
+                or inventory['matches']) and inventory['gaps'] == (0 if enabled else expected),
+                'Warm-up accounting mismatch')
         initial = ask(channel, 'reset')
         require(initial['connections'] == COUNT, 'Connection target missed')
         result = await traffic(clients, seconds)
@@ -300,7 +304,12 @@ async def trial(port, ca, channel, protocol, enabled, warm, seconds):
 def run(seconds, warm, repeats):
     cpus = sorted(os.sched_getaffinity(0))
     require(len(cpus) >= 6, 'Need four gateway CPUs and two separate client and origin CPUs')
+    sources = [Path(__file__), *sorted((ROOT/'pr0tect').glob('*.py')), ROOT/'requirements.txt',
+               ROOT/'examples/portal-policy.json', ROOT/'examples/atlas.json', ROOT/'scripts/lab_support.py']
+    hashes = {str(path.resolve().relative_to(ROOT)):hashlib.sha256(path.read_bytes()).hexdigest()
+              for path in sources}
     print(json.dumps(dict(at=stamp(utcnow()), python=platform.python_version(), tls=ssl.OPENSSL_VERSION,
+                          source_sha256=hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest(),
                           gateway_cpus=cpus[:4], origin_cpu=cpus[4], client_cpus=cpus[5:],
                           address_space_gib=8, journal='WAL', synchronous='FULL', rules=RULE_DIGEST, warm=warm, offered=RATE)), flush=True)
     os.sched_setaffinity(0, cpus[5:])

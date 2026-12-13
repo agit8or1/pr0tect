@@ -1,5 +1,7 @@
 """Bounded, sequential HTTP/1.1 exchanges for the loopback lab."""
 import asyncio
+import ssl
+import time
 from dataclasses import dataclass
 
 import h11
@@ -113,6 +115,7 @@ class OriginSession:
     """One verified upstream per client. Never retry a request or lend a socket to another client."""
     def __init__(self):
         self.link = None
+        self.valid_until = 0
 
     def close(self):
         if self.link:
@@ -122,7 +125,7 @@ class OriginSession:
     def acquire(self, origin, tls):
         if self.link:
             reader, writer, conn, destination, context = self.link
-            if (origin == destination and tls is context and not reader.at_eof()
+            if (origin == destination and tls is context and time.time() < self.valid_until and not reader.at_eof()
                     and not reader.exception() and not writer.is_closing()):
                 self.link = None
                 return reader, writer, conn
@@ -140,8 +143,11 @@ async def forward(message, origin, tls, *, verified=None, session=None):
         conn = h11.Connection(h11.CLIENT, MAX_HEADERS)
     kept = False
     try:
+        connection = writer.get_extra_info('ssl_object')
+        if session and not reused:
+            session.valid_until = ssl.cert_time_to_seconds(connection.getpeercert()['notAfter'])
         if verified:
-            verified(writer.get_extra_info('ssl_object').getpeercert(binary_form=True))
+            verified(connection.getpeercert(binary_form=True))
         head = message.head
         headers = [(k, v) for k, v in _outgoing(head.headers) if k not in
                    (b'host', b'expect', b'forwarded', b'content-length', b'x-real-ip')

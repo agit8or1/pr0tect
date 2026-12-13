@@ -267,9 +267,9 @@ class Inventory:
         return dict(tenant=self.tenant, as_of=stamp(now),
                     services=[self._record(row, now) for row in rows])
 
-    def _event(self, service, kind, metadata):
+    def _event(self, service, kind, metadata, *, at=None):
         self._db.execute('INSERT INTO events(tenant,service,at,kind,metadata) VALUES(?,?,?,?,?)',
-                         (self.tenant, identifier(service), stamp(utcnow()), identifier(kind),
+                         (self.tenant, identifier(service), at or stamp(utcnow()), identifier(kind),
                           json.dumps(metadata, sort_keys=True)))
 
     def events(self, service):

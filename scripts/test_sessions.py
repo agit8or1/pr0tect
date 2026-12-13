@@ -1,6 +1,6 @@
 """Real loopback TLS sessions. Each exchange needs its own authorization and audit."""
 import asyncio
-import json
+import sqlite3
 import ssl
 import unittest
 from unittest.mock import patch
@@ -23,7 +23,6 @@ class Sessions(Pilot, unittest.IsolatedAsyncioTestCase):
         tls = LabTLS(self.state, self.inv, 'origin')
         tls.refresh()
         self.starts = 0
-        self.calls = []
 
         async def traced(reader, writer):
             self.starts += 1
@@ -85,6 +84,51 @@ class Sessions(Pilot, unittest.IsolatedAsyncioTestCase):
         for key in ('http/1.1','h2'):
             self.assertEqual([x['route'] for x in rows if x['protocol']==key],
                              ['/preview','/upload','/publish','/preview'])
+
+    async def test_queued_write_order_loss_and_recovery(self):
+        await self.start(event_wal=True)
+        g = self.gateway
+        with patch.object(g.journal, '_commit', side_effect=sqlite3.OperationalError('full')):
+            self.assertFalse(await g.record_request(dict(status=200, sequence=0)))
+        with patch('pr0tect.journal.MAX_PENDING', 0):
+            self.assertFalse(await g.record_request(dict(status=200, sequence=1)))
+        self.assertEqual(g.journal.lost, 2)
+        receipts = await asyncio.gather(*(g.record_request(dict(status=200, sequence=i+2))
+                                           for i in range(75)))
+        self.assertTrue(all(receipts))
+        rows = self.requests()
+        self.assertEqual([r['sequence'] for r in rows], list(range(2,77)))
+        self.assertEqual(rows[0]['lost_events'], 2)
+        self.assertEqual(sum(r['lost_events'] for r in rows), 2)
+        self.assertEqual(g.journal.lost, 0)
+        self.assertEqual(g.journal.inv.tenant, self.inv.tenant)
+
+    async def test_writer_commits_after_client_cancellation(self):
+        import threading
+        await self.start(event_wal=True)
+        g = self.gateway
+        started, release = threading.Event(), threading.Event()
+        commit = g.journal._commit
+        def pause(*args):
+            started.set()
+            release.wait(3)
+            commit(*args)
+        with patch.object(g.journal, '_commit', side_effect=pause):
+            task = asyncio.create_task(g.record_request(dict(status=200, sequence=1)))
+            self.assertTrue(await asyncio.to_thread(started.wait, 2))
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            release.set()
+            await g.journal.draining
+        self.assertEqual(self.requests()[0]['sequence'], 1)
+
+    async def test_writer_fails_safe_for_another_workspace(self):
+        from lab_support import Account
+        from pr0tect.journal import RequestJournal
+        other = Account(self.home/'different')
+        with self.assertRaises(Invalid):
+            RequestJournal(other.path, self.inv, 'portal')
 
     async def test_limit_recovery_and_no_idle_phantom(self):
         await self.start(connections=1,session_requests=3)
