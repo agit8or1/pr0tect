@@ -44,9 +44,15 @@ async def echo(reader, writer):
             return
         body = await asyncio.wait_for(reader.readexactly(size), 3)
         status, extra = b'200 OK', b''
-        if target == b'/redirect':
+        if target == b'/_pr0tect_lab/ready':
+            body = b'web-workflows-v1'
+        if target == b'/_pr0tect_lab/auth':
+            status, extra = b'401 Unauthorized', b'WWW-Authenticate: Bearer realm="lab"\r\n'
+        if target == b'/_pr0tect_lab/delay':
+            await asyncio.sleep(1)
+        if target in (b'/redirect', b'/_pr0tect_lab/redirect'):
             status, extra = b'302 Found', b'Location: /preview\r\n'
-        if target == b'/cookies':
+        if target in (b'/cookies', b'/_pr0tect_lab/cookies'):
             extra = b'Set-Cookie: a=1; HttpOnly\r\nSet-Cookie: b=2; Secure\r\n'
         if target == b'/delayed':
             await asyncio.sleep(.08)
@@ -94,7 +100,10 @@ def request(port, trust, method, path, body=None, headers=None, host=HOST):
         try:
             client.request(method, path, body=body, headers=headers or {})
             with client.getresponse() as response:
-                return response.status, response.getheaders(), response.read()
+                payload = response.read(4 * 1024 * 1024 + 1)
+                if len(payload) > 4 * 1024 * 1024:
+                    raise Invalid('Lab response exceeded the transport budget.')
+                return response.status, response.getheaders(), payload
         finally:
             client.close()
 

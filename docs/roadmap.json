@@ -171,13 +171,16 @@
           "id": "P2-02",
           "name": "Web server compatibility",
           "acceptance": "Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads.",
-          "development": 0,
-          "ci": false,
+          "development": 25,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Per-service workflow comparisons](pr0tect/compatibility.py) record status, header, body and timing checks. Independent IIS, Apache and Nginx results remain open.",
+            "ci": "[Synthetic HTTPS checks](scripts/test_compatibility.py) verify the opt-in marker, response contract, discrepancy detection and redacted evidence."
+          }
         },
         {
           "id": "P2-03",
@@ -288,13 +291,16 @@
           "id": "P2-10",
           "name": "IIS application profile",
           "acceptance": "Version an IIS profile with declared authentication, redirect, upload and API workflows. Test supported versions and publish the exclusions. Track RD Gateway separately.",
-          "development": 0,
-          "ci": false,
+          "development": 50,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[IIS portal profile v1](docs/GATEWAY.md#workflow-compatibility) declares six workflows and exclusions. Real server versions remain unverified.",
+            "ci": "[Synthetic HTTPS checks](scripts/test_compatibility.py) verify the opt-in marker, response contract, discrepancy detection and redacted evidence."
+          }
         }
       ]
     },

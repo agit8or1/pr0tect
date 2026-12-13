@@ -101,6 +101,10 @@ def arguments(argv):
     serve.add_argument('service')
     serve.add_argument('--ca', required=True, type=Path)
     serve.add_argument('--port', type=int, default=9443)
+    compat = commands.add_parser('compatibility', help='compare a dedicated loopback fixture and gateway')
+    compat.add_argument('service')
+    compat.add_argument('--fixture', required=True, choices=('IIS', 'Apache', 'Nginx'))
+    compat.add_argument('--ca', required=True, type=Path)
     probe = commands.add_parser('probe', help='verify a loopback HTTPS origin identity')
     probe.add_argument('service')
     probe.add_argument('--ca', required=True, type=Path)
@@ -170,6 +174,10 @@ def execute(args, inventory):
         import asyncio
         from .gateway import serve
         return asyncio.run(serve(args.state, inventory, args.service, args.ca, args.port))
+    if args.command == 'compatibility':
+        import asyncio
+        from .compatibility import check
+        return asyncio.run(check(args.state, inventory, args.service, args.ca, args.fixture))
     if args.command == 'probe':
         from .certificates import probe_upstream
         return probe_upstream(inventory, args.service, args.ca)

@@ -1,24 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="268" viewBox="0 0 880 268" role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">
-<title id="t">pr0tect development status</title>
-<desc id="d">60 pilot items · 33 later. Development 27%, Testing and validation 15%, Pilot readiness 0%, Production use 0%</desc>
-<rect x="1" y="1" width="878" height="266" rx="12" fill="#0d1117" stroke="#30363d"/>
-<text x="26" y="39" font-size="23" font-weight="700" fill="#e6edf3">First web pilot</text>
-<text x="852" y="38" font-size="19" text-anchor="end" fill="#adbacc">60 pilot items · 33 later</text>
-<path d="M26 57H854" stroke="#30363d"/>
-<text x="26" y="91" font-size="21" fill="#e6edf3">Development</text>
-<rect x="293" y="78" width="470" height="12" rx="6" fill="#30363d"/>
-<rect x="293" y="78" width="126.9" height="12" rx="6" fill="#60a5fa"/>
-<text x="852" y="91" font-size="23" text-anchor="end" font-weight="700" fill="#60a5fa">27%</text>
-<text x="26" y="139" font-size="21" fill="#e6edf3">Testing and validation</text>
-<rect x="293" y="126" width="470" height="12" rx="6" fill="#30363d"/>
-<rect x="293" y="126" width="70.5" height="12" rx="6" fill="#2dd4bf"/>
-<text x="852" y="139" font-size="23" text-anchor="end" font-weight="700" fill="#2dd4bf">15%</text>
-<text x="26" y="187" font-size="21" fill="#e6edf3">Pilot readiness</text>
-<rect x="293" y="174" width="470" height="12" rx="6" fill="#30363d"/>
-<rect x="293" y="174" width="0.0" height="12" rx="6" fill="#c4b5fd"/>
-<text x="852" y="187" font-size="23" text-anchor="end" font-weight="700" fill="#c4b5fd">0%</text>
-<text x="26" y="235" font-size="21" fill="#e6edf3">Production use</text>
-<rect x="293" y="222" width="470" height="12" rx="6" fill="#30363d"/>
-<rect x="293" y="222" width="0.0" height="12" rx="6" fill="#e6edf3"/>
-<text x="852" y="235" font-size="23" text-anchor="end" font-weight="700" fill="#e6edf3">0%</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="438" viewBox="0 0 880 438" role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">
+<title id="t">pr0tect · Web pilot progress</title>
+<desc id="d">Development 28%, Testing and validation 16%, Pilot readiness 0%, Production use 0%. P1 development 100%, validation 50%. P2 development 80%, validation 50%. P3 development 0%, validation 0%. P4 development 0%, validation 0%. P5 development 0%, validation 0%. P6 development 2%, validation 4%</desc>
+<rect x="1" y="1" width="878" height="436" rx="15" fill="#0e1b2c" stroke="#2b4158"/>
+<text x="26" y="39" text-anchor="start" font-size="24" font-weight="700" fill="#f3f8ff">Web pilot progress</text>
+<text x="853" y="38" text-anchor="end" font-size="16" font-weight="400" fill="#b7c9db">Updated 2026-12-13</text>
+<text x="26" y="78" text-anchor="start" font-size="17" font-weight="600" fill="#b7c9db">Phase</text>
+<text x="354" y="78" text-anchor="start" font-size="17" font-weight="700" fill="#61adff">Development</text>
+<text x="622" y="78" text-anchor="start" font-size="17" font-weight="700" fill="#30d5bb">Validation</text>
+<rect x="12" y="90" width="856" height="46" rx="8" fill="#162b43"/>
+<g id="overall">
+<text x="26" y="119" text-anchor="start" font-size="19" font-weight="700" fill="#f3f8ff">Overall · 60 items</text>
+<rect x="354" y="109" width="168" height="10" rx="5" fill="#2b4158"/>
+<rect x="354" y="109" width="47.04" height="10" rx="5" fill="#61adff"/>
+<text x="584" y="120" text-anchor="end" font-size="20" font-weight="700" fill="#61adff">28%</text>
+<rect x="622" y="109" width="168" height="10" rx="5" fill="#2b4158"/>
+<rect x="622" y="109" width="26.88" height="10" rx="5" fill="#30d5bb"/>
+<text x="852" y="120" text-anchor="end" font-size="20" font-weight="700" fill="#30d5bb">16%</text>
+</g>
+<g id="P1">
+<text x="26" y="162" text-anchor="start" font-size="16" font-weight="700" fill="#b7c9db">P1</text>
+<text x="70" y="162" text-anchor="start" font-size="17" font-weight="400" fill="#f3f8ff">Inventory and access</text>
+<rect x="354" y="152" width="168" height="10" rx="5" fill="#2b4158"/>
+<rect x="354" y="152" width="168.00" height="10" rx="5" fill="#61adff"/>
+<text x="584" y="163" text-anchor="end" font-size="17" font-weight="700" fill="#61adff">100%</text>
+<rect x="622" y="152" width="168" height="10" rx="5" fill="#2b4158"/>
+<rect x="622" y="152" width="84.00" height="10" rx="5" fill="#30d5bb"/>
+<text x="852" y="163" text-anchor="end" font-size="17" font-weight="700" fill="#30d5bb">50%</text>
+</g>
+<g id="P2">
+<text x="26" y="201" text-anchor="start" font-size="16" font-weight="700" fill="#b7c9db">P2</text>
+<text x="70" y="201" text-anchor="start" font-size="17" font-weight="400" fill="#f3f8ff">Web gateway and policies</text>
+<rect x="354" y="191" width="168" height="10" rx="5" fill="#2b4158"/>
+<rect x="354" y="191" width="134.40" height="10" rx="5" fill="#61adff"/>
+<text x="584" y="202" text-anchor="end" font-size="17" font-weight="700" fill="#61adff">80%</text>
+<rect x="622" y="191" width="168" height="10" rx="5" fill="#2b4158"/>
+<rect x="622" y="191" width="84.00" height="10" rx="5" fill="#30d5bb"/>
+<text x="852" y="202" text-anchor="end" font-size="17" font-weight="700" fill="#30d5bb">50%</text>
+</g>
+<g id="P3">
+<text x="26" y="240" text-anchor="start" font-size="16" font-weight="700" fill="#b7c9db">P3</text>
+<text x="70" y="240" text-anchor="start" font-size="17" font-weight="400" fill="#f3f8ff">Threat intelligence</text>
+<rect x="354" y="230" width="168" height="10" rx="5" fill="#2b4158"/>
+<text x="584" y="241" text-anchor="end" font-size="17" font-weight="700" fill="#b7c9db">0%</text>
+<rect x="622" y="230" width="168" height="10" rx="5" fill="#2b4158"/>
+<text x="852" y="241" text-anchor="end" font-size="17" font-weight="700" fill="#b7c9db">0%</text>
+</g>
+<g id="P4">
+<text x="26" y="279" text-anchor="start" font-size="16" font-weight="700" fill="#b7c9db">P4</text>
+<text x="70" y="279" text-anchor="start" font-size="17" font-weight="400" fill="#f3f8ff">Rule validation</text>
+<rect x="354" y="269" width="168" height="10" rx="5" fill="#2b4158"/>
+<text x="584" y="280" text-anchor="end" font-size="17" font-weight="700" fill="#b7c9db">0%</text>
+<rect x="622" y="269" width="168" height="10" rx="5" fill="#2b4158"/>
+<text x="852" y="280" text-anchor="end" font-size="17" font-weight="700" fill="#b7c9db">0%</text>
+</g>
+<g id="P5">
+<text x="26" y="318" text-anchor="start" font-size="16" font-weight="700" fill="#b7c9db">P5</text>
+<text x="70" y="318" text-anchor="start" font-size="17" font-weight="400" fill="#f3f8ff">Enforcement and recovery</text>
+<rect x="354" y="308" width="168" height="10" rx="5" fill="#2b4158"/>
+<text x="584" y="319" text-anchor="end" font-size="17" font-weight="700" fill="#b7c9db">0%</text>
+<rect x="622" y="308" width="168" height="10" rx="5" fill="#2b4158"/>
+<text x="852" y="319" text-anchor="end" font-size="17" font-weight="700" fill="#b7c9db">0%</text>
+</g>
+<g id="P6">
+<text x="26" y="357" text-anchor="start" font-size="16" font-weight="700" fill="#b7c9db">P6</text>
+<text x="70" y="357" text-anchor="start" font-size="17" font-weight="400" fill="#f3f8ff">Operations and release</text>
+<rect x="354" y="347" width="168" height="10" rx="5" fill="#2b4158"/>
+<rect x="354" y="347" width="3.36" height="10" rx="5" fill="#61adff"/>
+<text x="584" y="358" text-anchor="end" font-size="17" font-weight="700" fill="#61adff">2%</text>
+<rect x="622" y="347" width="168" height="10" rx="5" fill="#2b4158"/>
+<rect x="622" y="347" width="6.72" height="10" rx="5" fill="#30d5bb"/>
+<text x="852" y="358" text-anchor="end" font-size="17" font-weight="700" fill="#30d5bb">4%</text>
+</g>
+<path d="M26 381H854" stroke="#2b4158"/>
+<text x="26" y="416" text-anchor="start" font-size="17" font-weight="400" fill="#b7c9db">Pilot readiness</text>
+<text x="177" y="416" text-anchor="start" font-size="18" font-weight="700" fill="#f3f8ff">0%</text>
+<text x="302" y="416" text-anchor="start" font-size="17" font-weight="400" fill="#b7c9db">Production use</text>
+<text x="453" y="416" text-anchor="start" font-size="18" font-weight="700" fill="#f3f8ff">0%</text>
+<text x="853" y="416" text-anchor="end" font-size="16" font-weight="400" fill="#b7c9db">33 later items excluded</text>
 </svg>

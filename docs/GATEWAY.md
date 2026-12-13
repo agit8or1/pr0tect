@@ -44,6 +44,29 @@ The preview includes only complete metadata observations with a 2xx or 3xx statu
 
 A window with fewer than 20 eligible records, reported event loss or possible clipping at the retention limit cannot replace the baseline. These thresholds are provisional. The gateway cannot prove complete capture across outages. Select windows only after checking availability independently. The [automated baseline tests](../scripts/test_baseline.py) cover changed, stale and incomplete windows, role restrictions and explicit replacement.
 
+## Workflow compatibility
+
+The [versioned workflow checks](../pr0tect/compatibility.py) compare an approved, opt-in HTTPS fixture directly and through the local gateway. Each requires both the expected result and agreement between the two paths. A pair of identical error pages fails. The test ignores connection framing and the changing server clock. Only the outcome, profile, scope, status codes, timestamps and round-trip timings are retained. The configured product is an inventory declaration.
+
+| Profile v1 check | Required observation |
+| --- | --- |
+| Authentication | HTTP 401 and the expected Bearer challenge. No credentials are sent. |
+| Redirect | HTTP 302 and the expected relative location without following it. |
+| Cookies | Two separate response fields with the declared attributes. |
+| Delayed response | Both paths preserve the one-second wait within the fixture tolerance. |
+| Upload | The full 256 KiB binary body returns unchanged. |
+| JSON API | The sample JSON submission returns unchanged. |
+
+The December 13 synthetic run passed six of six checks for **iis-portal-v1**. The [automated tests](../scripts/test_compatibility.py) also detected missing cookies, changed responses, an invalid delay and a missing opt-in marker. The marker check precedes all submissions. This verifies the comparison code only.
+
+| Target | Independently verified server versions |
+| --- | --- |
+| Microsoft IIS | None yet |
+| Apache HTTP Server | None yet |
+| Nginx | None yet |
+
+Windows integrated authentication, RD Gateway, WebSockets and HTTP/2 remain outside this profile. The authentication check does not establish login compatibility. RD Gateway requires its own protocol review.
+
 ## Scope and limits
 
 - TLS SNI and the HTTP host must match the configured service. The proxy sets the origin Host field and TLS identity from the approved upstream. It never follows redirects. It removes hop-by-hop and incoming forwarding headers. Application cookies and authorization headers pass to the configured origin. They are excluded from request events.

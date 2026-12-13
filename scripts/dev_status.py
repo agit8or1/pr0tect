@@ -1,5 +1,6 @@
 """Regenerate the public roadmap and progress reports. Standard library only."""
 import argparse
+import hashlib
 import json
 import re
 from datetime import date
@@ -64,30 +65,62 @@ def report(plan):
                 phases={p['id']: summarize(p['items']) for p in plan['phases']})
 
 
+PHASE_NAMES = {
+    'P1': 'Inventory and access', 'P2': 'Web gateway and policies',
+    'P3': 'Threat intelligence', 'P4': 'Rule validation',
+    'P5': 'Enforcement and recovery', 'P6': 'Operations and release',
+}
+
+
 def chart(data, dark):
-    bg, edge, ink, muted, blue, teal = (
-        ('#0d1117', '#30363d', '#e6edf3', '#adbacc', '#60a5fa', '#2dd4bf') if dark else
-        ('#ffffff', '#d0d7de', '#14243a', '#4b5d72', '#2563eb', '#0d9488'))
+    bg, edge, ink, muted, blue, teal, highlight = (
+        ('#0e1b2c', '#2b4158', '#f3f8ff', '#b7c9db', '#61adff', '#30d5bb', '#162b43') if dark else
+        ('#ffffff', '#dce6f0', '#13253c', '#4e6179', '#1560d8', '#087e71', '#eef5ff'))
     pilot = data['pilot']
-    info = f"{pilot['items']} pilot items · {data['futureItems']} later"
-    alt = ', '.join(f'{label} {value}%' for label, value in zip(LABELS, pilot['percentages']))
+    phases = [(key, value) for key, value in data['phases'].items() if key.startswith('P')]
+    height = 204 + 39 * len(phases)
+    summary = ', '.join(f'{label} {value}%' for label, value in zip(LABELS, pilot['percentages']))
+    alt = [f"{key} development {row['percentages'][0]}%, validation {row['percentages'][1]}%"
+           for key, row in phases]
     svg = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="880" height="268" viewBox="0 0 880 268" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="880" height="{height}" viewBox="0 0 880 {height}" '
         'role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">',
-        '<title id="t">pr0tect development status</title>',
-        f'<desc id="d">{escape(info + ". " + alt)}</desc>',
-        f'<rect x="1" y="1" width="878" height="266" rx="12" fill="{bg}" stroke="{edge}"/>',
-        f'<text x="26" y="39" font-size="23" font-weight="700" fill="{ink}">First web pilot</text>',
-        f'<text x="852" y="38" font-size="19" text-anchor="end" fill="{muted}">{info}</text>',
-        f'<path d="M26 57H854" stroke="{edge}"/>']
-    for n, (label, score) in enumerate(zip(LABELS, pilot['percentages'])):
-        y = 91 + 48 * n
-        color = (blue, teal, '#c4b5fd' if dark else '#6d28d9', ink)[n]
-        svg += [
-            f'<text x="26" y="{y}" font-size="21" fill="{ink}">{label}</text>',
-            f'<rect x="293" y="{y-13}" width="470" height="12" rx="6" fill="{edge}"/>',
-            f'<rect x="293" y="{y-13}" width="{score*4.7:.1f}" height="12" rx="6" fill="{color}"/>',
-            f'<text x="852" y="{y}" font-size="23" text-anchor="end" font-weight="700" fill="{color}">{score}%</text>']
+        '<title id="t">pr0tect · Web pilot progress</title>',
+        f'<desc id="d">{escape(". ".join([summary, *alt]))}</desc>',
+        f'<rect x="1" y="1" width="878" height="{height-2}" rx="15" fill="{bg}" stroke="{edge}"/>']
+
+    def label(x, y, value, color=ink, size=17, weight=400, align='start'):
+        svg.append(f'<text x="{x}" y="{y}" text-anchor="{align}" font-size="{size}" '
+                   f'font-weight="{weight}" fill="{color}">{escape(value)}</text>')
+
+    def bar(x, y, percent, color, overall):
+        svg.append(f'<rect x="{x}" y="{y-10}" width="168" height="10" rx="5" fill="{edge}"/>')
+        if percent:
+            svg.append(f'<rect x="{x}" y="{y-10}" width="{1.68*percent:.2f}" height="10" rx="5" fill="{color}"/>')
+        label(x+230, y+1, f'{percent}%', color if percent else muted, 20 if overall else 17, 700, 'end')
+
+    label(26, 39, 'Web pilot progress', size=24, weight=700)
+    label(853, 38, 'Updated ' + data['asOf'], muted, 16, align='end')
+    label(26, 78, 'Phase', muted, weight=600)
+    for x, value, color in [(354, 'Development', blue), (622, 'Validation', teal)]:
+        label(x, 78, value, color, weight=700)
+    svg.append(f'<rect x="12" y="90" width="856" height="46" rx="8" fill="{highlight}"/>')
+    for index, (key, row) in enumerate([('overall', pilot), *phases]):
+        y = 119 if not index else 123 + index * 39
+        svg.append(f'<g id="{key}">')
+        if index:
+            label(26, y, key, muted, 16, 700)
+            label(70, y, PHASE_NAMES.get(key, key))
+        else:
+            label(26, y, f"Overall · {pilot['items']} items", size=19, weight=700)
+        for x, number, color in zip((354, 622), row['percentages'], (blue, teal)):
+            bar(x, y, number, color, not index)
+        svg.append('</g>')
+    svg.append(f'<path d="M26 {height-57}H854" stroke="{edge}"/>')
+    for x, title, number in zip((26, 302), LABELS[2:], pilot['percentages'][2:]):
+        label(x, height-22, title, muted)
+        label(x+151, height-22, str(number)+'%', ink, 18, 700)
+    label(853, height-22, f"{data['futureItems']} later items excluded", muted, 16, align='end')
     return '\n'.join(svg + ['</svg>', ''])
 
 
@@ -151,9 +184,13 @@ def main():
     if original.count(START) != 1 or original.count(END) != 1 or original.index(START) >= original.index(END):
         raise ValueError('README progress markers missing, duplicated or reversed')
     readme = original.split(START)[0] + START + '\n\n' + table + '\n\n' + END + original.split(END)[1]
+    # Refresh the embedded image URLs even when a prior graphic remains cached.
+    light, dark = chart(data, False), chart(data, True)
+    tag = hashlib.sha256((light + dark).encode()).hexdigest()[:12]
+    readme = re.sub(r'(docs/dev-status(?:-dark)?[.]svg)(?:[?]v=[a-f0-9]+)?', rf'\1?v={tag}', readme)
     outputs = {'README.md': readme, 'ROADMAP.md': roadmap(plan, data, table),
                'docs/dev-status.json': json.dumps(data, indent=2) + '\n',
-               'docs/dev-status.svg': chart(data, False), 'docs/dev-status-dark.svg': chart(data, True)}
+               'docs/dev-status.svg': light, 'docs/dev-status-dark.svg': dark}
     stale = []
     for name, content in outputs.items():
         path = ROOT / name

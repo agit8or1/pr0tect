@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [six web workflow checks](docs/GATEWAY.md#workflow-compatibility) and per-phase development and validation bars to the public progress graphic.
+
 - Added a [bounded gzip size check](docs/GATEWAY.md#scope-and-limits) to the monitor. Requests retain their original bytes. Events identify incomplete checks and transport limits.
 
 - Verified package integrity and repeat startup in a disposable Linux test environment.

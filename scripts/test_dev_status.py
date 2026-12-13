@@ -65,9 +65,15 @@ class ReportingTests(unittest.TestCase):
         data['pilot']['percentages'] = [100, 75, 50, 0]
         for dark in (True, False):
             root = ET.fromstring(chart(data, dark))
-            values = [e.text for e in root.findall('{*}text')]
-            self.assertEqual(values[2::2], list(LABELS))
-            self.assertEqual(values[3::2], ['100%', '75%', '50%', '0%'])
+            for key in ['overall', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6']:
+                section = root.find(f"{{*}}g[@id='{key}']")
+                values = [e.text for e in section.findall('{*}text')]
+                metrics = data['pilot' if key == 'overall' else 'phases']
+                row = metrics if key == 'overall' else metrics[key]
+                self.assertEqual(values[-2:], [f'{p}%' for p in row['percentages'][:2]])
+            self.assertIn('Pilot readiness 50%, Production use 0%', root.find('{*}desc').text)
+            self.assertEqual([e.text for e in root.findall('{*}text')][-5:-1],
+                             ['Pilot readiness', '50%', 'Production use', '0%'])
 
     def test_later_work_excluded(self):
         before = report(self.plan)['pilot']
@@ -85,6 +91,7 @@ class ReportingTests(unittest.TestCase):
                 if '://' in link or link.startswith('mailto:'):
                     continue
                 path, _, anchor = link.partition('#')
+                path = path.partition('?')[0]
                 dest = page.parent / path if path else page
                 self.assertTrue(dest.is_file(), f'{page.name} -> {link}')
                 if anchor:
