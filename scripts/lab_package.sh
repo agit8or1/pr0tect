@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# One-command, per-user Linux demo. Pin both GitHub revision and unpacked application bytes.
+# Internal Linux packaging fixture. Pin both GitHub revision and unpacked application bytes.
 pr0tect_install_demo() (
     set -euo pipefail
     umask 077
     if [[ "$(uname -s)" != Linux ]]; then
-        echo 'Run this command in Linux or Ubuntu under WSL.' >&2
+        echo 'Linux is required for this packaging check.' >&2
         exit 1
     fi
     if ! python3 -I -c 'import ensurepip, sqlite3, ssl, venv' 2>/dev/null; then
         if ! command -v apt-get >/dev/null; then
-            echo 'Install Python 3.10+ with venv and ensurepip, then run this command again.' >&2
+            echo 'Python 3.10+ with venv and ensurepip is required.' >&2
             exit 1
         fi
         local elevate=()
         if (( EUID != 0 )); then
             if ! command -v sudo >/dev/null; then
-                echo 'Ask an administrator to install python3, python3-venv and ca-certificates.' >&2
+                echo 'Missing Python or certificate prerequisites.' >&2
                 exit 1
             fi
             elevate=(sudo)
@@ -37,8 +37,8 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
-REVISION = '6873eef478bb1d9b17428b6acd732e42bbae4b0c'
-EXPECTED = 'd88be209aec9463330d437f195606db90f458198e8f3eac20db6cdf9568333ac'
+REVISION = '8a6e0fa43b3b0e389d700188477eb8842268a6c0'
+EXPECTED = '33236c1df5a816e34b4c25d77c8ad99156831634f1504eda4bdb1419f3a92fd5'
 ROOT = Path.home() / '.local' / 'share' / 'pr0tect-demo'
 SOURCE = 'https://codeload.github.com/agit8or1/pr0tect/zip/' + REVISION
 
@@ -137,7 +137,6 @@ exec "$dir/env/bin/python" -EsB -m pr0tect dashboard "$@"
         link = Path(tmp) / 'start'
         link.symlink_to(release / 'run')
         os.replace(link, launcher)
-    print('Restart with ' + str(launcher), flush=True)
 
 
 try:

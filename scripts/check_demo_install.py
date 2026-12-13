@@ -31,6 +31,11 @@ class DemoInstall(unittest.TestCase):
     def check_dashboard(self):
         page = call('GET', '/')
         data = json.loads(re.search(rb'type="application/json">(.*?)</script>', page)[1])
+        self.assertEqual(data['version'], 2)
+        self.assertEqual(len(data['options']), 8)
+        self.assertEqual(data['workflows']['passed'], 6)
+        self.assertFalse(data['decoy']['active'])
+        self.assertEqual(data['decoy']['count'], 0)
         self.assertEqual(len(data['runs']), 12)
         self.assertEqual(sum(len(run['items']) for run in data['runs']), 134)
         updated = json.loads(call('POST', '/api/run/mixed', {
@@ -47,7 +52,7 @@ class DemoInstall(unittest.TestCase):
         import ssl
         import venv
 
-        installer = (ROOT / 'install.sh').read_bytes()
+        installer = (ROOT / 'scripts/lab_package.sh').read_bytes()
         revision = re.search(rb"REVISION = '([a-f0-9]{40})'", installer)[1].decode()
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / 'fresh user'

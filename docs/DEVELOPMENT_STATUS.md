@@ -34,3 +34,9 @@ The generator updates the roadmap, both chart themes, the JSON summary and the m
 ## Packaging evidence
 
 A December 13, 2026 Linux integration test used a verified source archive and local packages. It rejected a modified archive, prepared an isolated user environment and restarted the same build offline. An existing workspace was preserved. Verified public downloads, an upgrade and reversal on a supported VM remain outstanding.
+
+## Latest validation record
+
+On December 13, 2026, all 70 Python tests passed against the [monitor and evidence build](https://github.com/agit8or1/pr0tect/commit/8a6e0fa43b3b0e389d700188477eb8842268a6c0). The separate dashboard logic checks passed for eight replay actions, policy comparisons, history and the two reporting previews. These checks do not establish rendered browser compatibility.
+
+The separate Linux packaging check verified the same runtime from a clean user directory, on repeat startup and on offline restart. On every run the dashboard reported six passing synthetic compatibility checks, eight monitor settings combinations and a disabled honeypot with no observations. The packaging fixture remains internal pending beta review.
