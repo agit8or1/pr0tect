@@ -20,6 +20,23 @@ A change requires a matching session, origin, service policy revision, last run 
 
 The [dashboard tests](../scripts/test_dashboard.py) exercise a full change and restoration. The [view logic tests](../scripts/test_dashboard_ui.js) account for all 134 requests when comparing the two extreme settings. In the initial sample, 11 matches would clear, 113 outcomes stay unchanged, 10 are unknown and none would start matching. The configuration and history belong only to this temporary fixture.
 
+## Method replay
+
+The [offline reviewer](../pr0tect/simulation.py) compares the current WEB-001 method allowlist against a proposed replacement for one existing route. Manual review uses a saved, authenticated affected-build assessment. The reviewer requires an administrator and rechecks the tenant, service, approved inventory, current advisory fingerprint and policy revision and digest. A changed policy, withdrawal or failed vendor read requires renewed review. No AI provider or network request is involved.
+
+The restricted JSON format `pr0tect-method-v1` permits only a monitor proposal with its binding, saved review ID, one literal route, a distinct nonempty subset of supported methods and a UTC expiry in the next seven days. The seven-day window is a provisional lab limit. The importer rejects candidates over 8 KiB, duplicate keys, other fields or actions, unknown routes, all-method proposals and unchanged settings. The SHA-256 identifies the normalized candidate. It grants no deployment authority.
+
+The reviewer compares both method decisions on the same retained metadata. Up to 1,000 requests from one service enter the comparison. Prior policy and inventory revisions, other rulesets, missing data, skipped inspection and unconfigured routes stay unevaluable. Results include date bounds, per-route counts and separate fixture outcomes. An allowance only means that WEB-001 would accept the method. Other rules remain outside this projection.
+
+The dashboard's Method replay panel compares toggling POST on the preview route. This standalone comparison uses all retained service metadata at capture, including compatibility checks. The main draft comparison still uses the selected dashboard batches and all three web rules. Neither comparison sends requests or promotes a policy.
+
+| Synthetic comparison | New denials | New allowances | Unchanged | Unevaluable |
+| --- | ---: | ---: | ---: | ---: |
+| [1,000-event policy test](../scripts/test_simulation.py) | 2 | 1 | 987 | 10 |
+| [Initial method panel](../scripts/test_dashboard_ui.js) | 0 | 5 | 119 | 16 |
+
+The 1,000-event test removes HEAD and adds POST on the preview route. The separate seven-case fixture suite flags one legitimate HEAD request as a false positive and one unexpected POST as missed. It also checks the method expected for sign-in, upload and JSON submission. Fixtures without configured routes are marked untested. These are method contracts only. Authentication, file processing, response semantics, provider review, signing and enforcement require separate checks.
+
 ## Gateway validation
 
 The gateway rehearsal checks three independent decisions.

@@ -451,13 +451,16 @@
           "id": "P4-01",
           "name": "Manual import",
           "acceptance": "Review an existing signature and complete the rule workflow with all model providers disabled.",
-          "development": 0,
-          "ci": false,
+          "development": 50,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Manual draft and review](pr0tect/simulation.py) uses a saved assessment and the existing WEB-001 policy with model providers absent. Approval and publication are pending.",
+            "ci": "[Offline comparisons](scripts/test_simulation.py) · Manual import and preview complete with network access disabled and no database changes."
+          }
         },
         {
           "id": "P4-02",
@@ -499,25 +502,31 @@
           "id": "P4-05",
           "name": "Rule format",
           "acceptance": "Validate a restricted, versioned rule format. Reject unknown actions, missing scope, unsupported fields and invalid expirations.",
-          "development": 0,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Method rule format v1](docs/GATEWAY.md#method-replay) restricts route, action, size, scope and expiry. The format cannot enable enforcement.",
+            "ci": "[Offline comparisons](scripts/test_simulation.py) · Invalid actions, unexpected fields, conflicting or stale scope, invalid times, oversize files, unsupported fields and withdrawals are rejected."
+          }
         },
         {
           "id": "P4-06",
           "name": "Regression suite",
           "acceptance": "Use isolated fixtures with expected positives and legitimate logins, uploads and API requests. Record false positives and missed cases.",
-          "development": 0,
-          "ci": false,
+          "development": 75,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Seven isolated workflow cases](pr0tect/simulation.py) check methods for login, upload, JSON, reads and unexpected methods. Full application-level regression fixtures remain open.",
+            "ci": "[Offline comparisons](scripts/test_simulation.py) · The proposed change causes one false positive and misses one expected rejection. Unconfigured routes remain untested."
+          }
         },
         {
           "id": "P4-07",
@@ -559,15 +568,15 @@
           "id": "P4-10",
           "name": "Policy simulation",
           "acceptance": "Compare current and proposed decisions on identical approved fixtures and eligible historical metadata. Count new denials, new allowances, unchanged and unevaluable cases by route. Leave active policy untouched.",
-          "development": 50,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Policy simulation](pr0tect/ui/review.js) compares two monitor configurations on identical synthetic cases, with unknowns by route. Historical production metadata and actual deny actions remain outside the lab.",
-            "ci": "[Policy change tests](scripts/test_dashboard.py) and [comparison checks](scripts/test_dashboard_ui.js) include stale versions, request outcomes, restoration and gaps."
+            "development": "[Method-level simulation](docs/GATEWAY.md#method-replay) compares active and proposed decisions on the same fixtures and eligible historical metadata. Results include unevaluable cases and per-route counts.",
+            "ci": "[Offline comparisons](scripts/test_simulation.py) · The 1,000-request fixture yields 2 new denials, 1 new allowance, 987 unchanged and 10 unevaluable. The active revision stays intact."
           }
         },
         {

@@ -52,7 +52,7 @@ An authorized operator can activate a prepared lockdown profile in one action af
 
 ## Policy simulation and coverage
 
-Compare a proposed policy with the current one using the same approved examples. Show newly denied, newly allowed, unchanged and unevaluable requests. Break changes down by route and critical workflow. Include sample size, observation dates and exclusions. Historical simulation supplements live monitor mode, especially when past events lack fields needed for replay.
+The first [offline method reviewer](docs/GATEWAY.md#method-replay) compares one proposed route change on synthetic examples and retained metadata. Show newly denied, newly allowed, unchanged and unevaluable requests. Break changes down by route and critical workflow. Include sample size, observation dates and exclusions. Historical simulation supplements live monitor mode, especially when past events lack fields needed for replay.
 
 Check routing, the active revision and inspection health after changes and at regular intervals. Report coverage for a specific advisory, service and declared set of paths.
 

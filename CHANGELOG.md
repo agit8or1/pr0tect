@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Started P4 with a restricted [offline method comparison](docs/GATEWAY.md#method-replay). The dashboard displays projected decisions, missing evidence and missed or misclassified workflows. No imported rule can be deployed.
+
 - Completed P3 implementation with [time-window reviews, preserved evidence, private HTML exports and listener coverage](docs/ADVISORIES.md#historical-evidence). The gateway stays in monitor mode.
 - Limited Ubuntu server verification jobs to the distribution package archive so unrelated hosted-runner repositories cannot prevent server setup.
 

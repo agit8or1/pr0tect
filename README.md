@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=35d783bd9ab6">
-  <img src="docs/dev-status.svg?v=35d783bd9ab6" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=aeb48274aa7a">
+  <img src="docs/dev-status.svg?v=aeb48274aa7a" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
 </picture></a>
 
 <sub>[Progress by phase](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -26,7 +26,11 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 
 ## Development preview
 
-The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#workflow-compatibility) on IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. The [certificate inventory](docs/TLS_LAB.md#certificate-inventory) also tracks public X.509 certificates for other services. [Phase 3](docs/ADVISORIES.md) now compares earlier service activity with local KEV and vendor snapshots. It shows version ranges, backports, severity and dated EPSS estimates separately. The [three-server review](docs/ADVISORIES.md#web-server-evidence) preserved earlier observations across a backport and a withdrawal. Saved reviews include offline HTML reports and listener coverage. A public beta and installation guide are pending.
+The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#workflow-compatibility) on IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. The [certificate inventory](docs/TLS_LAB.md#certificate-inventory) also tracks public X.509 certificates for other services.
+
+[Phase 3](docs/ADVISORIES.md) links advisory revisions with earlier requests, build evidence and gaps. A [three-server review](docs/ADVISORIES.md#web-server-evidence) preserved the original findings across a backport and a withdrawal. Saved reviews include private HTML reports and listener coverage.
+
+[Phase 4](docs/GATEWAY.md#method-replay) has started with read-only simulation. Operators can see how a proposed method change affects retained requests and synthetic workflows. A public beta and installation guide are pending.
 
 ## Interface mockups
 
@@ -111,10 +115,10 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 60% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 81% | 0% | 0% |
-| [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 4% | 4% | 0% | 0% |
+| [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 29% | 18% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
-| **Overall (61 items)** | **49%** | **32%** | **0%** | **0%** |
+| **Overall (61 items)** | **53%** | **35%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 

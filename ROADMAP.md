@@ -15,10 +15,10 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 60% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 81% | 0% | 0% |
-| [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 4% | 4% | 0% | 0% |
+| [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 29% | 18% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
-| **Overall (61 items)** | **49%** | **32%** | **0%** | **0%** |
+| **Overall (61 items)** | **53%** | **35%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -183,24 +183,30 @@ Turn advisory evidence into a candidate that can be rejected independently of it
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| P4-01 | Manual import | Review an existing signature and complete the rule workflow with all model providers disabled. | 0% / 0% / 0% / 0% |
+| P4-01 | Manual import | Review an existing signature and complete the rule workflow with all model providers disabled. | 50% / 50% / 0% / 0% |
 | P4-02 | Model isolation | Run a local provider with network access disabled. Verify that untrusted advisory text cannot invoke tools or change policy. | 0% / 0% / 0% / 0% |
 | P4-03 | Independent review | Store separate model identifiers, candidate scope, objections and unresolved assumptions. Flag missing reviews. | 0% / 0% / 0% / 0% |
 | P4-04 | Data minimization | Restrict model input to approved advisory fields and synthetic cases. Confirm that customer payloads and credentials are absent. | 0% / 0% / 0% / 0% |
-| P4-05 | Rule format | Validate a restricted, versioned rule format. Reject unknown actions, missing scope, unsupported fields and invalid expirations. | 0% / 0% / 0% / 0% |
-| P4-06 | Regression suite | Use isolated fixtures with expected positives and legitimate logins, uploads and API requests. Record false positives and missed cases. | 0% / 0% / 0% / 0% |
+| P4-05 | Rule format | Validate a restricted, versioned rule format. Reject unknown actions, missing scope, unsupported fields and invalid expirations. | 100% / 50% / 0% / 0% |
+| P4-06 | Regression suite | Use isolated fixtures with expected positives and legitimate logins, uploads and API requests. Record false positives and missed cases. | 75% / 50% / 0% / 0% |
 | P4-07 | Cost limits | Measure worst-case rule time and memory on bounded samples. Quarantine candidates that exceed the agreed budget. | 0% / 0% / 0% / 0% |
 | P4-08 | Bundle verification | Sign approved bundles separately from generation. Reject tampering, unexpected issuers and stale revisions. | 0% / 0% / 0% / 0% |
 | P4-09 | Signing key recovery | Rotate and revoke the pilot publisher key using an independent trust root. Reject new artifacts from the old key, verify offline recovery and prevent a restore from reviving revoked trust. | 0% / 0% / 0% / 0% |
-| P4-10 | Policy simulation | Compare current and proposed decisions on identical approved fixtures and eligible historical metadata. Count new denials, new allowances, unchanged and unevaluable cases by route. Leave active policy untouched. | 50% / 50% / 0% / 0% |
+| P4-10 | Policy simulation | Compare current and proposed decisions on identical approved fixtures and eligible historical metadata. Count new denials, new allowances, unchanged and unevaluable cases by route. Leave active policy untouched. | 100% / 50% / 0% / 0% |
 | P4-11 | Optional AI roles | Exercise research, drafting, independent review, compatibility review and incident analysis on synthetic records. Require source references and record disagreements. Repeat the workflow with all models disabled. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · An invalid or excessively broad candidate cannot reach enforcement even if both models approve it.
 
 ### Evidence for P4
 
-- **P4-10 (development)** [Policy simulation](pr0tect/ui/review.js) compares two monitor configurations on identical synthetic cases, with unknowns by route. Historical production metadata and actual deny actions remain outside the lab.
-- **P4-10 (ci)** [Policy change tests](scripts/test_dashboard.py) and [comparison checks](scripts/test_dashboard_ui.js) include stale versions, request outcomes, restoration and gaps.
+- **P4-01 (development)** [Manual draft and review](pr0tect/simulation.py) uses a saved assessment and the existing WEB-001 policy with model providers absent. Approval and publication are pending.
+- **P4-01 (ci)** [Offline comparisons](scripts/test_simulation.py) · Manual import and preview complete with network access disabled and no database changes.
+- **P4-05 (development)** [Method rule format v1](docs/GATEWAY.md#method-replay) restricts route, action, size, scope and expiry. The format cannot enable enforcement.
+- **P4-05 (ci)** [Offline comparisons](scripts/test_simulation.py) · Invalid actions, unexpected fields, conflicting or stale scope, invalid times, oversize files, unsupported fields and withdrawals are rejected.
+- **P4-06 (development)** [Seven isolated workflow cases](pr0tect/simulation.py) check methods for login, upload, JSON, reads and unexpected methods. Full application-level regression fixtures remain open.
+- **P4-06 (ci)** [Offline comparisons](scripts/test_simulation.py) · The proposed change causes one false positive and misses one expected rejection. Unconfigured routes remain untested.
+- **P4-10 (development)** [Method-level simulation](docs/GATEWAY.md#method-replay) compares active and proposed decisions on the same fixtures and eligible historical metadata. Results include unevaluable cases and per-route counts.
+- **P4-10 (ci)** [Offline comparisons](scripts/test_simulation.py) · The 1,000-request fixture yields 2 new denials, 1 new allowance, 987 unchanged and 10 unevaluable. The active revision stays intact.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 

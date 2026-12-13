@@ -25,7 +25,9 @@ A fleet view should count distinct services by tenant and advisory revision. Dis
 
 The [example](../scripts/pilot_example.py) prints JSON for the history and policy comparison rows above. It uses a fictional build identifier and ordinary workflow labels. It checks event times against inventory, excludes a second tenant and compares two simple sets of denied route and method pairs. The proposed policy would interrupt two publishing requests and newly allow one preview. Ten requests lack a method, so their outcomes remain unknown.
 
-The collection gap is part of the sample data. The example has no live traffic, exploit detection, enforcement or customer log import. The remaining rows are design goals.
+The collection gap is part of the sample data. The example has no live traffic, exploit detection, enforcement or customer log import.
+
+The [offline method reviewer](GATEWAY.md#method-replay) separately reproduced all four counts with 1,000 synthetic request observations. It compares method decisions for one existing route without blocking traffic.
 
 ## Acceptance walkthrough
 
