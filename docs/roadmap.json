@@ -171,15 +171,15 @@
           "id": "P2-02",
           "name": "Web server compatibility",
           "acceptance": "Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads.",
-          "development": 50,
+          "development": 75,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Isolated server matrix](scripts/server_lab/check.py) compares actual TLS origins with proxied responses. [Apache 2.4.58 passed all six checks](https://github.com/agit8or1/pr0tect/actions/runs/49160392870/job/151227669993). The other hosts are tracked separately.",
-            "ci": "[Synthetic HTTPS checks](scripts/test_compatibility.py) verify the opt-in marker, response contract, discrepancy detection and redacted evidence."
+            "development": "[Real server compatibility](docs/GATEWAY.md#workflow-compatibility) covers Apache and Nginx. IIS validation is pending.",
+            "ci": "[Ubuntu jobs](https://github.com/agit8or1/pr0tect/actions/runs/49160392870) passed all six workflows on each server. The Windows job failed during certificate setup."
           }
         },
         {

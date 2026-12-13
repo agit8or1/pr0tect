@@ -1,5 +1,6 @@
 param([string]$Root, [int]$Port, [switch]$Cleanup)
 $ErrorActionPreference = "Stop"
+Import-Module Microsoft.PowerShell.Security
 Import-Module WebAdministration
 $name = "pr0tect-ci-$Port"
 $thumb = Join-Path $Root 'thumbprint'
@@ -23,7 +24,11 @@ New-Item -ItemType Directory -Path "$site\App_Code" -Force | Out-Null
 Copy-Item "$PSScriptRoot\Handler.cs" "$site\App_Code\Handler.cs"
 Copy-Item "$PSScriptRoot\web.config" "$site\web.config"
 icacls $site /grant 'IIS_IUSRS:(OI)(CI)RX' 'IUSR:(OI)(CI)RX' | Out-Null
-$cert = Import-PfxCertificate -FilePath "$Root\origin.pfx" -CertStoreLocation Cert:\LocalMachine\My
+$flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]'MachineKeySet, PersistKeySet'
+$cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new("$Root\origin.pfx", "", $flags)
+$store = [System.Security.Cryptography.X509Certificates.X509Store]::new("My", "LocalMachine")
+$store.Open("ReadWrite")
+try { $store.Add($cert) } finally { $store.Close() }
 $cert.Thumbprint | Set-Content $thumb
 New-Website -Name $name -Port $Port -IPAddress 127.0.0.1 -Ssl -PhysicalPath $site -ApplicationPool DefaultAppPool | Out-Null
 (Get-WebBinding -Name $name -Protocol https).AddSslCertificate($cert.Thumbprint, 'My')

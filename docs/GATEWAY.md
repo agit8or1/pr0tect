@@ -73,7 +73,7 @@ The December 13 synthetic run passed six of six checks for **iis-portal-v1**. Th
 | --- | --- |
 | Microsoft IIS | None yet |
 | Apache HTTP Server | [2.4.58 on Ubuntu 24.04](https://github.com/agit8or1/pr0tect/actions/runs/49160392870/job/151227669993) · 6/6 |
-| Nginx | None yet |
+| Nginx | [1.24.0 on Ubuntu 24.04](https://github.com/agit8or1/pr0tect/actions/runs/49160392870/job/151227670078) · 6/6 |
 
 Windows integrated authentication, RD Gateway, WebSockets and HTTP/2 remain outside this profile. The authentication check does not establish login compatibility. RD Gateway requires its own protocol review.
 

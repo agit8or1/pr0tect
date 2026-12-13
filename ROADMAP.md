@@ -13,7 +13,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 82% | 50% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 85% | 50% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 4% | 4% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
@@ -91,7 +91,7 @@ Route one test site through the gateway with blocking disabled.
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
 | P2-01 | Reverse proxy | Route only configured hostnames to approved upstreams. Reject unknown hosts and validate upstream TLS identities. | 100% / 50% / 0% / 0% |
-| P2-02 | Web server compatibility | Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads. | 50% / 50% / 0% / 0% |
+| P2-02 | Web server compatibility | Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads. | 75% / 50% / 0% / 0% |
 | P2-03 | HTTP semantics | Test HTTP/1.1 and HTTP/2 handling. Reject ambiguous requests consistently and document unsupported upgrades. | 50% / 50% / 0% / 0% |
 | P2-04 | Web rule engine | Load a pinned web ruleset, record its version and show the rule ID and service for each match. | 100% / 50% / 0% / 0% |
 | P2-05 | API policies | Apply method, route, body size and content type policies independently to two API endpoints. | 100% / 50% / 0% / 0% |
@@ -107,8 +107,8 @@ Route one test site through the gateway with blocking disabled.
 
 - **P2-01 (development)** The [loopback proxy](pr0tect/gateway.py) requires a configured host and a verified HTTPS origin.
 - **P2-01 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
-- **P2-02 (development)** [Isolated server matrix](scripts/server_lab/check.py) compares actual TLS origins with proxied responses. [Apache 2.4.58 passed all six checks](https://github.com/agit8or1/pr0tect/actions/runs/49160392870/job/151227669993). The other hosts are tracked separately.
-- **P2-02 (ci)** [Synthetic HTTPS checks](scripts/test_compatibility.py) verify the opt-in marker, response contract, discrepancy detection and redacted evidence.
+- **P2-02 (development)** [Real server compatibility](docs/GATEWAY.md#workflow-compatibility) covers Apache and Nginx. IIS validation is pending.
+- **P2-02 (ci)** [Ubuntu jobs](https://github.com/agit8or1/pr0tect/actions/runs/49160392870) passed all six workflows on each server. The Windows job failed during certificate setup.
 - **P2-03 (development)** The [HTTP/1.1 exchange](pr0tect/transport.py) rejects conflicting framing and unsupported upgrades. HTTP/2 remains open.
 - **P2-03 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
 - **P2-04 (development)** The [monitor](pr0tect/monitor.py) checks the pinned ruleset digest and records its version and matched IDs per service. Rules cover metadata only.
