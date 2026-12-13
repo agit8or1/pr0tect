@@ -66,11 +66,7 @@ async def _body(reader, conn, budget, error):
             raise Refused(error)
 
 
-async def read_request(reader, writer, host, port):
-    conn = h11.Connection(h11.SERVER, MAX_HEADERS)
-    head = await _head(reader, conn, 400)
-    if not isinstance(head, h11.Request) or head.http_version != b'1.1':
-        raise Refused(400)
+def validate_request(head, host, port):
     headers = head.headers
     authority = values(headers, b'host')
     if len(authority) != 1 or authority[0].lower() not in (host.encode(), f'{host}:{port}'.encode()):
@@ -82,6 +78,15 @@ async def read_request(reader, writer, host, port):
         raise Refused(400)
     if any(int(v) > MAX_REQUEST for v in values(headers, b'content-length')):
         raise Refused(413)
+
+
+async def read_request(reader, writer, host, port):
+    conn = h11.Connection(h11.SERVER, MAX_HEADERS)
+    head = await _head(reader, conn, 400)
+    if not isinstance(head, h11.Request) or head.http_version != b'1.1':
+        raise Refused(400)
+    validate_request(head, host, port)
+    headers = head.headers
     expect = values(headers, b'expect')
     if expect:
         if [v.lower() for v in expect] != [b'100-continue']:

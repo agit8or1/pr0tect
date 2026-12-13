@@ -16,6 +16,7 @@ import h11
 
 from .access import Login, totp
 from .compatibility import compare
+from .certificates import LabTLS
 from .honeypot import Honeypot
 from .monitor import Monitor
 from .review import CASES, DEFAULT, MAX_REVISIONS, MIX, candidate, options_for
@@ -55,7 +56,9 @@ class Dashboard:
         self.mask = DEFAULT
         self.history = [dict(revision=initial['revision'], mask=DEFAULT, at=initial['saved_at'])]
         self.workflows = None
-        self.decoy = Honeypot(gateway.inventory, 'portal', gateway.tls)
+        # A different ALPN context keeps the decoy HTTP/1.1-only.
+        decoy_tls = LabTLS(gateway.tls.folder.parent, gateway.inventory, 'portal')
+        self.decoy = Honeypot(gateway.inventory, 'portal', decoy_tls)
         self.decoy_lock = asyncio.Lock()
 
     async def decoy_action(self, target):
@@ -63,6 +66,7 @@ class Dashboard:
             raise Refused(409)
         async with self.decoy_lock:
             if target == b'/api/decoy/start' and not self.decoy.server:
+                self.decoy.tls.refresh()
                 await self.decoy.start()
             elif target == b'/api/decoy/stop':
                 await self.decoy.stop()

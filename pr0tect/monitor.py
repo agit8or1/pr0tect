@@ -62,6 +62,8 @@ class Monitor:
         if self.sources:
             checks, reasons, source = self.sources.evaluate(peer, headers)
             source_fields = dict(source=source, source_snapshot=self.sources.snapshot)
+            if self.sources.feed:
+                source_fields['reputation_sha256'] = self.sources.feed['sha256']
         if self.service_rate:
             checks['service_rate'] = self.service_rate.exceeded()
         if path in self.route_rates:

@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [single-stream HTTP/2 termination and reviewed IPv4/IPv6 reputation imports](docs/GATEWAY.md). Valid requests retain the same monitor policy on both HTTP versions.
+
 - Added [cross-protocol X.509 inventory and monitored PEM replacement](docs/TLS_LAB.md#certificate-inventory). F8 adds three later items, taking that total to 36. The first pilot remains 61 items.
 - Added isolated real-server compatibility checks and automatic validation of the generated status pages.
 

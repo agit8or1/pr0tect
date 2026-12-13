@@ -186,15 +186,15 @@
           "id": "P2-03",
           "name": "HTTP semantics",
           "acceptance": "Test HTTP/1.1 and HTTP/2 handling. Reject ambiguous requests consistently and document unsupported upgrades.",
-          "development": 50,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "The [HTTP/1.1 exchange](pr0tect/transport.py) rejects conflicting framing and unsupported upgrades. HTTP/2 remains open.",
-            "ci": "[Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset."
+            "development": "[HTTP/2 over TLS](pr0tect/http2.py) and [HTTP/1.1](pr0tect/transport.py) share authority, method, path and request limits. Single exchange per connection. Unsupported upgrades are rejected.",
+            "ci": "[Protocol tests](scripts/test_gateway.py) cover ambiguous lengths, unsupported methods, independent TLS negotiation, response cookies, upload flow control and rotation."
           }
         },
         {
@@ -246,15 +246,15 @@
           "id": "P2-07",
           "name": "Source policy",
           "acceptance": "Test trusted proxy handling, IPv4 and IPv6 allowlists, reputation feeds, country restrictions and unknown locations.",
-          "development": 75,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Source policy](pr0tect/sources.py) evaluates trusted proxies, allowlists and local reputation and country snapshots. External feeds remain open.",
-            "ci": "[Offline source checks](scripts/test_sources.py) and [gateway observations](scripts/test_gateway.py)."
+            "development": "[Reviewed reputation imports](pr0tect/sources.py) bind IP/CIDR snapshots to their source, scope, digest, policy revision and expiry. Stale inputs produce an inspection gap.",
+            "ci": "[Source policy tests](scripts/test_sources.py) cover feed parsing, expiry, stale approvals, both address families, trusted chains and unknown countries."
           }
         },
         {

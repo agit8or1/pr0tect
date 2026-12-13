@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="438" viewBox="0 0 880 438" role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">
 <title id="t">pr0tect · Web pilot progress</title>
-<desc id="d">Development 33%, Testing and validation 20%, Pilot readiness 0%, Production use 0%. P1 development 100%, validation 50%. P2 development 85%, validation 50%. P3 development 0%, validation 0%. P4 development 4%, validation 4%. P5 development 7%, validation 5%. P6 development 13%, validation 15%</desc>
+<desc id="d">Development 34%, Testing and validation 20%, Pilot readiness 0%, Production use 0%. P1 development 100%, validation 50%. P2 development 92%, validation 50%. P3 development 0%, validation 0%. P4 development 4%, validation 4%. P5 development 7%, validation 5%. P6 development 13%, validation 15%</desc>
 <rect x="1" y="1" width="878" height="436" rx="15" fill="#0e1b2c" stroke="#2b4158"/>
 <text x="26" y="39" text-anchor="start" font-size="24" font-weight="700" fill="#f3f8ff">Web pilot progress</text>
 <text x="853" y="38" text-anchor="end" font-size="16" font-weight="400" fill="#b7c9db">Updated 2026-12-13</text>
@@ -11,8 +11,8 @@
 <g id="overall">
 <text x="26" y="119" text-anchor="start" font-size="19" font-weight="700" fill="#f3f8ff">Overall · 61 items</text>
 <rect x="354" y="109" width="168" height="10" rx="5" fill="#2b4158"/>
-<rect x="354" y="109" width="55.44" height="10" rx="5" fill="#61adff"/>
-<text x="584" y="120" text-anchor="end" font-size="20" font-weight="700" fill="#61adff">33%</text>
+<rect x="354" y="109" width="57.12" height="10" rx="5" fill="#61adff"/>
+<text x="584" y="120" text-anchor="end" font-size="20" font-weight="700" fill="#61adff">34%</text>
 <rect x="622" y="109" width="168" height="10" rx="5" fill="#2b4158"/>
 <rect x="622" y="109" width="33.60" height="10" rx="5" fill="#30d5bb"/>
 <text x="852" y="120" text-anchor="end" font-size="20" font-weight="700" fill="#30d5bb">20%</text>
@@ -31,8 +31,8 @@
 <text x="26" y="201" text-anchor="start" font-size="16" font-weight="700" fill="#b7c9db">P2</text>
 <text x="70" y="201" text-anchor="start" font-size="17" font-weight="400" fill="#f3f8ff">Web gateway and policies</text>
 <rect x="354" y="191" width="168" height="10" rx="5" fill="#2b4158"/>
-<rect x="354" y="191" width="142.80" height="10" rx="5" fill="#61adff"/>
-<text x="584" y="202" text-anchor="end" font-size="17" font-weight="700" fill="#61adff">85%</text>
+<rect x="354" y="191" width="154.56" height="10" rx="5" fill="#61adff"/>
+<text x="584" y="202" text-anchor="end" font-size="17" font-weight="700" fill="#61adff">92%</text>
 <rect x="622" y="191" width="168" height="10" rx="5" fill="#2b4158"/>
 <rect x="622" y="191" width="84.00" height="10" rx="5" fill="#30d5bb"/>
 <text x="852" y="202" text-anchor="end" font-size="17" font-weight="700" fill="#30d5bb">50%</text>

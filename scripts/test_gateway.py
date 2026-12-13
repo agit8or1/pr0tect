@@ -184,3 +184,66 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.gateway.tls.refresh(rotate=True)
         self.assertNotEqual(first, self.gateway.tls.status()['sha256'])
         self.assertEqual((await self.call('GET', '/preview'))[0], 200)
+
+    async def h2_call(self, method, path, payload=b'', *, authority=HOST, headers=()):
+        from h2.connection import H2Connection
+        from h2.events import DataReceived, ResponseReceived, StreamEnded
+        context = ssl.create_default_context(cafile=self.trust)
+        context.set_alpn_protocols(['h2'])
+        reader, writer = await asyncio.open_connection('127.0.0.1', self.gateway.port,
+                                                       ssl=context, server_hostname=HOST)
+        try:
+            self.assertEqual(writer.get_extra_info('ssl_object').selected_alpn_protocol(), 'h2')
+            client = H2Connection()
+            client.initiate_connection()
+            client.send_headers(1, [(b':method', method), (b':scheme', b'https'),
+                                    (b':authority', authority.encode()), (b':path', path),
+                                    *headers], end_stream=not payload)
+            offset, response, body = 0, [], bytearray()
+            while True:
+                while offset < len(payload) and client.local_flow_control_window(1) > 0:
+                    size = min(client.local_flow_control_window(1), client.max_outbound_frame_size,
+                               len(payload) - offset)
+                    client.send_data(1, payload[offset:offset+size], end_stream=offset+size == len(payload))
+                    offset += size
+                writer.write(client.data_to_send())
+                await writer.drain()
+                data = await asyncio.wait_for(reader.read(16384), 3)
+                self.assertTrue(data, 'HTTP/2 connection closed before the response')
+                for event in client.receive_data(data):
+                    if isinstance(event, ResponseReceived):
+                        response = event.headers
+                    if isinstance(event, DataReceived):
+                        body.extend(event.data)
+                        client.acknowledge_received_data(event.flow_controlled_length, 1)
+                    if isinstance(event, StreamEnded):
+                        return int(dict(response)[b':status']), response, bytes(body)
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async def test_h2_terminates_tls_and_preserves_cookie_fields_and_upload(self):
+        status, headers, body = await self.h2_call(b'GET', b'/cookies')
+        self.assertEqual((status, body), (200, b'lab response'))
+        self.assertEqual([v for k, v in headers if k == b'set-cookie'], [b'a=1; HttpOnly', b'b=2; Secure'])
+        self.assertNotIn(b'connection', dict(headers))
+        payload = bytes(range(256)) * 1024
+        status, _, body = await self.h2_call(b'POST', b'/publish', payload,
+                                            headers=[(b'content-type', b'application/json')])
+        self.assertEqual((status, len(body)), (200, len(payload)))
+        self.assertTrue(body == payload)
+        decision = self.decisions()[0]
+        self.assertEqual(decision['protocol'], 'h2')
+        self.assertEqual(decision['matches'], ['WEB-002'])
+        self.assertEqual(decision['gaps'], ['inspection_budget'])
+        self.gateway.tls.refresh(rotate=True)
+        self.assertEqual((await self.h2_call(b'HEAD', b'/preview'))[2], b'')
+        self.assertEqual((await self.call('GET', '/preview'))[0], 200)
+
+    async def test_h2_rejects_unsupported_or_conflicting_requests(self):
+        with patch('pr0tect.gateway.forward', side_effect=AssertionError('Unexpected forwarding')):
+            self.assertEqual((await self.h2_call(b'GET', b'/preview', authority='wrong.example'))[0], 421)
+            self.assertEqual((await self.h2_call(b'TRACE', b'/preview'))[0], 400)
+            self.assertEqual((await self.h2_call(b'GET', b'/preview', headers=[
+                (b'content-length', b'0'), (b'content-length', b'0')]))[0], 400)
+        self.assertEqual(self.decisions()[0]['inspection'], 'skipped')

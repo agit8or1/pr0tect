@@ -97,6 +97,13 @@ def arguments(argv):
             command.add_argument('--expect', required=True, type=int)
             command.add_argument('--approve-sha256', required=True)
             command.add_argument('--reason', required=True)
+    feed = commands.add_parser('reputation', help='preview or approve an IP reputation snapshot')
+    feed.add_argument('service')
+    feed.add_argument('file', type=Path)
+    for key in ('source', 'terms', 'expires'):
+        feed.add_argument('--' + key, required=True)
+    feed.add_argument('--approve-sha256')
+    feed.add_argument('--reason')
     serve = commands.add_parser('serve', help='start the monitor-only loopback HTTPS lab')
     serve.add_argument('service')
     serve.add_argument('--ca', required=True, type=Path)
@@ -200,6 +207,13 @@ def execute(args, inventory):
             return assets(inventory, args.service)
         return track(inventory, args.service, args.label, args.protocol, args.purpose,
                      args.certificate, port=args.port)
+    if args.command == 'reputation':
+        from .sources import reputation_update
+        inventory.require(admin=True)
+        with args.file.open('rb') as stream:
+            raw = stream.read(MAX_BYTES+1)
+        return reputation_update(inventory, args.service, raw, args.source, args.terms,
+                                 args.expires, approve=args.approve_sha256, reason=args.reason)
     if args.command == 'serve':
         import asyncio
         from .gateway import serve

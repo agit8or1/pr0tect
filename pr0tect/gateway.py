@@ -10,6 +10,7 @@ import h11
 
 from .certificates import LabTLS, lab_name
 from .monitor import Monitor
+from .http2 import H2Error, Stream
 from .profile import Invalid
 from .transport import MAX_HEADERS, Refused, forward, read_request, send_response
 
@@ -40,6 +41,7 @@ class Gateway:
             self.tls = ManagedTLS(directory, inventory, service, *identity)
         else:
             self.tls = LabTLS(directory, inventory, service)
+        self.tls.protocols = ['h2', 'http/1.1']
         self.active = set()
         self.lost_events = 0
 
@@ -91,9 +93,12 @@ class Gateway:
         except (sqlite3.Error, Invalid):
             self.lost_events += 1
 
-    async def exchange(self, reader, writer, metadata):
+    async def exchange(self, reader, writer, metadata, stream):
         try:
-            conn, request = await read_request(reader, writer, self.host, self.port)
+            if stream:
+                request = await stream.read(self.host, self.port)
+            else:
+                conn, request = await read_request(reader, writer, self.host, self.port)
         except h11.ProtocolError:
             raise Refused(400) from None
         head = request.head
@@ -103,7 +108,10 @@ class Gateway:
                                              body=request.body))
         try:
             response = await forward(request, self.origin, self.trust)
-            send_response(writer, conn, response)
+            if stream:
+                await stream.respond(response)
+            else:
+                send_response(writer, conn, response)
             return response.head.status_code
         except ssl.SSLCertVerificationError:
             self.record('upstream_identity_mismatch', {})
@@ -113,7 +121,9 @@ class Gateway:
 
     async def handle(self, reader, writer):
         task = asyncio.current_task()
-        metadata = dict(mode='monitor', inspection='skipped', gaps=['transport'],
+        tls = writer.get_extra_info('ssl_object')
+        stream = Stream(reader, writer) if tls and tls.selected_alpn_protocol() == 'h2' else None
+        metadata = dict(mode='monitor', protocol='h2' if stream else 'http/1.1', inspection='skipped', gaps=['transport'],
                         matches=[], policy_revision=self.monitor.revision)
         status = 503
         try:
@@ -121,7 +131,9 @@ class Gateway:
                 raise Refused(503)
             self.active.add(task)
             try:
-                status = await asyncio.wait_for(self.exchange(reader, writer, metadata), DEADLINE)
+                status = await asyncio.wait_for(self.exchange(reader, writer, metadata, stream), DEADLINE)
+            except H2Error:
+                raise Refused(400) from None
             except asyncio.TimeoutError:
                 raise Refused(504) from None
         except Refused as error:
@@ -130,7 +142,10 @@ class Gateway:
                 reason = {413: 'request_limit', 421: 'unknown_host', 503: 'concurrency_limit',
                           504: 'request_timeout'}.get(status, 'transport')
                 metadata['gaps'] = [reason]
-            writer.write(f'HTTP/1.1 {status} Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'.encode())
+            if stream:
+                stream.error(status)
+            else:
+                writer.write(f'HTTP/1.1 {status} Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'.encode())
         except OSError:
             status = 499
         finally:

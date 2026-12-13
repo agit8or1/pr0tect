@@ -77,3 +77,37 @@ class SourceTests(unittest.TestCase):
             self.assertEqual(inspect(other, shared_ip)['matches'], [])
             clock.return_value += 1
             self.assertEqual(inspect(engine, shared_ip, path=b'/publish')['matches'], [])
+
+    def test_reviewed_reputation_replacement_and_expiry(self):
+        import tempfile
+        from datetime import timedelta
+        from lab_support import Account, save
+        from pr0tect.sources import reputation_update
+        from pr0tect.store import stamp, utcnow
+        with tempfile.TemporaryDirectory() as tmp, Account(Path(tmp)/'state').open() as inventory:
+            save(inventory, (Path(__file__).resolve().parents[1]/'examples/atlas.json').read_bytes())
+            inventory.save_policy(SOURCE_POLICY, 0, 'Approved scope')
+            end = stamp(utcnow()+timedelta(hours=1))
+            def update(data, approval=None):
+                return reputation_update(inventory, 'portal', data, 'example', 'test fixtures', end,
+                                         approve=approval, reason='Reviewed addresses')
+            raw = b'# fixture\n192.0.2.55\n2001:db8:1::/48\n192.0.2.55/32\n'
+            preview = update(raw)
+            self.assertEqual(preview['entries'], 2)
+            for bad in (b'', b'not-a-cidr', b'0.0.0.0/0', b'192.0.2.2'):
+                with self.assertRaises(Invalid):
+                    update(bad, preview['approve_sha256'])
+            self.assertEqual(inventory.show('portal', policy=True)['revision'], 1)
+            changed = update(raw, preview['approve_sha256'])
+            with self.assertRaises(Invalid):
+                update(raw, preview['approve_sha256'])
+            engine = Monitor(changed)
+            for peer in ['192.0.2.55', '2001:db8:1::5']:
+                result = inspect(engine, peer)
+                self.assertIn('SRC-002', result['matches'])
+                self.assertEqual(len(result['reputation_sha256']), 64)
+            with patch('pr0tect.store.utcnow', return_value=utcnow()+timedelta(hours=2)):
+                result = inspect(engine, '192.0.2.55')
+                self.assertNotIn('SRC-002', result['matches'])
+                self.assertEqual(result['gaps'], ['stale_reputation'])
+                self.assertEqual(result['inspection'], 'skipped')

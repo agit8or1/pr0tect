@@ -13,12 +13,12 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 85% | 50% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 92% | 50% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 4% | 4% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
-| **Overall (61 items)** | **33%** | **20%** | **0%** | **0%** |
+| **Overall (61 items)** | **34%** | **20%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -92,11 +92,11 @@ Route one test site through the gateway with blocking disabled.
 | --- | --- | --- | --- |
 | P2-01 | Reverse proxy | Route only configured hostnames to approved upstreams. Reject unknown hosts and validate upstream TLS identities. | 100% / 50% / 0% / 0% |
 | P2-02 | Web server compatibility | Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads. | 75% / 50% / 0% / 0% |
-| P2-03 | HTTP semantics | Test HTTP/1.1 and HTTP/2 handling. Reject ambiguous requests consistently and document unsupported upgrades. | 50% / 50% / 0% / 0% |
+| P2-03 | HTTP semantics | Test HTTP/1.1 and HTTP/2 handling. Reject ambiguous requests consistently and document unsupported upgrades. | 100% / 50% / 0% / 0% |
 | P2-04 | Web rule engine | Load a pinned web ruleset, record its version and show the rule ID and service for each match. | 100% / 50% / 0% / 0% |
 | P2-05 | API policies | Apply method, route, body size and content type policies independently to two API endpoints. | 100% / 50% / 0% / 0% |
 | P2-06 | Inspection limits | Bound body buffering, decompression, parsing time and concurrency. Report skipped inspection without declaring it clean. | 100% / 50% / 0% / 0% |
-| P2-07 | Source policy | Test trusted proxy handling, IPv4 and IPv6 allowlists, reputation feeds, country restrictions and unknown locations. | 75% / 50% / 0% / 0% |
+| P2-07 | Source policy | Test trusted proxy handling, IPv4 and IPv6 allowlists, reputation feeds, country restrictions and unknown locations. | 100% / 50% / 0% / 0% |
 | P2-08 | Request limits | Verify service and route limits with bursty legitimate traffic and clients sharing a public IP. | 100% / 50% / 0% / 0% |
 | P2-09 | Application baselines | Learn route, method, size and request rate distributions from an approved window per service. Flag low sample counts and behavior changes. Require review before replacing a baseline. | 100% / 50% / 0% / 0% |
 | P2-10 | IIS application profile | Version an IIS profile with declared authentication, redirect, upload and API workflows. Test supported versions and publish the exclusions. Track RD Gateway separately. | 50% / 50% / 0% / 0% |
@@ -109,16 +109,16 @@ Route one test site through the gateway with blocking disabled.
 - **P2-01 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
 - **P2-02 (development)** [Real server compatibility](docs/GATEWAY.md#workflow-compatibility) covers Apache and Nginx. IIS validation is pending.
 - **P2-02 (ci)** [Ubuntu jobs](https://github.com/agit8or1/pr0tect/actions/runs/49160392870) passed all six workflows on each server. The Windows job failed during certificate setup.
-- **P2-03 (development)** The [HTTP/1.1 exchange](pr0tect/transport.py) rejects conflicting framing and unsupported upgrades. HTTP/2 remains open.
-- **P2-03 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
+- **P2-03 (development)** [HTTP/2 over TLS](pr0tect/http2.py) and [HTTP/1.1](pr0tect/transport.py) share authority, method, path and request limits. Single exchange per connection. Unsupported upgrades are rejected.
+- **P2-03 (ci)** [Protocol tests](scripts/test_gateway.py) cover ambiguous lengths, unsupported methods, independent TLS negotiation, response cookies, upload flow control and rotation.
 - **P2-04 (development)** The [monitor](pr0tect/monitor.py) checks the pinned ruleset digest and records its version and matched IDs per service. Rules cover metadata only.
 - **P2-04 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
 - **P2-05 (development)** The [two example API routes](examples/portal-policy.json) have independent method, size and media type decisions in monitor mode.
 - **P2-05 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
 - **P2-06 (development)** [Inspection limits](docs/GATEWAY.md#scope-and-limits) cap input, gzip expansion, concurrency and exchange time. Skipped checks remain visible. Sustained load testing is pending.
 - **P2-06 (ci)** [Gateway checks](scripts/test_gateway.py) cover size boundaries, incomplete gzip, wire fidelity, timeouts, overload and explicit gaps.
-- **P2-07 (development)** [Source policy](pr0tect/sources.py) evaluates trusted proxies, allowlists and local reputation and country snapshots. External feeds remain open.
-- **P2-07 (ci)** [Offline source checks](scripts/test_sources.py) and [gateway observations](scripts/test_gateway.py).
+- **P2-07 (development)** [Reviewed reputation imports](pr0tect/sources.py) bind IP/CIDR snapshots to their source, scope, digest, policy revision and expiry. Stale inputs produce an inspection gap.
+- **P2-07 (ci)** [Source policy tests](scripts/test_sources.py) cover feed parsing, expiry, stale approvals, both address families, trusted chains and unknown countries.
 - **P2-08 (development)** [Aggregate service and route budgets](docs/GATEWAY.md#source-and-rate-checks) record bursts without denying traffic or penalizing a shared address.
 - **P2-08 (ci)** [Offline source checks](scripts/test_sources.py) and [gateway observations](scripts/test_gateway.py).
 - **P2-09 (development)** [Application baselines](pr0tect/baseline.py) compare approved per-service windows and flag changes to route, method, size and request rate distributions.
