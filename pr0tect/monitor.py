@@ -3,8 +3,9 @@ import hashlib
 import json
 from pathlib import Path
 
-from .sources import Budget, Sources
+from .policy import METHODS
 from .profile import Invalid
+from .sources import Budget, Sources
 
 RULE_DIGEST = '9a9ddd5075fe5d7298a8e8e2d3fd9003bc10db499caaf1d9f7c308e8f51e3ccd'
 INSPECTION_LIMIT = 64 * 1024
@@ -57,6 +58,8 @@ class Monitor:
                                       [t.encode() for t in route['content_types']])),
             })
         matches = [r['id'] for r in self.rules['rules'] if checks.get(r['check'])]
-        return dict(policy_revision=self.revision, mode='monitor', ruleset=self.rules['version'],
+        verb = next((name for name in METHODS if method == name.encode()), 'other')
+        bucket = 'empty' if not size else 'small' if size <= 8192 else 'medium' if size <= 65536 else 'large'
+        return dict(method=verb, size=bucket, policy_revision=self.revision, mode='monitor', ruleset=self.rules['version'],
                     route=route['path'] if route else None, matches=matches,
                     inspection='skipped' if reasons else 'metadata_only', gaps=reasons, **source_fields)

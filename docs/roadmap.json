@@ -273,13 +273,16 @@
           "id": "P2-09",
           "name": "Application baselines",
           "acceptance": "Learn route, method, size and request rate distributions from an approved window per service. Flag low sample counts and behavior changes. Require review before replacing a baseline.",
-          "development": 0,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Application baselines](pr0tect/baseline.py) compare approved per-service windows and flag changes to route, method, size and request rate distributions.",
+            "ci": "[Window and approval tests](scripts/test_baseline.py) cover sample limits, reapproval, evidence loss and permissions."
+          }
         },
         {
           "id": "P2-10",

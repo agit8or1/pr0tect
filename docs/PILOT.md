@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Acceptance criteria](../ROADMAP.md) · [Architecture](ARCHITECTURE.md) · [Scoring](DEVELOPMENT_STATUS.md)
 
-**Proposed lab tests.** All examples below use fictional services. No performance results or release approval exist yet.
+**Proposed target lab tests.** The [local gateway rehearsal](GATEWAY.md) is available separately. All examples below use fictional services. No performance results or release approval exist yet.
 
 The first exercise follows one IIS application from an advisory through the vendor fix. Use a second, synthetic tenant and service as isolation controls. Run separate compatibility tests for Apache and Nginx. The pilot needs no hosted AI, production credentials or live MSP connections.
 

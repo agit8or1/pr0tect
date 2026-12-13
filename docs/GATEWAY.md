@@ -28,7 +28,7 @@ The command creates temporary credentials, an inventory, a local issuer and two 
 4. In a separate terminal, run the following command for the example workspace.
 
 ```sh
-curl --noproxy '*' --resolve portal.atlas.example:9443:127.0.0.1 \\
+curl --noproxy '*' --resolve portal.atlas.example:9443:127.0.0.1 \
   --cacert .pr0tect/lab-ca-atlas/trust.pem https://portal.atlas.example:9443/preview
 ```
 
@@ -53,6 +53,22 @@ The proxy uses the connected peer by default. Only a configured trusted peer can
 | RATE-002 | Matching route token bucket exhausted |
 
 A budget starts with `burst` tokens and refills continuously at `per_minute`. These are aggregate budgets shared by all clients of the service or route. No address is used as a throttle key or stored in the event. Each gateway start resets its counters. A match never blocks the request. Reputation inputs are local policy snapshots. External feed updates and country database refreshes remain open.
+
+## Review an application baseline
+
+In a persistent lab, an administrator selects a completed UTC window containing ordinary activity from one service. Use whole minutes, an inclusive start and exclusive end, and at most 24 hours. Exclude incidents, outages and synthetic probes when selecting the window. The disposable rehearsal has no persistent history.
+
+```text
+baseline-preview portal --start START --end END
+baseline-approve portal --start START --end END --expect 0 --approve-sha256 DIGEST --reason "Reviewed normal activity"
+baseline portal
+```
+
+Replace START and END with timestamps such as `2026-12-13T14:00:00Z` and `2026-12-13T14:10:00Z`. Review the preview, then supply its SHA-256 and previous revision. Zero creates the first baseline. A later preview compares the selected sample with the approved baseline. Approval rechecks the selection and previous revision in a write transaction. No saved baseline changes automatically.
+
+The preview includes only complete metadata observations with a 2xx or 3xx status, no rule match and the current service and policy revisions. It counts exclusions. Request events contain method labels, literal configured routes and size buckets. The sample reports their distributions and a requests-per-minute histogram including quiet minutes. A change of at least 20 percentage points in a category flags that distribution for review. A configuration revision change is reported separately.
+
+A window with fewer than 20 eligible records, reported event loss or possible clipping at the retention limit cannot replace the baseline. These thresholds are provisional. The gateway cannot prove complete capture across outages. Select windows only after checking availability independently. The [automated baseline tests](../scripts/test_baseline.py) cover changed, stale and incomplete windows, role restrictions and explicit replacement.
 
 ## Scope and limits
 

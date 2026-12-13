@@ -78,6 +78,8 @@ class ReportingTests(unittest.TestCase):
     def test_local_links(self):
         links = re.compile(r'\]\(([^)]+)\)|(?:href|src|srcset)="([^"]+)"')
         for page in ROOT.rglob('*.md'):
+            if '.venv' in page.relative_to(ROOT).parts:
+                continue
             for pair in links.findall(page.read_text(encoding='utf-8')):
                 link = pair[0] or pair[1]
                 if '://' in link or link.startswith('mailto:'):

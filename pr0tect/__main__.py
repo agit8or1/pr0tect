@@ -87,6 +87,16 @@ def arguments(argv):
             command.add_argument('--revision', type=int)
         if name in ('run', 'result'):
             command.add_argument('job')
+    for name in ('baseline', 'baseline-preview', 'baseline-approve'):
+        command = commands.add_parser(name)
+        command.add_argument('service')
+        if name != 'baseline':
+            command.add_argument('--start', required=True)
+            command.add_argument('--end', required=True)
+        if name == 'baseline-approve':
+            command.add_argument('--expect', required=True, type=int)
+            command.add_argument('--approve-sha256', required=True)
+            command.add_argument('--reason', required=True)
     serve = commands.add_parser('serve', help='start the monitor-only loopback HTTPS lab')
     serve.add_argument('service')
     serve.add_argument('--ca', required=True, type=Path)
@@ -141,6 +151,14 @@ def run(args):
 
 
 def execute(args, inventory):
+    if args.command.startswith('baseline'):
+        from . import baseline
+        if args.command == 'baseline':
+            return baseline.current(inventory, args.service)
+        if args.command == 'baseline-preview':
+            return baseline.preview(inventory, args.service, args.start, args.end)
+        return baseline.approve(inventory, args.service, args.start, args.end, args.expect,
+                                args.approve_sha256, args.reason)
     if args.command == 'serve':
         import asyncio
         from .gateway import serve
