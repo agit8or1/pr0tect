@@ -3,6 +3,8 @@ import json
 from contextlib import redirect_stdout, redirect_stderr
 from io import StringIO
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -259,3 +261,23 @@ class InventoryTests(unittest.TestCase):
         error = cli(*args, code=1)
         self.assertNotIn('Traceback', error)
         self.assertNotIn('HIDDEN', error)
+
+
+class OfflineReportTests(unittest.TestCase):
+    def test_standard_library_report_and_certificate_listing(self):
+        # -S disables site-packages so this catches accidental optional dependencies.
+        code = """
+from pathlib import Path
+import tempfile
+from scripts.lab_support import Account, save
+from pr0tect.__main__ import arguments, execute
+with tempfile.TemporaryDirectory() as tmp:
+    with Account(Path(tmp) / 'state').open() as inv:
+        save(inv, Path('examples/atlas.json').read_bytes())
+        assert execute(arguments(['certificate-list']), inv) == []
+        page = Path(tmp) / 'report.html'
+        execute(arguments(['report', str(page)]), inv)
+        assert 'Certificate inventory' in page.read_text()
+"""
+        subprocess.run([sys.executable, '-S', '-c', code], check=True,
+                       cwd=Path(__file__).resolve().parents[1])

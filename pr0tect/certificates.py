@@ -13,9 +13,9 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from .profile import Invalid, _host, identifier
+from .registry import ROTATE_BEFORE
 from .store import _private, stamp, utcnow
 
-ROTATE_BEFORE = timedelta(days=7)
 PEM = serialization.Encoding.PEM
 
 

@@ -1,16 +1,15 @@
 """Protocol-independent X.509 asset records and externally managed server identities."""
-import json
 import os
 import ssl
 import stat
-from datetime import timedelta
 
 from cryptography import x509
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
 
-from .certificates import LabTLS, ROTATE_BEFORE, _staged
-from .profile import Invalid, _utc, identifier
+from .certificates import LabTLS, _staged
+from .registry import ROTATE_BEFORE, assets, health
+from .profile import Invalid, identifier
 from .store import stamp, utcnow
 
 MAX_FILE = 1024 * 1024
@@ -52,34 +51,6 @@ def describe(raw):
         raise Invalid('Invalid public certificate.') from exc
 
 
-def health(item, now):
-    remaining = _utc(item['expires']) - now
-    status = ('not_yet_valid' if _utc(item['valid_from']) > now else
-              'expired' if remaining <= timedelta() else
-              'critical' if remaining <= ROTATE_BEFORE else
-              'renew_soon' if remaining <= timedelta(days=30) else 'current')
-    return dict(item, days_left=remaining.days, status=status)
-
-
-def assets(inventory, service=None):
-    inventory.require()
-    if service is None:
-        rows = inventory._db.execute("SELECT DISTINCT service FROM revisions WHERE tenant=?",
-                                     (inventory.tenant,)).fetchall()
-        merged = [dict(cert, service=row[0]) for row in rows for cert in assets(inventory, row[0])]
-        return sorted(merged, key=lambda item: (item['expires'], item['service']))
-    inventory.show(service)
-    rows = inventory._db.execute("""SELECT metadata FROM events WHERE tenant=? AND service=?
-                                    AND kind='certificate_asset' ORDER BY id DESC""",
-                                 (inventory.tenant, service))
-    now, latest = utcnow(), {}
-    for row in rows:
-        entry = json.loads(row[0])
-        if entry['label'] not in latest:
-            latest[entry['label']] = health(dict(entry, deployment='unknown', verification='unknown'), now)
-    return sorted(latest.values(), key=lambda item: item['expires'])
-
-
 def track(inventory, service, label, protocol, purpose, path, *, port=None):
     inventory.require(admin=True)
     if purpose not in ('server', 'client', 'issuer', 'signing', 'other'):
@@ -90,7 +61,10 @@ def track(inventory, service, label, protocol, purpose, path, *, port=None):
                  purpose=purpose, port=port, operator=inventory.user)
     with inventory._write():
         previous = next((x for x in assets(inventory, service) if x['label'] == label), None)
-        entry['previous'] = previous['sha256'] if previous else None
+        entry['previous'] = None
+        if previous:
+            entry['previous'] = (previous['previous'] if previous['sha256'] == entry['sha256']
+                                 else previous['sha256'])
         entry['observed_at'] = stamp(utcnow())
         inventory._event(service, 'certificate_asset', entry)
     return health(entry, utcnow())

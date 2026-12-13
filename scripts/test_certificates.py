@@ -159,6 +159,8 @@ class CertificateTests(unittest.TestCase):
         leaf.write_bytes(self.tls.active[0].public_bytes(Encoding.DER))
         newer = track(self.inventory, 'portal', 'rdp', 'rdp', 'server', leaf, port=3389)
         self.assertEqual(newer['previous'], self.first['sha256'])
+        again = track(self.inventory, 'portal', 'rdp', 'rdp', 'server', leaf, port=3389)
+        self.assertEqual(again['previous'], self.first['sha256'])
         row = next(c for c in assets(self.inventory) if c['label'] == 'rdp')
         self.assertEqual((row['deployment'], row['verification']), ('unknown', 'unknown'))
         from pr0tect.report import render
@@ -167,9 +169,9 @@ class CertificateTests(unittest.TestCase):
         self.assertIn('ipsec', report)
         self.assertNotIn('PRIVATE KEY', report)
         self.assertNotEqual(newer['previous'], newer['sha256'])
-        with patch('pr0tect.identity.utcnow', return_value=utcnow() + timedelta(days=24)):
+        with patch('pr0tect.registry.utcnow', return_value=utcnow() + timedelta(days=24)):
             self.assertEqual({i['status'] for i in assets(self.inventory, 'portal')}, {'critical'})
-        with patch('pr0tect.identity.utcnow', return_value=utcnow() + timedelta(days=31)):
+        with patch('pr0tect.registry.utcnow', return_value=utcnow() + timedelta(days=31)):
             self.assertEqual({i['status'] for i in assets(self.inventory, 'portal')}, {'expired'})
         self.assertEqual(len(assets(self.inventory, 'portal')), len(records))
         self.assertEqual({row['service'] for row in assets(self.inventory)}, {'portal'})

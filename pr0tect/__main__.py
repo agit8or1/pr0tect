@@ -226,9 +226,10 @@ def execute(args, inventory):
         return baseline.approve(inventory, args.service, args.start, args.end, args.expect,
                                 args.approve_sha256, args.reason)
     if args.command in ('certificate-track', 'certificate-list'):
-        from .identity import assets, track
         if args.command == 'certificate-list':
+            from .registry import assets
             return assets(inventory, args.service)
+        from .identity import track
         return track(inventory, args.service, args.label, args.protocol, args.purpose,
                      args.certificate, port=args.port)
     if args.command == 'reputation':
@@ -304,7 +305,7 @@ def execute(args, inventory):
     if args.command == 'list':
         return inventory.snapshot()
     if args.command == 'report':
-        from .identity import assets
+        from .registry import assets
         save_report(args.output, dict(inventory.snapshot(), certificates=assets(inventory)))
         return {'tenant': inventory.tenant, 'report': str(args.output.absolute())}
 
