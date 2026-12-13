@@ -13,7 +13,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 70% | 40% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 72% | 40% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |
@@ -94,7 +94,7 @@ Route one test site through the gateway with blocking disabled.
 | P2-03 | HTTP semantics | Test HTTP/1.1 and HTTP/2 handling. Reject ambiguous requests consistently and document unsupported upgrades. | 50% / 50% / 0% / 0% |
 | P2-04 | Web rule engine | Load a pinned web ruleset, record its version and show the rule ID and service for each match. | 100% / 50% / 0% / 0% |
 | P2-05 | API policies | Apply method, route, body size and content type policies independently to two API endpoints. | 100% / 50% / 0% / 0% |
-| P2-06 | Inspection limits | Bound body buffering, decompression, parsing time and concurrency. Report skipped inspection without declaring it clean. | 75% / 50% / 0% / 0% |
+| P2-06 | Inspection limits | Bound body buffering, decompression, parsing time and concurrency. Report skipped inspection without declaring it clean. | 100% / 50% / 0% / 0% |
 | P2-07 | Source policy | Test trusted proxy handling, IPv4 and IPv6 allowlists, reputation feeds, country restrictions and unknown locations. | 75% / 50% / 0% / 0% |
 | P2-08 | Request limits | Verify service and route limits with bursty legitimate traffic and clients sharing a public IP. | 100% / 50% / 0% / 0% |
 | P2-09 | Application baselines | Learn route, method, size and request rate distributions from an approved window per service. Flag low sample counts and behavior changes. Require review before replacing a baseline. | 100% / 50% / 0% / 0% |
@@ -112,8 +112,8 @@ Route one test site through the gateway with blocking disabled.
 - **P2-04 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
 - **P2-05 (development)** The [two example API routes](examples/portal-policy.json) have independent method, size and media type decisions in monitor mode.
 - **P2-05 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
-- **P2-06 (development)** [Transport and inspection limits](docs/GATEWAY.md#scope-and-limits) bound active exchanges and buffering. Encoded content is skipped. Sustained resource tests remain open.
-- **P2-06 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
+- **P2-06 (development)** [Inspection limits](docs/GATEWAY.md#scope-and-limits) cap input, gzip expansion, concurrency and exchange time. Skipped checks remain visible. Sustained load testing is pending.
+- **P2-06 (ci)** [Gateway checks](scripts/test_gateway.py) cover size boundaries, incomplete gzip, wire fidelity, timeouts, overload and explicit gaps.
 - **P2-07 (development)** [Source policy](pr0tect/sources.py) evaluates trusted proxies, allowlists and local reputation and country snapshots. External feeds remain open.
 - **P2-07 (ci)** [Offline source checks](scripts/test_sources.py) and [gateway observations](scripts/test_gateway.py).
 - **P2-08 (development)** [Aggregate service and route budgets](docs/GATEWAY.md#source-and-rate-checks) record bursts without denying traffic or penalizing a shared address.

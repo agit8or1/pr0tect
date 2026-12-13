@@ -95,7 +95,8 @@ class Gateway:
         head = request.head
         peer = writer.get_extra_info('peername')
         metadata.update(self.monitor.inspect(head.method, head.target, head.headers,
-                                             len(request.body), peer[0] if peer else None))
+                                             len(request.body), peer[0] if peer else None,
+                                             body=request.body))
         try:
             response = await forward(request, self.origin, self.trust)
             send_response(writer, conn, response)
@@ -121,6 +122,10 @@ class Gateway:
                 raise Refused(504) from None
         except Refused as error:
             status = error.status
+            if metadata['gaps'] == ['transport']:
+                reason = {413: 'request_limit', 421: 'unknown_host', 503: 'concurrency_limit',
+                          504: 'request_timeout'}.get(status, 'transport')
+                metadata['gaps'] = [reason]
             writer.write(f'HTTP/1.1 {status} Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'.encode())
         except OSError:
             status = 499

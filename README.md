@@ -143,7 +143,7 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 70% | 40% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 72% | 40% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |

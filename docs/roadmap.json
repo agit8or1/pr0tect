@@ -228,15 +228,15 @@
           "id": "P2-06",
           "name": "Inspection limits",
           "acceptance": "Bound body buffering, decompression, parsing time and concurrency. Report skipped inspection without declaring it clean.",
-          "development": 75,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Transport and inspection limits](docs/GATEWAY.md#scope-and-limits) bound active exchanges and buffering. Encoded content is skipped. Sustained resource tests remain open.",
-            "ci": "[Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset."
+            "development": "[Inspection limits](docs/GATEWAY.md#scope-and-limits) cap input, gzip expansion, concurrency and exchange time. Skipped checks remain visible. Sustained load testing is pending.",
+            "ci": "[Gateway checks](scripts/test_gateway.py) cover size boundaries, incomplete gzip, wire fidelity, timeouts, overload and explicit gaps."
           }
         },
         {

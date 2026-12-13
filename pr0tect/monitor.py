@@ -1,6 +1,7 @@
 """Deterministic metadata-only observations. No candidate can deny a request."""
 import hashlib
 import json
+import zlib
 from pathlib import Path
 
 from .policy import METHODS
@@ -18,6 +19,29 @@ def ruleset():
     return json.loads(data)
 
 
+def body_budget(headers, size, body):
+    """Return a known size lower bound and any gap. Never change the forwarded body."""
+    encodings = [v.strip().lower() for k, v in headers if k == b'content-encoding']
+    if size > INSPECTION_LIMIT:
+        return size, 'inspection_budget'
+    if not encodings or encodings == [b'identity']:
+        return size, None
+    if encodings != [b'gzip'] or body is None or len(body) != size:
+        return size, 'encoded_body'
+    # A single bounded call checks the gzip trailer too. Never flush past the cap
+    # or start a second stream. Every undecoded suffix is an inspection gap.
+    decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        total = len(decoder.decompress(body, INSPECTION_LIMIT + 1))
+    except zlib.error:
+        return size, 'encoded_body'
+    if total > INSPECTION_LIMIT:
+        return total, 'expansion_limit'
+    if not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+        return size, 'encoded_body'
+    return max(size, total), None
+
+
 class Monitor:
     def __init__(self, policy):
         self.revision = policy['revision']
@@ -30,7 +54,7 @@ class Monitor:
         self.service_rate = Budget(doc['rate']) if 'rate' in doc else None
         self.route_rates = {path: Budget(r['rate']) for path, r in self.routes.items() if 'rate' in r}
 
-    def inspect(self, method, target, headers, size, peer):
+    def inspect(self, method, target, headers, size, peer, *, body=None):
         # No raw target, header values, cookies, query fields or bodies enter the event.
         path = target.partition(b'?')[0]
         route = self.routes.get(path)
@@ -44,15 +68,14 @@ class Monitor:
             checks['route_rate'] = self.route_rates[path].exceeded()
         if route is None:
             reasons.append('unconfigured_route')
-        if size > INSPECTION_LIMIT:
-            reasons.append('inspection_budget')
-        if any(k == b'content-encoding' and v.lower() != b'identity' for k, v in headers):
-            reasons.append('encoded_body')
+        measured, gap = body_budget(headers, size, body)
+        if gap:
+            reasons.append(gap)
         if route:
             types = [v.partition(b';')[0].strip().lower() for k, v in headers if k == b'content-type']
             checks.update({
                 'method': method not in [m.encode() for m in route['methods']],
-                'body_size': size > route['max_bytes'],
+                'body_size': measured > route['max_bytes'],
                 'content_type': bool(size and route['content_types'] and
                                      (len(types) != 1 or types[0] not in
                                       [t.encode() for t in route['content_types']])),

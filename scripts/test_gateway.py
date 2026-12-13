@@ -1,5 +1,6 @@
 """End-to-end monitor checks against a loopback TLS origin and an independent HTTP client."""
 import asyncio
+import gzip
 import json
 import ssl
 import tempfile
@@ -132,6 +133,29 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data, b'opaque')
         self.assertEqual(self.decisions()[0]['gaps'], ['encoded_body'])
 
+    async def test_gzip_budget_preserves_wire_bytes_and_marks_partial_input(self):
+        headers = {'Content-Encoding': 'gzip', 'Content-Type': 'application/json'}
+        full = gzip.compress(b'x' * 65536)
+        for body, gaps, matches in (
+                (gzip.compress(b'x' * 8192), [], []),
+                (gzip.compress(b'x' * 8193), [], ['WEB-002']),
+                (full, [], ['WEB-002']),
+                (gzip.compress(b'x' * 65537), ['expansion_limit'], ['WEB-002']),
+                (full[:-2], ['encoded_body'], []),
+                (full + full, ['encoded_body'], [])):
+            status, _, echoed = await self.call('POST', '/publish', body, headers)
+            self.assertEqual((status, echoed), (200, body))
+            event = self.decisions()[0]
+            self.assertEqual(event['gaps'], gaps)
+            self.assertEqual(event['matches'], matches)
+            self.assertEqual(event['inspection'], 'skipped' if gaps else 'metadata_only')
+        for value in ('br', 'gzip, gzip'):
+            await self.call('POST', '/publish', full, dict(headers, **{'Content-Encoding': value}))
+            self.assertEqual(self.decisions()[0]['gaps'], ['encoded_body'])
+        with patch('pr0tect.monitor.zlib.decompressobj', side_effect=AssertionError('over budget')):
+            await self.call('POST', '/publish', b'x' * 65537, headers)
+        self.assertEqual(self.decisions()[0]['gaps'], ['inspection_budget'])
+
     async def test_source_and_rate_matches_do_not_block(self):
         from pr0tect.monitor import Monitor
         policy = (Path(__file__).resolve().parents[1] / 'examples/source-policy.json').read_bytes()
@@ -152,8 +176,10 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             ruleset()
         with patch('pr0tect.gateway.MAX_ACTIVE', 0):
             self.assertEqual((await self.call('GET', '/preview'))[0], 503)
+            self.assertEqual(self.decisions()[0]['gaps'], ['concurrency_limit'])
         with patch('pr0tect.gateway.DEADLINE', .03):
             self.assertEqual((await self.call('GET', '/delayed'))[0], 504)
+            self.assertEqual(self.decisions()[0]['status'], 504)
         first = self.gateway.tls.status()['sha256']
         self.gateway.tls.refresh(rotate=True)
         self.assertNotEqual(first, self.gateway.tls.status()['sha256'])

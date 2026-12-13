@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added a [bounded gzip size check](docs/GATEWAY.md#scope-and-limits) to the monitor. Requests retain their original bytes. Events identify incomplete checks and transport limits.
+
 - Added a [one-command Linux demo installer](docs/INSTALL.md) with application verification, a local gateway self-test and an offline restart command.
 
 - Added a [browser dashboard](docs/GATEWAY.md#interactive-dashboard) with live loopback test traffic, request and rule details, search, light and dark themes, JSON reports and a standalone offline replay.
