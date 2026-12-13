@@ -34,6 +34,10 @@ class DemoInstall(unittest.TestCase):
         self.assertEqual(data['version'], 2)
         self.assertEqual(len(data['options']), 8)
         self.assertEqual(data['workflows']['passed'], 6)
+        self.assertEqual(data['intel']['leads'], 124)
+        self.assertEqual(data['intel']['gaps']['Incomplete inspection'], 16)
+        self.assertEqual({x['deployment'] for x in data['certificates']},
+                         {'unknown', 'serving', 'upstream'})
         self.assertFalse(data['decoy']['active'])
         self.assertEqual(data['decoy']['count'], 0)
         self.assertEqual(len(data['runs']), 12)
