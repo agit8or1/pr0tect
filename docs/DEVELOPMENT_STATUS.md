@@ -2,31 +2,31 @@
 
 [Overview](../README.md) · [Roadmap](../ROADMAP.md) · [Source inventory](roadmap.json) · [Generated figures](dev-status.json)
 
-The three percentages describe the **first web pilot**. All pilot items count equally. Future items appear separately and have no effect on the pilot. Documentation, branding and the reporting scripts do not count as implemented gateway features.
+The charts cover the **first web pilot**. Each pilot item has the same weight. Future tracks have their own figures and do not enter the total. Design documents, examples, artwork and reporting tools earn no gateway implementation credit.
 
-## Credit per item
+## Evidence and scoring
 
-Record a reproducible reference in the corresponding evidence field for every nonzero grade, passed check or blocker. Use commit links, test reports or redacted lab records that a reviewer can check.
+Record a reproducible reference under the matching key in each item's `evidence` object. Use a commit, build report, review record or redacted test result. Record an open blocker under `blocked` with its own evidence.
 
-| Measure | Credit |
+| Measure | What earns credit |
 | --- | --- |
-| Development | 0 for planned work, 25 for an initial working part, 50 for partial behavior, 75 for substantially built and 100 for the full implementation |
-| Testing and validation | 50 for passing automated CI coverage and 50 for a recorded lab run on the target configuration |
-| Production readiness | 100 only for a complete implementation with both checks, documented production use and no unresolved blocker. Otherwise 0. |
+| Development | Set `development` to 0 for planned work, 25 for an initial working part, 50 for partial behavior, 75 for substantially built or 100 for complete implementation. |
+| Testing and validation | A passing automated check (`ci`) and a recorded run on the target configuration (`lab`) each earn 50 points. |
+| Pilot readiness | Earn 100 only with full implementation, both checks, a documented review of the acceptance criterion (`pilotApproved`) and no open blocker. |
+| Production use | Earn 100 only when pilot readiness still holds and a separate record demonstrates use of the reviewed version in production (`production`). |
 
-For each measure, add the item scores, divide by the number of items and round down. Compute the total from individual items to avoid overweighting small phases. A phase still needs its exit review. A percentage alone cannot authorize deployment.
+An item can pass its lab run and still be awaiting review. A reviewed rollback feature with no field evidence scores **100 / 100 / 100 / 0**. If a blocker opens, it scores **100 / 100 / 0 / 0** until resolved. Remove obsolete approvals and evidence when behavior changes. A reviewer still needs to assess each reference.
 
-For example, an implemented rule rollback with automated tests and no lab run earns 100 for development, 50 for testing and 0 for readiness. A lab run raises testing to 100. Production evidence is still required for readiness.
+Add individual scores for each measure, divide by the number of items and round down. The overall total uses individual items rather than phase averages. Percentages never authorize deployment. Each phase has a separate exit review.
 
 ## Updating the numbers
 
-Edit [roadmap.json](roadmap.json) and its review date in the change that supplies the evidence. Keep item IDs stable, explain any scope change in the [changelog](../CHANGELOG.md) and clear obsolete evidence when behavior regresses.
-
-From the repository root using Python 3.10 or later, run
+Edit [roadmap.json](roadmap.json) and its review date in the same change as the evidence. Keep IDs stable and document scope changes in the [changelog](../CHANGELOG.md). From the repository root, use Python 3.10 or later.
 
 ```sh
 python3 scripts/dev_status.py
 python3 scripts/dev_status.py --check
+python3 -m unittest discover -s scripts
 ```
 
-The script generates the roadmap, both chart themes, the JSON summary and the marked README table. The check detects stale output and missing evidence fields. A reviewer must still assess the quality of the evidence.
+The generator updates the roadmap, both chart themes, the JSON summary and the marked README table. The check catches stale output and missing evidence. In [summary schema version 2](dev-status.json), pair the four entries in each `percentages` array with their matching `labels`. The third value now tracks pilot readiness. The fourth tracks documented production use.

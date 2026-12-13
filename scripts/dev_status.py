@@ -7,8 +7,8 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
-LABELS = ('Development', 'Testing and validation', 'Production readiness')
-FIELDS = ('development', 'ci', 'lab', 'production', 'blocked')
+LABELS = ('Development', 'Testing and validation', 'Pilot readiness', 'Production use')
+FIELDS = ('development', 'ci', 'lab', 'pilotApproved', 'production', 'blocked')
 START = '<!-- generated:progress:start -->'
 END = '<!-- generated:progress:end -->'
 
@@ -33,15 +33,19 @@ def validate(plan):
                     raise ValueError(f'{key} needs a boolean for {field}')
                 if item[field] and not item['evidence'].get(field, '').strip():
                     raise ValueError(f'{key} needs evidence for {field}')
-            if item['production'] and not (item['lab'] and item['ci'] and item['development'] == 100):
+            if item['pilotApproved'] and not (item['lab'] and item['ci'] and item['development'] == 100):
                 raise ValueError(f'{key} needs implementation, CI and lab evidence first')
+            if item['production'] and not item['pilotApproved']:
+                raise ValueError(f'{key} needs pilot approval before production credit')
             if not item['name'].strip() or not item['acceptance'].strip():
                 raise ValueError(f'{key} needs a name and acceptance criterion')
 
 
 def measures(item):
+    ready = (item['development'] == 100 and item['ci'] and item['lab']
+             and item['pilotApproved'] and not item['blocked'])
     return (item['development'], 50 * (item['ci'] + item['lab']),
-            100 * int(item['production'] and not item['blocked']))
+            100 * int(ready), 100 * int(ready and item['production']))
 
 
 def summarize(items):
@@ -56,7 +60,7 @@ def report(plan):
     if not items:
         raise ValueError('No pilot scope')
     later = sum(len(p['items']) for p in plan['phases'] if p['scope'] == 'future')
-    return dict(asOf=plan['asOf'], labels=LABELS, pilot=summarize(items), futureItems=later,
+    return dict(schemaVersion=2, asOf=plan['asOf'], labels=LABELS, pilot=summarize(items), futureItems=later,
                 phases={p['id']: summarize(p['items']) for p in plan['phases']})
 
 
@@ -68,17 +72,17 @@ def chart(data, dark):
     info = f"{pilot['items']} pilot items · {data['futureItems']} later"
     alt = ', '.join(f'{label} {value}%' for label, value in zip(LABELS, pilot['percentages']))
     svg = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="880" height="220" viewBox="0 0 880 220" '
+        '<svg xmlns="http://www.w3.org/2000/svg" width="880" height="268" viewBox="0 0 880 268" '
         'role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">',
         '<title id="t">pr0tect development status</title>',
         f'<desc id="d">{escape(info + ". " + alt)}</desc>',
-        f'<rect x="1" y="1" width="878" height="218" rx="12" fill="{bg}" stroke="{edge}"/>',
+        f'<rect x="1" y="1" width="878" height="266" rx="12" fill="{bg}" stroke="{edge}"/>',
         f'<text x="26" y="39" font-size="23" font-weight="700" fill="{ink}">First web pilot</text>',
         f'<text x="852" y="38" font-size="19" text-anchor="end" fill="{muted}">{info}</text>',
         f'<path d="M26 57H854" stroke="{edge}"/>']
     for n, (label, score) in enumerate(zip(LABELS, pilot['percentages'])):
         y = 91 + 48 * n
-        color = (blue, teal, ink)[n]
+        color = (blue, teal, '#c4b5fd' if dark else '#6d28d9', ink)[n]
         svg += [
             f'<text x="26" y="{y}" font-size="21" fill="{ink}">{label}</text>',
             f'<rect x="293" y="{y-13}" width="470" height="12" rx="6" fill="{edge}"/>',
@@ -88,7 +92,7 @@ def chart(data, dark):
 
 
 def phase_table(plan, data):
-    lines = ['| Pilot phase | Dev | Test | Ready |', '| --- | ---: | ---: | ---: |']
+    lines = ['| Pilot phase | Dev | Test | Pilot ready | Production use |', '| --- | ---: | ---: | ---: | ---: |']
     for phase in plan['phases']:
         if phase['scope'] == 'pilot':
             key = phase['id']
@@ -104,22 +108,23 @@ def phase_table(plan, data):
 
 def roadmap(plan, data, table):
     lines = ['# pr0tect roadmap', '', '<!-- Generated from docs/roadmap.json by scripts/dev_status.py -->', '',
-             'The first pilot covers one web service in a lab. Phases P1 through P6 build on each other. '
-             'The later tracks can proceed independently after the pilot review. '
+             'The first pilot covers one web service in a lab. Additional synthetic fixtures test isolation and rollout. '
+             'Phases P1 through P6 build on each other. Later tracks follow the pilot review. '
              'These are acceptance criteria, with no promised dates.', '',
              '[Overview](README.md) · [Feature plan](FEATURES.md) · [Scoring](docs/DEVELOPMENT_STATUS.md) · '
              '[Source inventory](docs/roadmap.json)', '', '## Pilot scope', '',
-             'Dev measures implementation, Test measures automated and lab evidence, and Ready measures production use.',
+             'Dev and Test track implementation and validation. Pilot ready requires a recorded review. '
+             'Production use requires separate field evidence. See the [pilot scenarios and targets](docs/PILOT.md).',
              '', table, '', '## Later work', '', 'Each later track needs its own compatibility and release review.', '']
     for p in plan['phases']:
         if p['scope'] == 'future':
             lines.append(f"- [{p['id']} · {p['title']}](#{p['id'].lower()}) ({len(p['items'])} items)")
     lines += ['', '## Acceptance criteria', '',
-              'Each row lists development, testing and readiness in that order. '
-              'Evidence follows its phase when recorded. A blocked item cannot earn readiness credit.']
+              'Each row lists development, testing, pilot readiness and production use in that order. '
+              'Evidence follows its phase when recorded. An open blocker suspends both readiness and production credit.']
     for p in plan['phases']:
         lines += ['', f'<a name="{p["id"].lower()}"></a>', '', f"## {p['id']} · {p['title']}", '', p["goal"], '',
-                  '| ID | Capability | Acceptance criterion | Dev / Test / Ready |', '| --- | --- | --- | --- |']
+                  '| ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |', '| --- | --- | --- | --- |']
         notes = []
         for i in p['items']:
             scores = ' / '.join(f'{x}%' for x in measures(i))

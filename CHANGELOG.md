@@ -9,6 +9,11 @@ On December 13, 2026, the project published its initial design and pilot scope.
 - Added [three interface mockups](docs/MOCKUPS.md) with fictional data to illustrate the proposed workflow.
 - Defined the [web pilot and later protocol tracks](ROADMAP.md) with acceptance criteria.
 - Documented [rule validation and recovery](docs/ARCHITECTURE.md), [service coverage](FEATURES.md) and [security reporting](SECURITY.md).
-- Added [progress reporting](docs/DEVELOPMENT_STATUS.md) for implementation, testing and production readiness.
+- Expanded the pilot from 44 to 60 items and later work from 29 to 33. Kept all existing IDs. Added IIS to the pilot and versioned application profiles to F7.
+- Added [historical exposure analysis, policy simulation, coverage checks, emergency lockdown and incident review](FEATURES.md). Defined five optional AI roles.
+- Moved tenant isolation, publisher key recovery and integration contract tests into the pilot. Added certificate automation, application baselines, drift monitoring and isolated backup verification.
+- Published an [IIS walkthrough and proposed performance targets](docs/PILOT.md) and added [CrowdSec](COMPARISON.md#crowdsec) to the comparison.
+- Added a [runnable offline example](docs/PILOT.md#run-the-offline-example) for historical matching and policy comparison on fictional events.
+- Separated pilot approval from production use in the [progress reports](docs/DEVELOPMENT_STATUS.md). Summary schema version 2 has four values per row. No gateway implementation credit was added.
 
 [Back to pr0tect](README.md)

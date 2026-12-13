@@ -4,7 +4,7 @@ import re
 import unittest
 import xml.etree.ElementTree as ET
 
-from dev_status import ROOT, measures, report, summarize, validate
+from dev_status import LABELS, ROOT, chart, measures, report, summarize, validate
 
 
 class ReportingTests(unittest.TestCase):
@@ -28,19 +28,46 @@ class ReportingTests(unittest.TestCase):
             validate(self.plan)
 
     def test_production_prerequisites(self):
-        self.item.update(production=True, lab=False, evidence={'production': 'review'})
-        with self.assertRaises(ValueError):
+        self.item.update(development=100, ci=True, lab=True, production=True,
+                         evidence=dict(development='commit', ci='build', lab='lab', production='field'))
+        with self.assertRaisesRegex(ValueError, 'pilot approval'):
             validate(self.plan)
+        self.item['pilotApproved'] = True
+        with self.assertRaisesRegex(ValueError, 'evidence for pilotApproved'):
+            validate(self.plan)
+        self.item['evidence']['pilotApproved'] = 'review'
+        validate(self.plan)
+        for key, value in [('ci', False), ('lab', False), ('development', 75)]:
+            original = self.item[key]
+            self.item[key] = value
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'CI and lab'):
+                validate(self.plan)
+            self.item[key] = original
 
     def test_separate_measures(self):
         self.item.update(development=100, ci=True, lab=False, production=False, blocked=False)
-        self.assertEqual(measures(self.item), (100, 50, 0))
-        self.item.update(lab=True, production=True)
-        self.assertEqual(measures(self.item), (100, 100, 100))
+        self.assertEqual(measures(self.item), (100, 50, 0, 0))
+        self.item.update(lab=True)
+        self.assertEqual(measures(self.item), (100, 100, 0, 0))
+        self.item.update(pilotApproved=True)
+        self.assertEqual(measures(self.item), (100, 100, 100, 0))
+        self.item.update(production=True)
+        self.assertEqual(measures(self.item), (100, 100, 100, 100))
         self.item.update(blocked=True)
-        self.assertEqual(measures(self.item), (100, 100, 0))
-        other = dict(self.item, development=0, ci=False, lab=False, production=False)
-        self.assertEqual(summarize([self.item, other, other])['percentages'], [33, 33, 0])
+        self.assertEqual(measures(self.item), (100, 100, 0, 0))
+        other = dict(self.item, development=0, ci=False, lab=False, pilotApproved=False, production=False)
+        self.assertEqual(summarize([self.item, other, other])['percentages'], [33, 33, 0, 0])
+
+    def test_chart_and_summary_agree(self):
+        data = report(self.plan)
+        self.assertEqual(data['schemaVersion'], 2)
+        self.assertEqual(len(LABELS), 4)
+        data['pilot']['percentages'] = [100, 75, 50, 0]
+        for dark in (True, False):
+            root = ET.fromstring(chart(data, dark))
+            values = [e.text for e in root.findall('{*}text')]
+            self.assertEqual(values[2::2], list(LABELS))
+            self.assertEqual(values[3::2], ['100%', '75%', '50%', '0%'])
 
     def test_later_work_excluded(self):
         before = report(self.plan)['pilot']

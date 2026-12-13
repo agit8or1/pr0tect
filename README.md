@@ -5,9 +5,9 @@
   <img src="docs/images/github/pr0tect-wordmark.svg" alt="pr0tect" width="420">
 </picture>
 
-### A self-hosted security gateway for web and network services
+### A self-hosted security gateway for MSPs and IT teams
 
-pr0tect will help MSPs and IT teams block attempts to exploit vulnerable services while they test and deploy vendor patches. Multiple AI models will turn threat reports into candidate rules for independent testing and local approval.
+When a vulnerability is announced, pr0tect will help you find exposed web and network services, check for earlier suspicious activity and test temporary protections while you prepare the vendor patch. After deployment, it will verify the fix and show which services still need attention.
 
 **Design phase · Web applications and APIs first · No installable release yet**
 
@@ -43,27 +43,31 @@ These three design concepts use fictional customers and sample data. The figures
 
 A vendor announces a critical IIS vulnerability on Friday afternoon. A customer needs the site online through the weekend. The update requires testing and a maintenance window. What can you safely block in the meantime?
 
-With pr0tect, the goal is to answer three questions for each exposed service.
+The proposed [IIS pilot](docs/PILOT.md) follows that decision from the first alert through recovery. [Run the offline example](docs/PILOT.md#run-the-offline-example) to compare policies on 1,000 fictional requests.
 
 | Question | What the operator should see |
 | --- | --- |
 | Does the advisory apply here? | The affected product and version, the matching service and any missing inventory data. |
-| Would this rule interrupt legitimate work? | Test results and a count of requests that would have matched in monitor mode. |
-| How do I undo a bad decision? | The exact rule revision, who enabled it and a one-click return to the previous policy. |
+| Was there earlier activity? | The earliest matching event, the history available for review and any gaps. A match gives the investigator a lead. |
+| Would this rule interrupt legitimate work? | A comparison of the current and proposed policies, including requests the simulator could not evaluate. |
+| Are all routes covered? | The verified paths, the active rule revision and any routes where inspection is partial or unknown. |
+| What if we need to restrict access now? | A preapproved emergency profile with a preview, expiry time and local recovery control. |
+| Can we retire the temporary rule? | Fresh patch evidence for each instance, service checks and a separate list of open investigations. |
 
 This approach is called **virtual patching**. It can reduce exposure when a gateway can recognize a harmful request. The vulnerable software still needs its vendor fix.
 
-## From advisory to enforcement
+## From advisory to verified remediation
 
 The planned gateway will keep threat research separate from live traffic. Each step will leave evidence an administrator can review.
 
-1. **Match the advisory.** Check multiple feeds hourly and correlate product names, versions and exposure. Flag uncertain matches for review.
-2. **Propose a narrow rule.** Import a maintained signature or have one AI model draft a rule and another review it. Record the sources, assumptions and limits.
-3. **Test it offline.** Reject invalid or expensive rules. Check expected matches and legitimate requests, including logins, uploads and API calls.
-4. **Observe before blocking.** Show what would change for one service. Require approval before the pilot blocks anything.
-5. **Watch the result.** Compare errors, latency and traffic volume with the previous policy. Disable one rule or restore the last working bundle if service health declines.
+1. **Find exposed services.** Check multiple feeds hourly against dated inventory and configuration records. Flag unknown versions.
+2. **Review earlier activity.** Compare retained event metadata with the advisory and preserve relevant evidence in a scoped case.
+3. **Simulate a change.** Import or draft a narrow rule. Test it against expected matches and legitimate workflows, including sign-in, uploads and API calls.
+4. **Observe before blocking.** Review the results in monitor mode. Approve the exact revision for one service and time window.
+5. **Verify protection continuously.** Check routing, inspection and service health. Disable a bad rule or restore the last authorized behavior locally.
+6. **Verify the vendor fix.** Recheck each instance, review remaining exposure and record the decision to retire the temporary rule.
 
-**Optional AI.** Administrators should be able to choose local models, opt into a hosted provider or leave AI disabled. A running gateway must keep enforcing approved rules when models, feeds or the management server are unavailable.
+**Optional AI.** Multiple models can assist with [research, drafting, review and incident analysis](FEATURES.md#optional-ai-roles). The pilot will support local models and a fully manual workflow. Hosted providers are a later opt-in. Approved rules keep working within their validity window during a feed, controller or model outage.
 
 ## Beyond the web
 
@@ -85,30 +89,30 @@ A technician should be able to start with one advisory, find the customers who m
 | Planned integration | Purpose |
 | --- | --- |
 | [Clientst0r](https://github.com/agit8or1/clientst0r) | Match customer inventory, update exposure records and keep related alerts in one ticket. |
-| [Rem0te](https://github.com/agit8or1/rem0te) | Check software versions and patch status before retiring a temporary rule. |
+| [Rem0te](https://github.com/agit8or1/rem0te) | Coordinate authorized patch deployment and verify versions and restart state before retiring a temporary rule. |
 | [OPNManager](https://github.com/agit8or1/OPNMGR) | Request time-limited firewall actions with approval, expiration and reversal. |
 | [m0nitor](https://github.com/agit8or1/m0nitor) | Correlate gateway decisions with observed network changes. |
 | [Agit8or Connect](https://github.com/agit8or1/agit8or-connect) | Pair installations with explicit permissions for each customer and action. |
 
-All integrations are future work. The first pilot must work independently.
+The first pilot will test these exchanges with [local simulations](docs/PILOT.md#integration-checks-without-live-access). Live connections follow in [F4](ROADMAP.md#f4). The gateway must work independently.
 
 ## Development status
 
-The first milestone is a lab pilot for a single web service. A feature earns credit only when there is evidence for it. Later protocols and fleet management are tracked separately.
+The first milestone is a lab pilot for a single web service. Development, testing, pilot approval and production use each require evidence. Later protocols and fleet management are tracked separately.
 
 <!-- generated:progress:start -->
 
-| Pilot phase | Dev | Test | Ready |
-| --- | ---: | ---: | ---: |
-| [P1](ROADMAP.md#p1) · Service inventory and access (6) | 0% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (8) | 0% | 0% | 0% |
-| [P3](ROADMAP.md#p3) · Threat intelligence and matching (6) | 0% | 0% | 0% |
-| [P4](ROADMAP.md#p4) · Rule authoring and validation (8) | 0% | 0% | 0% |
-| [P5](ROADMAP.md#p5) · Enforcement and recovery (8) | 0% | 0% | 0% |
-| [P6](ROADMAP.md#p6) · Pilot operations and release review (8) | 0% | 0% | 0% |
-| **Overall (44 items)** | **0%** | **0%** | **0%** |
+| Pilot phase | Dev | Test | Pilot ready | Production use |
+| --- | ---: | ---: | ---: | ---: |
+| [P1](ROADMAP.md#p1) · Service inventory and access (9) | 0% | 0% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 0% | 0% | 0% | 0% |
+| [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
+| [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
+| [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |
+| [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 0% | 0% | 0% | 0% |
+| **Overall (60 items)** | **0%** | **0%** | **0%** | **0%** |
 
-Updated 2026-12-13 · 29 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
+Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
 <!-- generated:progress:end -->
 
@@ -119,9 +123,10 @@ Start with the roadmap for delivery order or the feature plan for coverage by se
 | Guide | What it covers |
 | --- | --- |
 | [Roadmap](ROADMAP.md) | Milestones, dependencies and acceptance criteria for each item |
+| [First web pilot](docs/PILOT.md) | An example exposure report, lab scenarios, performance targets and recovery exercises |
 | [Feature plan](FEATURES.md) | Protection modes, service profiles and inspection limits |
 | [Architecture](docs/ARCHITECTURE.md) | Traffic handling, rule validation, trust boundaries and recovery |
-| [Comparison](COMPARISON.md) | Where the design overlaps with Cloudflare WAF and Spectrum |
+| [Comparison](COMPARISON.md) | How the proposed workflow compares with Cloudflare and CrowdSec |
 | [Progress methodology](docs/DEVELOPMENT_STATUS.md) | Scoring, evidence and regeneration |
 | [Security](SECURITY.md) | Private reporting, data handling and support status |
 | [Changelog](CHANGELOG.md) | Published changes and release status |

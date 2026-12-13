@@ -6,7 +6,7 @@
       "scope": "pilot",
       "title": "Service inventory and access",
       "goal": "Agree on what the pilot can see and change before it handles traffic.",
-      "gate": "A second operator can reproduce the configuration and confirm which service is in scope.",
+      "gate": "A second operator can reproduce the service profile, verify its ownership and demonstrate that a second test tenant cannot read or change it.",
       "items": [
         {
           "id": "P1-01",
@@ -15,6 +15,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -26,6 +27,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -37,6 +39,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -48,6 +51,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -59,6 +63,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -70,6 +75,43 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P1-07",
+          "name": "Tenant isolation",
+          "acceptance": "Bind services, users, jobs, signing scope, caches, events and exports to one tenant. Reject cross-tenant requests and missing scope using two isolated fixtures.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P1-08",
+          "name": "Service fingerprinting",
+          "acceptance": "Import approved inventory and configuration snapshots. Reconcile product, component, build, source and observation time. Flag stale or conflicting evidence for review.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P1-09",
+          "name": "Certificate lifecycle",
+          "acceptance": "Automate issuance and renewal with a test issuer. Alert on impending expiry, failed renewal or upstream identity mismatch. Retain the last valid certificate when replacement fails.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -90,6 +132,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -101,6 +144,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -112,6 +156,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -123,6 +168,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -134,6 +180,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -145,6 +192,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -156,6 +204,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -167,6 +216,31 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P2-09",
+          "name": "Application baselines",
+          "acceptance": "Learn route, method, size and request rate distributions from an approved window per service. Flag low sample counts and behavior changes. Require review before replacing a baseline.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P2-10",
+          "name": "IIS application profile",
+          "acceptance": "Version an IIS profile with declared authentication, redirect, upload and API workflows. Test supported versions and publish the exclusions. Track RD Gateway separately.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -176,9 +250,9 @@
     {
       "id": "P3",
       "scope": "pilot",
-      "title": "Threat intelligence and matching",
-      "goal": "Match an advisory to a specific service and show the evidence behind the decision.",
-      "gate": "A test advisory identifies the affected service, leaves an unrelated service alone and flags a missing version for review.",
+      "title": "Threat intelligence and exposure history",
+      "goal": "Match advisories to service versions and review earlier events within the limits of the retained evidence.",
+      "gate": "A synthetic advisory finds an earlier event and an inventory gap. The report distinguishes a lead from confirmed compromise and shows what the available data cannot resolve.",
       "items": [
         {
           "id": "P3-01",
@@ -187,6 +261,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -198,6 +273,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -209,6 +285,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -220,6 +297,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -231,6 +309,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -238,10 +317,35 @@
         {
           "id": "P3-06",
           "name": "Coverage report",
-          "acceptance": "Distinguish affected, unknown and unaffected versions from whether a rule is absent, observing, enforcing or expired.",
+          "acceptance": "Report affected, unaffected or unknown version status separately from policy mode, mitigation coverage, investigation and patch verification. Show the reason and timestamp for each.",
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P3-07",
+          "name": "Historical exposure analysis",
+          "acceptance": "Run a new or revised advisory against retained metadata and time-matched inventory. Find a known earlier event, exclude unrelated services and report missing fields, gaps and the earliest observed match.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P3-08",
+          "name": "Mitigation effectiveness",
+          "acceptance": "Test complete coverage within a declared scope, partial coverage, unverified coverage and unavailable mitigation. Account for alternate paths, missing checks, expired policy and skipped inspection.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -262,6 +366,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -273,6 +378,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -284,6 +390,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -295,6 +402,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -306,6 +414,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -317,6 +426,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -328,6 +438,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -339,6 +450,43 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P4-09",
+          "name": "Signing key recovery",
+          "acceptance": "Rotate and revoke the pilot publisher key using an independent trust root. Reject new artifacts from the old key, verify offline recovery and prevent a restore from reviving revoked trust.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P4-10",
+          "name": "Policy simulation",
+          "acceptance": "Compare current and proposed decisions on identical approved fixtures and eligible historical metadata. Count new denials, new allowances, unchanged and unevaluable cases by route. Leave active policy untouched.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P4-11",
+          "name": "Optional AI roles",
+          "acceptance": "Exercise research, drafting, independent review, compatibility review and incident analysis on synthetic records. Require source references and record disagreements. Repeat the workflow with all models disabled.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -350,7 +498,7 @@
       "scope": "pilot",
       "title": "Enforcement and recovery",
       "goal": "Move from observation to a narrowly approved block with a reliable way back.",
-      "gate": "Demonstrate a false positive, restore service and reconstruct every change from the audit history.",
+      "gate": "Demonstrate a false positive, recover locally during a controller outage, expire a temporary restriction and reconstruct each decision from the audit history.",
       "items": [
         {
           "id": "P5-01",
@@ -359,6 +507,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -370,6 +519,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -377,10 +527,11 @@
         {
           "id": "P5-03",
           "name": "Staged rollout",
-          "acceptance": "Allow one selected service to enforce while a second remains in monitor mode. Reject scope expansion without a new approval.",
+          "acceptance": "Enforce for the selected lab service while a synthetic control stays in monitor mode. Reject scope expansion without a new approval.",
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -392,6 +543,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -399,10 +551,11 @@
         {
           "id": "P5-05",
           "name": "Rollback",
-          "acceptance": "Trigger a controlled regression, restore the previous known-good bundle and record the reason. Prevent automatic reactivation.",
+          "acceptance": "Trigger a controlled regression and restore the last authorized behavior within the recovery budget. Preserve revocations and audit the reason. Quarantine the failed revision.",
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -414,6 +567,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -425,6 +579,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -432,10 +587,35 @@
         {
           "id": "P5-08",
           "name": "Patch follow-up",
-          "acceptance": "Match fresh patch evidence to the advisory, recheck exposure and require a retirement decision before removing the rule.",
+          "acceptance": "Verify every affected instance against fresh post-update inventory and any required restart. Retest the service and review residual exposure before retiring a rule. Keep investigations open independently.",
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P5-09",
+          "name": "Emergency lockdown",
+          "acceptance": "Activate a preapproved, time-limited profile for verified administrators, sources or VPN access. Preview impact, preserve recovery access and test local cancellation and automatic expiry through a restart.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P5-10",
+          "name": "Continuous protection verification",
+          "acceptance": "Check each declared path and applied digest on a schedule and after changes. Use harmless test requests. Detect routing changes, lost inspection and stale checks. Alert and recompute coverage on recovery.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -456,6 +636,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -467,6 +648,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -478,6 +660,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -489,6 +672,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -496,10 +680,11 @@
         {
           "id": "P6-05",
           "name": "Capacity testing",
-          "acceptance": "Publish hardware, workload, throughput, memory, CPU and p50, p95 and p99 latency with inspection enabled and disabled.",
+          "acceptance": "Measure throughput, concurrency, CPU, memory and p50, p95 and p99 latency with inspection on and off. Publish the hardware, workload, recovery timings and results against the pilot budgets.",
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -511,6 +696,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -522,6 +708,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -533,6 +720,55 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P6-09",
+          "name": "Incident response mode",
+          "acceptance": "Open one scoped case, preserve authorized redacted evidence with integrity hashes and build a UTC timeline. Verify ownership, export, retention and independent investigation closure.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P6-10",
+          "name": "Configuration drift",
+          "acceptance": "Compare the approved configuration with active routes, trust, certificate identities and policy digests. Detect a lab mismatch, suppress duplicate alerts and verify reconciliation without silent overwrites.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P6-11",
+          "name": "Automated backup verification",
+          "acceptance": "Schedule isolated restores of encrypted backups. Detect corruption, obsolete keys and stale policies. Record backup age, last successful restore, recovery time and alerts on failure.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "P6-12",
+          "name": "MSP integration contracts",
+          "acceptance": "Test tenant-scoped pairing, inventory import, incident updates, expiring firewall requests and health events against local test doubles. Reject duplicates, revoked permissions and mismatched tenants. Repeat with integrations disabled.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -553,6 +789,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -564,6 +801,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -575,6 +813,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -586,6 +825,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -597,6 +837,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -617,6 +858,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -628,6 +870,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -639,6 +882,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -650,6 +894,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -670,6 +915,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -681,6 +927,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -692,6 +939,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -703,6 +951,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -719,10 +968,11 @@
         {
           "id": "F4-01",
           "name": "Tenant isolation",
-          "acceptance": "Scope users, technicians, service accounts, secrets, policy bundles and audits to their assigned customers.",
+          "acceptance": "Extend P1-07 across multiple sites. Test delegated technicians, service accounts, queued actions, secrets, exports and audits with two independently managed customers.",
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -734,6 +984,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -745,6 +996,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -756,6 +1008,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -763,10 +1016,11 @@
         {
           "id": "F4-05",
           "name": "Rem0te",
-          "acceptance": "Import approved inventory and patch evidence with timestamps. Treat stale data as unknown.",
+          "acceptance": "Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement.",
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -774,10 +1028,11 @@
         {
           "id": "F4-06",
           "name": "OPNManager",
-          "acceptance": "Test approved, expiring firewall actions and rollback separately on OPNsense and pfSense where supported.",
+          "acceptance": "Preview IP reputation and geographic restrictions plus approved, expiring firewall actions. Test rejection, expiry and rollback separately on OPNsense and pfSense where supported.",
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -789,6 +1044,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -800,6 +1056,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -820,6 +1077,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -831,6 +1089,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -842,6 +1101,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -853,6 +1113,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -873,6 +1134,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -884,6 +1146,7 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -891,10 +1154,11 @@
         {
           "id": "F6-03",
           "name": "Distribution and recall",
-          "acceptance": "Sign vetted updates, support revocation and test recovery from a compromised publishing key.",
+          "acceptance": "Extend P4-09 to shared updates. Recall a signed community artifact across installations and verify that local enforcement never accepts a recalled copy after reconnection.",
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}
@@ -906,6 +1170,64 @@
           "development": 0,
           "ci": false,
           "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "F7",
+      "scope": "future",
+      "title": "Application profiles",
+      "goal": "Extend the IIS pilot profile with separate, versioned workflow tests for each application.",
+      "gate": "Publish the tested versions, protocols, inspection limits, compatible workflows and rollback procedure for each profile.",
+      "items": [
+        {
+          "id": "F7-01",
+          "name": "WordPress",
+          "acceptance": "Test sign-in, editing, media uploads and REST operations. Record tested plugins and identify untested extensions.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F7-02",
+          "name": "Nextcloud",
+          "acceptance": "Test browser sign-in, WebDAV, chunked transfers, sharing and sync clients. Report inspection limits for large uploads.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F7-03",
+          "name": "Exchange",
+          "acceptance": "Verify supported webmail, Autodiscover and synchronization workflows per version. Keep SMTP and opaque transports outside the web coverage claim.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F7-04",
+          "name": "RD Gateway",
+          "acceptance": "After F1-03, verify supported clients, reconnection and long sessions. Report HTTPS and optional UDP separately. Explicitly mark desktop contents outside inspection scope.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {}

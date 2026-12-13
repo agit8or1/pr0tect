@@ -1,10 +1,10 @@
-# pr0tect and Cloudflare
+# pr0tect, Cloudflare and CrowdSec
 
 [Overview](README.md) · [Feature plan](FEATURES.md) · [Roadmap](ROADMAP.md)
 
-**Reviewed December 13, 2026.** Cloudflare offers working products today. pr0tect is a design proposal. This comparison describes deployment choices and planned capabilities. There are no comparative detection, latency or cost results.
+**Reviewed December 13, 2026.** Cloudflare and CrowdSec offer working products today. pr0tect is a design proposal. This comparison describes deployment choices and planned capabilities. There are no comparative detection, latency or cost results.
 
-## Where the designs overlap
+## Cloudflare
 
 The closest comparison depends on the service. Cloudflare WAF covers web requests. Spectrum and Network Firewall have different roles.
 
@@ -15,6 +15,20 @@ The closest comparison depends on the service. Cloudflare WAF covers web request
 | What happens to other TCP and UDP traffic? | **Native in Spectrum.** [Layer 4 proxying](https://developers.cloudflare.com/spectrum/reference/configuration-options/) forwards payloads without applying HTTP WAF rules to arbitrary protocols. | **Planned later.** Start with connection controls. Add application inspection only for supported, visible exchanges. |
 | Is there network intrusion detection? | **Native in Advanced Network Firewall.** [IDS](https://developers.cloudflare.com/cloudflare-network-firewall/about/ids/) monitors known threat signatures. | **Planned later.** Correlate supported protocol events with service and customer inventory. |
 | Can a customer use the proposed local model review process? | **Not verified.** No equivalent workflow established from the linked documentation. | **Planned.** Keep model choice, validation evidence and promotion decisions under local control. |
+
+## CrowdSec
+
+CrowdSec is a useful comparison for teams that already operate their own web servers and want virtual patching.
+
+| Question | CrowdSec | pr0tect |
+| --- | --- | --- |
+| Where are decisions made? | A supported web server or reverse proxy passes requests to the [AppSec Component](https://docs.crowdsec.net/docs/appsec/intro/) for evaluation. | The proposed gateway runs a verified local policy directly in the reverse proxy's request path. |
+| What rules are available? | [Virtual patching and generic rules](https://docs.crowdsec.net/docs/appsec/quickstart/general_setup/) address known vulnerabilities and common attack patterns. | The pilot will test a pinned web ruleset and narrowly scoped candidates matched to service inventory. The engine remains open. |
+| How can rules affect traffic? | [OWASP CRS support](https://docs.crowdsec.net/docs/appsec/crs/intro/) includes in-band blocking and out-of-band analysis that can lead to later restrictions. | The pilot will compare two policies offline, observe a candidate without blocking and require local approval before enforcement. |
+
+## What the pilot must demonstrate
+
+Virtual patching is already available elsewhere. The proposed [IIS exercise](docs/PILOT.md) tests whether an MSP can connect one advisory to affected versions, investigate earlier activity with incomplete records, simulate the impact of a change, verify each protected path and retire the rule after patching. The comparison makes no claim that other products lack parts of this workflow.
 
 ## Choosing a deployment
 

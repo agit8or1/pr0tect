@@ -10,6 +10,13 @@ Keep customer names, logs, traffic captures, credentials, private keys and vulne
 
 ## Review priorities
 
-The first review should cover policy signing, recovery access, TLS handling, unsafe rule behavior, sensitive data in telemetry and any interaction between advisory content and model workers. Before fleet deployment, add independent checks for cross-customer access.
+The [first pilot](docs/PILOT.md) includes the following security reviews.
+
+- Verify tenant isolation for read and write operations, background work, model inputs, caches, exports and restored backups. Repeat the tests with live integrations before fleet deployment.
+- Rotate and revoke signing keys, reject stale updates, exercise offline recovery and verify that restoration cannot reintroduce revoked trust.
+- Test certificate renewal failure, upstream identity checks, emergency lockdown expiry and local recovery without the controller.
+- Check logs, traces, evidence retention, support exports and model inputs for sensitive data. Use synthetic values and verify deletion after expiry.
+- Treat feeds and model output as untrusted. Test rule resource limits, independent approval and service continuity with AI and every connector disabled.
+- Verify the limits of historical analysis. Missing evidence must remain visible. Only an authorized investigator can confirm compromise or close a case.
 
 [Architecture](docs/ARCHITECTURE.md) · [Pilot review](ROADMAP.md#p6) · [Overview](README.md)

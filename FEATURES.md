@@ -12,23 +12,50 @@ A profile brings the service owner, software inventory, exposure and policies to
 | --- | --- |
 | Who needs access? | Approved sources, countries, identities where available and time-limited exceptions |
 | What can the gateway inspect? | Listener, protocol, encryption boundary, trusted proxies and any uninspected paths |
-| Is the software affected? | Version, evidence date, vendor advisory and uncertainties |
+| Is the software affected? | Product, components, build, evidence date, advisory revision and uncertainty for each instance |
 | What is actually active? | Applied policy revision, mode, last successful check, expiration and recent health |
 | Who can make a change? | Scoped roles, approval history and recovery access |
 
 An unknown version must stay visible. A rule can cover only part of an advisory, and a service may still be reachable by another route. Preserve those gaps in the report even when a rule is active.
 
+**Service fingerprinting** uses authorized inventory exports and configuration snapshots. Each observation carries its source and collection time. If sources disagree, show both values and request review. Track certificate ownership, renewal, expiry and upstream validation alongside the service.
+
+**Application behavior learning** uses approved periods of normal traffic. Show typical methods, route templates, request sizes and frequency per service. Flag changes and low sample counts. Keep the previous baseline until the owner accepts the new one. A deviation can prompt investigation but cannot automatically become a block or an exception.
+
+## Historical exposure analysis
+
+When a vendor publishes or revises an advisory, review the affected service's earlier inventory and retained event metadata. Show the requested window, actual retention, collection gaps, unavailable fields and first and last observed matches. A search requiring a discarded field must report that limitation.
+
+**Incident response mode** gives a technician a case with an owner, a UTC timeline, evidence references and separate tasks for investigation, temporary protection and patching. An earlier match warrants review. Only an authorized investigator can mark a compromise confirmed. A successful patch does not close that investigation.
+
+See the [illustrative exposure report](docs/PILOT.md#an-advisory-arrives-on-friday) for a service with an incomplete history.
+
 ## Protection modes
 
-The first two modes form the web pilot. The third needs an agreed recovery path and separate access tests.
+All three modes belong to the pilot. New services start in monitor mode.
 
 | Mode | Expected behavior |
 | --- | --- |
 | Monitor | Count potential blocks and show the matching rule. Forward otherwise valid requests. |
 | Enforce | Apply only approved rules for the selected service. Keep proposed changes in monitor mode. |
-| Restricted access, later | Limit access to previously verified sources during a maintenance window. Preview the effect on administrators and health checks first. |
+| Emergency lockdown | Activate a preapproved restriction for verified source addresses, VPN networks or administrators at a supported identity boundary. Preview access and recovery before activation. |
 
-A rule exception needs a reason, owner and expiry time. Disabling a rule should preserve the rest of the policy.
+An authorized operator can activate a prepared lockdown profile in one action after review. A reason, owner, deadline and tested local recovery path are required. Cancel locally or let the restriction expire automatically. A restart must preserve the deadline. Disabling a rule or ending an exception must preserve unrelated protections.
+
+## Policy simulation and coverage
+
+Compare a proposed policy with the current one using the same approved examples. Show newly denied, newly allowed, unchanged and unevaluable requests. Break changes down by route and critical workflow. Include sample size, observation dates and exclusions. Historical simulation supplements live monitor mode, especially when past events lack fields needed for replay.
+
+Check routing, the active revision and inspection health after changes and at regular intervals. Report coverage for a specific advisory, service and declared set of paths.
+
+| Coverage | Meaning |
+| --- | --- |
+| Complete within the tested scope | All declared relevant paths have fresh checks and enforce the tested mitigation. List the scope, test limits and verification time. |
+| Partial | At least one path is covered and another path or required inspection step remains uncovered or uncertain. |
+| Unverified | Evidence is missing, stale or inconclusive, or a candidate is still in monitor mode. |
+| Unavailable | No reliable gateway mitigation can be applied to the affected traffic. Escalate patching and consider temporary access restrictions. |
+
+Keep the software version, rule mode, mitigation coverage, investigation status and vendor patch status separate. A route check proves only that the tested path applied the expected policy. Report unsupported traffic and any suspected bypass separately.
 
 ## Protocol coverage
 
@@ -43,6 +70,8 @@ Connection controls can restrict who connects and how often. Application control
 | [DNS and SIP](ROADMAP.md#f2) | Separate protocol checks for queries and signaling | Encrypted DNS and voice media need separate treatment. |
 | [Other TCP and UDP](ROADMAP.md#f3) | Peer restrictions, rate limits and session accounting | No claim of application inspection until a module passes compatibility tests. |
 
+The first [application profile](ROADMAP.md#p2) covers IIS. [Later profiles](ROADMAP.md#f7) cover WordPress, Nextcloud, Exchange and RD Gateway. Each publishes its tested versions, expected workflows, unsupported paths and fallback instructions. Enabling a profile starts a review in monitor mode.
+
 ## Threat feeds and optional AI
 
 The pilot starts with an independent public catalog and a vendor feed. Candidate sources include [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) and [Microsoft MSRC](https://msrc.microsoft.com/update-guide/). Each adapter needs a freshness check and a review of redistribution rights before use.
@@ -53,7 +82,19 @@ An advisory should produce one of three outcomes.
 - **Access recommendation.** A temporary source restriction may be more appropriate when the application traffic is opaque.
 - **No reliable gateway mitigation.** Keep the issue open for the service owner. Explain why the gateway cannot cover it.
 
-Two models may propose and critique the first outcome. A disagreement should go to the reviewer. Manual imports follow the same checks. An optional community signal will carry no authority to activate a rule.
+## Optional AI roles
+
+These responsibilities can be assigned to different local models. The entire workflow must also work with AI disabled.
+
+| Role | Output for the operator |
+| --- | --- |
+| Researcher | Source-linked summary of affected versions, required visibility and conflicting claims |
+| Rule author | A narrow candidate with assumptions, limits and an expiry proposal |
+| Independent reviewer | A separate assessment of scope, unsupported assumptions and possible false positives |
+| Compatibility reviewer | Critical application workflows that need deterministic regression tests |
+| Incident analyst | A draft timeline and follow-up questions based on approved, de-identified summaries |
+
+Keep model identities, citations, disagreements and missing reviews visible. An operator must resolve objections and approve the scoped rule after independent checks. Models cannot sign, publish, restrict access or confirm compromise. Manual imports follow the same validation and approval process.
 
 ## What the operator should be able to report
 

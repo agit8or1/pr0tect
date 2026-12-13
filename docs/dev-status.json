@@ -1,24 +1,28 @@
 {
+  "schemaVersion": 2,
   "asOf": "2026-12-13",
   "labels": [
     "Development",
     "Testing and validation",
-    "Production readiness"
+    "Pilot readiness",
+    "Production use"
   ],
   "pilot": {
-    "items": 44,
+    "items": 60,
     "percentages": [
+      0,
       0,
       0,
       0
     ],
     "blocked": 0
   },
-  "futureItems": 29,
+  "futureItems": 33,
   "phases": {
     "P1": {
-      "items": 6,
+      "items": 9,
       "percentages": [
+        0,
         0,
         0,
         0
@@ -26,8 +30,9 @@
       "blocked": 0
     },
     "P2": {
-      "items": 8,
+      "items": 10,
       "percentages": [
+        0,
         0,
         0,
         0
@@ -35,8 +40,9 @@
       "blocked": 0
     },
     "P3": {
-      "items": 6,
+      "items": 8,
       "percentages": [
+        0,
         0,
         0,
         0
@@ -44,8 +50,9 @@
       "blocked": 0
     },
     "P4": {
-      "items": 8,
+      "items": 11,
       "percentages": [
+        0,
         0,
         0,
         0
@@ -53,8 +60,9 @@
       "blocked": 0
     },
     "P5": {
-      "items": 8,
+      "items": 10,
       "percentages": [
+        0,
         0,
         0,
         0
@@ -62,8 +70,9 @@
       "blocked": 0
     },
     "P6": {
-      "items": 8,
+      "items": 12,
       "percentages": [
+        0,
         0,
         0,
         0
@@ -75,6 +84,7 @@
       "percentages": [
         0,
         0,
+        0,
         0
       ],
       "blocked": 0
@@ -82,6 +92,7 @@
     "F2": {
       "items": 4,
       "percentages": [
+        0,
         0,
         0,
         0
@@ -93,6 +104,7 @@
       "percentages": [
         0,
         0,
+        0,
         0
       ],
       "blocked": 0
@@ -100,6 +112,7 @@
     "F4": {
       "items": 8,
       "percentages": [
+        0,
         0,
         0,
         0
@@ -111,6 +124,7 @@
       "percentages": [
         0,
         0,
+        0,
         0
       ],
       "blocked": 0
@@ -118,6 +132,17 @@
     "F6": {
       "items": 4,
       "percentages": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F7": {
+      "items": 4,
+      "percentages": [
+        0,
         0,
         0,
         0
