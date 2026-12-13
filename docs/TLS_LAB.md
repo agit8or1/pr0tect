@@ -1,28 +1,14 @@
 # Private certificate lab
 
-[Inventory commands](INVENTORY.md) · [P1 criteria](../ROADMAP.md#p1) · [Security](../SECURITY.md)
+[Inventory](INVENTORY.md) · [P1 criteria](../ROADMAP.md#p1) · [Security](../SECURITY.md)
 
-Use a disposable Linux lab and fictional profiles. From the repository root, prepare an isolated Python environment before running the TLS commands and tests.
-
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install -r requirements.txt
-```
-
-Follow the [administrator enrollment and profile review](INVENTORY.md#keep-an-inventory). In that authenticated session, issue a certificate for the approved Atlas hostname, record its public fingerprint, rotate and compare the new fingerprint.
-
-```text
-certificate portal
-certificate portal --rotate
-events portal
-```
+The [inventory](INVENTORY.md) binds test certificates to reviewed service names and operator permissions.
 
 The local test issuer accepts names ending in `.example` or `.test` and the exact name `localhost`. Each tenant gets an independent test CA. Keep the private directory and all backups restricted to the lab OS owner. Only `trust.pem` contains the public root alone. Pass that file explicitly to a lab client. Never install this root in a system trust store. Leaf bundles and the issuer contain unencrypted private keys. They stay in owner-only files and are excluded from inventory exports and event records.
 
 An active TLS service checks once per minute, alerts within seven days of leaf expiry and renews 30-day leaves. Offline workspaces refresh on demand. A new key pair and certificate must pass issuer, identity, validity, usage and key checks before the service replaces its on-disk bundle and switches contexts. Existing connections keep their context. A failed candidate raises a local event and the previous valid context stays available. The listener refuses new handshakes after expiry. A one-year test issuer requires a fresh lab before it expires.
 
-To check a separately provisioned lab origin, use `probe portal --ca PATH` with the origin's public CA. It connects only to 127.0.0.1 on the declared HTTPS port and verifies the declared DNS identity. An incorrect identity or untrusted issuer produces an `upstream_identity_mismatch` event. Unreachable TLS endpoints produce `upstream_tls_unavailable`.
+The upstream identity check connects only to loopback on the declared HTTPS port and verifies the declared DNS identity. An incorrect identity or untrusted issuer produces an `upstream_identity_mismatch` event. Unreachable TLS endpoints produce `upstream_tls_unavailable`.
 
 ## Evidence
 

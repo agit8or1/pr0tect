@@ -21,13 +21,7 @@ An operator needs to decide whether to investigate earlier requests, restrict ac
 
 A fleet view should count distinct services by tenant and advisory revision. Display affected, publicly exposed, mitigation verified, needing investigation and patch verified as separate, potentially overlapping counts. Link each count to its underlying evidence and gaps.
 
-## Run the offline example
-
-From the repository root, use Python 3.10 or newer. No packages, network access or customer data are required.
-
-```sh
-python3 scripts/pilot_example.py
-```
+## Policy comparison
 
 The [example](../scripts/pilot_example.py) prints JSON for the history and policy comparison rows above. It uses a fictional build identifier and ordinary workflow labels. It checks event times against inventory, excludes a second tenant and compares two simple sets of denied route and method pairs. The proposed policy would interrupt two publishing requests and newly allow one preview. Ten requests lack a method, so their outcomes remain unknown.
 

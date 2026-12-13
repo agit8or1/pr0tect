@@ -6,7 +6,7 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 - Added a [bounded gzip size check](docs/GATEWAY.md#scope-and-limits) to the monitor. Requests retain their original bytes. Events identify incomplete checks and transport limits.
 
-- Added a [one-command Linux demo installer](docs/INSTALL.md) with application verification, a local gateway self-test and an offline restart command.
+- Verified package integrity and repeat startup in a disposable Linux test environment.
 
 - Added a [browser dashboard](docs/GATEWAY.md#interactive-dashboard) with live loopback test traffic, request and rule details, search, light and dark themes, JSON reports and a standalone offline replay.
 
@@ -18,7 +18,7 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 - Completed the P1 implementation with the [private certificate lab](docs/TLS_LAB.md), live context rotation, automatic renewal and failure alerts. Independent lab acceptance and release approval are still open.
 
-- Added named operators, authenticator codes for administrators, read-only viewers, approved snapshot imports, revisioned monitor policies and authenticated review results. [Upgrade v1 workspaces](docs/INVENTORY.md#keep-an-inventory) before use. Operator identity now requires `--as TENANT/USER`.
+- Added named operators, authenticator codes for administrators, read-only viewers, approved snapshot imports, revisioned monitor policies and authenticated review results. Legacy workspaces require re-enrollment.
 
 - Added the [Linux inventory CLI](docs/INVENTORY.md), private per-tenant SQLite storage, revision checks, listener and build review, and a self-contained HTML report. The offline demo uses fictional services. No traffic handling or policy enforcement is enabled.
 - Added [inventory tests](scripts/test_inventory.py) and recorded the first P1 evidence. Lab testing and release review are pending.
@@ -32,7 +32,7 @@ On December 13, 2026, the project published its initial design and pilot scope.
 - Added [historical exposure analysis, policy simulation, coverage checks, emergency lockdown and incident review](FEATURES.md). Defined five optional AI roles.
 - Moved tenant isolation, publisher key recovery and integration contract tests into the pilot. Added certificate automation, application baselines, drift monitoring and isolated backup verification.
 - Published an [IIS walkthrough and proposed performance targets](docs/PILOT.md) and added [CrowdSec](COMPARISON.md#crowdsec) to the comparison.
-- Added a [runnable offline example](docs/PILOT.md#run-the-offline-example) for historical matching and policy comparison on fictional events.
+- Added a [policy comparison](docs/PILOT.md#policy-comparison) for historical matching and policy comparison on fictional events.
 - Separated pilot approval from production use in the [progress reports](docs/DEVELOPMENT_STATUS.md). Summary schema version 2 has four values per row. No gateway implementation credit was added.
 
 [Back to pr0tect](README.md)

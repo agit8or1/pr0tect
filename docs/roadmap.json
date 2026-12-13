@@ -751,8 +751,8 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Per-user demo installer](install.sh) with a pinned source tree, an isolated environment and a launcher. Upgrade and reversal are pending.",
-            "ci": "[Installer integration check](scripts/check_demo_install.py) and [Linux check record](docs/INSTALL.md#automated-checks)."
+            "development": "[Package integrity and isolated runtime](docs/DEVELOPMENT_STATUS.md#packaging-evidence). Upgrade and reversal are pending.",
+            "ci": "[Linux packaging check](docs/DEVELOPMENT_STATUS.md#packaging-evidence) using a local archive and packages."
           }
         },
         {

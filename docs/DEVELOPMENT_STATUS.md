@@ -30,3 +30,7 @@ python3 -m unittest discover -s scripts
 ```
 
 The generator updates the roadmap, both chart themes, the JSON summary and the marked README table. The check catches stale output and missing evidence. In [summary schema version 2](dev-status.json), pair the four entries in each `percentages` array with their matching `labels`. The third value now tracks pilot readiness. The fourth tracks documented production use.
+
+## Packaging evidence
+
+A December 13, 2026 Linux integration test used a verified source archive and local packages. It rejected a modified archive, prepared an isolated user environment and restarted the same build offline. An existing workspace was preserved. Verified public downloads, an upgrade and reversal on a supported VM remain outstanding.

@@ -6,24 +6,13 @@ The P2 lab proxies a single fictional site to one approved HTTPS origin. Both ne
 
 ## Interactive dashboard
 
-Use `python3 -m pr0tect dashboard --open` from the checkout with the lab dependencies installed. The startup sequence runs 134 real HTTPS requests in 12 synthetic batches. The display shows 113 requests without a match, 15 matches that reached the origin and 6 rejected hostnames. Latency is the measured local round trip, including TLS. This short rehearsal is not a capacity benchmark.
+A local browser dashboard shows measured HTTPS results from a temporary gateway and synthetic origin. The initial 12 batches contain 134 requests. Of those, 113 matched no rule, 15 matched a rule and reached the origin, and six had an unknown hostname. Request details include the captured decision, policy revision and TLS round-trip time.
 
-- Choose **Run test** for a specific scenario or a mixed batch. The test runner accepts only predefined scenarios. It cannot take an arbitrary destination or access a persistent tenant workspace.
-- Open a metric, finding, chart point or request to follow a decision. The graph shows batches in order. Click a legend entry to hide or restore a series. The display retains the latest 24 batches. Use Ctrl+K to search, the sun icon to change theme and **Export report** for a redacted JSON snapshot.
-- The dashboard uses local HTTP on 127.0.0.1:8787. The gateway and origin use HTTPS on ephemeral loopback ports. The UI is a disposable local lab. Any local OS user with loopback access can view and exercise it. No management actions or customer records are available. Do not publish it to a network.
-- Use `--port 0` to choose a free local dashboard port. For a remote lab, leave the listener private and forward the same port from your workstation with `ssh -N -L 8787:127.0.0.1:8787 user@lab-host`. Open [the dashboard](http://127.0.0.1:8787) on the workstation.
-- Ctrl+C closes all three listeners and removes the temporary workspace. The installed files remain available. Refresh the page after restarting the process.
-- For a portable offline replay, run `python3 -m pr0tect dashboard --export pr0tect-replay.html`. Open the file in a browser with JavaScript enabled. **Replay test** reuses measured requests and timings without network access. Reload to reset. Run `node scripts/test_dashboard_ui.js pr0tect-replay.html` for a logic check using Node.js 20 or later. Node is optional.
+The dashboard retains at most 24 batches. Redacted reports exclude session credentials. The offline replay handles captured records without network access. All services are private to loopback. Local OS users with loopback access can exercise the lab. It has no public management interface.
 
-## Run the disposable lab
+## Gateway validation
 
-Install the [lab dependencies](TLS_LAB.md) in a Linux virtual environment. From the repository root, run the following command.
-
-```sh
-python3 -m pr0tect gateway-demo
-```
-
-The command creates temporary credentials, an inventory, a local issuer and two ephemeral TLS listeners. An independent HTTP client makes three requests. The command verifies the outcomes, prints redacted decisions, closes both listeners and removes the temporary state. A mismatch returns a nonzero exit status.
+The gateway rehearsal checks three independent decisions.
 
 | Request | Expected response | Evidence |
 | --- | --- | --- |
@@ -31,27 +20,9 @@ The command creates temporary credentials, an inventory, a local issuer and two 
 | POST /preview with a small body | 200 | WEB-001 and WEB-002 matched. The origin returned the original body. |
 | Unconfigured HTTP host | 421 | No upstream request |
 
-## Connect a local fixture
-
-1. Prepare a test HTTPS origin on 127.0.0.1 with its own certificate and public CA file. Use a test DNS identity such as `origin.atlas.example`. No DNS or hosts-file changes are needed.
-2. Follow the [inventory walkthrough](INVENTORY.md#keep-an-inventory). Review and approve the profile with the origin identity and local port. The example uses port 8443. Save the [monitor policy](../examples/portal-policy.json).
-3. In an administrator session, run `probe portal --ca PATH` with the public CA for the origin. After verification succeeds, run `serve portal --ca PATH --port 9443`. The startup record includes both active revisions, the certificate fingerprint and the public trust file path.
-4. In a separate terminal, run the following command for the example workspace.
-
-```sh
-curl --noproxy '*' --resolve portal.atlas.example:9443:127.0.0.1 \
-  --cacert .pr0tect/lab-ca-atlas/trust.pem https://portal.atlas.example:9443/preview
-```
-
-Use `events portal` in a second authenticated session to read the latest 100 events. Stop the gateway with Ctrl+C. A restart loads the latest approved inventory and monitor policy revisions. Certificate refresh runs every minute while the service is active. Keep each workspace private and use only a dedicated test origin. Any local process can attempt to contact the loopback listener.
-
 ## Source and rate checks
 
-The optional [source policy](../examples/source-policy.json) adds a versioned, fictional reputation and country snapshot plus independent service and route budgets. In the Atlas session with policy revision 1, run the following command, then restart the lab listener.
-
-```text
-policy-save examples/source-policy.json --expect 1 --reason "Observe source and request budgets"
-```
+The optional [source policy](../examples/source-policy.json) includes a versioned, fictional reputation and country snapshot plus independent service and route budgets.
 
 The proxy uses the connected peer by default. Only a configured trusted peer can supply one X-Forwarded-For chain. It walks at most eight entries from the right and stops at the first untrusted address. A broken or missing chain at a trusted peer leaves the source unknown. The origin receives no client-supplied forwarding claims. The local demo intentionally leaves loopback outside the geographic data. Unknown locations remain visible as gaps.
 
@@ -67,15 +38,7 @@ A budget starts with `burst` tokens and refills continuously at `per_minute`. Th
 
 ## Review an application baseline
 
-In a persistent lab, an administrator selects a completed UTC window containing ordinary activity from one service. Use whole minutes, an inclusive start and exclusive end, and at most 24 hours. Exclude incidents, outages and synthetic probes when selecting the window. The disposable rehearsal has no persistent history.
-
-```text
-baseline-preview portal --start START --end END
-baseline-approve portal --start START --end END --expect 0 --approve-sha256 DIGEST --reason "Reviewed normal activity"
-baseline portal
-```
-
-Replace START and END with timestamps such as `2026-12-13T14:00:00Z` and `2026-12-13T14:10:00Z`. Review the preview, then supply its SHA-256 and previous revision. Zero creates the first baseline. A later preview compares the selected sample with the approved baseline. Approval rechecks the selection and previous revision in a write transaction. No saved baseline changes automatically.
+An administrator selects a completed UTC window of up to 24 hours for one service. The preview compares the selected sample with the approved baseline. Approval checks the digest and previous revision in a write transaction. No baseline changes automatically.
 
 The preview includes only complete metadata observations with a 2xx or 3xx status, no rule match and the current service and policy revisions. It counts exclusions. Request events contain method labels, literal configured routes and size buckets. The sample reports their distributions and a requests-per-minute histogram including quiet minutes. A change of at least 20 percentage points in a category flags that distribution for review. A configuration revision change is reported separately.
 

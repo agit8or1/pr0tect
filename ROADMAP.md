@@ -216,8 +216,8 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 
 ### Evidence for P6
 
-- **P6-06 (development)** [Per-user demo installer](install.sh) with a pinned source tree, an isolated environment and a launcher. Upgrade and reversal are pending.
-- **P6-06 (ci)** [Installer integration check](scripts/check_demo_install.py) and [Linux check record](docs/INSTALL.md#automated-checks).
+- **P6-06 (development)** [Package integrity and isolated runtime](docs/DEVELOPMENT_STATUS.md#packaging-evidence). Upgrade and reversal are pending.
+- **P6-06 (ci)** [Linux packaging check](docs/DEVELOPMENT_STATUS.md#packaging-evidence) using a local archive and packages.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 

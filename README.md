@@ -24,43 +24,9 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 
 </div>
 
-## One-command demo
+## Development preview
 
-Paste this into a Linux or Ubuntu WSL terminal with Bash and curl. The [installer](install.sh) downloads the verified demo, prepares a private Python environment and starts the dashboard. On Debian or Ubuntu it may ask for sudo to install missing Python prerequisites.
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/agit8or1/pr0tect/4e5e61147fef98f3c3166adc72066c774340fe10/install.sh | bash
-```
-
-Open [http://127.0.0.1:8787](http://127.0.0.1:8787). Choose **Run test → Mixed traffic**, then open **Request log** and select a request. The demo sends synthetic HTTPS traffic through a temporary local gateway. Rule matches stay in monitor mode.
-
-Press **Ctrl+C** to stop. Restart offline with `~/.local/share/pr0tect-demo/start`.
-
-[Installation and removal](docs/INSTALL.md) · [Dashboard guide and remote access](docs/GATEWAY.md#interactive-dashboard) · [Inspect the pinned script](https://github.com/agit8or1/pr0tect/blob/4e5e61147fef98f3c3166adc72066c774340fe10/install.sh)
-
-## Try the HTTPS gateway
-
-The [loopback lab](docs/GATEWAY.md) creates a temporary HTTPS origin and proxy. A local client sends three requests and checks the responses. A policy match is recorded while the request reaches the origin. Unknown hosts are refused. Both listeners close after the test.
-
-After [installing the lab dependencies](docs/TLS_LAB.md), run the following command from the repository root.
-
-```sh
-python3 -m pr0tect gateway-demo
-```
-
-This prototype checks HTTP/1.1 request metadata on one local service. Keep it out of live traffic.
-
-## Try the service inventory
-
-Run the [offline inventory demo](docs/INVENTORY.md) from this checkout on Linux with Python 3.10 or later. It uses the standard library.
-
-```sh
-python3 -m pr0tect demo
-```
-
-Open `pr0tect-demo.html` and expand **portal** to see the private route and conflicting version evidence. The [inventory commands](docs/INVENTORY.md#keep-an-inventory) save service profiles, track revisions and generate a report for one tenant.
-
-The [private certificate lab](docs/TLS_LAB.md) exercises issuance, live rotation and upstream TLS verification. The first phase has local automated evidence. Independent pilot review remains open.
+The team is testing service inventory, private TLS and monitor-only HTTP policies with synthetic traffic. The [validation record](docs/GATEWAY.md#automated-evidence) covers the work completed so far. A public beta and installation guide are pending.
 
 ## Interface mockups
 
@@ -81,7 +47,7 @@ These three design concepts use fictional customers and sample data. The figures
 
 A vendor announces a critical IIS vulnerability on Friday afternoon. A customer needs the site online through the weekend. The update requires testing and a maintenance window. What can you safely block in the meantime?
 
-The proposed [IIS pilot](docs/PILOT.md) follows that decision from the first alert through recovery. [Run the offline example](docs/PILOT.md#run-the-offline-example) to compare policies on 1,000 fictional requests.
+The proposed [IIS pilot](docs/PILOT.md) follows that decision from the first alert through recovery. The [policy comparison](docs/PILOT.md#policy-comparison) covers 1,000 fictional requests.
 
 | Question | What the operator should see |
 | --- | --- |
@@ -160,7 +126,7 @@ Start with the roadmap for delivery order or the feature plan for coverage by se
 
 | Guide | What it covers |
 | --- | --- |
-| [Local inventory](docs/INVENTORY.md) | Run the demo, import a service profile and review its history |
+| [Local inventory](docs/INVENTORY.md) | Service profiles, evidence checks and revision history |
 | [Roadmap](ROADMAP.md) | Milestones, dependencies and acceptance criteria for each item |
 | [First web pilot](docs/PILOT.md) | An example exposure report, lab scenarios, performance targets and recovery exercises |
 | [Feature plan](FEATURES.md) | Protection modes, service profiles and inspection limits |

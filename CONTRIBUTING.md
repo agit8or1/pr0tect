@@ -6,7 +6,7 @@ The most useful contributions at this stage are a missing operator requirement, 
 
 [Open an issue](https://github.com/agit8or1/pr0tect/issues/new) with the service, expected behavior, inspection limits and a synthetic example. Mention the roadmap ID if one applies. Follow [SECURITY.md](SECURITY.md) for sensitive findings.
 
-For a pull request, edit the source document or [feature inventory](docs/roadmap.json), regenerate the [status reports](docs/DEVELOPMENT_STATUS.md) and run the checks below. Keep the discussion independent of real customer data. Install the [lab dependencies](docs/TLS_LAB.md) before running the full suite.
+For a pull request, edit the source document or [feature inventory](docs/roadmap.json), regenerate the [status reports](docs/DEVELOPMENT_STATUS.md) and run the checks below. Keep the discussion independent of real customer data.
 
 ```sh
 python3 scripts/dev_status.py
