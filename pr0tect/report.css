@@ -70,3 +70,17 @@ footer { margin-bottom: 32px }
   summary span:nth-child(2) small { display: inline; margin-left: 10px }
   section { padding: 15px }
 }
+
+footer, main td, main p { overflow-wrap:anywhere }
+@media print {
+  :root { color-scheme:light; --bg:#fff; --surface:#fff; --line:#adb7c6; --text:#0f2235; --muted:#354c61;
+          --blue:#134f89; --amber:#815211; --teal:#006256; --red:#8d2525 }
+  body { font-size:10pt }
+  main, header div { width:100% }
+  article, article>p, section { background:none }
+  main table { min-width:0; font-size:8pt; table-layout:fixed }
+  td,th { padding:4px; overflow-wrap:anywhere }
+  tr,.metrics { break-inside:avoid }
+  h2,h3 { break-after:avoid }
+  .table { overflow:visible }
+}

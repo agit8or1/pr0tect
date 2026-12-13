@@ -15,6 +15,11 @@ PROBE = """
    for(const [page,heading,action,detail] of [
      ['certificates','Expiry queue','identity:0','SHA-256'],
      ['intel','Earlier activity','earliest','Version evidence'],
+     ['intel','Service exposure','buildEvidence','demo-1'],
+     ['intel','Advisory signals','signalEvidence','30 days'],
+     ['intel','Listener coverage','decisions','Policy digest'],
+     ['intel','Evidence gaps','reviewScope','Known collection gaps'],
+     ['intel','Last observed','latest','Version evidence'],
      ['intel','Advisory sources','source:0','Snapshot SHA-256']]){
      doc.dataset.qa=theme+'-'+page+'-'+action;
      click(page);

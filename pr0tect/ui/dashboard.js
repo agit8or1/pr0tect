@@ -276,7 +276,9 @@ function action(value){
  case 'buildEvidence':buildEvidence();break;
  case 'signalEvidence':signalEvidence();break;
  case 'source':sourceDetail(Number(key));break;
- case 'earliest':firstLead();break;
+ case 'earliest':case 'latest':leadDetail(cmd);break;
+ case 'reviewScope':reviewScope();break;
+ case 'decisions':decisionDetail();break;
  case 'identity':identityDetail(Number(key));break;
  case 'certificates':case 'dashboard':case 'service':case 'rules':case 'honeypot':visit(cmd);break;
  case 'visit':visit(key);break;

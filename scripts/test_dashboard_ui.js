@@ -44,6 +44,10 @@ assert.match($('workspacePage').innerHTML,/HIGH/);
 click('signalEvidence');assert.match($('sheetBody').innerHTML,/atlas-likelihood/);click('close');
 click('buildEvidence');assert.match($('sheetBody').innerHTML,/demo-1/);click('close');
 assert.equal(initial.intel.earliest.profile_revision,1);
+assert.match($('workspacePage').innerHTML,/0 . 2 verified/);
+click('decisions');assert.match($('sheetBody').innerHTML,/Policy digest/);click('close');
+click('reviewScope');assert.match($('sheetBody').innerHTML,/Known collection gaps/);click('close');
+click('latest');assert.match($('sheetTitle').textContent,/Last observed/);click('close');
 click('earliest');assert.match($('sheetBody').innerHTML,/example.org\/atlas\/portal/);click('close');
 for(const [index,source] of initial.intel.sources.entries()){
  click('source:'+index);assert.ok($('sheetBody').innerHTML.includes(source.sha256));click('close');

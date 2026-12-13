@@ -110,6 +110,19 @@ def arguments(argv):
     exposure = commands.add_parser('advisory-review')
     exposure.add_argument('service')
     exposure.add_argument('identifier')
+    exposure.add_argument('--start')
+    exposure.add_argument('--end')
+    exposure.add_argument('--require', action='append', default=[])
+    exposure.add_argument('--save', action='store_true')
+    snapshots = commands.add_parser('advisory-reviews', help='list or open a saved exposure review')
+    snapshots.add_argument('service')
+    snapshots.add_argument('--id')
+    snapshots.add_argument('--output', type=Path)
+    gap = commands.add_parser('advisory-gap', help='record a known interval of missing evidence')
+    gap.add_argument('service')
+    gap.add_argument('--start', required=True)
+    gap.add_argument('--end', required=True)
+    gap.add_argument('--reason', required=True)
     feed = commands.add_parser('reputation', help='preview or approve an IP reputation snapshot')
     feed.add_argument('service')
     feed.add_argument('file', type=Path)
@@ -214,7 +227,21 @@ def execute(args, inventory):
             return advisories.catalog(inventory)
         if args.command == 'advisory-review':
             from .exposure import review
-            return review(inventory, args.service, args.identifier)
+            return review(inventory, args.service, args.identifier, start=args.start, end=args.end,
+                          required=args.require, save=args.save)
+        if args.command == 'advisory-reviews':
+            from .reviews import saved
+            if args.output and not args.id:
+                raise Invalid('Choose a saved review before exporting it.')
+            result = saved(inventory, args.service, args.id)
+            if args.output:
+                from .report import save_review
+                save_review(args.output, result)
+                return dict(review_id=args.id, report=str(args.output.absolute()))
+            return result
+        if args.command == 'advisory-gap':
+            from .exposure import record_gap
+            return record_gap(inventory, args.service, args.start, args.end, args.reason)
         action = advisories.watch if args.command == 'advisory-watch' else advisories.refresh
         return action(inventory, args.source, args.kind, args.terms, args.file)
     if args.command.startswith('baseline'):

@@ -18,6 +18,10 @@ from unittest.mock import patch
 from cryptography.hazmat.primitives.serialization import NoEncryption, pkcs12
 
 from pr0tect import access
+from pr0tect.advisories import ingest
+from pr0tect.exposure import review
+from pr0tect.report import render_review
+from pr0tect.reviews import saved
 from pr0tect.certificates import PEM, _issue, _read
 from pr0tect.compatibility import WORKFLOWS, compare
 from pr0tect.gateway import Gateway
@@ -70,6 +74,7 @@ def prepare(db, product, upstream):
     seed = secrets.token_bytes(20)
     with db:
         db.execute("INSERT INTO workspace VALUES(1,'atlas')")
+        db.execute("INSERT INTO review_keys VALUES('atlas',?)", (secrets.token_bytes(32),))
         access.register(db, access.Login('atlas', 'lab', secrets.token_hex(24),
                                          access.totp(seed, int(time.time()) // 30)), seed)
     inventory = Inventory(db, 'atlas', 'lab')
@@ -77,7 +82,10 @@ def prepare(db, product, upstream):
     doc['product'] = doc['observations'][0]['product'] = product
     data = json.dumps(doc).encode()
     inventory.apply(data, 0, 'Dedicated CI origin', approved=digest(data))
-    inventory.save_policy((ROOT / 'examples/portal-policy.json').read_bytes(), 0, 'CI monitor')
+    policy = json.loads((ROOT / 'examples/portal-policy.json').read_bytes())
+    for route, name in zip(policy['routes'], ('api', 'redirect')):
+        route['path'] = '/_pr0tect_lab/' + name
+    inventory.save_policy(json.dumps(policy).encode(), 0, 'CI monitor')
     return inventory
 
 
@@ -149,6 +157,56 @@ http {{
         child.wait(timeout=10)
 
 
+def exposure_check(inventory, product):
+    # Use the actual six gateway observations and a fictional component, never a real CVE.
+    examples = ROOT / 'examples'
+    advisory = json.loads((examples / 'atlas-osv.json').read_bytes())
+    part = advisory['affected'][0]
+    part['ranges'] = [dict(type='SEMVER', events=[dict(introduced='1.0.0'), dict(fixed='1.6.0')])]
+    part['database_specific'] = dict(pr0tect_backports=[
+        dict(build='1.4.0+dist.2', reference='Fictional fix 42')])
+    terms = 'Synthetic CI evidence'
+    ingest(inventory, 'vendor', 'osv', terms, json.dumps(advisory).encode())
+    ingest(inventory, 'catalog', 'kev', terms, (examples / 'atlas-kev.json').read_bytes())
+    score = dict(status='OK', total=1, data=[dict(cve='CVE-2099-0001', epss='0.0532',
+                                                date=utcnow().date().isoformat())])
+    ingest(inventory, 'score', 'epss', terms, json.dumps(score).encode())
+    first = review(inventory, 'portal', advisory['id'], save=True)
+    profile_doc = inventory.show('portal')['profile']
+    obs = profile_doc['observations'][0]
+    obs['build'] = '1.4.0'
+    data = json.dumps(profile_doc).encode()
+    inventory.apply(data, 1, 'Synthetic affected interval', approved=digest(data))
+    affected = review(inventory, 'portal', advisory['id'])
+    obs['build'] = '1.4.0+dist.2'
+    data = json.dumps(profile_doc).encode()
+    inventory.apply(data, 2, 'Synthetic vendor backport', approved=digest(data))
+    later = review(inventory, 'portal', 'CVE-2099-0001', save=True)
+    retry = review(inventory, 'portal', advisory['id'], save=True)
+    advisory.update(modified='2025-02-01T00:00:00Z', withdrawn='2025-02-01T00:00:00Z')
+    ingest(inventory, 'vendor', 'osv', terms, json.dumps(advisory).encode())
+    withdrawn = review(inventory, 'portal', advisory['id'], save=True)
+    original = saved(inventory, 'portal', first['review_id'])
+    checks = dict(
+        signals=(first['severity'], first['likelihood'], first['exploitation']) ==
+                ('HIGH', '5.32% · 30 days', 'KEV listed'),
+        versions=[r['version_status'] for r in (first, affected, later, withdrawn)] ==
+                 ['affected', 'affected', 'unaffected', 'unknown'],
+        history=later['reviewed'] == 6 and later['leads'] == 2 and
+                later['earliest']['route'] == '/_pr0tect_lab/redirect' and
+                later['latest']['route'] == '/_pr0tect_lab/api' and later['latest']['profile_revision'] == 1,
+        gaps=later['gaps']['Incomplete inspection'] == 4 and
+             later['gaps']['Unverified or alternate listener paths'] == 1,
+        separate=later['mitigation'] == later['patch'] == 'unverified' and
+                 later['investigation'] == 'review needed' and later['policy'] == 'monitor',
+        archive=original == first and retry == later and len(saved(inventory, 'portal')) == 3 and
+                'Listener coverage' in render_review(original))
+    print('EXPOSURE_RESULTS', json.dumps(dict(product=product, synthetic=True, checks=checks,
+                                              reviewed=later['reviewed'], leads=later['leads'])), flush=True)
+    if not all(checks.values()):
+        raise RuntimeError('Synthetic exposure review mismatch')
+
+
 async def main(product):
     if product not in ('IIS', 'Apache', 'Nginx'):
         raise ValueError('Unknown CI server')
@@ -181,6 +239,7 @@ async def main(product):
                     print('WORKFLOW_RESULTS', json.dumps(result, sort_keys=True), flush=True)
                     if result['passed'] != len(WORKFLOWS):
                         raise RuntimeError('Workflow mismatch')
+                    exposure_check(inventory, product)
                 finally:
                     await gateway.close()
 

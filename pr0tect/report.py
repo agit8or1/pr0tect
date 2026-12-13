@@ -103,3 +103,66 @@ def save_report(path, snapshot, *, demo=False):
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600),
                    'w', encoding='utf-8') as output:
         output.write(page)
+
+
+def render_review(item):
+    """Display a saved or current review using only its original evidence."""
+    title = escape(item['id'])
+    owner = escape(item['tenant'] + ' / ' + item['service'])
+    css = Path(__file__).with_name('report.css').read_text(encoding='utf-8')
+    stats = [('Reviewed', 'reviewed', 'blue'), ('Earlier leads', 'leads', 'amber'),
+             ('Unaffected build', 'unaffected', 'teal'), ('Unresolved', 'unknown', 'muted')]
+    counters = ''.join(f'<div class="{color}"><span>{label}</span><b>{int(item[key])}</b></div>'
+                       for label, key, color in stats)
+    window = item['window']
+    timeline = [('Requested UTC', window['start'] or 'All retained', window['end'] or 'At import'),
+                ('Retained before import', window['retained_start'] or 'Unknown', window['retained_end'] or 'Unknown'),
+                ('Checked', window['first_checked'] or 'Unknown', window['last_checked'] or 'Unknown')]
+    observations = []
+    for name, key in (('First', 'earliest'), ('Last', 'latest')):
+        lead = item[key]
+        if lead:
+            observations.append((name, lead['at'], lead['method'], lead['route'], lead['status'],
+                                 lead['profile_revision'], lead['policy_revision'] or 'Unknown'))
+    decisions = [(k.capitalize(), d['status'], d['reason'], d['at']) for k, d in item['decisions'].items()]
+    builds = [(v['instance'], v.get('package', 'Unknown'), v['build'], v['status'], v['reason'],
+               v['source'], v['observed_at']) for v in item['instances']]
+    paths = [(p['scope'], p['host'], p['port'], p['via'], p['status'], p['reason'])
+             for p in item['coverage']['paths']]
+    intervals = [(i['start'], i['end'], i['reason']) for i in window['intervals']]
+    sources = [(f['source'], f['kind'].upper(), f['revision'], f['status'], f['received'], f['sha256'])
+               for f in item['sources']]
+    identity = escape(item.get('review_id', 'Unsaved review'))
+    status = 'Saved snapshot' if 'review_id' in item else 'Current snapshot'
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title} · {owner} · pr0tect</title><style>{css}</style></head>
+<body><header><div><b>pr<span class="blue">0</span>tect</b><span>{owner}</span>
+<strong class="blue">{status}</strong></div></header>
+<main><div class="heading"><h1>{title}</h1><time>{escape(item['as_of'])}</time></div>
+<div class="metrics">{counters}</div><article><p>{escape(item['conclusion'])}</p></article>
+<h2>Service decisions</h2>{_table(('Question','Result','Evidence','As of UTC'), decisions)}
+<h2>Advisory signals</h2><p>{escape(item['exploitation'])} · Vendor severity {escape(item['severity'])}
+ · EPSS {escape(item['likelihood'])}</p>
+<p>Withdrawals · {escape(', '.join(item['withdrawals']) or 'None reported')}</p>
+<h2>Build evidence</h2>{_table(('Instance','Package','Build','Status','Reason','Source','Observed UTC'), builds)}
+<h2>Listener coverage</h2>{_table(('Scope','Host','Port','Path','Result','Reason'), paths)}
+<h2>Earlier activity</h2>{_table(('Boundary','UTC','Method','Route','Status','Profile','Policy'), observations)}
+<h3>Time window</h3>{_table(('Scope','Start','End'), timeline)}
+<p>Requested ends are exclusive. The import boundary excludes later events.</p>
+<h3>Evidence gaps</h3>{_table(('Finding','Count'), item['gaps'].items())}
+<p>Unavailable fields · {escape(', '.join(window['unavailable']) or 'None requested')}</p>
+{_table(('Missing field','Requests'), window['missing_fields'].items()) if window['missing_fields'] else ''}
+{_table(('Gap start','Gap end','Reason'), intervals) if intervals else ''}
+<h2>Source revisions</h2>{_table(('Source','Format','Revision','Last check','Received UTC','SHA-256'), sources)}
+<footer>Review · {identity}<br>Source snapshot only. Collection completeness remains unknown.</footer>
+</main></body></html>"""
+
+
+def save_review(path, item):
+    page = render_review(item)
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600),
+                   'w', encoding='utf-8') as output:
+        output.write(page)

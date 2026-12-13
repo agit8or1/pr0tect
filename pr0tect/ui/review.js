@@ -200,26 +200,36 @@ function intelPage(){
  if(!r)return '<section class="surface"><h2>Threat intel</h2><p>No advisory review recorded.</p></section>';
  const missing=Object.entries(r.gaps);
  const lead=r.earliest;
+ const coverage=r.coverage;
  return `<div class="crumb">${headerLink('service','IIS portal')}Threat intel</div>
  <div class="titlebar"><div><div class="headline"><h1>${esc(r.id)}</h1><span class="badge blue">Synthetic advisory</span></div>
  <p>Atlas · ${esc(data.host)} · Review captured ${esc(timeLabel(r.as_of))}</p></div>${button('visit:traffic','Traffic history')}</div>
  <div class="notice">${icon('info')}<span>${esc(r.conclusion)}</span></div>
  <div class="split"><div class="stack"><section class="surface">
- <div class="heading"><h2>Earlier activity</h2><span class="badge amber">Review needed</span></div>
+ <div class="heading"><h2>Earlier activity</h2><span class="badge amber">${r.leads?'Review needed':'No qualifying lead'}</span></div>
  <p>Retained requests before import, including compatibility tests. This review stays fixed as new traffic arrives.</p>
  <div class="sensorStats"><div><strong>${r.reviewed}</strong>Reviewed</div>
- <div><strong>${r.leads}</strong>Listed build</div><div><strong>${r.reviewed-r.leads}</strong>Unresolved</div></div>
+ <div><strong>${r.leads}</strong>Listed build</div><div><strong>${r.unknown}</strong>Unresolved</div></div>
+ ${r.unaffected?'<p>'+r.unaffected+' requests on unaffected versions</p>':''}
  ${lead?`<button class="setting" data-action="earliest"><span class="tile">${icon('clock')}</span><span class="grow">
  <b>First observed · ${esc(lead.method)} ${esc(lead.route)}</b>
  <small>${esc(timeLabel(lead.at))} · Inventory revision ${lead.profile_revision}</small></span>${icon('right')}</button>`:'<p>No matching activity in the retained metadata.</p>'}
- <h3>Evidence gaps</h3>${missing.length?dl(missing):'<p>No recorded gaps. Capture completeness remains unknown.</p>'}
+ ${r.latest?`<button class="setting" data-action="latest"><span class="tile">${icon('clock')}</span><span class="grow">
+ <b>Last observed · ${esc(r.latest.method)} ${esc(r.latest.route)}</b>
+ <small>${esc(timeLabel(r.latest.at))} · Inventory revision ${r.latest.profile_revision}</small></span>${icon('right')}</button>`:''}
+ <div class="heading"><h3>Evidence gaps</h3>${headerLink('reviewScope','Time window')}</div>${missing.length?dl(missing):'<p>No recorded gaps. Capture completeness remains unknown.</p>'}
  </section><section class="surface"><div class="heading"><h2>Advisory sources</h2><span class="muted">Local snapshots</span></div>
  ${r.sources.map((s,i)=>`<button class="setting" data-action="source:${i}"><span class="tile">${icon('layers')}</span>
  <span class="grow"><b>${s.kind==='kev'?'KEV catalog':s.kind==='epss'?'Likelihood · EPSS':'Vendor advisory · OSV'}</b>
  <small>${esc(s.source)} · Rev ${s.revision} · ${esc(s.status)}</small></span>${icon('right')}</button>`).join('')}
  </section></div><div class="stack"><section class="surface"><div class="heading"><h2>Service exposure</h2>${headerLink('buildEvidence','Build evidence')}</div>
  ${dl([['Version status',r.version_status],['Policy mode',r.policy],['Mitigation',r.mitigation],['Investigation',r.investigation],['Patch status',r.patch]])}
- <p>${esc(r.reason)}</p></section><section class="surface"><div class="heading"><h2>Advisory signals</h2>${headerLink('signalEvidence','Sources')}</div>
+ <p>${esc(r.reason)}</p>${headerLink('decisions','Decision evidence')}</section>
+ <section class="surface"><div class="heading"><h2>Listener coverage</h2>
+ <span class="badge amber">${coverage.passed} / ${coverage.total} verified</span></div>
+ ${coverage.paths.map(p=>`<div class="setting"><span class="tile">${icon(p.status==='complete'?'ok':'alert')}</span>
+ <span class="grow"><b>${esc(p.host)} · ${p.port}</b><small>${esc(p.scope)} · ${esc(p.status)} · ${esc(p.reason)}</small></span></div>`).join('')}
+ </section><section class="surface"><div class="heading"><h2>Advisory signals</h2>${headerLink('signalEvidence','Sources')}</div>
  ${dl([['Exploitation',r.exploitation],['Severity',r.severity],['Likelihood',r.likelihood]])}
  <p>The example catalog is fictional. A listing alone cannot identify an affected local build.</p></section></div></div>`;
 }
@@ -244,10 +254,25 @@ function sourceDetail(index){
   ['Terms',s.terms],['Issued',timeLabel(s.issued)],['Imported',timeLabel(s.received)],['Checked',timeLabel(s.checked)],
   ['Age at review',s.age_seconds+' s']])+'<h3>Snapshot SHA-256</h3><div class="box"><code>'+esc(s.sha256)+'</code></div>');
 }
-function firstLead(){
- const lead=data.intel.earliest;
- show('First observed request',dl([['Observed',timeLabel(lead.at)],['Route',lead.method+' '+lead.route],['Inventory revision',lead.profile_revision]])+
+function reviewScope(){
+ const w=data.intel.window, date=value=>value?timeLabel(value):'Unavailable';
+ show('Review window',dl([['Requested start',w.start?date(w.start):'All retained requests'],['Requested end',w.end?date(w.end):'Import boundary'],
+  ['Import',date(w.imported_at)],['First checked',date(w.first_checked)],['Last checked',date(w.last_checked)],
+  ['Unavailable fields',w.unavailable.join(', ')||'None requested']])+'<h3>Missing fields by request</h3>'+
+  (Object.keys(w.missing_fields).length?dl(Object.entries(w.missing_fields)):'<p>None observed.</p>')+
+  '<h3>Known collection gaps</h3>'+w.intervals.map(i=>dl([['From',date(i.start)],['To',date(i.end)],['Reason',i.reason]])).join('')+
+  '<p>The local gateway retains up to 1,000 requests per service. Earlier activity and unreported outages may be missing.</p>');
+}
+function decisionDetail(){
+ const r=data.intel;
+ show('Decision evidence',Object.entries(r.decisions).map(([name,d])=>
+  '<h3>'+esc(name[0].toUpperCase()+name.slice(1))+'</h3>'+dl([['Status',d.status],['As of',timeLabel(d.at)],['Reason',d.reason]])).join('')+
+  '<h3>Policy digest</h3><div class="box"><code>'+esc(r.coverage.binding.policy_digest||'Unavailable')+'</code></div>');
+}
+function leadDetail(key){
+ const lead=data.intel[key];
+ show((key==='earliest'?'First':'Last')+' observed request',dl([['Observed',timeLabel(lead.at)],['Route',lead.method+' '+lead.route],['Inventory revision',lead.profile_revision]])+
   lead.versions.map(v=>'<h3>Version evidence</h3>'+dl([['Instance',v.instance],['Package',v.ecosystem+' · '+v.package],['Build',v.build],
    ['Observation',timeLabel(v.observed_at)],['Source',v.source],['Advisory',v.advisory]])).join('')+
-  '<p>This is the earliest retained matching observation. It does not establish the start of exposure or an intrusion.</p>');
+  '<p>This retained observation cannot establish the start of exposure or an intrusion.</p>');
 }

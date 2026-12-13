@@ -175,6 +175,15 @@ def _validate_update(kind, before, after):
 
 
 def refresh(inventory, source, kind, terms, path):
+    return _update(inventory, source, kind, terms, lambda: _read(path))
+
+
+def ingest(inventory, source, kind, terms, data):
+    """Accept administrator-supplied bytes through the same bounded validation path."""
+    return _update(inventory, source, kind, terms, lambda: data)
+
+
+def _update(inventory, source, kind, terms, read):
     inventory.require(admin=True)
     identifier(source)
     note(terms)
@@ -182,7 +191,7 @@ def refresh(inventory, source, kind, terms, path):
         raise Invalid('Unknown adapter.')
     error = None
     try:
-        raw = _read(path)
+        raw = read()
         records = parse(kind, raw, utcnow())
         sha = hashlib.sha256(raw).hexdigest()
         issued = max(row['modified'] for row in records.values())
@@ -303,7 +312,7 @@ def groups(snapshots):
             for alias in row['aliases']:
                 links[root(alias)] = key
             claims.append(dict(row, source=feed['source'], revision=feed['revision'],
-                               kind=feed['kind'], event_limit=feed['event_limit']))
+                               kind=feed['kind'], received=feed.get('received'), event_limit=feed['event_limit']))
     joined = {}
     for claim in claims:
         joined.setdefault(root(claim['id']), []).append(claim)
