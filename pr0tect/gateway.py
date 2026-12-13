@@ -12,15 +12,28 @@ from .certificates import LabTLS, lab_name
 from .monitor import Monitor
 from .http2 import H2Error, Stream
 from .profile import Invalid
-from .transport import MAX_HEADERS, Refused, forward, read_request, send_response
+from .transport import (MAX_HEADERS, IdleClose, OriginSession, Refused, _tokens, forward,
+                        read_request, send_response)
 
 MAX_ACTIVE = 32
+MAX_CONNECTIONS = 200
+MAX_REQUESTS_PER_CONNECTION = 4096
+MAX_SESSION_SECONDS = 1800
 DEADLINE = 10
 
 
 class Gateway:
-    def __init__(self, directory, inventory, service, ca, *, identity=None):
+    def __init__(self, directory, inventory, service, ca, *, identity=None, connections=None, session_requests=1, event_wal=False):
         inventory.require(admin=True)
+        if connections is not None and (type(connections) is not int or not 1 <= connections <= MAX_CONNECTIONS):
+            raise Invalid('Select between 1 and 200 simultaneous TLS connections.')
+        if type(session_requests) is not int or not 1 <= session_requests <= MAX_REQUESTS_PER_CONNECTION:
+            raise Invalid('Select between 1 and 4096 sequential requests per connection.')
+        if type(event_wal) is not bool:
+            raise Invalid('The event journal option must be explicit.')
+        self.event_wal = event_wal
+        self.connections = connections
+        self.session_requests = session_requests
         self.inventory = inventory
         self.service = service
         record = inventory.show(service)
@@ -70,10 +83,18 @@ class Gateway:
             raise Invalid('Use a valid lab port.')
         if port and port == (self.origin.port or 443):
             raise Invalid('The origin and listener cannot share a port.')
+        if self.event_wal:
+            db = self.inventory._db
+            if db.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
+                raise Invalid('The selected workspace does not support the requested journal mode.')
+            db.execute('PRAGMA synchronous=FULL')
+        # A covering index keeps bounded retention off the full event table.
+        self.inventory._db.execute("""CREATE INDEX IF NOT EXISTS request_window
+            ON events(tenant,service,id) WHERE kind='request'""")
         self.tls.refresh()
         self.server = await asyncio.start_server(
             self.handle, '127.0.0.1', port, ssl=self.tls.context, ssl_handshake_timeout=5,
-            limit=MAX_HEADERS, backlog=64)
+            limit=MAX_HEADERS, backlog=max(64, self.connections or MAX_ACTIVE))
         self.port = self.server.sockets[0].getsockname()[1]
         if self.port == (self.origin.port or 443):
             self.server.close()
@@ -83,7 +104,10 @@ class Gateway:
         self.inventory._db.execute('PRAGMA busy_timeout=25')
         if self.stage:
             self.maintenance = asyncio.create_task(self._expire())
-        return dict(address='127.0.0.1', port=self.port, mode=self.stage.state.get('mode', 'monitor') if self.stage else 'monitor',
+        return dict(address='127.0.0.1', port=self.port, connections=self.connections or MAX_ACTIVE,
+                    session_requests=self.session_requests,
+                    journal=self.inventory._db.execute('PRAGMA journal_mode').fetchone()[0],
+                    mode=self.stage.state.get('mode', 'monitor') if self.stage else 'monitor',
                     profile_revision=self.revision, policy_revision=self.monitor.revision,
                     **self.tls.status())
 
@@ -125,12 +149,15 @@ class Gateway:
         from .store import stamp, utcnow
         self.verified_origin = der, stamp(utcnow())
 
-    async def exchange(self, reader, writer, metadata, stream):
+    async def exchange(self, reader, writer, metadata, stream, session, reuse, idle):
         try:
             if stream:
                 request = await stream.read(self.host, self.port)
             else:
-                conn, request = await read_request(reader, writer, self.host, self.port)
+                conn, request = await read_request(reader, writer, self.host, self.port, idle=idle)
+                # Never reuse a connection with ambiguous buffered bytes.
+                reuse = (reuse and not conn.trailing_data[0] and
+                         b'close' not in _tokens(request.head.headers, b'connection'))
         except h11.ProtocolError:
             raise Refused(400) from None
         head = request.head
@@ -146,12 +173,12 @@ class Gateway:
             if denied:
                 raise Refused(403)
         try:
-            response = await forward(request, self.origin, self.trust, verified=self.remember_origin)
+            response = await forward(request, self.origin, self.trust, verified=self.remember_origin, session=session)
             if stream:
-                await stream.respond(response)
+                again = await stream.respond(response, reuse=reuse)
             else:
-                send_response(writer, conn, response)
-            return response.head.status_code
+                again = send_response(writer, conn, response, reuse=reuse)
+            return response.head.status_code, again
         except ssl.SSLCertVerificationError:
             self.verified_origin = None
             self.record('upstream_identity_mismatch', {})
@@ -162,19 +189,44 @@ class Gateway:
     async def handle(self, reader, writer):
         task = asyncio.current_task()
         tls = writer.get_extra_info('ssl_object')
-        stream = Stream(reader, writer) if tls and tls.selected_alpn_protocol() == 'h2' else None
-        metadata = dict(mode='monitor', protocol='h2' if stream else 'http/1.1', inspection='skipped', gaps=['transport'],
-                        matches=[], policy_revision=self.monitor.revision)
-        status = 503
-        try:
-            if len(self.active) >= MAX_ACTIVE:
-                raise Refused(503)
+        stream = None
+        if tls and tls.selected_alpn_protocol() == 'h2':
+            stream = Stream(reader, writer, reusable=self.session_requests > 1)
+        session = OriginSession() if self.session_requests > 1 else None
+        loop = asyncio.get_running_loop()
+        end = loop.time() + MAX_SESSION_SECONDS
+        limit = self.connections if self.connections is not None else MAX_ACTIVE
+        admitted = len(self.active) < limit
+        if admitted:
             self.active.add(task)
+        try:
+            for index in range(self.session_requests):
+                reuse = index + 1 < self.session_requests and loop.time() + DEADLINE < end
+                if not await self._one(reader, writer, stream, session, admitted, reuse, index > 0):
+                    break
+        finally:
+            self.active.discard(task)
+            if session:
+                session.close()
+            writer.close()
+
+    async def _one(self, reader, writer, stream, session, admitted, reuse, idle):
+        metadata = dict(mode='monitor', protocol='h2' if stream else 'http/1.1', inspection='skipped',
+                        gaps=['transport'], matches=[], policy_revision=self.monitor.revision)
+        status, again = 503, False
+        try:
+            if not admitted:
+                raise Refused(503)
             try:
-                status = await asyncio.wait_for(self.exchange(reader, writer, metadata, stream), DEADLINE)
+                exchange = self.exchange(reader, writer, metadata, stream, session, reuse, idle)
+                status, again = await asyncio.wait_for(exchange, DEADLINE)
+            except IdleClose:
+                return False
             except H2Error:
                 raise Refused(400) from None
             except asyncio.TimeoutError:
+                if idle and 'method' not in metadata and (not stream or stream.stream is None):
+                    return False
                 raise Refused(504) from None
         except Refused as error:
             status = error.status
@@ -188,20 +240,19 @@ class Gateway:
                 writer.write(f'HTTP/1.1 {status} Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'.encode())
         except OSError:
             status = 499
-        finally:
-            if task in self.active and not writer.is_closing():
-                try:
-                    await asyncio.wait_for(writer.drain(), DEADLINE)
-                except (OSError, asyncio.TimeoutError):
-                    writer.transport.abort()
-                    status = 499
-            self.active.discard(task)
-            self.record('request', dict(metadata, status=status))
-            writer.close()
+        if admitted and not writer.is_closing():
+            try:
+                await asyncio.wait_for(writer.drain(), DEADLINE)
+            except (OSError, asyncio.TimeoutError):
+                writer.transport.abort()
+                status, again = 499, False
+        self.record('request', dict(metadata, status=status))
+        return again and not writer.is_closing()
 
 
-async def serve(directory, inventory, service, ca, port, identity=None):
-    gateway = Gateway(directory, inventory, service, ca, identity=identity)
+async def serve(directory, inventory, service, ca, port, identity=None, *, connections=None, session_requests=1, event_wal=False):
+    gateway = Gateway(directory, inventory, service, ca, identity=identity,
+                      connections=connections, session_requests=session_requests, event_wal=event_wal)
     result = await gateway.start(port)
     print(json.dumps(result), flush=True)
     try:

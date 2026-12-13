@@ -1,4 +1,4 @@
-"""Bounded HTTP/1.1 exchange for one request and response over each lab connection."""
+"""Bounded, sequential HTTP/1.1 exchanges for the loopback lab."""
 import asyncio
 from dataclasses import dataclass
 
@@ -9,6 +9,10 @@ MAX_REQUEST = 1024 * 1024
 MAX_RESPONSE = 4 * 1024 * 1024
 HOP = {b'connection', b'keep-alive', b'transfer-encoding', b'upgrade', b'te', b'trailer',
        b'proxy-authenticate', b'proxy-authorization', b'proxy-connection'}
+
+
+class IdleClose(Exception):
+    """The client disconnected between requests on a reusable connection."""
 
 
 class Refused(Exception):
@@ -30,10 +34,14 @@ def _tokens(headers, name):
     return {token.strip().lower() for value in values(headers, name) for token in value.split(b',')}
 
 
-async def _head(reader, conn, error):
+async def _head(reader, conn, error, *, idle=False):
     try:
         raw = await reader.readuntil(b'\r\n\r\n')
-    except (asyncio.IncompleteReadError, asyncio.LimitOverrunError):
+    except asyncio.IncompleteReadError as exc:
+        if idle and not exc.partial:
+            raise IdleClose from None
+        raise Refused(error) from None
+    except asyncio.LimitOverrunError:
         raise Refused(error) from None
     lines = raw[:-4].split(b'\r\n')
     if len(raw) > MAX_HEADERS or len(lines) > 101 or any(
@@ -55,7 +63,7 @@ async def _body(reader, conn, budget, error):
     while True:
         event = conn.next_event()
         if event is h11.NEED_DATA:
-            conn.receive_data(await reader.read(16384))
+            conn.receive_data(await reader.read(65536))
         elif isinstance(event, h11.Data):
             if len(data) + len(event.data) > budget:
                 raise Refused(413 if error == 400 else error)
@@ -80,9 +88,9 @@ def validate_request(head, host, port):
         raise Refused(413)
 
 
-async def read_request(reader, writer, host, port):
+async def read_request(reader, writer, host, port, *, idle=False):
     conn = h11.Connection(h11.SERVER, MAX_HEADERS)
-    head = await _head(reader, conn, 400)
+    head = await _head(reader, conn, 400, idle=idle)
     if not isinstance(head, h11.Request) or head.http_version != b'1.1':
         raise Refused(400)
     validate_request(head, host, port)
@@ -101,10 +109,36 @@ def _outgoing(headers):
     return [(k, v) for k, v in headers if k not in excluded]
 
 
-async def forward(message, origin, tls, *, verified=None):
+class OriginSession:
+    """One verified upstream per client. Never retry a request or lend a socket to another client."""
+    def __init__(self):
+        self.link = None
+
+    def close(self):
+        if self.link:
+            self.link[1].close()
+            self.link = None
+
+    def acquire(self, origin, tls):
+        if self.link:
+            reader, writer, conn, destination, context = self.link
+            if (origin == destination and tls is context and not reader.at_eof()
+                    and not reader.exception() and not writer.is_closing()):
+                self.link = None
+                return reader, writer, conn
+            self.close()
+
+
+async def forward(message, origin, tls, *, verified=None, session=None):
     """Always dial loopback and authenticate the configured DNS name. Never follow redirects."""
-    reader, writer = await asyncio.open_connection(
-        '127.0.0.1', origin.port or 443, ssl=tls, server_hostname=origin.hostname, limit=MAX_HEADERS)
+    reused = session.acquire(origin, tls) if session else None
+    if reused:
+        reader, writer, conn = reused
+    else:
+        reader, writer = await asyncio.open_connection(
+            '127.0.0.1', origin.port or 443, ssl=tls, server_hostname=origin.hostname, limit=MAX_HEADERS)
+        conn = h11.Connection(h11.CLIENT, MAX_HEADERS)
+    kept = False
     try:
         if verified:
             verified(writer.get_extra_info('ssl_object').getpeercert(binary_form=True))
@@ -112,10 +146,11 @@ async def forward(message, origin, tls, *, verified=None):
         headers = [(k, v) for k, v in _outgoing(head.headers) if k not in
                    (b'host', b'expect', b'forwarded', b'content-length', b'x-real-ip')
                    and not k.startswith(b'x-forwarded-')]
-        headers.extend([(b'host', origin.netloc.encode()), (b'connection', b'close')])
+        headers.append((b'host', origin.netloc.encode()))
+        if not session:
+            headers.append((b'connection', b'close'))
         if message.body or values(head.headers, b'content-length') or values(head.headers, b'transfer-encoding'):
             headers.append((b'content-length', str(len(message.body)).encode()))
-        conn = h11.Connection(h11.CLIENT, MAX_HEADERS)
         writer.write(conn.send(h11.Request(method=head.method, target=head.target, headers=headers)))
         if message.body:
             writer.write(conn.send(h11.Data(data=message.body)))
@@ -124,17 +159,29 @@ async def forward(message, origin, tls, *, verified=None):
         for _ in range(5):
             response = await _head(reader, conn, 502)
             if isinstance(response, h11.Response):
-                return Message(response, await _body(reader, conn, MAX_RESPONSE, 502))
+                body = await _body(reader, conn, MAX_RESPONSE, 502)
+                # Only reuse completely framed, length-delimited responses.
+                if (session and response.http_version == b'1.1' and
+                        len(values(response.headers, b'content-length')) == 1 and
+                        not values(response.headers, b'transfer-encoding') and
+                        conn.our_state is h11.DONE and conn.their_state is h11.DONE and
+                        not conn.trailing_data[0] and not reader.at_eof()):
+                    conn.start_next_cycle()
+                    session.link = reader, writer, conn, origin, tls
+                    kept = True
+                return Message(response, body)
             if not isinstance(response, h11.InformationalResponse) or response.status_code == 101:
                 break
         raise Refused(502)
     finally:
-        writer.close()
+        if not kept:
+            writer.close()
 
 
-def send_response(writer, conn, message):
+def send_response(writer, conn, message, *, reuse=False):
     headers = _outgoing(message.head.headers)
-    headers.append((b'connection', b'close'))
+    if not reuse:
+        headers.append((b'connection', b'close'))
     response = h11.Response(status_code=message.head.status_code, reason=message.head.reason,
                             headers=headers)
     # Serialize the complete bounded response before writing its first byte.
@@ -143,3 +190,4 @@ def send_response(writer, conn, message):
         chunks.append(conn.send(h11.Data(data=message.body)))
     chunks.append(conn.send(h11.EndOfMessage()))
     writer.writelines(chunks)
+    return reuse and conn.our_state is h11.DONE and conn.their_state is h11.DONE
