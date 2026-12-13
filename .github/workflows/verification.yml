@@ -51,17 +51,22 @@ jobs:
         with:
           python-version: '3.12'
       - run: 'python -m pip install --only-binary=:all: -r requirements.txt'
-      - if: matrix.server == 'Apache'
+      - name: Prepare the Ubuntu web server from the distribution archive
+        if: matrix.os == 'ubuntu-24.04'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends apache2-bin
-      - if: matrix.server == 'Nginx'
-        run: |
-          sudo apt-get update -qq
-          cd "$RUNNER_TEMP"
-          apt-get download nginx
-          dpkg-deb -x nginx_*.deb nginx-ci
-          echo "NGINX_BIN=$RUNNER_TEMP/nginx-ci/usr/sbin/nginx" >> "$GITHUB_ENV"
+          # The hosted image also registers third-party feeds unrelated to this matrix.
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$sources"
+          opts=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${opts[@]}" update -qq
+          if [[ "${{ matrix.server }}" == Apache ]]; then
+            sudo apt-get "${opts[@]}" install -y --no-install-recommends apache2-bin
+          else
+            cd "$RUNNER_TEMP"
+            apt-get "${opts[@]}" download nginx
+            dpkg-deb -x nginx_*.deb nginx-ci
+            echo "NGINX_BIN=$RUNNER_TEMP/nginx-ci/usr/sbin/nginx" >> "$GITHUB_ENV"
+          fi
       - if: matrix.server == 'IIS'
         shell: powershell
         run: |
