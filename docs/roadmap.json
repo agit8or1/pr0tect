@@ -139,7 +139,7 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[TLS implementation](pr0tect/certificates.py) · Local issuer, scheduled renewal, expiry and failure events, last valid leaf and verified origin identity.",
+            "development": "[Certificate lifecycle](docs/TLS_LAB.md) includes automatic private issuance, renewal and verified hot reload of externally issued PEM chains with separate upstream trust.",
             "ci": "[Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence)."
           }
         }
@@ -171,14 +171,14 @@
           "id": "P2-02",
           "name": "Web server compatibility",
           "acceptance": "Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads.",
-          "development": 25,
+          "development": 50,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Per-service workflow comparisons](pr0tect/compatibility.py) record status, header, body and timing checks. Independent IIS, Apache and Nginx results remain open.",
+            "development": "[Isolated server matrix](scripts/server_lab/check.py) compares actual TLS origins with proxied responses. [Apache 2.4.58 passed all six checks](https://github.com/agit8or1/pr0tect/actions/runs/49160392870/job/151227669993). The other hosts are tracked separately.",
             "ci": "[Synthetic HTTPS checks](scripts/test_compatibility.py) verify the opt-in marker, response contract, discrepancy detection and redacted evidence."
           }
         },
@@ -1317,6 +1317,57 @@
           "id": "F7-04",
           "name": "RD Gateway",
           "acceptance": "After F1-03, verify supported clients, reconnection and long sessions. Report HTTPS and optional UDP separately. Explicitly mark desktop contents outside inspection scope.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        }
+      ]
+    },
+    {
+      "id": "F8",
+      "scope": "future",
+      "title": "Certificate management across services",
+      "goal": "Treat certificate ownership, renewal and trust as a shared capability across protocols.",
+      "gate": "Each enabled service adapter demonstrates safe rotation and recovery on the target platform. Inventory-only assets are labeled separately.",
+      "items": [
+        {
+          "id": "F8-01",
+          "name": "Cross-protocol inventory",
+          "acceptance": "Track public X.509 identity, purpose, owner service, protocol, port, expiry, prior fingerprint and issuer across a tenant. Surface unknown deployment and verification status.",
+          "development": 75,
+          "ci": true,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {
+            "development": "[Protocol-independent inventory and PEM identities](docs/TLS_LAB.md#certificate-inventory).",
+            "ci": "[Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py)."
+          }
+        },
+        {
+          "id": "F8-02",
+          "name": "External certificate lifecycle",
+          "acceptance": "Verify complete chains and key ownership, replace certificates without interruption and retain working identities after failure. Verify external renewal and rollback on the target service.",
+          "development": 50,
+          "ci": true,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {
+            "development": "[Protocol-independent inventory and PEM identities](docs/TLS_LAB.md#certificate-inventory).",
+            "ci": "[Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py)."
+          }
+        },
+        {
+          "id": "F8-03",
+          "name": "Protocol-specific deployment",
+          "acceptance": "Verify authorized certificate distribution, trust and client identity for each service type. Test mutual TLS, STARTTLS and pass-through separately. Never infer traffic visibility from an inventory record.",
           "development": 0,
           "ci": false,
           "lab": false,

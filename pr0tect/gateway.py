@@ -18,7 +18,7 @@ DEADLINE = 10
 
 
 class Gateway:
-    def __init__(self, directory, inventory, service, ca):
+    def __init__(self, directory, inventory, service, ca, *, identity=None):
         inventory.require(admin=True)
         self.inventory = inventory
         self.service = service
@@ -35,7 +35,11 @@ class Gateway:
         self.trust.set_alpn_protocols(['http/1.1'])
         self.monitor = Monitor(inventory.show(service, policy=True))
         self.revision = record['revision']
-        self.tls = LabTLS(directory, inventory, service)
+        if identity:
+            from .identity import ManagedTLS
+            self.tls = ManagedTLS(directory, inventory, service, *identity)
+        else:
+            self.tls = LabTLS(directory, inventory, service)
         self.active = set()
         self.lost_events = 0
 
@@ -141,8 +145,8 @@ class Gateway:
             writer.close()
 
 
-async def serve(directory, inventory, service, ca, port):
-    gateway = Gateway(directory, inventory, service, ca)
+async def serve(directory, inventory, service, ca, port, identity=None):
+    gateway = Gateway(directory, inventory, service, ca, identity=identity)
     result = await gateway.start(port)
     print(json.dumps(result), flush=True)
     try:

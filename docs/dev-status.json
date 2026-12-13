@@ -10,14 +10,14 @@
   "pilot": {
     "items": 61,
     "percentages": [
-      32,
+      33,
       20,
       0,
       0
     ],
     "blocked": 0
   },
-  "futureItems": 33,
+  "futureItems": 36,
   "phases": {
     "P1": {
       "items": 9,
@@ -32,7 +32,7 @@
     "P2": {
       "items": 10,
       "percentages": [
-        80,
+        82,
         50,
         0,
         0
@@ -144,6 +144,16 @@
       "percentages": [
         0,
         0,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F8": {
+      "items": 3,
+      "percentages": [
+        41,
+        33,
         0,
         0
       ],

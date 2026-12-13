@@ -4,6 +4,9 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [cross-protocol X.509 inventory and monitored PEM replacement](docs/TLS_LAB.md#certificate-inventory). F8 adds three later items, taking that total to 36. The first pilot remains 61 items.
+- Added isolated real-server compatibility checks and automatic validation of the generated status pages.
+
 - Added a local evidence timeline, separate private and community consent, and a [counts-only collector](docs/HONEYPOT.md#collector-boundary). Both reporting paths are off by default. A synthetic HTTPS round trip passed on loopback.
 
 - Added [a passive honeypot, authenticated evidence exports and optional aggregate reporting](docs/HONEYPOT.md). P6-13 expands the pilot from 60 to 61 items. Existing IDs are unchanged. Sharing remains off by default.

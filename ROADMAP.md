@@ -13,14 +13,14 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 80% | 50% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 82% | 50% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 4% | 4% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
-| **Overall (61 items)** | **32%** | **20%** | **0%** | **0%** |
+| **Overall (61 items)** | **33%** | **20%** | **0%** | **0%** |
 
-Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
+Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
 ## Later work
 
@@ -33,6 +33,7 @@ Each later track needs its own compatibility and release review.
 - [F5 · Deployment and availability](#f5) (4 items)
 - [F6 · Optional intelligence exchange](#f6) (4 items)
 - [F7 · Application profiles](#f7) (4 items)
+- [F8 · Certificate management across services](#f8) (3 items)
 
 ## Acceptance criteria
 
@@ -76,7 +77,7 @@ Agree on what the pilot can see and change before it handles traffic.
 - **P1-07 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
 - **P1-08 (development)** [Snapshot inspection](pr0tect/profile.py) and [exact input approval](pr0tect/store.py) retain conflicting and stale inventory and configuration facts.
 - **P1-08 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
-- **P1-09 (development)** [TLS implementation](pr0tect/certificates.py) · Local issuer, scheduled renewal, expiry and failure events, last valid leaf and verified origin identity.
+- **P1-09 (development)** [Certificate lifecycle](docs/TLS_LAB.md) includes automatic private issuance, renewal and verified hot reload of externally issued PEM chains with separate upstream trust.
 - **P1-09 (ci)** [Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence).
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
@@ -90,7 +91,7 @@ Route one test site through the gateway with blocking disabled.
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
 | P2-01 | Reverse proxy | Route only configured hostnames to approved upstreams. Reject unknown hosts and validate upstream TLS identities. | 100% / 50% / 0% / 0% |
-| P2-02 | Web server compatibility | Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads. | 25% / 50% / 0% / 0% |
+| P2-02 | Web server compatibility | Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads. | 50% / 50% / 0% / 0% |
 | P2-03 | HTTP semantics | Test HTTP/1.1 and HTTP/2 handling. Reject ambiguous requests consistently and document unsupported upgrades. | 50% / 50% / 0% / 0% |
 | P2-04 | Web rule engine | Load a pinned web ruleset, record its version and show the rule ID and service for each match. | 100% / 50% / 0% / 0% |
 | P2-05 | API policies | Apply method, route, body size and content type policies independently to two API endpoints. | 100% / 50% / 0% / 0% |
@@ -106,7 +107,7 @@ Route one test site through the gateway with blocking disabled.
 
 - **P2-01 (development)** The [loopback proxy](pr0tect/gateway.py) requires a configured host and a verified HTTPS origin.
 - **P2-01 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
-- **P2-02 (development)** [Per-service workflow comparisons](pr0tect/compatibility.py) record status, header, body and timing checks. Independent IIS, Apache and Nginx results remain open.
+- **P2-02 (development)** [Isolated server matrix](scripts/server_lab/check.py) compares actual TLS origins with proxied responses. [Apache 2.4.58 passed all six checks](https://github.com/agit8or1/pr0tect/actions/runs/49160392870/job/151227669993). The other hosts are tracked separately.
 - **P2-02 (ci)** [Synthetic HTTPS checks](scripts/test_compatibility.py) verify the opt-in marker, response contract, discrepancy detection and redacted evidence.
 - **P2-03 (development)** The [HTTP/1.1 exchange](pr0tect/transport.py) rejects conflicting framing and unsupported upgrades. HTTP/2 remains open.
 - **P2-03 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
@@ -370,5 +371,28 @@ Extend the IIS pilot profile with separate, versioned workflow tests for each ap
 | F7-04 | RD Gateway | After F1-03, verify supported clients, reconnection and long sessions. Report HTTPS and optional UDP separately. Explicitly mark desktop contents outside inspection scope. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · Publish the tested versions, protocols, inspection limits, compatible workflows and rollback procedure for each profile.
+
+[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+
+<a name="f8"></a>
+
+## F8 · Certificate management across services
+
+Treat certificate ownership, renewal and trust as a shared capability across protocols.
+
+| ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
+| --- | --- | --- | --- |
+| F8-01 | Cross-protocol inventory | Track public X.509 identity, purpose, owner service, protocol, port, expiry, prior fingerprint and issuer across a tenant. Surface unknown deployment and verification status. | 75% / 50% / 0% / 0% |
+| F8-02 | External certificate lifecycle | Verify complete chains and key ownership, replace certificates without interruption and retain working identities after failure. Verify external renewal and rollback on the target service. | 50% / 50% / 0% / 0% |
+| F8-03 | Protocol-specific deployment | Verify authorized certificate distribution, trust and client identity for each service type. Test mutual TLS, STARTTLS and pass-through separately. Never infer traffic visibility from an inventory record. | 0% / 0% / 0% / 0% |
+
+**Exit criterion** · Each enabled service adapter demonstrates safe rotation and recovery on the target platform. Inventory-only assets are labeled separately.
+
+### Evidence for F8
+
+- **F8-01 (development)** [Protocol-independent inventory and PEM identities](docs/TLS_LAB.md#certificate-inventory).
+- **F8-01 (ci)** [Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py).
+- **F8-02 (development)** [Protocol-independent inventory and PEM identities](docs/TLS_LAB.md#certificate-inventory).
+- **F8-02 (ci)** [Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py).
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)

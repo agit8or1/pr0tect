@@ -109,6 +109,7 @@ class LabTLS:
         self.live = self.folder / ('leaf-' + self.service + '.pem')
         self.public_root = self.folder / 'trust.pem'
         self.active = None
+        self.protocols = ['http/1.1']
         self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         self.context.minimum_version = ssl.TLSVersion.TLSv1_2
         self.context.sni_callback = self._select
@@ -172,6 +173,7 @@ class LabTLS:
                     os.replace(path, self.live)
                     self.active = replacement
                 self._event('certificate_issued')
+            self.active[1].set_alpn_protocols(self.protocols)
             return self.status()
         except Exception:
             self._event('certificate_renewal_failed')

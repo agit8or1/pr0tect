@@ -17,3 +17,15 @@ The December 13, 2026 run used Linux, Python 3.12.16 and cryptography 50.0.0. Al
 The terminal exercise enrolled an administrator, approved the Atlas profile, saved its monitor policy, issued a certificate and added a viewer. A separate viewer login reproduced the named owner and monitor policy. The write attempt failed. The [two-tenant tests](../scripts/test_access.py) also used overlapping IDs and verified that a foreign session, a copied cache entry and a mismatched snapshot were rejected.
 
 These are local automated checks. The independent second-operator walkthrough on the target lab, pilot approval and field use remain open.
+
+## Certificate inventory
+
+The [certificate registry](../pr0tect/identity.py) accepts public PEM and DER X.509 certificates attached to any service profile in the tenant. It records the protocol and optional listener port, administrator-declared role, issuer, subject, DNS and IP names, extended key usage identifiers, validity and SHA-256 fingerprint. A replacement retains the previous fingerprint. The tenant-wide view sorts by expiry and distinguishes not-yet-valid, expired, seven-day critical and thirty-day renewal windows.
+
+The same registry can represent mail, directory services, databases, VPNs, remote desktop, HTTPS, client identities, issuers and signing certificates. A registry entry records supplied evidence. It does not prove the service presented the certificate, verify its purpose, decrypt traffic or deploy a key. No active network discovery is involved.
+
+## HTTPS termination
+
+The loopback gateway can present an operator-managed PEM chain and private key instead of a leaf issued by the private test CA. New candidates undergo a key match and an in-memory TLS handshake against the configured DNS name and issuer bundle. Upstream TLS uses an independent trust configuration. The listener checks for replacements once a minute. Failure retains the active context until expiry. Established connections keep their original context. Private key files require restrictive owner access and are never placed in the registry.
+
+The external issuer is responsible for renewing and replacing the source files. Public ACME automation, revocation checks, client certificate deployment, non-HTTP service adapters and general-purpose TLS interception remain outside this build. A restart needs a valid external identity on disk.

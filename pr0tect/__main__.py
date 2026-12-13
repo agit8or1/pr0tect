@@ -101,6 +101,15 @@ def arguments(argv):
     serve.add_argument('service')
     serve.add_argument('--ca', required=True, type=Path)
     serve.add_argument('--port', type=int, default=9443)
+    serve.add_argument('--identity', nargs=3, type=Path, metavar=('CHAIN', 'KEY', 'ISSUER_CA'))
+    track = commands.add_parser('certificate-track', help='record public X.509 metadata for any protocol')
+    track.add_argument('service')
+    track.add_argument('label')
+    track.add_argument('certificate', type=Path)
+    track.add_argument('--protocol', required=True)
+    track.add_argument('--port', type=int)
+    track.add_argument('--purpose', choices=('server', 'client', 'issuer', 'signing', 'other'), required=True)
+    commands.add_parser('certificate-list').add_argument('service', nargs='?')
     trap = commands.add_parser('honeypot', help='start an isolated, passive loopback decoy')
     trap.add_argument('service')
     trap.add_argument('--port', type=int, default=0)
@@ -185,10 +194,16 @@ def execute(args, inventory):
             return baseline.preview(inventory, args.service, args.start, args.end)
         return baseline.approve(inventory, args.service, args.start, args.end, args.expect,
                                 args.approve_sha256, args.reason)
+    if args.command in ('certificate-track', 'certificate-list'):
+        from .identity import assets, track
+        if args.command == 'certificate-list':
+            return assets(inventory, args.service)
+        return track(inventory, args.service, args.label, args.protocol, args.purpose,
+                     args.certificate, port=args.port)
     if args.command == 'serve':
         import asyncio
         from .gateway import serve
-        return asyncio.run(serve(args.state, inventory, args.service, args.ca, args.port))
+        return asyncio.run(serve(args.state, inventory, args.service, args.ca, args.port, args.identity))
     if args.command == 'honeypot':
         import asyncio
         from .honeypot import serve

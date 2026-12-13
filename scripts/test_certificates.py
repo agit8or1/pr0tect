@@ -143,3 +143,68 @@ class CertificateTests(unittest.TestCase):
                 probe_upstream(self.inventory, 'portal', self.tls.public_root)
         self.assertEqual(self.inventory.events('portal')['events'][0]['kind'],
                          'upstream_identity_mismatch')
+
+    def test_any_protocol_public_inventory_replacement_and_expiration(self):
+        from pr0tect.identity import assets, track
+        from pr0tect.certificates import PEM
+        from cryptography.hazmat.primitives.serialization import Encoding
+        leaf = self.state / 'public.crt'
+        leaf.write_bytes(self.tls.active[0].public_bytes(PEM))
+        records = [('smtp', 25, 'server'), ('rdp', 3389, 'server'), ('ipsec', None, 'client'),
+                   ('ldap', 636, 'server'), ('signing', None, 'signing')]
+        for label, port, purpose in records:
+            entry = track(self.inventory, 'portal', label, label, purpose, leaf, port=port)
+            self.assertEqual(entry['sha256'], self.first['sha256'])
+        self.tls.refresh(rotate=True)
+        leaf.write_bytes(self.tls.active[0].public_bytes(Encoding.DER))
+        newer = track(self.inventory, 'portal', 'rdp', 'rdp', 'server', leaf, port=3389)
+        self.assertEqual(newer['previous'], self.first['sha256'])
+        self.assertNotEqual(newer['previous'], newer['sha256'])
+        with patch('pr0tect.identity.utcnow', return_value=utcnow() + timedelta(days=24)):
+            self.assertEqual({i['status'] for i in assets(self.inventory, 'portal')}, {'critical'})
+        with patch('pr0tect.identity.utcnow', return_value=utcnow() + timedelta(days=31)):
+            self.assertEqual({i['status'] for i in assets(self.inventory, 'portal')}, {'expired'})
+        self.assertEqual(len(assets(self.inventory, 'portal')), len(records))
+        self.assertEqual({row['service'] for row in assets(self.inventory)}, {'portal'})
+        with self.assertRaises(Invalid):
+            track(self.inventory, 'portal', 'key', 'smtp', 'client', self.tls.live)
+        self.assertNotIn('PRIVATE KEY', json.dumps(self.inventory.events('portal')))
+
+    def test_external_chain_reload_and_invalid_candidates(self):
+        from pr0tect.identity import ManagedTLS
+        chain, key = self.state / 'chain.pem', self.state / 'managed.key'
+        key.touch(mode=0o600)
+        source = ManagedTLS(self.state, self.inventory, 'portal', chain, key, self.tls.public_root)
+
+        def write(pem):
+            a, b = pem.split(b'-----BEGIN PRIVATE KEY-----')
+            chain.write_bytes(a)
+            key.write_bytes(b'-----BEGIN PRIVATE KEY-----' + b)
+
+        write(self.tls.live.read_bytes())
+        self.assertEqual(source.refresh()['sha256'], self.first['sha256'])
+        with fixture(source.context) as address, self.connect(address) as established:
+            old = established.getpeercert(binary_form=True)
+            original_key = key.read_bytes()
+            issuer = self.tls._issuer(utcnow())
+            replacement = _issue(utcnow(), 'new', issuer=issuer, hostname=self.tls.hostname)
+            write(_issue(utcnow(), 'wrong-name', issuer=issuer, hostname='other.example'))
+            with self.assertRaises(Invalid):
+                source.refresh()
+            write(replacement)
+            key.chmod(0o644)
+            with self.assertRaises(Invalid):
+                source.refresh()
+            key.chmod(0o600)
+            key.write_bytes(original_key)
+            with self.assertRaises(Invalid):
+                source.refresh()
+            with self.connect(address) as still_old:
+                self.assertEqual(old, still_old.getpeercert(binary_form=True))
+            write(replacement)
+            self.assertNotEqual(source.refresh()['sha256'], self.first['sha256'])
+            with self.connect(address) as rotated:
+                self.assertNotEqual(old, rotated.getpeercert(binary_form=True))
+            established.sendall(b'unchanged')
+            self.assertEqual(established.recv(32), b'unchanged')
+        self.assertNotIn('PRIVATE KEY', json.dumps(self.inventory.events('portal')))
