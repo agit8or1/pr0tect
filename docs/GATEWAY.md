@@ -69,11 +69,13 @@ The [versioned workflow checks](../pr0tect/compatibility.py) compare an approved
 
 The December 13 synthetic run passed six of six checks for **iis-portal-v1**. The [automated tests](../scripts/test_compatibility.py) also detected missing cookies, changed responses, an invalid delay and a missing opt-in marker. The marker check precedes all submissions. This verifies the comparison code only.
 
+On December 13, 2026, the [real server matrix](https://github.com/agit8or1/pr0tect/actions/runs/49161575107) passed all 18 comparisons. The IIS job used a temporary ASP.NET handler. Apache and Nginx each terminated TLS in front of a local fixture. These three jobs used isolated GitHub-hosted runners, temporary certificates and HTTP/1.1. They establish compatibility for the exact profile below. A one-second delay tests response parity only.
+
 | Target | Independently verified server versions |
 | --- | --- |
-| Microsoft IIS | None yet |
-| Apache HTTP Server | [2.4.58 on Ubuntu 24.04](https://github.com/agit8or1/pr0tect/actions/runs/49160392870/job/151227669993) · 6/6 |
-| Nginx | [1.24.0 on Ubuntu 24.04](https://github.com/agit8or1/pr0tect/actions/runs/49160392870/job/151227670078) · 6/6 |
+| Microsoft IIS | [10.0 on Windows Server 2022](https://github.com/agit8or1/pr0tect/actions/runs/49161575107/job/151231479557) · 6/6 |
+| Apache HTTP Server | [2.4.58 on Ubuntu 24.04](https://github.com/agit8or1/pr0tect/actions/runs/49161575107/job/151231479537) · 6/6 |
+| Nginx | [1.24.0 on Ubuntu 24.04](https://github.com/agit8or1/pr0tect/actions/runs/49161575107/job/151231479564) · 6/6 |
 
 Windows integrated authentication, RD Gateway, WebSockets and HTTP/2 remain outside this profile. The authentication check does not establish login compatibility. RD Gateway requires its own protocol review.
 

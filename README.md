@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=a91dfc50d2e2">
-  <img src="docs/dev-status.svg?v=a91dfc50d2e2" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=2aefec1d5883">
+  <img src="docs/dev-status.svg?v=2aefec1d5883" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
 </picture></a>
 
 <sub>[Progress by phase](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -26,7 +26,7 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 
 ## Development preview
 
-The team is testing service inventory, private TLS and monitor-only HTTP policies with synthetic traffic. The [validation record](docs/GATEWAY.md#automated-evidence) covers the work completed so far. A public beta and installation guide are pending.
+The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#workflow-compatibility) on IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. The [certificate inventory](docs/TLS_LAB.md#certificate-inventory) also tracks public X.509 certificates for other services. A public beta and installation guide are pending.
 
 ## Interface mockups
 
@@ -109,12 +109,12 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 92% | 50% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 60% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 4% | 4% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
-| **Overall (61 items)** | **34%** | **20%** | **0%** | **0%** |
+| **Overall (61 items)** | **36%** | **22%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 

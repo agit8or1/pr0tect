@@ -171,15 +171,16 @@
           "id": "P2-02",
           "name": "Web server compatibility",
           "acceptance": "Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads.",
-          "development": 75,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Real server compatibility](docs/GATEWAY.md#workflow-compatibility) covers Apache and Nginx. IIS validation is pending.",
-            "ci": "[Ubuntu jobs](https://github.com/agit8or1/pr0tect/actions/runs/49160392870) passed all six workflows on each server. The Windows job failed during certificate setup."
+            "development": "[Compatibility fixtures](scripts/server_lab/check.py) compare each HTTPS server directly and through the gateway.",
+            "ci": "[Automated server checks](https://github.com/agit8or1/pr0tect/actions/runs/49161575107) verified status, headers and bodies.",
+            "lab": "[December 13 server matrix](docs/GATEWAY.md#workflow-compatibility) passed 18 of 18 comparisons on three server versions."
           }
         },
         {
@@ -291,15 +292,16 @@
           "id": "P2-10",
           "name": "IIS application profile",
           "acceptance": "Version an IIS profile with declared authentication, redirect, upload and API workflows. Test supported versions and publish the exclusions. Track RD Gateway separately.",
-          "development": 50,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[IIS portal profile v1](docs/GATEWAY.md#workflow-compatibility) declares six workflows and exclusions. Real server versions remain unverified.",
-            "ci": "[Synthetic HTTPS checks](scripts/test_compatibility.py) verify the opt-in marker, response contract, discrepancy detection and redacted evidence."
+            "development": "[IIS portal v1](docs/GATEWAY.md#workflow-compatibility) covers six declared workflows and documents exclusions.",
+            "ci": "[Synthetic HTTPS checks](scripts/test_compatibility.py) verify the opt-in marker, response contract, discrepancy detection and redacted evidence.",
+            "lab": "[IIS 10.0 on Windows Server 2022](https://github.com/agit8or1/pr0tect/actions/runs/49161575107/job/151231479557) passed all six checks against a private ASP.NET handler."
           }
         }
       ]

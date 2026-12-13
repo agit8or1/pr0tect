@@ -13,12 +13,12 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 92% | 50% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 60% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 4% | 4% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
-| **Overall (61 items)** | **34%** | **20%** | **0%** | **0%** |
+| **Overall (61 items)** | **36%** | **22%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -91,7 +91,7 @@ Route one test site through the gateway with blocking disabled.
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
 | P2-01 | Reverse proxy | Route only configured hostnames to approved upstreams. Reject unknown hosts and validate upstream TLS identities. | 100% / 50% / 0% / 0% |
-| P2-02 | Web server compatibility | Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads. | 75% / 50% / 0% / 0% |
+| P2-02 | Web server compatibility | Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads. | 100% / 100% / 0% / 0% |
 | P2-03 | HTTP semantics | Test HTTP/1.1 and HTTP/2 handling. Reject ambiguous requests consistently and document unsupported upgrades. | 100% / 50% / 0% / 0% |
 | P2-04 | Web rule engine | Load a pinned web ruleset, record its version and show the rule ID and service for each match. | 100% / 50% / 0% / 0% |
 | P2-05 | API policies | Apply method, route, body size and content type policies independently to two API endpoints. | 100% / 50% / 0% / 0% |
@@ -99,7 +99,7 @@ Route one test site through the gateway with blocking disabled.
 | P2-07 | Source policy | Test trusted proxy handling, IPv4 and IPv6 allowlists, reputation feeds, country restrictions and unknown locations. | 100% / 50% / 0% / 0% |
 | P2-08 | Request limits | Verify service and route limits with bursty legitimate traffic and clients sharing a public IP. | 100% / 50% / 0% / 0% |
 | P2-09 | Application baselines | Learn route, method, size and request rate distributions from an approved window per service. Flag low sample counts and behavior changes. Require review before replacing a baseline. | 100% / 50% / 0% / 0% |
-| P2-10 | IIS application profile | Version an IIS profile with declared authentication, redirect, upload and API workflows. Test supported versions and publish the exclusions. Track RD Gateway separately. | 50% / 50% / 0% / 0% |
+| P2-10 | IIS application profile | Version an IIS profile with declared authentication, redirect, upload and API workflows. Test supported versions and publish the exclusions. Track RD Gateway separately. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · A representative web workload runs without unexpected changes to response codes, headers or bodies.
 
@@ -107,8 +107,9 @@ Route one test site through the gateway with blocking disabled.
 
 - **P2-01 (development)** The [loopback proxy](pr0tect/gateway.py) requires a configured host and a verified HTTPS origin.
 - **P2-01 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
-- **P2-02 (development)** [Real server compatibility](docs/GATEWAY.md#workflow-compatibility) covers Apache and Nginx. IIS validation is pending.
-- **P2-02 (ci)** [Ubuntu jobs](https://github.com/agit8or1/pr0tect/actions/runs/49160392870) passed all six workflows on each server. The Windows job failed during certificate setup.
+- **P2-02 (development)** [Compatibility fixtures](scripts/server_lab/check.py) compare each HTTPS server directly and through the gateway.
+- **P2-02 (ci)** [Automated server checks](https://github.com/agit8or1/pr0tect/actions/runs/49161575107) verified status, headers and bodies.
+- **P2-02 (lab)** [December 13 server matrix](docs/GATEWAY.md#workflow-compatibility) passed 18 of 18 comparisons on three server versions.
 - **P2-03 (development)** [HTTP/2 over TLS](pr0tect/http2.py) and [HTTP/1.1](pr0tect/transport.py) share authority, method, path and request limits. Single exchange per connection. Unsupported upgrades are rejected.
 - **P2-03 (ci)** [Protocol tests](scripts/test_gateway.py) cover ambiguous lengths, unsupported methods, independent TLS negotiation, response cookies, upload flow control and rotation.
 - **P2-04 (development)** The [monitor](pr0tect/monitor.py) checks the pinned ruleset digest and records its version and matched IDs per service. Rules cover metadata only.
@@ -123,8 +124,9 @@ Route one test site through the gateway with blocking disabled.
 - **P2-08 (ci)** [Offline source checks](scripts/test_sources.py) and [gateway observations](scripts/test_gateway.py).
 - **P2-09 (development)** [Application baselines](pr0tect/baseline.py) compare approved per-service windows and flag changes to route, method, size and request rate distributions.
 - **P2-09 (ci)** [Window and approval tests](scripts/test_baseline.py) cover sample limits, reapproval, evidence loss and permissions.
-- **P2-10 (development)** [IIS portal profile v1](docs/GATEWAY.md#workflow-compatibility) declares six workflows and exclusions. Real server versions remain unverified.
+- **P2-10 (development)** [IIS portal v1](docs/GATEWAY.md#workflow-compatibility) covers six declared workflows and documents exclusions.
 - **P2-10 (ci)** [Synthetic HTTPS checks](scripts/test_compatibility.py) verify the opt-in marker, response contract, discrepancy detection and redacted evidence.
+- **P2-10 (lab)** [IIS 10.0 on Windows Server 2022](https://github.com/agit8or1/pr0tect/actions/runs/49161575107/job/151231479557) passed all six checks against a private ASP.NET handler.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 

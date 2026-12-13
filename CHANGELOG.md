@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Completed P2 implementation. [Eighteen compatibility checks](docs/GATEWAY.md#workflow-compatibility) passed on IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. Pilot review remains open.
+
 - Added a certificate expiry queue, public identity details, last verified HTTPS origin and tenant-wide inventory reports. Windows checkouts preserve the pinned JSON digest.
 
 - Added [single-stream HTTP/2 termination and reviewed IPv4/IPv6 reputation imports](docs/GATEWAY.md). Valid requests retain the same monitor policy on both HTTP versions.

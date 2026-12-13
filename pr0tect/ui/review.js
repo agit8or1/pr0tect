@@ -62,7 +62,7 @@ function workflowPage(){
  <div class="scroll"><table><thead><tr><th>Workflow</th><th>Direct</th><th>Gateway</th><th>Result</th></tr></thead>
  <tbody>${info.results.map(item=>`<tr><td>${esc(item.label)}</td><td>${item.direct} · ${item.direct_ms} ms</td><td>${item.gateway} · ${item.gateway_ms} ms</td>
  <td><span class="badge ${item.passed?'teal':'coral'}">${item.passed?'Passed':'Check '+Object.keys(item.checks).filter(k=>!item.checks[k]).join(', ')}</span></td></tr>`).join('')}</tbody></table></div>
- <p>Checks compare status, headers and response bodies. Real IIS versions still require testing. Excluded workflows include ${esc(info.exclusions.join(', '))}.</p></section>`;
+ <p>Checks compare status, headers and response bodies. The separate IIS 10.0 lab passed six checks on Windows Server 2022. Excluded workflows include ${esc(info.exclusions.join(', '))}.</p></section>`;
 }
 function compareRows(list, active, proposed){
  const totals={added:0,removed:0,same:0,unknown:0}, routes={};
