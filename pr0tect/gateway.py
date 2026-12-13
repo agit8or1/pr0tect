@@ -1,4 +1,4 @@
-"""One loopback HTTPS listener, one explicitly approved TLS origin, no enforcement."""
+"""One loopback HTTPS listener, one explicitly approved TLS origin, monitor by default."""
 import asyncio
 import json
 import sqlite3
@@ -43,8 +43,27 @@ class Gateway:
         else:
             self.tls = LabTLS(directory, inventory, service)
         self.tls.protocols = ['h2', 'http/1.1']
+        self.stage = None
+        self.maintenance = None
         self.active = set()
         self.lost_events = 0
+
+    def attach(self, stage):
+        if stage.inv is not self.inventory or stage.service != self.service:
+            raise Invalid('Pilot service mismatch.')
+        stage.tick()
+        self.stage = stage
+        if getattr(self, 'server', None) and not self.maintenance:
+            self.maintenance = asyncio.create_task(self._expire())
+
+    async def _expire(self):
+        while True:
+            await asyncio.sleep(1)
+            try:
+                self.stage.tick()
+            except (sqlite3.Error, Invalid):
+                # Recheck synchronously before every request. No unlogged transition.
+                self.lost_events += 1
 
     async def start(self, port=0):
         if type(port) is not int or not 0 <= port <= 65535:
@@ -62,12 +81,19 @@ class Gateway:
             raise Invalid('Origin port collision. Choose a different lab port.')
         self.watcher = asyncio.create_task(self.tls.watch())
         self.inventory._db.execute('PRAGMA busy_timeout=25')
-        return dict(address='127.0.0.1', port=self.port, mode='monitor',
+        if self.stage:
+            self.maintenance = asyncio.create_task(self._expire())
+        return dict(address='127.0.0.1', port=self.port, mode=self.stage.state.get('mode', 'monitor') if self.stage else 'monitor',
                     profile_revision=self.revision, policy_revision=self.monitor.revision,
                     **self.tls.status())
 
     async def close(self):
         self.server.close()
+        if self.maintenance:
+            self.maintenance.cancel()
+            with suppress(asyncio.CancelledError):
+                await self.maintenance
+            self.maintenance = None
         self.watcher.cancel()
         with suppress(asyncio.CancelledError):
             await self.watcher
@@ -112,6 +138,13 @@ class Gateway:
         metadata.update(self.monitor.inspect(head.method, head.target, head.headers,
                                              len(request.body), peer[0] if peer else None,
                                              body=request.body))
+        if self.stage is not None:
+            try:
+                denied = self.stage.decide(metadata, peer[0] if peer else None, self.revision)
+            except (sqlite3.Error, Invalid):
+                raise Refused(503) from None
+            if denied:
+                raise Refused(403)
         try:
             response = await forward(request, self.origin, self.trust, verified=self.remember_origin)
             if stream:

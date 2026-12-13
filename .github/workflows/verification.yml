@@ -26,6 +26,8 @@ jobs:
           python -m pip install --only-binary=:all: -r requirements.txt
           python -m unittest discover -s scripts
 
+      - name: Verify isolated signed rule and local recovery
+        run: PYTHONPATH=. python scripts/pilot_lab.py
       - name: Exercise offline dashboard controls
         run: |
           python -m pr0tect dashboard --export "$RUNNER_TEMP/qa.html"

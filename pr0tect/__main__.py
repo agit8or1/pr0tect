@@ -132,6 +132,10 @@ def arguments(argv):
     preview = commands.add_parser('rule-preview', help='compare a candidate without changing policy')
     preview.add_argument('service')
     preview.add_argument('file', type=Path)
+    validate = commands.add_parser('rule-assess', help='record a scoped offline rule assessment')
+    validate.add_argument('service')
+    validate.add_argument('file', type=Path)
+    validate.add_argument('--local-models', action='store_true')
     feed = commands.add_parser('reputation', help='preview or approve an IP reputation snapshot')
     feed.add_argument('service')
     feed.add_argument('file', type=Path)
@@ -228,6 +232,11 @@ def run(args):
 
 
 def execute(args, inventory):
+    if args.command == 'rule-assess':
+        from .simulation import read_candidate
+        from .validation import evaluate
+        candidate = read_candidate(inventory, args.service, args.file)['candidate']
+        return evaluate(inventory, args.service, json.dumps(candidate).encode(), models=args.local_models)
     if args.command in ('rule-draft', 'rule-preview'):
         from .simulation import draft, read_candidate
         if args.command == 'rule-preview':
