@@ -1011,6 +1011,22 @@
             "ci": "[Decoy tests](scripts/test_honeypot.py) and [Operations tests](scripts/test_operations.py).",
             "lab": "[Isolated lab exercise](scripts/operations_lab.py) · 32 synthetic requests across eight concurrent batches returned empty 404s alongside 16 correct gateway outcomes. Both reporting previews were cancelled."
           }
+        },
+        {
+          "id": "P6-14",
+          "name": "VM sizing wizard",
+          "acceptance": "Plan workloads from active users or measured traffic. Compare CPU, RAM, open TLS connections, bandwidth and external log retention. Flag process limits and unverified scaling. Export an offline plan without changing the gateway.",
+          "development": 100,
+          "ci": true,
+          "lab": true,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {
+            "development": "[Sizing wizard](docs/SIZING.md) covers compact, standard, 40+ vCPU and custom scenarios. [Calculator](pr0tect/ui/sizing.js) and [resource limits](pr0tect/sizing.py) require no new dependencies.",
+            "ci": "[Python quota checks](scripts/test_sizing.py), [model checks](scripts/test_dashboard_ui.js) and [Chrome interaction checks](scripts/check_dashboard_chrome.py).",
+            "lab": "[UI exercise](docs/SIZING.md#wizard-verification) verified both themes, seven widths, offline JSON and print output. Actual multi-process performance remains unverified."
+          }
         }
       ]
     },
@@ -1349,6 +1365,18 @@
           "id": "F5-04",
           "name": "Disconnected operation",
           "acceptance": "Import signed updates offline, handle key rotation and warn about stale feeds without requiring cloud registration.",
+          "development": 0,
+          "ci": false,
+          "lab": false,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {}
+        },
+        {
+          "id": "F5-05",
+          "name": "Multi-process VM capacity",
+          "acceptance": "Test traffic distribution across isolated gateway processes on a 40+ vCPU VM. Compare scaling, latency, memory, audit durability and policy consistency during worker loss and recovery.",
           "development": 0,
           "ci": false,
           "lab": false,

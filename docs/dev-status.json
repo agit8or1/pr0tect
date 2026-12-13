@@ -8,7 +8,7 @@
     "Production use"
   ],
   "pilot": {
-    "items": 61,
+    "items": 62,
     "percentages": [
       99,
       84,
@@ -17,7 +17,7 @@
     ],
     "blocked": 2
   },
-  "futureItems": 36,
+  "futureItems": 37,
   "phases": {
     "P1": {
       "items": 9,
@@ -70,7 +70,7 @@
       "blocked": 0
     },
     "P6": {
-      "items": 13,
+      "items": 14,
       "percentages": [
         98,
         92,
@@ -120,7 +120,7 @@
       "blocked": 0
     },
     "F5": {
-      "items": 4,
+      "items": 5,
       "percentages": [
         0,
         0,

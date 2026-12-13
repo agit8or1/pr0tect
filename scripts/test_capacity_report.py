@@ -63,3 +63,16 @@ class CapacityReportTests(unittest.TestCase):
         self.assertEqual(round(max(row['peak_mib'] for row in rows), 1), 376.6)
         self.assertEqual(max(row['cpu_pct_of_four'] for row in rows), 20.47)
         self.assertEqual(sum(within(d) for *_, d in compare(load())), 1)
+
+    def test_compact_profile_and_evidence(self):
+        from capacity_report import paired_table
+        data = [json.loads(line) for line in (DOCS/'compact-capacity.jsonl').read_text().splitlines()]
+        pairs = compare(data, compact=True)
+        self.assertEqual(sum(within(d) for *_, d in pairs), 2)
+        self.assertEqual(sum(row['observed'] for row in data[1:]), 12480)
+        self.assertIn(paired_table(pairs), (DOCS/'SIZING.md').read_text())
+        with self.assertRaises(ValueError):
+            compare(data)
+        data[1]['connections'] = 200
+        with self.assertRaises(ValueError):
+            compare(data, compact=True)

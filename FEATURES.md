@@ -4,6 +4,10 @@
 
 **The [local inventory](docs/INVENTORY.md) and [HTTPS lab](docs/GATEWAY.md) support a single local service in monitor mode. Enforcement is planned.** The first pilot will ask whether an operator can protect a web service temporarily, measure the impact and remove the protection safely after patching.
 
+## VM sizing
+
+The [sizing wizard](docs/SIZING.md) compares a workload to the CPU and memory available to the gateway. It accepts active users or measured traffic and a growth allowance. A local benchmark can replace the reference estimates. The result includes a test workload, bandwidth, external audit storage, process limits and a printable plan. Resource estimates never enable additional listeners or change policy.
+
 ## A service profile
 
 A profile brings the service owner, software inventory, exposure and policies together. The operator should be able to answer the following questions without searching several systems.

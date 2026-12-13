@@ -10,6 +10,10 @@ A local browser dashboard shows measured HTTPS results from a temporary gateway 
 
 The dashboard retains at most 24 batches. Redacted reports exclude session credentials. The offline replay handles captured records without network access. All services are private to loopback. Local OS users with loopback access can exercise the lab. It has no public management interface.
 
+## VM planning
+
+The [sizing wizard](SIZING.md) works in the live dashboard and in disconnected views. Only the live view offers available CPU and memory readings where supported. Sizing inputs stay separate from dashboard history and replay traffic. Exporting a plan includes the selected numerical resource values.
+
 ## Policy review
 
 The service view separates active settings from the current draft. Three settings control the method list on the preview route and the size and media type checks on the publishing route. A [restricted candidate builder](../pr0tect/review.py) evaluates all eight combinations with separate monitor instances. No external destination or free-form rule can be submitted.

@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added the [VM sizing wizard](docs/SIZING.md), offline planning, optional CPU and memory detection, JSON and print output. The progress report now tracks the wizard as P6-14. F5-05 separately tracks future multi-process verification on VMs with 40 or more vCPUs.
+
 - Published [twelve short capacity runs](docs/CAPACITY.md) with 200 open TLS connections. The gateway returned 93,600 correct responses. Five of the six paired runs exceeded a latency limit.
 
 - Added optional [sequential TLS sessions](docs/GATEWAY.md#sequential-sessions) for up to 200 loopback connections, a bounded audit writer and [a verifiable build inventory](docs/RELEASE_REVIEW.md). The initial 32 connections and one request per connection remain the defaults.

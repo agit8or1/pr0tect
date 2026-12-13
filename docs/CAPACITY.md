@@ -15,6 +15,8 @@
 | Resources across all runs | Highest average CPU 20.47%, peak RSS 376.6 MiB | At most 75% CPU and 4 GiB RSS |
 | Added latency | One of six pairs within budget | All pairs within +5 ms at p95 and +15 ms at p99 |
 
+See the [separate two-CPU exercise](SIZING.md#compact-workload-evidence) for the smaller 40-connection workload and [sizing assumptions](SIZING.md#reading-the-result) for larger VMs.
+
 ## Paired differences
 
 Rates are requests per second. Each latency column subtracts the baseline percentile from the inspection percentile in milliseconds. A negative number means that percentile was faster with inspection. The [comparison checks](../scripts/test_capacity_report.py) reconcile the chart and tables with the raw data.

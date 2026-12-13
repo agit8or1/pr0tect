@@ -17,10 +17,10 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 100% | 100% | 0% | 0% |
-| [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 98% | 92% | 0% | 0% |
-| **Overall (61 items)** | **99%** | **84%** | **0%** | **0%** |
+| [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
+| **Overall (62 items)** | **99%** | **84%** | **0%** | **0%** |
 
-Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
+Updated 2026-12-13 · 37 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
 ## Later work
 
@@ -30,7 +30,7 @@ Each later track needs its own compatibility and release review.
 - [F2 · Mail, DNS and voice](#f2) (4 items)
 - [F3 · Other network services](#f3) (4 items)
 - [F4 · MSP management and integrations](#f4) (8 items)
-- [F5 · Deployment and availability](#f5) (4 items)
+- [F5 · Deployment and availability](#f5) (5 items)
 - [F6 · Optional intelligence exchange](#f6) (4 items)
 - [F7 · Application profiles](#f7) (4 items)
 - [F8 · Certificate management across services](#f8) (3 items)
@@ -315,6 +315,7 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 | P6-11 | Automated backup verification | Schedule isolated restores of encrypted backups. Detect corruption, obsolete keys and stale policies. Record backup age, last successful restore, recovery time and alerts on failure. | 100% / 100% / 0% / 0% |
 | P6-12 | MSP integration contracts | Test tenant-scoped pairing, inventory import, incident updates, expiring firewall requests and health events against local test doubles. Reject duplicates, revoked permissions and mismatched tenants. Repeat with integrations disabled. | 100% / 100% / 0% / 0% |
 | P6-13 | Passive honeypot | Keep the HTTPS decoy off by default and isolated from real services. Verify redacted evidence collection, safe shutdown, separate reporting consent and listener isolation under load. | 100% / 100% / 0% / 0% |
+| P6-14 | VM sizing wizard | Plan workloads from active users or measured traffic. Compare CPU, RAM, open TLS connections, bandwidth and external log retention. Flag process limits and unverified scaling. Export an offline plan without changing the gateway. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · Publish reproducible lab results, supported configurations, open risks and recovery instructions before offering a pilot build.
 
@@ -359,6 +360,9 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 - **P6-13 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Passive decoy](pr0tect/honeypot.py) starts separately and has independent, expiring private and community consents.
 - **P6-13 (ci)** [Decoy tests](scripts/test_honeypot.py) and [Operations tests](scripts/test_operations.py).
 - **P6-13 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · 32 synthetic requests across eight concurrent batches returned empty 404s alongside 16 correct gateway outcomes. Both reporting previews were cancelled.
+- **P6-14 (development)** [Sizing wizard](docs/SIZING.md) covers compact, standard, 40+ vCPU and custom scenarios. [Calculator](pr0tect/ui/sizing.js) and [resource limits](pr0tect/sizing.py) require no new dependencies.
+- **P6-14 (ci)** [Python quota checks](scripts/test_sizing.py), [model checks](scripts/test_dashboard_ui.js) and [Chrome interaction checks](scripts/check_dashboard_chrome.py).
+- **P6-14 (lab)** [UI exercise](docs/SIZING.md#wizard-verification) verified both themes, seven widths, offline JSON and print output. Actual multi-process performance remains unverified.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 
@@ -447,6 +451,7 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 | F5-02 | Container deployment | Publish a least-privilege configuration for supported proxy modes and document networking limits. | 0% / 0% / 0% / 0% |
 | F5-03 | High availability | Test failover, network partitions, policy consistency and service restoration across a redundant pair. | 0% / 0% / 0% / 0% |
 | F5-04 | Disconnected operation | Import signed updates offline, handle key rotation and warn about stale feeds without requiring cloud registration. | 0% / 0% / 0% / 0% |
+| F5-05 | Multi-process VM capacity | Test traffic distribution across isolated gateway processes on a 40+ vCPU VM. Compare scaling, latency, memory, audit durability and policy consistency during worker loss and recovery. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · Document supported topologies and recovery times for each tested platform.
 

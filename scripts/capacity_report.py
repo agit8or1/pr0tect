@@ -19,23 +19,27 @@ def require(ok):
         raise ValueError('Incomplete or inconsistent short capacity run')
 
 
-def compare(data):
+def compare(data, *, compact=False):
+    warm, rate, cores, memory, connections, seconds = ((5, 52, 2, 4, 40, 20) if compact
+                                                       else (10, 260, 4, 8, 200, 30))
+    requests = rate * seconds
     meta, *rows = data
-    require(meta['warm'] == 10 and meta['offered'] == 260 and len(rows) == 12)
-    require(len(meta['gateway_cpus']) == 4 and meta['address_space_gib'] == 8)
+    require(meta['warm'] == warm and meta['offered'] == rate and len(rows) == 12)
+    require(len(meta['gateway_cpus']) == cores and meta['address_space_gib'] == memory)
     require(meta['journal'] == 'WAL' and meta['synchronous'] == 'FULL')
     groups = {}
     for row in rows:
         state = row['inspection']
         key = (row['protocol'], row['trial'])
         require(isinstance(state, bool) and state not in groups.setdefault(key, {}))
-        require(row['seconds'] == 30 and row['requests'] == row['observed'] == 7800)
-        require(row['connections'] == 200 and row['gaps'] == (0 if state else 7800))
+        require(row['seconds'] == seconds and row['requests'] == row['observed'] == requests)
+        require(row['connections'] == connections and row['gaps'] == (0 if state else requests))
         require(row['lost'] == row['errors'] == row['matches'] == 0)
-        require(0 <= row['on_time'] <= 7800 and row['elapsed'] >= 30)
-        require(abs(row['rate'] - 7800 / row['elapsed']) < .00051)
+        require(0 <= row['on_time'] <= requests and row['elapsed'] >= seconds)
+        require(abs(row['rate'] - requests / row['elapsed']) < .00051)
         require(row['peak_mib'] > 0 and isfinite(row['peak_mib']) and row['cpu_seconds'] > 0)
-        require(abs(row['cpu_pct_of_four'] - 25*row['cpu_seconds']/row['elapsed']) < .0051)
+        cpu = row['cpu_pct_of_two' if compact else 'cpu_pct_of_four']
+        require(abs(cpu - (100/cores)*row['cpu_seconds']/row['elapsed']) < .0051)
         require(set(row['ms']) == {'read', 'json', 'upload'})
         for series in (row['start_lag_ms'], *row['ms'].values()):
             require(len(series) == 3 and 0 <= series[0] <= series[1] <= series[2] and isfinite(series[2]))
@@ -97,13 +101,18 @@ def chart(pairs):
     return '\n'.join(out + ['</g>', '</svg>', ''])
 
 
-def tables(pairs):
+def paired_table(pairs):
     lines = ['| Protocol / trial | Rate off | Rate on | Read p95 | JSON p95 | Read p99 | JSON p99 | Latency |',
              '| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |']
     for name, off, on, deltas in pairs:
         values = ' | '.join(f'{d:+.3f}' for d in deltas)
         verdict = 'Met' if within(deltas) else 'Miss'
         lines.append(f"| {name} | {off['rate']:.3f} | {on['rate']:.3f} | {values} | {verdict} |")
+    return '\n'.join(lines)
+
+
+def tables(pairs):
+    lines = [paired_table(pairs)]
     lines.extend(['', '## Absolute timings', '',
                   'Each timing cell shows p50 / p95 / p99 in milliseconds. CPU is the process average as a percentage of four CPUs. RSS is the gateway process high-water mark in MiB, including warm-up.', '',
                   '| Protocol / trial | Inspection | Read | JSON | Upload | CPU | RSS |',
@@ -148,3 +157,5 @@ if __name__ == '__main__':
     (DOCS / 'session-capacity.svg').write_text(chart(pairs))
     print(tables(pairs))
     print(diagnostic_table([json.loads(line) for line in (DOCS/'capacity-profile.jsonl').read_text().splitlines()]))
+    compact = [json.loads(line) for line in (DOCS/'compact-capacity.jsonl').read_text().splitlines()]
+    print(paired_table(compare(compact, compact=True)))

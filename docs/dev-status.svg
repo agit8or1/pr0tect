@@ -11,7 +11,7 @@
 <text x="622" y="78" text-anchor="start" font-size="17" font-weight="700" fill="#087e71">Validation</text>
 <rect x="12" y="90" width="856" height="46" rx="8" fill="#eef5ff"/>
 <g id="overall">
-<text x="26" y="119" text-anchor="start" font-size="19" font-weight="700" fill="#13253c">Overall · 61 items</text>
+<text x="26" y="119" text-anchor="start" font-size="19" font-weight="700" fill="#13253c">Overall · 62 items</text>
 <rect x="354" y="109" width="168" height="10" rx="5" fill="#dce6f0"/>
 <rect x="354" y="109" width="166.32" height="10" rx="5" fill="#1560d8"/>
 <text x="584" y="120" text-anchor="end" font-size="20" font-weight="700" fill="#1560d8">99%</text>
@@ -84,5 +84,5 @@
 <text x="177" y="416" text-anchor="start" font-size="18" font-weight="700" fill="#13253c">0%</text>
 <text x="302" y="416" text-anchor="start" font-size="17" font-weight="400" fill="#4e6179">Production use</text>
 <text x="453" y="416" text-anchor="start" font-size="18" font-weight="700" fill="#13253c">0%</text>
-<text x="853" y="416" text-anchor="end" font-size="16" font-weight="400" fill="#4e6179">36 later items excluded</text>
+<text x="853" y="416" text-anchor="end" font-size="16" font-weight="400" fill="#4e6179">37 later items excluded</text>
 </svg>
