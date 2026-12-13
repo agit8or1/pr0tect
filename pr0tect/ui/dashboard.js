@@ -55,7 +55,7 @@ const rules = [
  ['WEB-003','Content type','The media type is outside the route’s declared list.','media']
 ];
 const nav = [
- ['Overview',['dashboard','Dashboard','grid'],['service','Services','layers'],['gateway','Gateways','server']],
+ ['Overview',['dashboard','Dashboard','grid'],['service','Services','layers'],['gateway','Gateways','server'],['certificates','Certificates','lock']],
  ['Protection',['alerts','Findings','alert'],['rules','Rule review','clip'],['policy','Policies','shield']],
  ['Operations',['honeypot','Honeypot','safe'],['requests','Request log','logs'],['test','Test traffic','flow'],['export','Export report','download']]
 ];
@@ -121,7 +121,7 @@ function render(){
  $('dashboard').hidden=page!=='dashboard';
  $('workspacePage').hidden=page==='dashboard';
  if(page==='dashboard')drawGraph();
- else $('workspacePage').innerHTML=page==='rules'?reviewPage():page==='honeypot'?decoyPage():servicePage();
+ else $('workspacePage').innerHTML=page==='certificates'?certificatePage():page==='rules'?reviewPage():page==='honeypot'?decoyPage():servicePage();
 }
 function drawGraph(){
  const graph=$('graph'), w=graph.clientWidth, h=graph.clientHeight;
@@ -271,7 +271,8 @@ function action(value){
  menu(false);
  switch(cmd){
  case 'close':$('sheet').close();break;
- case 'dashboard':case 'service':case 'rules':case 'honeypot':visit(cmd);break;
+ case 'identity':identityDetail(Number(key));break;
+ case 'certificates':case 'dashboard':case 'service':case 'rules':case 'honeypot':visit(cmd);break;
  case 'visit':visit(key);break;
  case 'toggle':if(!busy){draft^=1<<Number(key);render();document.querySelector('[data-action="toggle:'+key+'"]')?.focus({preventScroll:true});}break;
  case 'restore':if(!busy){draft=Number(key);visit('rules');}break;

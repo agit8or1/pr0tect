@@ -382,7 +382,7 @@ Treat certificate ownership, renewal and trust as a shared capability across pro
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| F8-01 | Cross-protocol inventory | Track public X.509 identity, purpose, owner service, protocol, port, expiry, prior fingerprint and issuer across a tenant. Surface unknown deployment and verification status. | 75% / 50% / 0% / 0% |
+| F8-01 | Cross-protocol inventory | Track public X.509 identity, purpose, owner service, protocol, port, expiry, prior fingerprint and issuer across a tenant. Surface unknown deployment and verification status. | 100% / 50% / 0% / 0% |
 | F8-02 | External certificate lifecycle | Verify complete chains and key ownership, replace certificates without interruption and retain working identities after failure. Verify external renewal and rollback on the target service. | 50% / 50% / 0% / 0% |
 | F8-03 | Protocol-specific deployment | Verify authorized certificate distribution, trust and client identity for each service type. Test mutual TLS, STARTTLS and pass-through separately. Never infer traffic visibility from an inventory record. | 0% / 0% / 0% / 0% |
 
@@ -390,7 +390,7 @@ Treat certificate ownership, renewal and trust as a shared capability across pro
 
 ### Evidence for F8
 
-- **F8-01 (development)** [Protocol-independent inventory and PEM identities](docs/TLS_LAB.md#certificate-inventory).
+- **F8-01 (development)** [Cross-protocol inventory](docs/TLS_LAB.md#certificate-inventory) separates inventory records with unknown deployment and trust from the active HTTPS leaf and verified upstream.
 - **F8-01 (ci)** [Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py).
 - **F8-02 (development)** [Protocol-independent inventory and PEM identities](docs/TLS_LAB.md#certificate-inventory).
 - **F8-02 (ci)** [Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py).

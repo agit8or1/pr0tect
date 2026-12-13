@@ -65,6 +65,11 @@ def render(snapshot, *, demo=False):
     rows = ''.join(_service(item) for item in ordered) or '<p>No services recorded yet.</p>'
     css = Path(__file__).with_name('report.css').read_text(encoding='utf-8')
     tenant = escape(snapshot['tenant'])
+    certificate_rows = _table(('Service', 'Label', 'Protocol', 'Port', 'Purpose', 'Issuer',
+                               'Expires UTC', 'Status', 'SHA-256'),
+                              ((c['service'], c['label'], c['protocol'], c['port'] or '—',
+                                c['purpose'], c['issuer'], c['expires'], c['status'], c['sha256'])
+                               for c in snapshot.get('certificates', [])))
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -83,6 +88,9 @@ def render(snapshot, *, demo=False):
 <h2>Service profiles</h2>
 <p>Open a service to review routes, version evidence and the latest change.</p>
 <article>{rows}</article>
+<h2>Certificate inventory</h2>
+<p>Public certificates supplied for tracking. Deployment and verification are unknown.</p>
+{certificate_rows}
 <footer>Monitor mode only. These records describe declared routes. No traffic was inspected or blocked.</footer>
 </main>
 </body></html>

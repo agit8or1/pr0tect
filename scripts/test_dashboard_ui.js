@@ -34,6 +34,13 @@ for(const [name,text] of [['service','Protection settings'],['visit:workflows','
  assert.ok($('workspacePage').innerHTML.includes(text),name);
  assert.doesNotMatch($('workspacePage').innerHTML,/NaN|undefined|data-action="save"/);
 }
+click('certificates');
+assert.match($('workspacePage').innerHTML,/Inventory only/);
+assert.match($('workspacePage').innerHTML,/Serving HTTPS/);
+assert.match($('workspacePage').innerHTML,/Verified origin/);
+for(const [index,cert] of initial.certificates.entries()){
+ click('identity:'+index);assert.ok($('sheetBody').innerHTML.includes(cert.sha256));click('close');
+}
 click('service');click('toggle:0');click('toggle:1');click('toggle:2');click('rules');
 const summary=$('workspacePage').innerHTML;
 assert.match(summary,/Draft/);

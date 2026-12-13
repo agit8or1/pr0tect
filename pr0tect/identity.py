@@ -75,7 +75,8 @@ def assets(inventory, service=None):
     now, latest = utcnow(), {}
     for row in rows:
         entry = json.loads(row[0])
-        latest.setdefault(entry['label'], health(entry, now))
+        if entry['label'] not in latest:
+            latest[entry['label']] = health(dict(entry, deployment='unknown', verification='unknown'), now)
     return sorted(latest.values(), key=lambda item: item['expires'])
 
 

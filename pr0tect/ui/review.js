@@ -168,3 +168,28 @@ async function sensorAction(key){
    show('Sensor unavailable','<p>Refresh the evidence timeline to check its current state.</p>'+button('close','Close'));
  }finally{busy=false;}
 }
+
+function certificatePage(){
+ const list=data.certificates, attention=list.filter(c=>c.status!=='current').length;
+ const roles={serving:'Serving HTTPS',upstream:'Verified origin',unknown:'Inventory only'};
+ return `<div class="crumb">${headerLink('dashboard','Dashboard')}Certificates</div>
+ <div class="titlebar"><div><h1>Certificates</h1><p>Atlas · Public X.509 identities across services</p></div>${button('gateway','Gateway health')}</div>
+ <section class="surface"><div class="heading"><h2>Expiry queue</h2>
+ <span class="badge ${attention?'amber':'teal'}">${attention} to review</span></div>
+ <p>Sorted by expiry. Select a certificate for its issuer, names and fingerprint.</p>
+ ${list.map((c,index)=>`<button class="setting" data-action="identity:${index}">
+ <span class="tile">${icon(c.purpose==='issuer'?'shield':'lock')}</span><span class="grow"><b>${esc(c.names[0]||c.subject)}</b>
+ <small>${esc(c.service)} · ${esc(c.protocol.toUpperCase())}${c.port?' · '+c.port:''} · ${roles[c.deployment]}</small></span>
+ <span class="grow"><b>${esc(c.expires.slice(0,10))}</b><small>${esc(c.issuer)}</small></span>
+ <span class="badge ${c.status==='current'?'teal':c.status==='renew_soon'?'amber':'coral'}">${esc(c.status.replaceAll('_',' '))}</span>${icon('right')}</button>`).join('')}
+ </section><div class="notice">${icon('info')}<span>Only the gateway serves a local identity. An origin check records the last verified TLS handshake. Inventory entries alone leave deployment and trust unknown.</span></div>`;
+}
+function identityDetail(index){
+ const c=data.certificates[index];
+ show('Certificate details',dl([['Label',c.label],['Owner service',c.service],['Purpose',c.purpose],['Subject',c.subject],
+  ['DNS and IP names',c.names.join(', ')||'None recorded'],['Issuer',c.issuer],['Valid from',timeLabel(c.valid_from)],
+  ['Expires',timeLabel(c.expires)],['Days left',Math.max(0,c.days_left)],['Deployment',c.deployment],
+  ['Verification',c.verification],['Observed',timeLabel(c.observed_at)]])+
+  '<h3>SHA-256</h3><div class="box"><code>'+esc(c.sha256)+'</code></div>'+
+  (c.previous?'<h3>Previous SHA-256</h3><div class="box"><code>'+esc(c.previous)+'</code></div>':''));
+}

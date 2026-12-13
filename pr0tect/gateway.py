@@ -34,6 +34,7 @@ class Gateway:
         lab_name(self.origin.hostname)
         self.trust = ssl.create_default_context(cafile=ca)
         self.trust.set_alpn_protocols(['http/1.1'])
+        self.verified_origin = None
         self.monitor = Monitor(inventory.show(service, policy=True))
         self.revision = record['revision']
         if identity:
@@ -93,6 +94,11 @@ class Gateway:
         except (sqlite3.Error, Invalid):
             self.lost_events += 1
 
+    def remember_origin(self, der):
+        # Retain only the latest successfully authenticated public leaf in memory.
+        from .store import stamp, utcnow
+        self.verified_origin = der, stamp(utcnow())
+
     async def exchange(self, reader, writer, metadata, stream):
         try:
             if stream:
@@ -107,13 +113,14 @@ class Gateway:
                                              len(request.body), peer[0] if peer else None,
                                              body=request.body))
         try:
-            response = await forward(request, self.origin, self.trust)
+            response = await forward(request, self.origin, self.trust, verified=self.remember_origin)
             if stream:
                 await stream.respond(response)
             else:
                 send_response(writer, conn, response)
             return response.head.status_code
         except ssl.SSLCertVerificationError:
+            self.verified_origin = None
             self.record('upstream_identity_mismatch', {})
             raise Refused(502) from None
         except (OSError, h11.ProtocolError):

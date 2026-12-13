@@ -101,11 +101,13 @@ def _outgoing(headers):
     return [(k, v) for k, v in headers if k not in excluded]
 
 
-async def forward(message, origin, tls):
+async def forward(message, origin, tls, *, verified=None):
     """Always dial loopback and authenticate the configured DNS name. Never follow redirects."""
     reader, writer = await asyncio.open_connection(
         '127.0.0.1', origin.port or 443, ssl=tls, server_hostname=origin.hostname, limit=MAX_HEADERS)
     try:
+        if verified:
+            verified(writer.get_extra_info('ssl_object').getpeercert(binary_form=True))
         head = message.head
         headers = [(k, v) for k, v in _outgoing(head.headers) if k not in
                    (b'host', b'expect', b'forwarded', b'content-length', b'x-real-ip')

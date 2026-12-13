@@ -16,7 +16,8 @@ import h11
 
 from .access import Login, totp
 from .compatibility import compare
-from .certificates import LabTLS
+from .certificates import LabTLS, PEM
+from .identity import assets, describe, health, track
 from .honeypot import Honeypot
 from .monitor import Monitor
 from .review import CASES, DEFAULT, MAX_REVISIONS, MIX, candidate, options_for
@@ -60,6 +61,7 @@ class Dashboard:
         decoy_tls = LabTLS(gateway.tls.folder.parent, gateway.inventory, 'portal')
         self.decoy = Honeypot(gateway.inventory, 'portal', decoy_tls)
         self.decoy_lock = asyncio.Lock()
+        self.leaf_seen = (None, None)
 
     async def decoy_action(self, target):
         if self.decoy_lock.locked():
@@ -146,6 +148,23 @@ class Dashboard:
                 special = ['medium']
             await self.run([('preview', 'publish')[j % 2] for j in range(size - len(special))] + special)
 
+    def identities(self):
+        gateway, now = self.gateway, utcnow()
+        leaf = gateway.tls.active[0].public_bytes(PEM)
+        if self.leaf_seen[0] != leaf:
+            self.leaf_seen = leaf, stamp(now)
+        current = dict(describe(leaf), service=gateway.service, label='Gateway', purpose='server',
+                       protocol='https', port=gateway.port, deployment='serving',
+                       verification='local identity', observed_at=self.leaf_seen[1])
+        items = [health(current, now)]
+        if gateway.verified_origin:
+            der, at = gateway.verified_origin
+            upstream = dict(describe(der), service=gateway.service, label='Origin', purpose='server',
+                            protocol='https', port=gateway.origin.port or 443, deployment='upstream',
+                            verification='verified handshake', observed_at=at)
+            items.append(health(upstream, now))
+        return sorted(items + assets(gateway.inventory), key=lambda x: x['expires'])
+
     def snapshot(self):
         cert = self.gateway.tls.status()
         policy = self.gateway.inventory.show('portal', self.gateway.monitor.revision, policy=True)
@@ -154,7 +173,7 @@ class Dashboard:
                     ruleset=self.gateway.monitor.rules['version'], expires=cert['expires'],
                     fingerprint=cert['sha256'], version=2, options=self.options, mask=self.mask,
                     history=self.history, workflows=self.workflows, maxRevisions=MAX_REVISIONS,
-                    decoy=self.decoy_status())
+                    certificates=self.identities(), decoy=self.decoy_status())
 
     async def respond(self, reader, writer):
         _, message = await asyncio.wait_for(read_request(reader, writer, ADDRESS, self.port), 4)
@@ -239,6 +258,7 @@ class Dashboard:
 
 async def launch(state, inventory, args):
     async with rehearsal(state, inventory) as gateway:
+        track(inventory, 'portal', 'lab-ca', 'tls', 'issuer', gateway.tls.public_root)
         dashboard = Dashboard(gateway)
         print('Checking the local HTTPS gateway with synthetic traffic…', flush=True)
         await dashboard.check_workflows()

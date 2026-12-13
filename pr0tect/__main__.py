@@ -280,7 +280,8 @@ def execute(args, inventory):
     if args.command == 'list':
         return inventory.snapshot()
     if args.command == 'report':
-        save_report(args.output, inventory.snapshot())
+        from .identity import assets
+        save_report(args.output, dict(inventory.snapshot(), certificates=assets(inventory)))
         return {'tenant': inventory.tenant, 'report': str(args.output.absolute())}
 
 

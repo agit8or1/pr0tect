@@ -1338,14 +1338,14 @@
           "id": "F8-01",
           "name": "Cross-protocol inventory",
           "acceptance": "Track public X.509 identity, purpose, owner service, protocol, port, expiry, prior fingerprint and issuer across a tenant. Surface unknown deployment and verification status.",
-          "development": 75,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Protocol-independent inventory and PEM identities](docs/TLS_LAB.md#certificate-inventory).",
+            "development": "[Cross-protocol inventory](docs/TLS_LAB.md#certificate-inventory) separates inventory records with unknown deployment and trust from the active HTTPS leaf and verified upstream.",
             "ci": "[Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py)."
           }
         },
