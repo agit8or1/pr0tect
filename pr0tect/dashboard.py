@@ -15,6 +15,8 @@ from pathlib import Path
 import h11
 
 from .access import Login, totp
+from .advisories import refresh
+from .exposure import review as exposure_review
 from .compatibility import compare
 from .certificates import LabTLS, PEM
 from .identity import assets, describe, health, track
@@ -57,6 +59,7 @@ class Dashboard:
         self.mask = DEFAULT
         self.history = [dict(revision=initial['revision'], mask=DEFAULT, at=initial['saved_at'])]
         self.workflows = None
+        self.intel = None
         # A different ALPN context keeps the decoy HTTP/1.1-only.
         decoy_tls = LabTLS(gateway.tls.folder.parent, gateway.inventory, 'portal')
         self.decoy = Honeypot(gateway.inventory, 'portal', decoy_tls)
@@ -173,7 +176,7 @@ class Dashboard:
                     ruleset=self.gateway.monitor.rules['version'], expires=cert['expires'],
                     fingerprint=cert['sha256'], version=2, options=self.options, mask=self.mask,
                     history=self.history, workflows=self.workflows, maxRevisions=MAX_REVISIONS,
-                    certificates=self.identities(), decoy=self.decoy_status())
+                    certificates=self.identities(), intel=self.intel, decoy=self.decoy_status())
 
     async def respond(self, reader, writer):
         _, message = await asyncio.wait_for(read_request(reader, writer, ADDRESS, self.port), 4)
@@ -263,6 +266,10 @@ async def launch(state, inventory, args):
         print('Checking the local HTTPS gateway with synthetic traffic…', flush=True)
         await dashboard.check_workflows()
         await dashboard.warmup()
+        examples = ASSETS.parents[1] / 'examples'
+        for source, kind in [('atlas-vendor', 'osv'), ('atlas-catalog', 'kev')]:
+            refresh(inventory, source, kind, 'Fictional lab data', examples / f'atlas-{kind}.json')
+        dashboard.intel = exposure_review(inventory, 'portal', 'LAB-2099-1')
         if args.export:
             data = document(dashboard.snapshot())
             with os.fdopen(os.open(args.export, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600), 'wb') as output:

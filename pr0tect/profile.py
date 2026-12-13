@@ -139,7 +139,9 @@ def load_profile(data, tenant, now):
 
     sources = set()
     for obs in record['observations']:
-        _shape(obs, OBSERVATION)
+        _shape(obs, OBSERVATION, ('ecosystem', 'package'))
+        if ('ecosystem' in obs) != ('package' in obs):
+            raise Invalid('Supply both the package name and ecosystem for advisory matching.')
         for value in obs.values():
             note(value)
         key = tuple(identifier(obs[k]) for k in ('instance', 'component', 'source'))

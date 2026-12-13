@@ -56,7 +56,7 @@ const rules = [
 ];
 const nav = [
  ['Overview',['dashboard','Dashboard','grid'],['service','Services','layers'],['gateway','Gateways','server'],['certificates','Certificates','lock']],
- ['Protection',['alerts','Findings','alert'],['rules','Rule review','clip'],['policy','Policies','shield']],
+ ['Protection',['intel','Threat intel','globe'],['alerts','Findings','alert'],['rules','Rule review','clip'],['policy','Policies','shield']],
  ['Operations',['honeypot','Honeypot','safe'],['requests','Request log','logs'],['test','Test traffic','flow'],['export','Export report','download']]
 ];
 const groups = ['all','passed','matched','refused','latency'];
@@ -121,7 +121,7 @@ function render(){
  $('dashboard').hidden=page!=='dashboard';
  $('workspacePage').hidden=page==='dashboard';
  if(page==='dashboard')drawGraph();
- else $('workspacePage').innerHTML=page==='certificates'?certificatePage():page==='rules'?reviewPage():page==='honeypot'?decoyPage():servicePage();
+ else $('workspacePage').innerHTML=page==='intel'?intelPage():page==='certificates'?certificatePage():page==='rules'?reviewPage():page==='honeypot'?decoyPage():servicePage();
 }
 function drawGraph(){
  const graph=$('graph'), w=graph.clientWidth, h=graph.clientHeight;
@@ -241,7 +241,8 @@ function search(){
  const input=$('query');
  function update(){
    const text=input.value.toLowerCase().trim();
-   const options=[['honeypot','Honeypot','Evidence and reporting'],['service','Atlas · IIS portal',data.host],['gateway','Gateway health',data.origin],
+   const options=[['intel','Threat intel',data.intel?.id||'Advisories'],['certificates','Certificates','Expiry and TLS identities'],
+    ['honeypot','Honeypot','Evidence and reporting'],['service','Atlas · IIS portal',data.host],['gateway','Gateway health',data.origin],
     ['policy','Service policy','Monitor only'],['test','Test traffic',live?'Local HTTPS lab':'Offline replay'],
     ...rules.map(([id,title,desc])=>['rule:'+id,id+' · '+title,desc])];
    const links=options.filter(([,a,b])=>(a+' '+b).toLowerCase().includes(text));
@@ -271,6 +272,9 @@ function action(value){
  menu(false);
  switch(cmd){
  case 'close':$('sheet').close();break;
+ case 'intel':visit('intel');break;
+ case 'source':sourceDetail(Number(key));break;
+ case 'earliest':firstLead();break;
  case 'identity':identityDetail(Number(key));break;
  case 'certificates':case 'dashboard':case 'service':case 'rules':case 'honeypot':visit(cmd);break;
  case 'visit':visit(key);break;

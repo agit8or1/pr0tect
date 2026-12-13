@@ -1,0 +1,10 @@
+{
+  "id": "LAB-2099-1",
+  "modified": "2025-01-01T11:00:00Z",
+  "aliases": ["CVE-2099-0001"],
+  "summary": "Fictional Atlas portal advisory",
+  "affected": [{
+    "package": {"ecosystem": "Go", "name": "example.org/atlas/portal"},
+    "versions": ["demo-1"]
+  }]
+}

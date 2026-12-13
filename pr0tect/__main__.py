@@ -97,6 +97,19 @@ def arguments(argv):
             command.add_argument('--expect', required=True, type=int)
             command.add_argument('--approve-sha256', required=True)
             command.add_argument('--reason', required=True)
+    for name in ('advisory-import', 'advisory-watch'):
+        adapter = commands.add_parser(name, help='read a local advisory snapshot once or hourly')
+        adapter.add_argument('source')
+        adapter.add_argument('kind', choices=('kev', 'osv'))
+        adapter.add_argument('file', type=Path)
+        adapter.add_argument('--terms', required=True)
+    commands.add_parser('advisory-list', help='review feed age, status and grouped identifiers')
+    revisions = commands.add_parser('advisory-history')
+    revisions.add_argument('source')
+    revisions.add_argument('--revision', type=int)
+    exposure = commands.add_parser('advisory-review')
+    exposure.add_argument('service')
+    exposure.add_argument('identifier')
     feed = commands.add_parser('reputation', help='preview or approve an IP reputation snapshot')
     feed.add_argument('service')
     feed.add_argument('file', type=Path)
@@ -179,7 +192,7 @@ def run(args):
                 if line.strip() in ('exit', 'quit') or time.monotonic() >= deadline:
                     break
                 command = arguments(shlex.split(line))
-                if command.command in ('session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard') or command.scope:
+                if command.command in ('advisory-watch', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard') or command.scope:
                     raise Invalid('Use a separate invocation for this command.')
                 command.state = args.state
                 print(json.dumps(execute(command, inventory), indent=2))
@@ -193,6 +206,17 @@ def run(args):
 
 
 def execute(args, inventory):
+    if args.command.startswith('advisory-'):
+        from . import advisories
+        if args.command == 'advisory-history':
+            return advisories.history(inventory, args.source, args.revision)
+        if args.command == 'advisory-list':
+            return advisories.catalog(inventory)
+        if args.command == 'advisory-review':
+            from .exposure import review
+            return review(inventory, args.service, args.identifier)
+        action = advisories.watch if args.command == 'advisory-watch' else advisories.refresh
+        return action(inventory, args.source, args.kind, args.terms, args.file)
     if args.command.startswith('baseline'):
         from . import baseline
         if args.command == 'baseline':

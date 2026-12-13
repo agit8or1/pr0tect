@@ -52,6 +52,7 @@ function servicePage(){
  <button class="setting" data-action="gateway"><span class="tile">${icon('lock')}</span><span class="grow"><b>Upstream TLS</b><small>Verified identity · ${esc(data.origin)}</small></span><span class="teal">${icon('ok')}</span>${icon('right')}</button>
  <button class="setting" data-action="visit:workflows"><span class="tile">${icon('clip')}</span><span class="grow"><b>Workflow checks</b><small>Synthetic HTTPS origin</small></span><strong class="blue">${data.workflows?data.workflows.passed+' / '+data.workflows.results.length:'Details'}</strong>${icon('right')}</button>
  </section><div class="stack"><section class="surface"><h2>Service details</h2>${dl([['Customer','Atlas'],['Profile','IIS portal v1'],['Origin','Synthetic lab'],['Certificate expiry',data.expires.slice(0,10)]])}</section>
+ <section class="surface"><div class="heading"><h2>Advisory review</h2>${headerLink('intel','Threat intel')}</div><p>${data.intel?esc(data.intel.id)+' · '+data.intel.leads+' earlier requests on a listed build':'No advisory review recorded'}</p></section>
  <section class="surface"><h2>Monitor results</h2><p>Last ${recent.length} runs</p><div class="resultStat amber"><b>${count}</b><span>matches</span>${spark(recent,'svc')}</div>${headerLink('visit:traffic','View by revision')}</section></div></div>`;
 }
 function workflowPage(){
@@ -192,4 +193,46 @@ function identityDetail(index){
   ['Verification',c.verification],['Observed',timeLabel(c.observed_at)]])+
   '<h3>SHA-256</h3><div class="box"><code>'+esc(c.sha256)+'</code></div>'+
   (c.previous?'<h3>Previous SHA-256</h3><div class="box"><code>'+esc(c.previous)+'</code></div>':''));
+}
+
+function intelPage(){
+ const r=data.intel;
+ if(!r)return '<section class="surface"><h2>Threat intel</h2><p>No advisory review recorded.</p></section>';
+ const missing=Object.entries(r.gaps);
+ const lead=r.earliest;
+ return `<div class="crumb">${headerLink('service','IIS portal')}Threat intel</div>
+ <div class="titlebar"><div><div class="headline"><h1>${esc(r.id)}</h1><span class="badge blue">Synthetic advisory</span></div>
+ <p>Atlas · ${esc(data.host)} · Review captured ${esc(timeLabel(r.as_of))}</p></div>${button('visit:traffic','Traffic history')}</div>
+ <div class="notice">${icon('info')}<span>${esc(r.conclusion)}</span></div>
+ <div class="split"><div class="stack"><section class="surface">
+ <div class="heading"><h2>Earlier activity</h2><span class="badge amber">Review needed</span></div>
+ <p>Retained requests before import, including compatibility tests. This review stays fixed as new traffic arrives.</p>
+ <div class="sensorStats"><div><strong>${r.reviewed}</strong>Reviewed</div>
+ <div><strong>${r.leads}</strong>Listed build</div><div><strong>${r.reviewed-r.leads}</strong>Unresolved</div></div>
+ ${lead?`<button class="setting" data-action="earliest"><span class="tile">${icon('clock')}</span><span class="grow">
+ <b>First observed · ${esc(lead.method)} ${esc(lead.route)}</b>
+ <small>${esc(timeLabel(lead.at))} · Inventory revision ${lead.profile_revision}</small></span>${icon('right')}</button>`:'<p>No matching activity in the retained metadata.</p>'}
+ <h3>Evidence gaps</h3>${missing.length?dl(missing):'<p>No recorded gaps. Capture completeness remains unknown.</p>'}
+ </section><section class="surface"><div class="heading"><h2>Advisory sources</h2><span class="muted">Local snapshots</span></div>
+ ${r.sources.map((s,i)=>`<button class="setting" data-action="source:${i}"><span class="tile">${icon('layers')}</span>
+ <span class="grow"><b>${s.kind==='kev'?'KEV catalog':'Vendor advisory · OSV'}</b>
+ <small>${esc(s.source)} · Rev ${s.revision} · ${esc(s.status)}</small></span>${icon('right')}</button>`).join('')}
+ </section></div><div class="stack"><section class="surface"><h2>Service exposure</h2>
+ ${dl([['Version evidence',r.version],['Policy mode',r.policy],['Mitigation',r.mitigation],['Investigation',r.investigation],['Patch status',r.patch]])}
+ <p>${esc(r.reason)}</p></section><section class="surface"><h2>Advisory signals</h2>
+ ${dl([['Exploitation',r.exploitation],['Severity',r.severity],['Likelihood',r.likelihood]])}
+ <p>The example catalog is fictional. A listing alone cannot identify an affected local build.</p></section></div></div>`;
+}
+function sourceDetail(index){
+ const s=data.intel.sources[index];
+ show('Advisory source',dl([['Source',s.source],['Format',s.kind.toUpperCase()],['Revision',s.revision],['Result',s.status],
+  ['Terms',s.terms],['Issued',timeLabel(s.issued)],['Imported',timeLabel(s.received)],['Checked',timeLabel(s.checked)],
+  ['Age at review',s.age_seconds+' s']])+'<h3>Snapshot SHA-256</h3><div class="box"><code>'+esc(s.sha256)+'</code></div>');
+}
+function firstLead(){
+ const lead=data.intel.earliest;
+ show('First observed request',dl([['Observed',timeLabel(lead.at)],['Route',lead.method+' '+lead.route],['Inventory revision',lead.profile_revision]])+
+  lead.versions.map(v=>'<h3>Version evidence</h3>'+dl([['Instance',v.instance],['Package',v.ecosystem+' · '+v.package],['Build',v.build],
+   ['Observation',timeLabel(v.observed_at)],['Source',v.source],['Advisory',v.advisory]])).join('')+
+  '<p>This is the earliest retained matching observation. It does not establish the start of exposure or an intrusion.</p>');
 }

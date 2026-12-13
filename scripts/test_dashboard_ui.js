@@ -34,6 +34,16 @@ for(const [name,text] of [['service','Protection settings'],['visit:workflows','
  assert.ok($('workspacePage').innerHTML.includes(text),name);
  assert.doesNotMatch($('workspacePage').innerHTML,/NaN|undefined|data-action="save"/);
 }
+click('intel');
+assert.match($('workspacePage').innerHTML,/CVE-2099-0001/);
+assert.match($('workspacePage').innerHTML,/Unverified or alternate listener paths/);
+assert.match($('workspacePage').innerHTML,/unconfirmed/);
+assert.equal(initial.intel.leads,124);
+assert.equal(initial.intel.earliest.profile_revision,1);
+click('earliest');assert.match($('sheetBody').innerHTML,/example.org\/atlas\/portal/);click('close');
+for(const [index,source] of initial.intel.sources.entries()){
+ click('source:'+index);assert.ok($('sheetBody').innerHTML.includes(source.sha256));click('close');
+}
 click('certificates');
 assert.match($('workspacePage').innerHTML,/Inventory only/);
 assert.match($('workspacePage').innerHTML,/Serving HTTPS/);

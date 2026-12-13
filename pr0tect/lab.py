@@ -28,7 +28,8 @@ def profile(host, port):
                 hostname=host, upstream=f'https://{ORIGIN}:{port}', reviewed_on=now.date().isoformat())
     data['listeners'][0]['host'] = host
     data['listeners'][1]['port'] = port
-    data['observations'][0]['observed_at'] = stamp(now)
+    data['observations'][0].update(observed_at=stamp(now), ecosystem='Go',
+                                   package='example.org/atlas/portal')
     return json.dumps(data).encode()
 
 

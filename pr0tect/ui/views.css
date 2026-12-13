@@ -73,3 +73,11 @@
 .sensorStats>div+div { border-left:1px solid var(--edge) }
 .sensorStats strong { color:var(--text); font-size:1.68rem; line-height:1.2; letter-spacing:-.04em }
 pre.box { white-space:pre-wrap; overflow-wrap:anywhere }
+
+@media(max-width:550px){
+ #workspacePage .headline { flex-wrap:wrap; gap:.4rem }
+ #workspacePage .sensorStats>div { min-width:0; padding-inline:.25rem; overflow-wrap:anywhere }
+ #workspacePage .setting[data-action^="identity:"] { display:grid; grid-template-columns:2rem 1fr auto }
+ #workspacePage .setting[data-action^="identity:"] .grow:nth-of-type(3) { grid-row:2; grid-column:2 / -1 }
+ #workspacePage .setting[data-action^="identity:"]>i { display:none }
+}
