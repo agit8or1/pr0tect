@@ -135,3 +135,26 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(result['runs']), 1)
         self.assertNotIn(b'HttpOnly', body)
         self.assertNotIn(self.app.token.encode(), body)
+
+    async def test_honeypot_controls_do_not_send_or_mix_with_app_traffic(self):
+        self.assertFalse(self.app.snapshot()['decoy']['active'])
+        async def post(action, expected=200):
+            code, _, raw = await self.call('/api/decoy/' + action, 'POST', self.auth)
+            self.assertEqual(code, expected)
+            return json.loads(raw) if code == 200 else None
+        self.assertEqual((await self.call('/api/decoy/start', 'POST'))[0], 403)
+        await post('sample', 409)
+        self.assertTrue((await post('start'))['active'])
+        await post('start', 409)
+        result = await post('sample')
+        self.assertEqual(result['count'], 1)
+        self.assertEqual(result['report']['methods'], {'GET': 1})
+        self.assertFalse((await post('stop'))['active'])
+        self.assertFalse(self.app.runs)
+        self.assertEqual((await post('refresh'))['count'], 1)
+        packet = await post('export')
+        verified = self.app.decoy.evidence.verify(json.dumps(packet).encode())
+        self.assertTrue(verified['verified'])
+        for action in ('report', 'send', 'private', 'community'):
+            await post(action, 404)
+        self.assertNotIn('lab-example', json.dumps(packet))

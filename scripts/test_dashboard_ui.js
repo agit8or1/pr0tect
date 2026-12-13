@@ -40,7 +40,15 @@ assert.match(summary,/Draft/);
 const counts=[...summary.matchAll(/<tr><td>All<\/td><td>(\d+)<\/td><td>(\d+)<\/td><td>(\d+)<\/td><td>(\d+)<\/td>/g)][0];
 assert.deepEqual(counts.slice(1).map(Number),[0,11,113,10]);
 assert.doesNotMatch(summary,/data-action="save"/);
-click('discard');click('dashboard');
+click('discard');click('honeypot');
+assert.match($('workspacePage').innerHTML,/Evidence timeline/);
+assert.match($('workspacePage').innerHTML,/Private collector/);
+assert.match($('workspacePage').innerHTML,/pr0tect community/);
+for(const channel of ['community','private']){
+ click('report:'+channel);assert.match($('sheetBody').innerHTML,/pr0tect-counts-v1/);
+ assert.doesNotMatch($('sheetBody').innerHTML,/data-action="send/);click('close');
+}
+click('dashboard');
 assert.equal($('workspacePage').hidden,true);
 for(const name of ['gateway','log:revision-1','log:finding-large','rule:WEB-001','rule:WEB-003','rule:WEB-002','requests','log:alerts','log:large','row:1-1','log:latency','log:batch-5','policy','test','about','search','outcomes','alerts']){
  click(name);assert.ok($('sheet').open);assert.ok($('sheetBody').innerHTML.length>40,name);assert.doesNotMatch($('sheetBody').innerHTML,/NaN|undefined/);click('close');

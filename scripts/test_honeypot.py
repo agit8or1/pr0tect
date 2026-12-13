@@ -132,3 +132,38 @@ class HoneypotTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(Invalid):
             reporting.deliver(self.log, COLLECTOR, pending['approval'])
         self.assertEqual(conn.request.call_count, 2)
+
+    @patch('pr0tect.reporting.http.client.HTTPSConnection')
+    async def test_separate_opt_ins_and_independent_cancellation(self, client):
+        self.log.capture('192.0.2.8', None, 400)
+        url = 'https://community.example/submissions'
+        conn = client.return_value
+        conn.getresponse.return_value.__enter__.return_value.status = 202
+        with patch.dict('os.environ', {}, clear=True), self.assertRaises(Invalid):
+            reporting.destination('community')
+        with patch.dict('os.environ', PR0TECT_COMMUNITY_COLLECTOR=url):
+            self.assertEqual(reporting.destination('community'), url)
+            with self.assertRaises(Invalid):
+                reporting.destination('community', COLLECTOR)
+            with self.assertRaises(Invalid):
+                reporting.preview(self.log, url, channel='other')
+            private = reporting.preview(self.log, COLLECTOR, channel='private')
+            community = reporting.preview(self.log, url, channel='community')
+            self.assertNotEqual(private['approval'], community['approval'])
+            self.assertEqual(private['outgoing'], community['outgoing'])
+            with self.assertRaises(Invalid):
+                reporting.deliver(self.log, url, private['approval'], channel='community')
+            with self.assertRaises(Invalid):
+                reporting.deliver(self.log, COLLECTOR, community['approval'], channel='private')
+            reporting.cancel(self.log, channel='community')
+            with self.assertRaises(Invalid):
+                reporting.deliver(self.log, url, community['approval'], channel='community')
+            client.assert_not_called()
+            reporting.deliver(self.log, COLLECTOR, private['approval'], channel='private')
+            self.assertEqual(client.call_args.args[0], 'reports.example')
+            community = reporting.preview(self.log, url, channel='community')
+            reporting.cancel(self.log, channel='private')
+            reporting.deliver(self.log, url, community['approval'], channel='community')
+            self.assertEqual(client.call_args.args[0], 'community.example')
+            self.assertEqual(conn.request.call_count, 2)
+            self.assertEqual(conn.request.call_args.kwargs['body'], encode(community['outgoing']))

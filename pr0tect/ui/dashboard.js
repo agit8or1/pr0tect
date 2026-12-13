@@ -57,7 +57,7 @@ const rules = [
 const nav = [
  ['Overview',['dashboard','Dashboard','grid'],['service','Services','layers'],['gateway','Gateways','server']],
  ['Protection',['alerts','Findings','alert'],['rules','Rule review','clip'],['policy','Policies','shield']],
- ['Operations',['requests','Request log','logs'],['test','Test traffic','flow'],['export','Export report','download']]
+ ['Operations',['honeypot','Honeypot','safe'],['requests','Request log','logs'],['test','Test traffic','flow'],['export','Export report','download']]
 ];
 const groups = ['all','passed','matched','refused','latency'];
 const labels = ['Requests','No match','Rule matches','Refused','Median latency'];
@@ -121,7 +121,7 @@ function render(){
  $('dashboard').hidden=page!=='dashboard';
  $('workspacePage').hidden=page==='dashboard';
  if(page==='dashboard')drawGraph();
- else $('workspacePage').innerHTML=page==='rules'?reviewPage():servicePage();
+ else $('workspacePage').innerHTML=page==='rules'?reviewPage():page==='honeypot'?decoyPage():servicePage();
 }
 function drawGraph(){
  const graph=$('graph'), w=graph.clientWidth, h=graph.clientHeight;
@@ -241,7 +241,7 @@ function search(){
  const input=$('query');
  function update(){
    const text=input.value.toLowerCase().trim();
-   const options=[['service','Atlas · IIS portal',data.host],['gateway','Gateway health',data.origin],
+   const options=[['honeypot','Honeypot','Evidence and reporting'],['service','Atlas · IIS portal',data.host],['gateway','Gateway health',data.origin],
     ['policy','Service policy','Monitor only'],['test','Test traffic',live?'Local HTTPS lab':'Offline replay'],
     ...rules.map(([id,title,desc])=>['rule:'+id,id+' · '+title,desc])];
    const links=options.filter(([,a,b])=>(a+' '+b).toLowerCase().includes(text));
@@ -271,13 +271,16 @@ function action(value){
  menu(false);
  switch(cmd){
  case 'close':$('sheet').close();break;
- case 'dashboard':case 'service':case 'rules':visit(cmd);break;
+ case 'dashboard':case 'service':case 'rules':case 'honeypot':visit(cmd);break;
  case 'visit':visit(key);break;
  case 'toggle':if(!busy){draft^=1<<Number(key);render();document.querySelector('[data-action="toggle:'+key+'"]')?.focus({preventScroll:true});}break;
  case 'restore':if(!busy){draft=Number(key);visit('rules');}break;
  case 'discard':draft=data.mask;render();break;
  case 'save':changeSession(true);break;
  case 'recheck':changeSession(false);break;
+ case 'sensor':sensorAction(key);break;
+ case 'report':reportPreview(key);break;
+ case 'evidence':evidenceDetail(key);break;
  case 'alerts':show('Needs attention','<p>Grouped by test scenario for the selected runs. Rules are in monitor mode. Unconfigured hosts are refused at the routing boundary.</p>'+findingRows(rows())+button('log:alerts','View individual requests'));break;
  case 'requests':log();break;
  case 'log':log(key);break;
@@ -313,7 +316,7 @@ function action(value){
    show('About this demo',`<p>${live?'This local demo sends fixed HTTPS requests through pr0tect to a private test origin. Stop it with Ctrl+C in your terminal.':'This self-contained preview uses recorded results from the pr0tect loopback lab. Replaying a scenario reuses its captured result and timing. Reload the file to reset.'}</p><p>Atlas is a fictional customer. The charts show requests per test run. Each card opens the underlying records, and the activity legend toggles individual series.</p><p>Only HTTP metadata is evaluated. A successful request does not establish protection against a vulnerability.</p>`+button('test',live?'Run test':'Replay test','primary'));break;
  }
 }
-@@REVIEW@@
+/*@@REVIEW@@*/
 document.addEventListener('click',event=>{
  const element=event.target.closest('[data-action]');if(element)action(element.dataset.action);
 });

@@ -238,7 +238,7 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 - **P6-09 (development)** [Authenticated evidence bundles](pr0tect/evidence.py) contain a service-scoped UTC timeline. Case management, holds and independent closure remain open.
 - **P6-09 (ci)** [Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector.
 - **P6-13 (development)** [Separate passive sensor](pr0tect/honeypot.py) with bounded requests, local evidence and no upstream. Independent load tests remain open.
-- **P6-13 (ci)** [Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector.
+- **P6-13 (ci)** [Isolated sensor tests](scripts/test_honeypot.py) and [dashboard checks](scripts/test_dashboard.py) verify opt-in capture, separation, shutdown, private export and no browser send action.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 
@@ -340,8 +340,8 @@ Share useful signals without depending on a central service.
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| F6-01 | Opt-in sharing | Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded. | 75% / 50% / 0% / 0% |
-| F6-02 | Abuse resistance | Quarantine duplicate, conflicting or untrusted submissions. Require independent corroboration and local tests. | 0% / 0% / 0% / 0% |
+| F6-01 | Opt-in sharing | Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded. | 100% / 50% / 0% / 0% |
+| F6-02 | Abuse resistance | Quarantine duplicate, conflicting or untrusted submissions. Require independent corroboration and local tests. | 25% / 50% / 0% / 0% |
 | F6-03 | Distribution and recall | Extend P4-09 to shared updates. Recall a signed community artifact across installations and verify that local enforcement never accepts a recalled copy after reconnection. | 0% / 0% / 0% / 0% |
 | F6-04 | Hosted AI providers | Allow explicit provider selection and enforce per-customer data limits, spending ceilings and a local fallback. | 0% / 0% / 0% / 0% |
 
@@ -349,8 +349,10 @@ Share useful signals without depending on a central service.
 
 ### Evidence for F6
 
-- **F6-01 (development)** [One-time report consent](docs/HONEYPOT.md#optional-reporting) binds an administrator to an exact destination, retained records and aggregate body. Live collector validation is pending.
-- **F6-01 (ci)** [Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector.
+- **F6-01 (development)** [Independent reporting channels](docs/HONEYPOT.md#optional-reporting) require a separate preview, one-time approval and destination for each channel. Both default to off.
+- **F6-01 (ci)** [Consent tests](scripts/test_honeypot.py) and [local HTTPS receipt](scripts/test_collector.py) verify separation, exact fields and expiry. No hosted deployment.
+- **F6-02 (development)** [Collector boundary](docs/HONEYPOT.md#collector-boundary) isolates untrusted counts, rejects extra fields and deduplicates identical daily samples. Corroboration and abuse controls remain open.
+- **F6-02 (ci)** [Receiver contract tests](scripts/test_collector.py) cover invalid fields, count consistency, transport requirements and bounded intake.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 

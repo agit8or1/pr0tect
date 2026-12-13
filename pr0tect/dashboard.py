@@ -16,6 +16,7 @@ import h11
 
 from .access import Login, totp
 from .compatibility import compare
+from .honeypot import Honeypot
 from .monitor import Monitor
 from .review import CASES, DEFAULT, MAX_REVISIONS, MIX, candidate, options_for
 from .lab import HOST, ORIGIN, rehearsal, request
@@ -34,7 +35,7 @@ def document(snapshot, token=''):
     data = json.dumps(dict(snapshot, token=token), separators=(',', ':')).replace('<', r'\u003c')
     return (template.replace('@@CSS@@', (ASSETS / 'dashboard.css').read_text(encoding='utf-8'))
             .replace('@@JS@@', (ASSETS / 'dashboard.js').read_text(encoding='utf-8'))
-            .replace('@@REVIEW@@', (ASSETS / 'review.js').read_text(encoding='utf-8'))
+            .replace('/*@@REVIEW@@*/', (ASSETS / 'review.js').read_text(encoding='utf-8'))
             .replace('@@VIEWS@@', (ASSETS / 'views.css').read_text(encoding='utf-8'))
             .replace('@@NONCE@@', nonce).replace('@@CONNECT@@', "'self'" if token else "'none'")
             .replace('@@DATA@@', data)).encode()
@@ -54,6 +55,33 @@ class Dashboard:
         self.mask = DEFAULT
         self.history = [dict(revision=initial['revision'], mask=DEFAULT, at=initial['saved_at'])]
         self.workflows = None
+        self.decoy = Honeypot(gateway.inventory, 'portal', gateway.tls)
+        self.decoy_lock = asyncio.Lock()
+
+    async def decoy_action(self, target):
+        if self.decoy_lock.locked():
+            raise Refused(409)
+        async with self.decoy_lock:
+            if target == b'/api/decoy/start' and not self.decoy.server:
+                await self.decoy.start()
+            elif target == b'/api/decoy/stop':
+                await self.decoy.stop()
+            elif target == b'/api/decoy/sample' and self.decoy.server:
+                status, _, body = await asyncio.to_thread(
+                    request, self.decoy.port, self.gateway.tls.public_root, 'GET', '/lab-example')
+                if status != 404 or body or self.decoy.dropped:
+                    raise Refused(503)
+            elif target == b'/api/decoy/export':
+                return self.decoy.evidence.export()
+            elif target not in (b'/api/decoy/start', b'/api/decoy/refresh', b'/api/decoy/sample'):
+                raise Refused(404)
+            elif target != b'/api/decoy/refresh':
+                raise Refused(409)
+            return self.decoy_status()
+
+    def decoy_status(self):
+        return dict(active=bool(self.decoy.server), dropped=self.decoy.dropped,
+                    **self.decoy.evidence.summary())
 
     async def check_workflows(self):
         if self.running.locked():
@@ -121,7 +149,8 @@ class Dashboard:
                     revision=policy['revision'], routes=policy['policy']['routes'],
                     ruleset=self.gateway.monitor.rules['version'], expires=cert['expires'],
                     fingerprint=cert['sha256'], version=2, options=self.options, mask=self.mask,
-                    history=self.history, workflows=self.workflows, maxRevisions=MAX_REVISIONS)
+                    history=self.history, workflows=self.workflows, maxRevisions=MAX_REVISIONS,
+                    decoy=self.decoy_status())
 
     async def respond(self, reader, writer):
         _, message = await asyncio.wait_for(read_request(reader, writer, ADDRESS, self.port), 4)
@@ -138,6 +167,8 @@ class Dashboard:
         if (values(head.headers, b'origin') != [self.url.encode()] or len(auth) != 1
                 or not hmac.compare_digest(auth[0], self.token.encode())):
             raise Refused(403)
+        if head.target.startswith(b'/api/decoy/'):
+            return 'application/json', json.dumps(await self.decoy_action(head.target)).encode()
         actions = {f'/api/run/{name}'.encode(): [name] for name in CASES}
         actions[b'/api/run/mixed'] = MIX
         change = re.fullmatch(rb'/api/policy/([0-9]{1,3})/([0-9]{1,12})/([0-7])', head.target)
@@ -198,6 +229,7 @@ class Dashboard:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await self.decoy.stop()
         await self.server.wait_closed()
 
 

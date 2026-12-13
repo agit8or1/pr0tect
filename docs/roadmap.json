@@ -857,7 +857,7 @@
           "blocked": false,
           "evidence": {
             "development": "[Separate passive sensor](pr0tect/honeypot.py) with bounded requests, local evidence and no upstream. Independent load tests remain open.",
-            "ci": "[Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector."
+            "ci": "[Isolated sensor tests](scripts/test_honeypot.py) and [dashboard checks](scripts/test_dashboard.py) verify opt-in capture, separation, shutdown, private export and no browser send action."
           }
         }
       ]
@@ -1218,28 +1218,31 @@
           "id": "F6-01",
           "name": "Opt-in sharing",
           "acceptance": "Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded.",
-          "development": 75,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[One-time report consent](docs/HONEYPOT.md#optional-reporting) binds an administrator to an exact destination, retained records and aggregate body. Live collector validation is pending.",
-            "ci": "[Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector."
+            "development": "[Independent reporting channels](docs/HONEYPOT.md#optional-reporting) require a separate preview, one-time approval and destination for each channel. Both default to off.",
+            "ci": "[Consent tests](scripts/test_honeypot.py) and [local HTTPS receipt](scripts/test_collector.py) verify separation, exact fields and expiry. No hosted deployment."
           }
         },
         {
           "id": "F6-02",
           "name": "Abuse resistance",
           "acceptance": "Quarantine duplicate, conflicting or untrusted submissions. Require independent corroboration and local tests.",
-          "development": 0,
-          "ci": false,
+          "development": 25,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Collector boundary](docs/HONEYPOT.md#collector-boundary) isolates untrusted counts, rejects extra fields and deduplicates identical daily samples. Corroboration and abuse controls remain open.",
+            "ci": "[Receiver contract tests](scripts/test_collector.py) cover invalid fields, count consistency, transport requirements and bounded intake."
+          }
         },
         {
           "id": "F6-03",

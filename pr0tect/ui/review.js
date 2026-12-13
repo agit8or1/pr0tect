@@ -112,3 +112,59 @@ async function changeSession(save){
   show('Unable to confirm this change','<p>Reload the dashboard to check the current revision and results before trying again.</p>'+button('close','Close'));
  }finally{busy=false;}
 }
+function decoyPage(){
+ const s=data.decoy;
+ const rows=s.recent.map(item=>`<button class="setting" data-action="evidence:${item.id}">
+   <span class="badge blue">${item.method}</span><span class="grow"><b>${esc(item.path_class)} · HTTP ${item.status}</b>
+   <small>${timeLabel(item.at)} · Peer ${item.source.slice(0,8)}</small></span>${icon('right')}</button>`).join('');
+ return `<div class="crumb">${headerLink('dashboard','Dashboard')}Atlas · IIS portal</div>
+ <div class="titlebar"><div class="headline"><h1>Honeypot</h1><span class="badge ${s.active?'teal':'muted'}"><span class="dot"></span>${s.active?'Listening':'Off'}</span></div>
+ <div class="actions">${live?button('sensor:refresh','Refresh')+button(s.active?'sensor:stop':'sensor:start',s.active?'Stop sensor':'Start sensor','primary'):monitorLabel()}</div></div>
+ <div class="notice">${icon('info')}<span>Isolated HTTPS decoy · No upstream connection. A recorded request is a lead for review.</span></div>
+ <div class="split"><div class="stack"><section class="surface">
+ <div class="heading"><h2>Evidence timeline</h2>${live&&s.active?button('sensor:sample','Test capture','primary'):''}</div>
+ <div class="sensorStats"><div><strong>${s.count}</strong>Retained</div><div><strong>${s.sources}</strong>Daily peer IDs</div><div><strong>${s.dropped}</strong>Pending drops</div></div>
+ ${rows||'<div class="empty">No recorded observations. Ordinary gateway requests stay separate.</div>'}
+ ${s.count>25?'<p>Showing the latest 25 retained events.</p>':''}
+ ${live&&s.count?button('sensor:export','Export evidence','ghost wide'):''}
+ </section></div><div class="stack">
+ <section class="surface"><h2>Evidence controls</h2>
+ ${dl([['Scope','Atlas · IIS portal'],['Retention',s.retention_days+' days / '+s.limit+' events'],['Source','Daily pseudonym'],['Verification','SHA-256 + HMAC']])}
+ <p>Raw addresses, URLs, headers and bodies are excluded. This temporary workspace and its verification key disappear on shutdown.</p></section>
+ <section class="surface"><h2>Optional reporting</h2><p>Separate approvals. Automatic reporting is off.</p>
+ ${['private','community'].map(k=>`<button class="setting" data-action="report:${k}"><span class="tile">${icon(k==='private'?'lock':'globe')}</span><span class="grow"><b>${k==='private'?'Private collector':'pr0tect community'}</b><small>Preview counts only</small></span><span class="badge muted">Off</span>${icon('right')}</button>`).join('')}</section></div></div>`;
+}
+function reportPreview(key){
+ const label=key==='private'?'Private collector':'pr0tect community';
+ show(label,`<span class="badge monitor">Reporting off</span><h3>Outgoing fields</h3>
+ <p>Only these counts are eligible for sharing. The recipient can see the sender’s network address.</p>
+ <pre class="box">${esc(JSON.stringify(data.decoy.report,null,2))}</pre>
+ <p>Each destination requires its own administrator approval. This temporary dashboard has no send capability.</p>`+button('close','Close'));
+}
+function evidenceDetail(id){
+ const item=data.decoy.recent.find(item=>item.id===id);
+ if(!item)return;
+ show('Observation details',dl([['Captured',timeLabel(item.at)],['Event ID',item.id],['Peer ID',item.source],
+ ['Method',item.method],['Path class',item.path_class],['Body bytes',item.body_bytes??'Unknown'],['Response','HTTP '+item.status],
+ ['Profile revision',item.profile_revision],['Earlier drops',item.lost_before]])+button('close','Close'));
+}
+async function sensorAction(key){
+ if(!live||busy)return;
+ busy=true;
+ try{
+   const response=await fetch('/api/decoy/'+key,{method:'POST',headers:{'X-Pr0tect-Session':data.token},signal:AbortSignal.timeout(10000)});
+   if(!response.ok)throw new Error();
+   const result=await response.json();
+   if(key==='export'){
+     const a=document.createElement('a'), url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
+     a.href=url;a.download='pr0tect-evidence-'+result.sha256.slice(0,12)+'.json';a.click();
+     setTimeout(()=>URL.revokeObjectURL(url),3000);
+     show('Evidence export',`<p>${result.manifest.entries.length} records · Manifest SHA-256</p><code>${esc(result.sha256)}</code><p>Local export only. Nothing was reported.</p>`+button('close','Close'));
+   }else{
+     data.decoy=result;render();
+     toast(({start:'Isolated sensor started.',stop:'Sensor stopped. Evidence retained.',sample:'Test observation recorded.',refresh:'Evidence updated.'})[key]);
+   }
+ }catch{
+   show('Sensor unavailable','<p>Refresh the evidence timeline to check its current state.</p>'+button('close','Close'));
+ }finally{busy=false;}
+}

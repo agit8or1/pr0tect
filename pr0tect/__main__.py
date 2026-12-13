@@ -110,8 +110,10 @@ def arguments(argv):
         cmd.add_argument('service')
         if name in ('evidence-export', 'evidence-verify'):
             cmd.add_argument('file', type=Path)
+        if name.startswith('report-'):
+            cmd.add_argument('--channel', required=True, choices=('private', 'community'))
         if name in ('report-preview', 'report-send'):
-            cmd.add_argument('--destination', required=True)
+            cmd.add_argument('--destination')
         if name == 'report-send':
             cmd.add_argument('--approval', required=True)
     compat = commands.add_parser('compatibility', help='compare a dedicated loopback fixture and gateway')
@@ -203,11 +205,12 @@ def execute(args, inventory):
         if args.command == 'evidence-verify':
             with args.file.open('rb') as source:
                 return evidence.verify(source.read(MAX_EXPORT + 1))
-        if args.command == 'report-preview':
-            return reporting.preview(evidence, args.destination)
         if args.command == 'report-cancel':
-            return reporting.cancel(evidence)
-        return reporting.deliver(evidence, args.destination, args.approval)
+            return reporting.cancel(evidence, channel=args.channel)
+        url = reporting.destination(args.channel, args.destination)
+        if args.command == 'report-preview':
+            return reporting.preview(evidence, url, channel=args.channel)
+        return reporting.deliver(evidence, url, args.approval, channel=args.channel)
     if args.command == 'compatibility':
         import asyncio
         from .compatibility import check

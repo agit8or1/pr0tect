@@ -68,3 +68,8 @@
  .setting .tile { width:2rem; height:2rem }
  .setting .inline { display:none }
 }
+.sensorStats { display:grid; grid-template-columns:repeat(3,1fr); color:var(--muted); background:var(--soft); border-radius:8px; margin:1.1rem 0; padding:1rem 0; font-size:.87rem }
+.sensorStats>div { display:grid; gap:.22rem; padding:0 .85rem; text-align:center; align-content:start }
+.sensorStats>div+div { border-left:1px solid var(--edge) }
+.sensorStats strong { color:var(--text); font-size:1.68rem; line-height:1.2; letter-spacing:-.04em }
+pre.box { white-space:pre-wrap; overflow-wrap:anywhere }

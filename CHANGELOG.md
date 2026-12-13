@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added a local evidence timeline, separate private and community consent, and a [counts-only collector](docs/HONEYPOT.md#collector-boundary). Both reporting paths are off by default. A synthetic HTTPS round trip passed on loopback.
+
 - Added [a passive honeypot, authenticated evidence exports and optional aggregate reporting](docs/HONEYPOT.md). P6-13 expands the pilot from 60 to 61 items. Existing IDs are unchanged. Sharing remains off by default.
 
 - Added [service settings and rule review](docs/GATEWAY.md#policy-review) with a draft comparison, revision history, restoration and per-service workflow results.

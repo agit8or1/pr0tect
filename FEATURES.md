@@ -24,7 +24,7 @@ An unknown version must stay visible. A rule can cover only part of an advisory,
 
 ## Passive honeypot
 
-The [isolated HTTPS decoy](docs/HONEYPOT.md) records a minimal timeline for an operator to investigate. Evidence can stay entirely local. A separate, one-time approval permits a counts-only report to a private HTTPS collector. No automatic reporting, active response or traffic forwarding is enabled.
+The [isolated HTTPS decoy](docs/HONEYPOT.md) records a minimal timeline for an operator to investigate. Evidence can stay entirely local. Private reporting and shared pr0tect reporting each require their own one-time approval for a counts-only report. No automatic reporting, active response or traffic forwarding is enabled.
 
 ## Historical exposure analysis
 
