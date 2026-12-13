@@ -41,7 +41,7 @@ On December 13, 2026 the [P2 compatibility run](https://github.com/agit8or1/pr0t
 
 The [P3 review build](https://github.com/agit8or1/pr0tect/commit/b3dd4b2f17d98b106f8cff06592f4ea2ca6a8187) passed 97 Python tests in a clean local checkout and [on GitHub Actions](https://github.com/agit8or1/pr0tect/actions/runs/49168803074/job/151254506531). The dashboard logic checks covered eight replay actions, policy comparisons, reporting previews, certificate records and advisory evidence. Headless Chrome exercised the certificate and advisory panels in both themes at requested window sizes of 1440 × 900, 1024 × 768 and 390 × 844. These checks cover panel contents, interaction and horizontal overflow. They do not establish full cross-browser coverage.
 
-The [P3 lab](ADVISORIES.md#web-server-evidence) verified imports, version changes, independent signals, decisions and earlier evidence on all three web servers. P3-02, P3-03 and P3-08 retain automated-test credit only.
+The [P3 lab](ADVISORIES.md#web-server-evidence) verified imports, version changes, independent signals, decisions and earlier evidence on all three web servers. The [follow-up acceptance run](ADVISORIES.md#phase-3-acceptance) completed P3-02, P3-03 and P3-08 on the same three server types.
 
 The [first P4 replay build](https://github.com/agit8or1/pr0tect/commit/0629528881b68bdbd06a64d7f04397621015db5e) passed 102 Python tests locally and [on GitHub Actions](https://github.com/agit8or1/pr0tect/actions/runs/49169364440/job/151256318886). The [method replay](GATEWAY.md#method-replay) reproduced all four expected counts on 1,000 synthetic events. Chrome verified the method, certificate and advisory panels at the three sizes above in both themes. The offline comparison applied no policy changes.
 

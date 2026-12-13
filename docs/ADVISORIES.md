@@ -71,3 +71,17 @@ The [December 13 server run](https://github.com/agit8or1/pr0tect/actions/runs/49
 Only the redirect and JSON routes were in scope for metadata matching. The original build matched an explicit list. The next build matched a semantic range. A distribution build with an exact backport changed to unaffected, preserving both earlier leads. A vendor withdrawal moved the current status to unknown. The original authenticated review survived the withdrawal. Saving the same result twice produced only one record.
 
 These runs also verified independent severity, likelihood and catalog listing, the monitor-only policy and unverified patch and mitigation status. Hourly scheduling, disagreements across independent publishers and actual enforcement remained outside this server exercise.
+
+## Phase 3 acceptance
+
+On December 13, the [acceptance workflow](https://github.com/agit8or1/pr0tect/actions/runs/49171509481) exercised the [same review](../scripts/server_lab/phase3.py) on all three servers with disposable SQLite workspaces. The six requests per server were real loopback HTTPS workflows. Publishers, inventory gaps and enforcement evidence were fictional.
+
+| Target | Hourly recovery | Conflicts and history | Coverage outcomes | Earlier leads | Inventory gap |
+| --- | --- | --- | --- | ---: | ---: |
+| [IIS](https://github.com/agit8or1/pr0tect/actions/runs/49171509481/job/151263159040) | Pass | Pass | 4/4 | 2 | 20 min |
+| [Apache](https://github.com/agit8or1/pr0tect/actions/runs/49171509481/job/151263159022) | Pass | Pass | 4/4 | 2 | 20 min |
+| [Nginx](https://github.com/agit8or1/pr0tect/actions/runs/49171509481/job/151263158694) | Pass | Pass | 4/4 | 2 | 20 min |
+
+The manual read and four worker passes used a temporary file. An accelerated clock checked each requested 3,600 second delay. A broken update left the last accepted snapshot readable at age 3,600 seconds. A corrected file restored freshness. A mirror introduced a conflicting build claim, then withdrew it without aliases. The catalog preserved the earlier claim and grouped the full history under one identifier.
+
+The evaluator projected complete, partial, unavailable and unverified coverage on copies of the captured service scope. An alternate route, missing check, direct path, skipped inspection, ten-minute-old evidence and expired policy all prevented a complete verdict. The active service remained unverified in monitor mode. A saved assessment identified two earlier leads and the missing inventory interval. Compromise remains undetermined. This closes the implementation and validation criteria for P3. Operator approval and field use remain separate.

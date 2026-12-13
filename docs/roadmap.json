@@ -335,13 +335,14 @@
           "acceptance": "Support scheduled and manual refreshes. Retain the last valid dataset on failure and display its age.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Manual and hourly file refresh](docs/ADVISORIES.md#supported-snapshots) retains the latest successful revision and its age. Publishers are retrieved separately.",
-            "ci": "[Advisory tests](scripts/test_advisories.py) · Failed reads, stale or damaged updates, unchanged content, scheduled recovery and revoked access."
+            "ci": "[Advisory tests](scripts/test_advisories.py) · Failed reads, stale or damaged updates, unchanged content, scheduled recovery and revoked access.",
+            "lab": "[Three-server acceptance](docs/ADVISORIES.md#phase-3-acceptance) · A scheduled bad read preserved the exact original digest and age. The next scheduled update recovered."
           }
         },
         {
@@ -350,13 +351,14 @@
           "acceptance": "Deduplicate records by identifiers and aliases. Preserve revisions, conflicts and withdrawals.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Source revisions](pr0tect/advisories.py) group aliases, retain withdrawals and flag disagreements over exact versions, ranges and backports.",
-            "ci": "[Version and signal tests](scripts/test_versions.py) · Range disagreements plus [transitive aliases and withdrawals](scripts/test_advisories.py)."
+            "ci": "[Version and signal tests](scripts/test_versions.py) · Range disagreements plus [transitive aliases and withdrawals](scripts/test_advisories.py).",
+            "lab": "[Three-server acceptance](docs/ADVISORIES.md#phase-3-acceptance) · One transitive group retained three mirror revisions, a publisher conflict and an explicit withdrawal."
           }
         },
         {
@@ -429,13 +431,14 @@
           "acceptance": "Test complete coverage within a declared scope, partial coverage, unverified coverage and unavailable mitigation. Account for alternate paths, missing checks, expired policy and skipped inspection.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Listener coverage](pr0tect/coverage.py) checks the declared scope and revision. Monitor mode earns no enforcement credit.",
-            "ci": "[Isolated coverage tests](scripts/test_coverage.py) cover all four outcomes, direct paths, incomplete checks, skipped inspections, stale evidence and expiry."
+            "ci": "[Isolated coverage tests](scripts/test_coverage.py) cover all four outcomes, direct paths, incomplete checks, skipped inspections, stale evidence and expiry.",
+            "lab": "[Three-server acceptance](docs/ADVISORIES.md#phase-3-acceptance) · Projected listener checks covered all four outcomes, direct paths, gaps, stale checks and expiry. The gateway stayed in monitor mode."
           }
         }
       ]

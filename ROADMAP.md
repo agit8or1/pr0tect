@@ -14,11 +14,11 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 60% | 0% | 0% |
-| [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 81% | 0% | 0% |
+| [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 29% | 18% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
-| **Overall (61 items)** | **53%** | **35%** | **0%** | **0%** |
+| **Overall (61 items)** | **53%** | **37%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -139,13 +139,13 @@ Match advisories to service versions and review earlier events within the limits
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
 | P3-01 | Feed adapters | Import two independent sources, starting with a vendor feed and CISA KEV. Track source, terms, timestamp and retrieval status. | 100% / 100% / 0% / 0% |
-| P3-02 | Hourly refresh | Support scheduled and manual refreshes. Retain the last valid dataset on failure and display its age. | 100% / 50% / 0% / 0% |
-| P3-03 | Advisory history | Deduplicate records by identifiers and aliases. Preserve revisions, conflicts and withdrawals. | 100% / 50% / 0% / 0% |
+| P3-02 | Hourly refresh | Support scheduled and manual refreshes. Retain the last valid dataset on failure and display its age. | 100% / 100% / 0% / 0% |
+| P3-03 | Advisory history | Deduplicate records by identifiers and aliases. Preserve revisions, conflicts and withdrawals. | 100% / 100% / 0% / 0% |
 | P3-04 | Version matching | Test affected ranges, vendor backports and unknown versions. Show the evidence used for each decision. | 100% / 100% / 0% / 0% |
 | P3-05 | Prioritization | Separate known exploitation, likelihood estimates and severity from local exposure. Missing inputs remain visible. | 100% / 100% / 0% / 0% |
 | P3-06 | Coverage report | Report affected, unaffected or unknown version status separately from policy mode, mitigation coverage, investigation and patch verification. Show the reason and timestamp for each. | 100% / 100% / 0% / 0% |
 | P3-07 | Historical exposure analysis | Run a new or revised advisory against retained metadata and time-matched inventory. Find a known earlier event, exclude unrelated services and report missing fields, gaps and the earliest observed match. | 100% / 100% / 0% / 0% |
-| P3-08 | Mitigation effectiveness | Test complete coverage within a declared scope, partial coverage, unverified coverage and unavailable mitigation. Account for alternate paths, missing checks, expired policy and skipped inspection. | 100% / 50% / 0% / 0% |
+| P3-08 | Mitigation effectiveness | Test complete coverage within a declared scope, partial coverage, unverified coverage and unavailable mitigation. Account for alternate paths, missing checks, expired policy and skipped inspection. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · A synthetic advisory finds an earlier event and an inventory gap. The report distinguishes a lead from confirmed compromise and shows what the available data cannot resolve.
 
@@ -156,8 +156,10 @@ Match advisories to service versions and review earlier events within the limits
 - **P3-01 (lab)** [IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · Three in-memory advisory sources entered each server workspace with independent provenance.
 - **P3-02 (development)** [Manual and hourly file refresh](docs/ADVISORIES.md#supported-snapshots) retains the latest successful revision and its age. Publishers are retrieved separately.
 - **P3-02 (ci)** [Advisory tests](scripts/test_advisories.py) · Failed reads, stale or damaged updates, unchanged content, scheduled recovery and revoked access.
+- **P3-02 (lab)** [Three-server acceptance](docs/ADVISORIES.md#phase-3-acceptance) · A scheduled bad read preserved the exact original digest and age. The next scheduled update recovered.
 - **P3-03 (development)** [Source revisions](pr0tect/advisories.py) group aliases, retain withdrawals and flag disagreements over exact versions, ranges and backports.
 - **P3-03 (ci)** [Version and signal tests](scripts/test_versions.py) · Range disagreements plus [transitive aliases and withdrawals](scripts/test_advisories.py).
+- **P3-03 (lab)** [Three-server acceptance](docs/ADVISORIES.md#phase-3-acceptance) · One transitive group retained three mirror revisions, a publisher conflict and an explicit withdrawal.
 - **P3-04 (development)** [Per-instance version decisions](pr0tect/versions.py) cover semantic intervals, explicit versions, exact vendor backports and unresolved evidence.
 - **P3-04 (ci)** [Version and signal tests](scripts/test_versions.py) · Boundary inclusion, prerelease order, reintroduction, mixed builds, unsupported ranges and backports.
 - **P3-04 (lab)** [IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · Exact versions, an affected semantic range, a backport and a withdrawal changed version status as expected.
@@ -172,6 +174,7 @@ Match advisories to service versions and review earlier events within the limits
 - **P3-07 (lab)** [IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · Each target retained two earlier leads and four incomplete inspections across a version change. Withdrawal preserved the earlier review.
 - **P3-08 (development)** [Listener coverage](pr0tect/coverage.py) checks the declared scope and revision. Monitor mode earns no enforcement credit.
 - **P3-08 (ci)** [Isolated coverage tests](scripts/test_coverage.py) cover all four outcomes, direct paths, incomplete checks, skipped inspections, stale evidence and expiry.
+- **P3-08 (lab)** [Three-server acceptance](docs/ADVISORIES.md#phase-3-acceptance) · Projected listener checks covered all four outcomes, direct paths, gaps, stale checks and expiry. The gateway stayed in monitor mode.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 
