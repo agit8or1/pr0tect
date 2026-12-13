@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Kept certificate listing and offline reports available without optional TLS packages. Repeated imports retain the previous distinct fingerprint.
+
 - Started P3 with [advisory imports and earlier activity](docs/ADVISORIES.md), hourly local file checks, last valid data on failure, withdrawal history, a service review and interactive evidence panels.
 
 - Completed P2 implementation. [Eighteen compatibility checks](docs/GATEWAY.md#workflow-compatibility) passed on IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. Pilot review remains open.

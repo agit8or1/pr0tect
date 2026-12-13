@@ -20,11 +20,13 @@ These are local automated checks. The independent second-operator walkthrough on
 
 ## Certificate inventory
 
-The [certificate registry](../pr0tect/identity.py) accepts public PEM and DER X.509 certificates attached to any service profile in the tenant. It records the protocol and optional listener port, administrator-declared role, issuer, subject, DNS and IP names, extended key usage identifiers, validity and SHA-256 fingerprint. A replacement retains the previous fingerprint. The tenant-wide view sorts by expiry and distinguishes not-yet-valid, expired, seven-day critical and thirty-day renewal windows.
+The [certificate registry](../pr0tect/identity.py) accepts public PEM and DER X.509 certificates attached to any service profile in the tenant. It records the protocol and optional listener port, administrator-declared role, issuer, subject, DNS and IP names, extended key usage identifiers, validity and SHA-256 fingerprint. A replacement retains the previous distinct fingerprint, including after the same certificate is recorded again. The tenant-wide view sorts by expiry and distinguishes not-yet-valid, expired, seven-day critical and thirty-day renewal windows.
 
 The same registry can represent mail, directory services, databases, VPNs, remote desktop, HTTPS, client identities, issuers and signing certificates. A registry entry records supplied evidence. It does not prove the service presented the certificate, verify its purpose, decrypt traffic or deploy a key. No active network discovery is involved.
 
-The offline tenant report lists tracked certificates in expiry order with their fingerprints. The dashboard separately labels the certificate loaded by the gateway, the origin leaf from the last verified TLS handshake and public documents supplied for inventory only. A failed upstream identity check clears the last verified leaf. Expiry warnings use remaining validity only. They cannot establish revocation status.
+The [read-only registry](../pr0tect/registry.py) and report work with the Python standard library. Import and TLS operations use the cryptography package. The offline tenant report lists tracked certificates in expiry order with their fingerprints. The dashboard separately labels the certificate loaded by the gateway, the origin leaf from the last verified TLS handshake and public documents supplied for inventory only. A failed upstream identity check clears the last verified leaf. Expiry warnings use remaining validity only. They cannot establish revocation status.
+
+A separate December 13, 2026 Linux check used OpenSSL 3.5.10 to issue an RSA-2048 leaf with two DNS names under an ephemeral CA. Both SMTP submission and IMAPS inventory records matched the OpenSSL fingerprint, flagged five days of validity as critical and left deployment and verification unknown. The HTTPS identity passed the DNS and issuer checks. A mismatched private key failed to replace it. No mail connection or certificate deployment took place.
 
 ## HTTPS termination
 
