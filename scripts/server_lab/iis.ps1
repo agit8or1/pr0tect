@@ -1,0 +1,31 @@
+param([string]$Root, [int]$Port, [switch]$Cleanup)
+$ErrorActionPreference = "Stop"
+Import-Module WebAdministration
+$name = "pr0tect-ci-$Port"
+$thumb = Join-Path $Root 'thumbprint'
+if ($Cleanup) {
+    if (-not (Test-Path $thumb)) { return }
+    if (Test-Path "IIS:\Sites\$name") { Remove-Website -Name $name }
+    if (Test-Path "IIS:\SslBindings\127.0.0.1!$Port") {
+        Remove-Item "IIS:\SslBindings\127.0.0.1!$Port"
+    }
+    if (Test-Path $thumb) {
+        $id = Get-Content $thumb
+        Remove-Item "Cert:\LocalMachine\My\$id" -DeleteKey
+    }
+    return
+}
+if ((Test-Path "IIS:\Sites\$name") -or (Test-Path "IIS:\SslBindings\127.0.0.1!$Port")) {
+    throw 'CI fixture binding already exists.'
+}
+$site = Join-Path $Root 'site'
+New-Item -ItemType Directory -Path "$site\App_Code" -Force | Out-Null
+Copy-Item "$PSScriptRoot\Handler.cs" "$site\App_Code\Handler.cs"
+Copy-Item "$PSScriptRoot\web.config" "$site\web.config"
+icacls $site /grant 'IIS_IUSRS:(OI)(CI)RX' 'IUSR:(OI)(CI)RX' | Out-Null
+$cert = Import-PfxCertificate -FilePath "$Root\origin.pfx" -CertStoreLocation Cert:\LocalMachine\My
+$cert.Thumbprint | Set-Content $thumb
+New-Website -Name $name -Port $Port -IPAddress 127.0.0.1 -Ssl -PhysicalPath $site -ApplicationPool DefaultAppPool | Out-Null
+(Get-WebBinding -Name $name -Protocol https).AddSslCertificate($cert.Thumbprint, 'My')
+if ((Get-Website -Name $name).State -ne "Started") { Start-Website $name }
+Write-Output (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\InetStp').VersionString

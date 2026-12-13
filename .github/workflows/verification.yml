@@ -25,3 +25,40 @@ jobs:
         run: |
           python -m pip install --only-binary=:all: -r requirements.txt
           python -m unittest discover -s scripts
+
+  origins:
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {server: Apache, os: ubuntu-24.04}
+          - {server: Nginx, os: ubuntu-24.04}
+          - {server: IIS, os: windows-2022}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: -r requirements.txt
+      - if: matrix.server == 'Apache'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends apache2-bin
+      - if: matrix.server == 'Nginx'
+        run: |
+          sudo apt-get update -qq
+          cd "$RUNNER_TEMP"
+          apt-get download nginx
+          dpkg-deb -x nginx_*.deb nginx-ci
+          echo "NGINX_BIN=$RUNNER_TEMP/nginx-ci/usr/sbin/nginx" >> "$GITHUB_ENV"
+      - if: matrix.server == 'IIS'
+        shell: powershell
+        run: |
+          $result = Install-WindowsFeature Web-Server,Web-Asp-Net45,Web-Scripting-Tools
+          if (-not $result.Success) { throw 'IIS feature installation failed' }
+      - run: python -m scripts.server_lab.check ${{ matrix.server }}

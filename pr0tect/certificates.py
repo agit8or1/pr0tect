@@ -1,6 +1,5 @@
 """Local test issuer and validated TLS context swaps for the Linux lab."""
 import asyncio
-import fcntl
 import os
 import ssl
 import tempfile
@@ -149,6 +148,7 @@ class LabTLS:
             self.inventory._event(self.service, kind, {})
 
     def refresh(self, *, rotate=False):
+        import fcntl
         self.inventory.require(admin=True)
         # Coordinate multiple local commands with the running gateway.
         fd = os.open(self.folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
