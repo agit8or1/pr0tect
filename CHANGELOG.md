@@ -4,6 +4,9 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Completed P3 implementation with [time-window reviews, preserved evidence, private HTML exports and listener coverage](docs/ADVISORIES.md#historical-evidence). The gateway stays in monitor mode.
+- Limited Ubuntu server verification jobs to the distribution package archive so unrelated hosted-runner repositories cannot prevent server setup.
+
 - Added [per-instance advisory evidence](docs/ADVISORIES.md#interpreting-the-review), semantic version boundaries, exact backport references, conflicts and a separate EPSS likelihood display.
 
 - Kept certificate listing and offline reports available without optional TLS packages. Repeated imports retain the previous distinct fingerprint.

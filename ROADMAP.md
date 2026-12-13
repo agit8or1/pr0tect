@@ -14,11 +14,11 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 60% | 0% | 0% |
-| [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 78% | 43% | 0% | 0% |
+| [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 81% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 4% | 4% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
-| **Overall (61 items)** | **46%** | **27%** | **0%** | **0%** |
+| **Overall (61 items)** | **49%** | **32%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -138,14 +138,14 @@ Match advisories to service versions and review earlier events within the limits
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| P3-01 | Feed adapters | Import two independent sources, starting with a vendor feed and CISA KEV. Track source, terms, timestamp and retrieval status. | 100% / 50% / 0% / 0% |
+| P3-01 | Feed adapters | Import two independent sources, starting with a vendor feed and CISA KEV. Track source, terms, timestamp and retrieval status. | 100% / 100% / 0% / 0% |
 | P3-02 | Hourly refresh | Support scheduled and manual refreshes. Retain the last valid dataset on failure and display its age. | 100% / 50% / 0% / 0% |
 | P3-03 | Advisory history | Deduplicate records by identifiers and aliases. Preserve revisions, conflicts and withdrawals. | 100% / 50% / 0% / 0% |
-| P3-04 | Version matching | Test affected ranges, vendor backports and unknown versions. Show the evidence used for each decision. | 100% / 50% / 0% / 0% |
-| P3-05 | Prioritization | Separate known exploitation, likelihood estimates and severity from local exposure. Missing inputs remain visible. | 100% / 50% / 0% / 0% |
-| P3-06 | Coverage report | Report affected, unaffected or unknown version status separately from policy mode, mitigation coverage, investigation and patch verification. Show the reason and timestamp for each. | 50% / 50% / 0% / 0% |
-| P3-07 | Historical exposure analysis | Run a new or revised advisory against retained metadata and time-matched inventory. Find a known earlier event, exclude unrelated services and report missing fields, gaps and the earliest observed match. | 75% / 50% / 0% / 0% |
-| P3-08 | Mitigation effectiveness | Test complete coverage within a declared scope, partial coverage, unverified coverage and unavailable mitigation. Account for alternate paths, missing checks, expired policy and skipped inspection. | 0% / 0% / 0% / 0% |
+| P3-04 | Version matching | Test affected ranges, vendor backports and unknown versions. Show the evidence used for each decision. | 100% / 100% / 0% / 0% |
+| P3-05 | Prioritization | Separate known exploitation, likelihood estimates and severity from local exposure. Missing inputs remain visible. | 100% / 100% / 0% / 0% |
+| P3-06 | Coverage report | Report affected, unaffected or unknown version status separately from policy mode, mitigation coverage, investigation and patch verification. Show the reason and timestamp for each. | 100% / 100% / 0% / 0% |
+| P3-07 | Historical exposure analysis | Run a new or revised advisory against retained metadata and time-matched inventory. Find a known earlier event, exclude unrelated services and report missing fields, gaps and the earliest observed match. | 100% / 100% / 0% / 0% |
+| P3-08 | Mitigation effectiveness | Test complete coverage within a declared scope, partial coverage, unverified coverage and unavailable mitigation. Account for alternate paths, missing checks, expired policy and skipped inspection. | 100% / 50% / 0% / 0% |
 
 **Exit criterion** · A synthetic advisory finds an earlier event and an inventory gap. The report distinguishes a lead from confirmed compromise and shows what the available data cannot resolve.
 
@@ -153,18 +153,25 @@ Match advisories to service versions and review earlier events within the limits
 
 - **P3-01 (development)** [Local KEV, OSV and EPSS adapters](docs/ADVISORIES.md#supported-snapshots) record source, terms, digest and read status.
 - **P3-01 (ci)** [Advisory tests](scripts/test_advisories.py) · Two independent fictional snapshots group into one advisory with both claims.
+- **P3-01 (lab)** [IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · Three in-memory advisory sources entered each server workspace with independent provenance.
 - **P3-02 (development)** [Manual and hourly file refresh](docs/ADVISORIES.md#supported-snapshots) retains the latest successful revision and its age. Publishers are retrieved separately.
 - **P3-02 (ci)** [Advisory tests](scripts/test_advisories.py) · Failed reads, stale or damaged updates, unchanged content, scheduled recovery and revoked access.
 - **P3-03 (development)** [Source revisions](pr0tect/advisories.py) group aliases, retain withdrawals and flag disagreements over exact versions, ranges and backports.
 - **P3-03 (ci)** [Version and signal tests](scripts/test_versions.py) · Range disagreements plus [transitive aliases and withdrawals](scripts/test_advisories.py).
 - **P3-04 (development)** [Per-instance version decisions](pr0tect/versions.py) cover semantic intervals, explicit versions, exact vendor backports and unresolved evidence.
 - **P3-04 (ci)** [Version and signal tests](scripts/test_versions.py) · Boundary inclusion, prerelease order, reintroduction, mixed builds, unsupported ranges and backports.
+- **P3-04 (lab)** [IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · Exact versions, an affected semantic range, a backport and a withdrawal changed version status as expected.
 - **P3-05 (development)** [Independent advisory signals](docs/ADVISORIES.md#interpreting-the-review) distinguish KEV, dated EPSS estimates and vendor severity from local evidence.
 - **P3-05 (ci)** [Version and signal tests](scripts/test_versions.py) · Absent, stale, conflicting and invalid inputs. An unaffected build can still have a high vendor severity.
-- **P3-06 (development)** [Service review](pr0tect/ui/review.js) separates listed builds, monitor mode, mitigation, investigation and patch verification. Independent state transitions remain open.
-- **P3-06 (ci)** [Advisory tests](scripts/test_advisories.py) · A changed inventory revision preserves earlier leads and leaves mitigation unverified.
-- **P3-07 (development)** [Historical review](docs/ADVISORIES.md#recorded-local-checks) uses the approved revision at request time, the import boundary, earliest lead and gaps. Custom windows and saved reviews remain open.
-- **P3-07 (ci)** [Advisory tests](scripts/test_advisories.py) · Checks time boundaries, unrelated services, lost events, unknown inventory and incomplete inspections.
+- **P3-05 (lab)** [IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · The KEV listing, HIGH vendor severity and fictional 5.32% EPSS estimate remained separate from the local build decision.
+- **P3-06 (development)** [Decision evidence](docs/ADVISORIES.md#listener-coverage) shows independent reasons and timestamps for version, policy, mitigation, investigation and patch verification.
+- **P3-06 (ci)** [Review and export checks](scripts/test_advisories.py) keep earlier leads independent from a changed build and verify private offline exports.
+- **P3-06 (lab)** [IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · The later unaffected build left mitigation and patch status unverified and the investigation open.
+- **P3-07 (development)** [Preserved history](docs/ADVISORIES.md#historical-evidence) binds request-time inventory to the import boundary, UTC window, first and last observations and gaps.
+- **P3-07 (ci)** [Advisory tests](scripts/test_advisories.py) cover isolation, discarded fields, earlier leads, later revisions, withdrawals and tamper detection.
+- **P3-07 (lab)** [IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · Each target retained two earlier leads and four incomplete inspections across a version change. Withdrawal preserved the earlier review.
+- **P3-08 (development)** [Listener coverage](pr0tect/coverage.py) checks the declared scope and revision. Monitor mode earns no enforcement credit.
+- **P3-08 (ci)** [Isolated coverage tests](scripts/test_coverage.py) cover all four outcomes, direct paths, incomplete checks, skipped inspections, stale evidence and expiry.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 

@@ -32,6 +32,18 @@ Each accepted feed revision records the last local event ID in the transaction. 
 
 A lead means a request used a service with a matching build in the recorded inventory. The available metadata cannot establish that a particular code path ran, an exploit was attempted or a system was compromised. No mitigation, patch or deployment is verified by this review.
 
+## Historical evidence
+
+An optional UTC window includes the start and excludes the end. An operator can record a known collection outage, missing inventory interval, retention gap or write failure. The [review](../pr0tect/exposure.py) lists the requested and retained intervals, first and last qualifying observations, unavailable fields and up to 100 overlapping gap records. It counts requests on affected, unaffected and unresolved builds separately. A review that requires a discarded body, query, client address or header cannot qualify a lead from the retained metadata. No attempt is made to reconstruct missing content.
+
+An administrator can [preserve a review](../pr0tect/reviews.py). The stored result is bound to the tenant, service, source revisions, profile, policy and evidence. Repeating the same review returns the stored record. Later changes, including withdrawals, leave the earlier result available. A workspace authentication tag is checked on read. It protects integrity within the trusted workspace. It is not a portable signature. Viewers can read and export authenticated reviews to a disconnected HTML file. The output is private to the local OS owner, and an existing file cannot be overwritten. The exported HTML can contain internal hostnames and package details. Keep it private.
+
+## Listener coverage
+
+The [coverage evaluator](../pr0tect/coverage.py) binds each check to its tenant, service, advisory, approved inventory and policy revision and digest. The declared scope is the set of listeners in that inventory. A complete result requires a fresh, successful inspection and enforcement check on each listener. A direct route is unavailable. Unknown routes, missing or expired checks, monitor mode and skipped inspection remain unverified. Some successful paths alongside any unresolved ones yield partial coverage. Checks expire after ten minutes. The running gateway accepts only monitor policies. Complete and partial coverage are exercised solely in controlled offline tests.
+
+The decision panel and report show separate timestamps and reasons for version status, policy mode, mitigation, investigation and patch verification. A vendor backport can change the version status while the investigation stays open and the actual patch remains unverified.
+
 ## Recorded local checks
 
 The December 13, 2026 disposable Atlas run used [fictional KEV](../examples/atlas-kev.json) and [fictional vendor](../examples/atlas-osv.json) documents. The invented CVE is unrelated to any real product. The snapshot included 134 dashboard requests and six gateway workflow checks.
@@ -45,3 +57,17 @@ The December 13, 2026 disposable Atlas run used [fictional KEV](../examples/atla
 | Confirmed compromise | Undetermined |
 
 The [tests](../scripts/test_advisories.py) check role and tenant boundaries, rejected updates, retry, revocation, alias conflicts, withdrawals and revision history. A version change separates two earlier leads from a newer build. A later request in the same service and another service's traffic are excluded. The dashboard opens the first observation and source evidence without any live reporting.
+
+## Web server evidence
+
+The [December 13 server run](https://github.com/agit8or1/pr0tect/actions/runs/49168803074) used real HTTPS requests from the six compatibility workflows. The [lab](../scripts/server_lab/check.py) supplied fictional vendor, catalog and EPSS records from memory after capturing the requests. Each server ran a separate tenant workspace. No server was assessed against a real CVE.
+
+| Server | Web workflows | Earlier leads | Incomplete inspection | Unverified listeners |
+| --- | ---: | ---: | ---: | ---: |
+| [IIS 10.0](https://github.com/agit8or1/pr0tect/actions/runs/49168803074/job/151254506867) | 6/6 | 2 | 4 | 1 |
+| [Apache 2.4.58](https://github.com/agit8or1/pr0tect/actions/runs/49168803074/job/151254506836) | 6/6 | 2 | 4 | 1 |
+| [Nginx 1.24.0](https://github.com/agit8or1/pr0tect/actions/runs/49168803074/job/151254506900) | 6/6 | 2 | 4 | 1 |
+
+Only the redirect and JSON routes were in scope for metadata matching. The original build matched an explicit list. The next build matched a semantic range. A distribution build with an exact backport changed to unaffected, preserving both earlier leads. A vendor withdrawal moved the current status to unknown. The original authenticated review survived the withdrawal. Saving the same result twice produced only one record.
+
+These runs also verified independent severity, likelihood and catalog listing, the monitor-only policy and unverified patch and mitigation status. Hourly scheduling, disagreements across independent publishers and actual enforcement remained outside this server exercise.

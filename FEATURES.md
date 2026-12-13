@@ -32,7 +32,7 @@ The [isolated HTTPS decoy](docs/HONEYPOT.md) records a minimal timeline for an o
 
 ## Historical exposure analysis
 
-When a vendor publishes or revises an advisory, review the affected service's earlier inventory and retained event metadata. Show the requested window, actual retention, collection gaps, unavailable fields and first and last observed matches. A search requiring a discarded field must report that limitation.
+The [advisory reviewer](docs/ADVISORIES.md) checks earlier request metadata against the inventory revision active at the time. It shows requested and retained windows, evidence gaps and first and last observations. Operators can preserve the original review across vendor updates and withdrawals. An offline HTML report separates affected builds from enforcement evidence, investigations and verified fixes.
 
 **Incident response mode** gives a technician a case with an owner, a UTC timeline, evidence references and separate tasks for investigation, temporary protection and patching. An earlier match warrants review. Only an authorized investigator can mark a compromise confirmed. A successful patch does not close that investigation.
 

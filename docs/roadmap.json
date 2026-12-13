@@ -319,13 +319,14 @@
           "acceptance": "Import two independent sources, starting with a vendor feed and CISA KEV. Track source, terms, timestamp and retrieval status.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Local KEV, OSV and EPSS adapters](docs/ADVISORIES.md#supported-snapshots) record source, terms, digest and read status.",
-            "ci": "[Advisory tests](scripts/test_advisories.py) · Two independent fictional snapshots group into one advisory with both claims."
+            "ci": "[Advisory tests](scripts/test_advisories.py) · Two independent fictional snapshots group into one advisory with both claims.",
+            "lab": "[IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · Three in-memory advisory sources entered each server workspace with independent provenance."
           }
         },
         {
@@ -364,13 +365,14 @@
           "acceptance": "Test affected ranges, vendor backports and unknown versions. Show the evidence used for each decision.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Per-instance version decisions](pr0tect/versions.py) cover semantic intervals, explicit versions, exact vendor backports and unresolved evidence.",
-            "ci": "[Version and signal tests](scripts/test_versions.py) · Boundary inclusion, prerelease order, reintroduction, mixed builds, unsupported ranges and backports."
+            "ci": "[Version and signal tests](scripts/test_versions.py) · Boundary inclusion, prerelease order, reintroduction, mixed builds, unsupported ranges and backports.",
+            "lab": "[IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · Exact versions, an affected semantic range, a backport and a withdrawal changed version status as expected."
           }
         },
         {
@@ -379,56 +381,62 @@
           "acceptance": "Separate known exploitation, likelihood estimates and severity from local exposure. Missing inputs remain visible.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Independent advisory signals](docs/ADVISORIES.md#interpreting-the-review) distinguish KEV, dated EPSS estimates and vendor severity from local evidence.",
-            "ci": "[Version and signal tests](scripts/test_versions.py) · Absent, stale, conflicting and invalid inputs. An unaffected build can still have a high vendor severity."
+            "ci": "[Version and signal tests](scripts/test_versions.py) · Absent, stale, conflicting and invalid inputs. An unaffected build can still have a high vendor severity.",
+            "lab": "[IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · The KEV listing, HIGH vendor severity and fictional 5.32% EPSS estimate remained separate from the local build decision."
           }
         },
         {
           "id": "P3-06",
           "name": "Coverage report",
           "acceptance": "Report affected, unaffected or unknown version status separately from policy mode, mitigation coverage, investigation and patch verification. Show the reason and timestamp for each.",
-          "development": 50,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Service review](pr0tect/ui/review.js) separates listed builds, monitor mode, mitigation, investigation and patch verification. Independent state transitions remain open.",
-            "ci": "[Advisory tests](scripts/test_advisories.py) · A changed inventory revision preserves earlier leads and leaves mitigation unverified."
+            "development": "[Decision evidence](docs/ADVISORIES.md#listener-coverage) shows independent reasons and timestamps for version, policy, mitigation, investigation and patch verification.",
+            "ci": "[Review and export checks](scripts/test_advisories.py) keep earlier leads independent from a changed build and verify private offline exports.",
+            "lab": "[IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · The later unaffected build left mitigation and patch status unverified and the investigation open."
           }
         },
         {
           "id": "P3-07",
           "name": "Historical exposure analysis",
           "acceptance": "Run a new or revised advisory against retained metadata and time-matched inventory. Find a known earlier event, exclude unrelated services and report missing fields, gaps and the earliest observed match.",
-          "development": 75,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Historical review](docs/ADVISORIES.md#recorded-local-checks) uses the approved revision at request time, the import boundary, earliest lead and gaps. Custom windows and saved reviews remain open.",
-            "ci": "[Advisory tests](scripts/test_advisories.py) · Checks time boundaries, unrelated services, lost events, unknown inventory and incomplete inspections."
+            "development": "[Preserved history](docs/ADVISORIES.md#historical-evidence) binds request-time inventory to the import boundary, UTC window, first and last observations and gaps.",
+            "ci": "[Advisory tests](scripts/test_advisories.py) cover isolation, discarded fields, earlier leads, later revisions, withdrawals and tamper detection.",
+            "lab": "[IIS, Apache and Nginx](docs/ADVISORIES.md#web-server-evidence) · Each target retained two earlier leads and four incomplete inspections across a version change. Withdrawal preserved the earlier review."
           }
         },
         {
           "id": "P3-08",
           "name": "Mitigation effectiveness",
           "acceptance": "Test complete coverage within a declared scope, partial coverage, unverified coverage and unavailable mitigation. Account for alternate paths, missing checks, expired policy and skipped inspection.",
-          "development": 0,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Listener coverage](pr0tect/coverage.py) checks the declared scope and revision. Monitor mode earns no enforcement credit.",
+            "ci": "[Isolated coverage tests](scripts/test_coverage.py) cover all four outcomes, direct paths, incomplete checks, skipped inspections, stale evidence and expiry."
+          }
         }
       ]
     },
