@@ -278,6 +278,7 @@ function action(value){
  case 'source':sourceDetail(Number(key));break;
  case 'earliest':case 'latest':leadDetail(cmd);break;
  case 'reviewScope':reviewScope();break;
+ case 'methodReplay':methodReplay();break;
  case 'decisions':decisionDetail();break;
  case 'identity':identityDetail(Number(key));break;
  case 'certificates':case 'dashboard':case 'service':case 'rules':case 'honeypot':visit(cmd);break;

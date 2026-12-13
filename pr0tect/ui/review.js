@@ -95,6 +95,9 @@ function reviewPage(){
  ${available?button('save','Save monitor policy','primary wide'):''}
  ${changed?button('discard','Discard draft','ghost wide'):button('service','Review settings','ghost wide')}
  ${headerLink('visit:history','Revision history')}</section>
+ <section class="surface"><div class="heading"><h2>Method replay</h2><span class="badge blue">Offline</span></div>
+ <p>Test ${data.methodImpact.proposed.includes('POST')?'allowing':'removing'} POST on /preview against ${data.methodImpact.samples} retained requests. This comparison changes only WEB-001.</p>
+ ${button('methodReplay','Review method impact','ghost wide')}</section>
  <section class="surface"><h3>Candidate SHA-256</h3><code>${esc(proposed.digest)}</code></section></div></div>`;
 }
 async function changeSession(save){
@@ -275,4 +278,29 @@ function leadDetail(key){
   lead.versions.map(v=>'<h3>Version evidence</h3>'+dl([['Instance',v.instance],['Package',v.ecosystem+' · '+v.package],['Build',v.build],
    ['Observation',timeLabel(v.observed_at)],['Source',v.source],['Advisory',v.advisory]])).join('')+
   '<p>This retained observation cannot establish the start of exposure or an intrusion.</p>');
+}
+
+function methodReplay(){
+ const r=data.methodImpact;
+ const label=value=>value===null?'Unknown':value?'Allow':'Deny';
+ const lines=Object.entries(r.routes).map(([name,row])=>
+  '<h3>'+esc(name)+'</h3>'+dl([['New denials',row.newly_denied],['New allowances',row.newly_allowed],
+  ['Unchanged',row.unchanged],['Unevaluable',row.unevaluable]])).join('');
+ const tests=r.fixtures.map(f=>{
+   const missed=f.proposed_allow===true&&!f.expected_allow;
+   const unexpected=f.proposed_allow===false&&f.expected_allow;
+   const tag=f.proposed_allow===null?'Untested':missed?'Missed':unexpected?'False positive':'Passed';
+   return `<div class="setting"><span class="grow"><b>${esc(f.label)}</b>
+   <small>${esc(f.method)} ${esc(f.route)} · ${label(f.current_allow)} → ${label(f.proposed_allow)}</small></span>
+   <span class="badge ${tag==='Passed'?'teal':tag==='Untested'?'muted':'amber'}">${tag}</span></div>`;
+ }).join('');
+ show('Method replay', '<p>WEB-001 only · Policy revision '+r.policy_revision+
+  '. This read-only comparison uses all retained metadata at capture. No requests are sent.</p>'+
+  dl([['Route',r.route],['Current',r.current.join(', ')],['Proposed',r.proposed.join(', ')],
+      ['Samples',r.samples],['From',r.start?timeLabel(r.start):'Unknown'],['To',r.end?timeLabel(r.end):'Unknown']])+
+  '<h3>Projected decisions</h3>'+dl([['New denials',r.totals.newly_denied],['New allowances',r.totals.newly_allowed],
+      ['Unchanged',r.totals.unchanged],['Unevaluable',r.totals.unevaluable]])+
+  '<p>Other rules may also match. Gaps, missing routes and older revisions stay unevaluable.</p>'+
+  '<h3>Workflow checks</h3>'+dl([['False positives',r.false_positives],['Missed cases',r.missed],['Untested',r.untested]])+
+  tests+'<h3>By route</h3>'+lines);
 }

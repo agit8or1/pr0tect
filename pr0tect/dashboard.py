@@ -22,6 +22,7 @@ from .certificates import LabTLS, PEM
 from .identity import assets, describe, health, track
 from .honeypot import Honeypot
 from .monitor import Monitor
+from .simulation import compare as compare_methods
 from .review import CASES, DEFAULT, MAX_REVISIONS, MIX, candidate, options_for
 from .lab import HOST, ORIGIN, rehearsal, request
 from .profile import Invalid
@@ -171,7 +172,9 @@ class Dashboard:
     def snapshot(self):
         cert = self.gateway.tls.status()
         policy = self.gateway.inventory.show('portal', self.gateway.monitor.revision, policy=True)
-        return dict(runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas',
+        allowed = ['GET', 'HEAD', 'POST'] if self.mask & 1 else ['GET', 'HEAD']
+        impact = compare_methods(self.gateway.inventory, policy, self.gateway.revision, '/preview', allowed)
+        return dict(runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
                     revision=policy['revision'], routes=policy['policy']['routes'],
                     ruleset=self.gateway.monitor.rules['version'], expires=cert['expires'],
                     fingerprint=cert['sha256'], version=2, options=self.options, mask=self.mask,

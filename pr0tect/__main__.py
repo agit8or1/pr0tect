@@ -123,6 +123,15 @@ def arguments(argv):
     gap.add_argument('--start', required=True)
     gap.add_argument('--end', required=True)
     gap.add_argument('--reason', required=True)
+    rule = commands.add_parser('rule-draft', help='prepare an offline method change from a saved review')
+    rule.add_argument('service')
+    rule.add_argument('review_id')
+    rule.add_argument('route')
+    rule.add_argument('--methods', nargs='+', required=True)
+    rule.add_argument('--expires', required=True)
+    preview = commands.add_parser('rule-preview', help='compare a candidate without changing policy')
+    preview.add_argument('service')
+    preview.add_argument('file', type=Path)
     feed = commands.add_parser('reputation', help='preview or approve an IP reputation snapshot')
     feed.add_argument('service')
     feed.add_argument('file', type=Path)
@@ -219,6 +228,11 @@ def run(args):
 
 
 def execute(args, inventory):
+    if args.command in ('rule-draft', 'rule-preview'):
+        from .simulation import draft, read_candidate
+        if args.command == 'rule-preview':
+            return read_candidate(inventory, args.service, args.file)
+        return draft(inventory, args.service, args.review_id, args.route, args.methods, args.expires)
     if args.command.startswith('advisory-'):
         from . import advisories
         if args.command == 'advisory-history':

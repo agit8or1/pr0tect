@@ -60,6 +60,13 @@ for(const [index,cert] of initial.certificates.entries()){
  click('identity:'+index);assert.ok($('sheetBody').innerHTML.includes(cert.sha256));click('close');
 }
 click('service');click('toggle:0');click('toggle:1');click('toggle:2');click('rules');
+click('methodReplay');
+assert.match($('sheetBody').innerHTML,/Projected decisions/);
+assert.match($('sheetBody').innerHTML,/Unexpected preview write/);
+assert.match($('sheetBody').innerHTML,/Missed cases/);
+assert.deepEqual(initial.methodImpact.totals,{newly_denied:0,newly_allowed:5,unchanged:119,unevaluable:16});
+assert.equal(initial.methodImpact.missed,1);
+click('close');
 const summary=$('workspacePage').innerHTML;
 assert.match(summary,/Draft/);
 const counts=[...summary.matchAll(/<tr><td>All<\/td><td>(\d+)<\/td><td>(\d+)<\/td><td>(\d+)<\/td><td>(\d+)<\/td>/g)][0];

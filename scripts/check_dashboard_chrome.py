@@ -13,6 +13,7 @@ PROBE = """
  for(const theme of ['dark','light']){
    if(theme!==doc.dataset.theme)click('theme');
    for(const [page,heading,action,detail] of [
+     ['rules','Method replay','methodReplay','Projected decisions'],
      ['certificates','Expiry queue','identity:0','SHA-256'],
      ['intel','Earlier activity','earliest','Version evidence'],
      ['intel','Service exposure','buildEvidence','demo-1'],
@@ -53,7 +54,7 @@ def check(path):
                                     capture_output=True, timeout=30, check=True)
             match = re.search(rb'<html [^>]*data-qa="([^"]+)"', result.stdout)
             status = match[1].decode() if match else 'no result'
-            print(f'Certificate and advisory panels, both themes, {size} requested: {status}', flush=True)
+            print(f'Method, certificate and advisory panels, both themes, {size} requested: {status}', flush=True)
             if status != 'passed':
                 raise RuntimeError('Dashboard layout or interaction check failed.')
 
