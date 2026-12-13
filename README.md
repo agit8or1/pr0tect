@@ -32,7 +32,7 @@ The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#w
 
 [Phase 4 and Phase 5](docs/TRIAL.md) now cover signed rule review, an isolated HTTPS trial, emergency restrictions, rollback and patch follow-up. The public gateway command stays in monitor mode.
 
-[Phase 6 operations](docs/OPERATIONS.md) cover incident evidence, isolated restore, private package reversal and separate honeypot opt-ins. The [capacity preflight](docs/OPERATIONS.md#capacity-preflight) verified 1,200 loopback responses. The full performance target and independent review remain open. No public beta has been approved.
+[Phase 6 operations](docs/OPERATIONS.md) cover incident evidence, isolated restore, private package reversal and separate honeypot opt-ins. The [capacity preflight](docs/OPERATIONS.md#capacity-preflight) verified 1,200 loopback responses. The [new session tests](docs/GATEWAY.md#sequential-sessions) cover connection reuse and audit recovery. The full performance target and [independent review](docs/RELEASE_REVIEW.md) remain open. No public beta has been approved.
 
 ## Interface mockups
 

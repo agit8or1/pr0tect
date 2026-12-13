@@ -332,8 +332,8 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 - **P6-04 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · Exercise disconnected operation, failed reads, unavailable models, a failed SQLite writer and upstream loss.
 - **P6-04 (ci)** [Operations tests](scripts/test_operations.py) and [recovery checks](scripts/test_rollout.py).
 - **P6-04 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · [Client results](docs/OPERATIONS.md#failure-behavior) include 200, 403 and 502 responses and two recorded write losses.
-- **P6-05 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Capacity preflight](docs/OPERATIONS.md#capacity-preflight) measures separate HTTP versions, CPU, memory, throughput, concurrency and latency. Dedicated multi-host load remains open.
-- **P6-05 (ci)** [Twelve bounded trials](scripts/operations_lab.py) checked every response and required complete enabled decisions.
+- **P6-05 (development)** [Three-process capacity exercise](scripts/capacity_lab.py) supports 200 persistent loopback sessions and separate CPU and memory measurement. Long-run acceptance remains open.
+- **P6-05 (ci)** [Sequential TLS checks](scripts/test_sessions.py) exercise client separation, connection limits, mid-session promotion, failed audit writes and recovery.
 - **P6-05 (blocked)** [Dedicated workload and response-time targets remain unverified](docs/OPERATIONS.md#capacity-preflight).
 - **P6-06 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Private packaging checks](scripts/package_cycle.py) cover an old build, upgrade, offline reversal, workspace canary and return to the new build.
 - **P6-06 (ci)** [Package verification](scripts/check_demo_install.py) also rejects modified bytes.
@@ -341,8 +341,8 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 - **P6-07 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Encrypted configuration recovery](pr0tect/recovery.py) writes a new inactive database with current independently supplied trust.
 - **P6-07 (ci)** [Operations tests](scripts/test_operations.py) cover corrupt, obsolete and expired material.
 - **P6-07 (lab)** [Fresh VM](https://github.com/agit8or1/pr0tect/actions/runs/49173524334/job/151270419747) verified the replacement issuer, inert policy, no listeners and no delivery.
-- **P6-08 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Release hold](docs/OPERATIONS.md#build-review) records dependencies, QA signing, current support limits and open findings. Independent release review remains outstanding.
-- **P6-08 (ci)** [Build test](scripts/package_cycle.py) rejected an altered manifest and a different issuer.
+- **P6-08 (development)** [Candidate inventory and detached verification](docs/RELEASE_REVIEW.md) bind the private test build to independent findings. No independent assessment has been received.
+- **P6-08 (ci)** [Evidence tests](scripts/test_release_review.py) reject reused keys, changed findings, untrusted issuers and the wrong candidate.
 - **P6-08 (blocked)** [Independent release review and durable release trust remain pending](docs/OPERATIONS.md#build-review).
 - **P6-09 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Local cases](pr0tect/operations.py) bind redacted evidence, source hashes, owner, UTC actions, independent disposition and retention.
 - **P6-09 (ci)** [Operations tests](scripts/test_operations.py)

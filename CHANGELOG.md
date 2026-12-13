@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added optional [sequential TLS sessions](docs/GATEWAY.md#sequential-sessions) for up to 200 loopback connections, a bounded audit writer and [a verifiable build inventory](docs/RELEASE_REVIEW.md). The initial 32 connections and one request per connection remain the defaults.
+
 - Added [operations and release evidence](docs/OPERATIONS.md), encrypted configuration restore, incident timelines, scoped MSP test contracts, bounded alert retries and an opt-in plain upload budget. The capacity and independent release gates remain open.
 
 - Added [scoped pilot trials](docs/TRIAL.md) with isolated rule review, delegated signing, separate operator approval, monitor windows, health checks, local rollback and patch follow-up. The regular gateway remains in monitor mode.

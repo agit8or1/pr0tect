@@ -85,4 +85,6 @@ The build checks used 64-bit Linux, Python 3.12 with venv, ensurepip, SSL and SQ
 | pycparser | 3.0 | Transitive Python dependency |
 | libseccomp | ABI 2 | Optional Linux isolation for the synthetic classifiers |
 
+The [independent review packet](RELEASE_REVIEW.md) identifies the candidate by its package hash and lists the evidence a reviewer can evaluate.
+
 **Open release finding.** The project owner must obtain an independent review of signing and key custody, restore boundaries, local operator authorization, outage choices and measured capacity. No independent reviewer has issued findings or sign-off. The present tests cannot establish operational readiness. Supported use remains private loopback testing. Public beta, deployment instructions and production credentials are withheld.
