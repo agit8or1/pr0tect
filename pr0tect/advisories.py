@@ -148,9 +148,22 @@ def parse(kind, raw, now):
 
 
 def _read(path):
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    flags = os.O_RDONLY
+    if os.name == 'nt':
+        # Windows has no O_NOFOLLOW. Reject reparse points and verify the
+        # identity of the open file before reading any bytes.
+        selected = os.stat(path, follow_symlinks=False)
+        if (not stat.S_ISREG(selected.st_mode) or
+                selected.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            raise Invalid('Expected a plain snapshot file.')
+        flags |= os.O_BINARY
+    else:
+        flags |= os.O_NOFOLLOW | os.O_NONBLOCK
+    fd = os.open(path, flags)
     with os.fdopen(fd, 'rb') as stream:
         info = os.fstat(fd)
+        if os.name == 'nt' and not os.path.samestat(selected, info):
+            raise Invalid('The snapshot changed while opening.')
         if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
             raise Invalid('Supply a regular snapshot file of at most 16 MiB.')
         return stream.read(MAX_BYTES + 1)

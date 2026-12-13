@@ -1,6 +1,7 @@
 """Isolated real-server integration checks. All listeners bind IPv4 loopback."""
 import asyncio
 import contextlib
+from datetime import timedelta
 import json
 import os
 from pathlib import Path
@@ -17,16 +18,17 @@ from unittest.mock import patch
 
 from cryptography.hazmat.primitives.serialization import NoEncryption, pkcs12
 
+from scripts.server_lab.phase3 import validate
 from pr0tect import access
 from pr0tect.advisories import ingest
-from pr0tect.exposure import review
+from pr0tect.exposure import record_gap, review
 from pr0tect.report import render_review
 from pr0tect.reviews import saved
 from pr0tect.certificates import PEM, _issue, _read
 from pr0tect.compatibility import WORKFLOWS, compare
 from pr0tect.gateway import Gateway
 from pr0tect.lab import HOST, ORIGIN, ROOT, echo, profile, request
-from pr0tect.store import BASE, UPGRADE, Inventory, digest, utcnow
+from pr0tect.store import BASE, UPGRADE, Inventory, digest, stamp, utcnow
 
 
 def port():
@@ -171,7 +173,11 @@ def exposure_check(inventory, product):
     score = dict(status='OK', total=1, data=[dict(cve='CVE-2099-0001', epss='0.0532',
                                                 date=utcnow().date().isoformat())])
     ingest(inventory, 'score', 'epss', terms, json.dumps(score).encode())
+    now = utcnow()
+    record_gap(inventory, 'portal', stamp(now - timedelta(minutes=25)),
+               stamp(now - timedelta(minutes=5)), 'missing-inventory')
     first = review(inventory, 'portal', advisory['id'], save=True)
+    validate(inventory, product, first, advisory)
     profile_doc = inventory.show('portal')['profile']
     obs = profile_doc['observations'][0]
     obs['build'] = '1.4.0'
