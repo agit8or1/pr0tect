@@ -808,168 +808,208 @@
           "id": "P6-01",
           "name": "Event privacy",
           "acceptance": "Verify in-memory inspection, redacted event fields, log rotation and retention limits using synthetic sensitive values.",
-          "development": 50,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Redacted decoy records](docs/HONEYPOT.md#local-evidence) have per-service age and count limits. Whole-system rotation remains open.",
-            "ci": "[Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector."
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · In-memory HTTP metadata, per-service rotation, decoy retention and explicit loss counters.",
+            "ci": "[Operations tests](scripts/test_operations.py) and [decoy tests](scripts/test_honeypot.py).",
+            "lab": "[Isolated lab exercise](scripts/operations_lab.py) · The isolated service accepted 32 decoy requests without retaining synthetic secrets. Extra records exercised the 1,000-request ceiling."
           }
         },
         {
           "id": "P6-02",
           "name": "Operator reporting",
           "acceptance": "Export a service-level timeline linking advisory, tests, decision, rule revision, rollback and unresolved coverage.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · Export a scoped, authenticated timeline linking source reviews, workflow tests, revisions, rollback and unresolved listeners.",
+            "ci": "[Operations tests](scripts/test_operations.py)",
+            "lab": "[Isolated lab exercise](scripts/operations_lab.py) · A retained service history linked the rolled-back trial with its original authenticated assessment."
+          }
         },
         {
           "id": "P6-03",
           "name": "Notifications",
           "acceptance": "Deduplicate repeated events, deliver a recovery notice and test bounded retries when the destination is offline.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · Deduplicate notifications, emit recovery, retry twice with delay and count discarded notices.",
+            "ci": "[Operations tests](scripts/test_operations.py)",
+            "lab": "[Isolated lab exercise](scripts/operations_lab.py) · Repeated drift generated one finding. Four notices covered backup and route failures and recovery."
+          }
         },
         {
           "id": "P6-04",
           "name": "Outage handling",
           "acceptance": "Test controller, feed, model, disk and upstream failures. Document the observed client response for each failure mode.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · Exercise disconnected operation, failed reads, unavailable models, a failed SQLite writer and upstream loss.",
+            "ci": "[Operations tests](scripts/test_operations.py) and [recovery checks](scripts/test_rollout.py).",
+            "lab": "[Isolated lab exercise](scripts/operations_lab.py) · [Client results](docs/OPERATIONS.md#failure-behavior) include 200, 403 and 502 responses and two recorded write losses."
+          }
         },
         {
           "id": "P6-05",
           "name": "Capacity testing",
           "acceptance": "Measure throughput, concurrency, CPU, memory and p50, p95 and p99 latency with inspection on and off. Publish the hardware, workload, recovery timings and results against the pilot budgets.",
-          "development": 0,
-          "ci": false,
+          "development": 75,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
-          "blocked": false,
-          "evidence": {}
+          "blocked": true,
+          "evidence": {
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · [Capacity preflight](docs/OPERATIONS.md#capacity-preflight) measures separate HTTP versions, CPU, memory, throughput, concurrency and latency. Dedicated multi-host load remains open.",
+            "ci": "[Twelve bounded trials](scripts/operations_lab.py) checked every response and required complete enabled decisions.",
+            "blocked": "[Dedicated workload and response-time targets remain unverified](docs/OPERATIONS.md#capacity-preflight)."
+          }
         },
         {
           "id": "P6-06",
           "name": "Install and upgrade",
           "acceptance": "Repeat a clean install, in-place upgrade and reversal on a supported Linux VM. Publish exact prerequisites.",
-          "development": 25,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Package integrity and isolated runtime](docs/DEVELOPMENT_STATUS.md#packaging-evidence). Upgrade and reversal are pending.",
-            "ci": "[Linux packaging check](docs/DEVELOPMENT_STATUS.md#packaging-evidence) using a local archive and packages."
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · [Private packaging checks](scripts/package_cycle.py) cover an old build, upgrade, offline reversal, workspace canary and return to the new build.",
+            "ci": "[Package verification](scripts/check_demo_install.py) also rejects modified bytes.",
+            "lab": "[Ubuntu VM](https://github.com/agit8or1/pr0tect/actions/runs/49173524334/job/151269632660) and Debian 13 passed fresh setup, upgrade, offline reversal and reactivation."
           }
         },
         {
           "id": "P6-07",
           "name": "Backup and restore",
           "acceptance": "Restore configuration, trust material and policies on a fresh isolated host. Verify that stale policies stay inactive.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · [Encrypted configuration recovery](pr0tect/recovery.py) writes a new inactive database with current independently supplied trust.",
+            "ci": "[Operations tests](scripts/test_operations.py) cover corrupt, obsolete and expired material.",
+            "lab": "[Fresh VM](https://github.com/agit8or1/pr0tect/actions/runs/49173524334/job/151270419747) verified the replacement issuer, inert policy, no listeners and no delivery."
+          }
         },
         {
           "id": "P6-08",
           "name": "Release review",
           "acceptance": "Publish a dependency inventory, signed build checks, independent review findings, support limits and unresolved release blockers.",
-          "development": 0,
-          "ci": false,
+          "development": 75,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
-          "blocked": false,
-          "evidence": {}
+          "blocked": true,
+          "evidence": {
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · [Release hold](docs/OPERATIONS.md#build-review) records dependencies, QA signing, current support limits and open findings. Independent release review remains outstanding.",
+            "ci": "[Build test](scripts/package_cycle.py) rejected an altered manifest and a different issuer.",
+            "blocked": "[Independent release review and durable release trust remain pending](docs/OPERATIONS.md#build-review)."
+          }
         },
         {
           "id": "P6-09",
           "name": "Incident response mode",
           "acceptance": "Open one scoped case, preserve authorized redacted evidence with integrity hashes and build a UTC timeline. Verify ownership, export, retention and independent investigation closure.",
-          "development": 25,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Authenticated evidence bundles](pr0tect/evidence.py) contain a service-scoped UTC timeline. Case management, holds and independent closure remain open.",
-            "ci": "[Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector."
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · [Local cases](pr0tect/operations.py) bind redacted evidence, source hashes, owner, UTC actions, independent disposition and retention.",
+            "ci": "[Operations tests](scripts/test_operations.py)",
+            "lab": "[Isolated lab exercise](scripts/operations_lab.py) · The 32-entry incident survived rollback and expired separately."
           }
         },
         {
           "id": "P6-10",
           "name": "Configuration drift",
           "acceptance": "Compare the approved configuration with active routes, trust, certificate identities and policy digests. Detect a lab mismatch, suppress duplicate alerts and verify reconciliation without silent overwrites.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · Compare declared routes, current trust, certificate identity and policy digest without applying changes.",
+            "ci": "[Operations tests](scripts/test_operations.py)",
+            "lab": "[Isolated lab exercise](scripts/operations_lab.py) · The drift exercise observed a changed digest, suppressed duplicates and emitted one recovery."
+          }
         },
         {
           "id": "P6-11",
           "name": "Automated backup verification",
           "acceptance": "Schedule isolated restores of encrypted backups. Detect corruption, obsolete keys and stale policies. Record backup age, last successful restore, recovery time and alerts on failure.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · [Scheduled restore verification](pr0tect/recovery.py) checks daily and on version changes. Record age, last success, recovery time and failures.",
+            "ci": "[Operations tests](scripts/test_operations.py)",
+            "lab": "[Isolated lab exercise](scripts/operations_lab.py) · A damaged test envelope alerted. A new isolated database restored successfully. An aged copy remained inactive."
+          }
         },
         {
           "id": "P6-12",
           "name": "MSP integration contracts",
           "acceptance": "Test tenant-scoped pairing, inventory import, incident updates, expiring firewall requests and health events against local test doubles. Reject duplicates, revoked permissions and mismatched tenants. Repeat with integrations disabled.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · [Disconnected capability contracts](pr0tect/contracts.py) cover scoped pairing, incident updates, expiring restrictions, inventory and health.",
+            "ci": "[Operations tests](scripts/test_operations.py)",
+            "lab": "[Isolated lab exercise](scripts/operations_lab.py) · Four local contracts passed. Wrong scope, replay and disabled integration were rejected."
+          }
         },
         {
           "id": "P6-13",
           "name": "Passive honeypot",
           "acceptance": "Keep the HTTPS decoy off by default and isolated from real services. Verify redacted evidence collection, safe shutdown, separate reporting consent and listener isolation under load.",
-          "development": 75,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Separate passive sensor](pr0tect/honeypot.py) with bounded requests, local evidence and no upstream. Independent load tests remain open.",
-            "ci": "[Isolated sensor tests](scripts/test_honeypot.py) and [dashboard checks](scripts/test_dashboard.py) verify opt-in capture, separation, shutdown, private export and no browser send action."
+            "development": "[Operations evidence](docs/OPERATIONS.md#service-operations) · [Passive decoy](pr0tect/honeypot.py) starts separately and has independent, expiring private and community consents.",
+            "ci": "[Decoy tests](scripts/test_honeypot.py) and [Operations tests](scripts/test_operations.py).",
+            "lab": "[Isolated lab exercise](scripts/operations_lab.py) · 32 synthetic requests across eight concurrent batches returned empty 404s alongside 16 correct gateway outcomes. Both reporting previews were cancelled."
           }
         }
       ]

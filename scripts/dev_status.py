@@ -80,6 +80,10 @@ def chart(data, dark):
     phases = [(key, value) for key, value in data['phases'].items() if key.startswith('P')]
     height = 204 + 39 * len(phases)
     summary = ', '.join(f'{label} {value}%' for label, value in zip(LABELS, pilot['percentages']))
+    blocked = pilot['blocked']
+    warning = f"{blocked} open blocker" + ("s" if blocked != 1 else "")
+    if blocked:
+        summary += ". " + warning
     alt = [f"{key} development {row['percentages'][0]}%, validation {row['percentages'][1]}%"
            for key, row in phases]
     svg = [
@@ -100,6 +104,10 @@ def chart(data, dark):
         label(x+230, y+1, f'{percent}%', color if percent else muted, 20 if overall else 17, 700, 'end')
 
     label(26, 39, 'Web pilot progress', size=24, weight=700)
+    if blocked:
+        bg_warning, ink_warning = ('#3d2c13', '#facc71') if dark else ('#fff2d3', '#835000')
+        svg.append(f'<rect x="350" y="15" width="180" height="32" rx="8" fill="{bg_warning}"/>')
+        label(440, 37, warning, ink_warning, 16, 700, 'middle')
     label(853, 38, 'Updated ' + data['asOf'], muted, 16, align='end')
     label(26, 78, 'Phase', muted, weight=600)
     for x, value, color in [(354, 'Development', blue), (622, 'Validation', teal)]:

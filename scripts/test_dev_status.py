@@ -75,6 +75,17 @@ class ReportingTests(unittest.TestCase):
             self.assertEqual([e.text for e in root.findall('{*}text')][-5:-1],
                              ['Pilot readiness', '50%', 'Production use', '0%'])
 
+    def test_chart_reports_open_blockers(self):
+        data = report(self.plan)
+        for dark in (True, False):
+            for count, label in [(0, None), (1, '1 open blocker'), (2, '2 open blockers')]:
+                data['pilot']['blocked'] = count
+                root = ET.fromstring(chart(data, dark))
+                flags = [e.text for e in root.findall('{*}text') if 'blocker' in e.text]
+                self.assertEqual(flags, [label] if count else [])
+                if count:
+                    self.assertIn(label, root.find('{*}desc').text)
+
     def test_later_work_excluded(self):
         before = report(self.plan)['pilot']
         future = next(p for p in self.plan['phases'] if p['scope'] == 'future')

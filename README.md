@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=4864b64856ae">
-  <img src="docs/dev-status.svg?v=4864b64856ae" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=5230821bd93a">
+  <img src="docs/dev-status.svg?v=5230821bd93a" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
 </picture></a>
 
 <sub>[Progress by phase](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -30,7 +30,9 @@ The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#w
 
 [Phase 3](docs/ADVISORIES.md) links advisory revisions with earlier requests, build evidence and gaps. A [three-server review](docs/ADVISORIES.md#web-server-evidence) preserved the original findings across a backport and a withdrawal. The [final three-server checks](docs/ADVISORIES.md#phase-3-acceptance) verified refresh recovery, revision conflicts and listener coverage.
 
-[Phase 4 and Phase 5](docs/TRIAL.md) now cover signed rule review, an isolated HTTPS trial, emergency restrictions, rollback and patch follow-up. The public gateway command stays in monitor mode. A public beta and installation guide are pending.
+[Phase 4 and Phase 5](docs/TRIAL.md) now cover signed rule review, an isolated HTTPS trial, emergency restrictions, rollback and patch follow-up. The public gateway command stays in monitor mode.
+
+[Phase 6 operations](docs/OPERATIONS.md) cover incident evidence, isolated restore, private package reversal and separate honeypot opt-ins. The [capacity preflight](docs/OPERATIONS.md#capacity-preflight) verified 1,200 loopback responses. The full performance target and independent review remain open. No public beta has been approved.
 
 ## Interface mockups
 
@@ -75,7 +77,7 @@ The planned gateway will keep threat research separate from live traffic. Each s
 5. **Verify protection continuously.** Check routing, inspection and service health. Disable a bad rule or restore the last authorized behavior locally.
 6. **Verify the vendor fix.** Recheck each instance, review remaining exposure and record the decision to retire the temporary rule.
 
-**Optional AI.** Multiple models can assist with [research, drafting, review and incident analysis](FEATURES.md#optional-ai-roles). The lab supports a manual workflow and small local classifiers for synthetic cases. Hosted providers are a later opt-in. Approved rules keep working within their validity window during a feed, controller or model outage.
+**Optional AI.** The planned model integrations can assist with [research, drafting, review and incident analysis](FEATURES.md#optional-ai-roles). The lab supports a manual workflow and small local classifiers for synthetic cases. Hosted providers are a later opt-in. Approved rules keep working within their validity window during a feed, controller or model outage.
 
 ## Beyond the web
 
@@ -117,8 +119,8 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 100% | 100% | 0% | 0% |
-| [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
-| **Overall (61 items)** | **81%** | **68%** | **0%** | **0%** |
+| [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 96% | 92% | 0% | 0% |
+| **Overall (61 items)** | **99%** | **84%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 

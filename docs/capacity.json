@@ -1,0 +1,365 @@
+{
+  "date": "2026-12-13",
+  "host": {
+    "os": "Debian 13",
+    "kernel": "6.18.64",
+    "cpu": "AMD EPYC 9V74",
+    "visible_kib": 10206448,
+    "python": "3.12.16",
+    "gateway_client_origin": "same process"
+  },
+  "workload": {
+    "mix_percent": {
+      "read": 80,
+      "json": 15,
+      "upload": 5
+    },
+    "json_bytes": 8192,
+    "upload_bytes": 262144,
+    "connections_per_batch": 4,
+    "requests_per_connection": 1,
+    "quantiles": [
+      "p50",
+      "p95",
+      "p99"
+    ]
+  },
+  "results": [
+    {
+      "protocol": "http/1.1",
+      "trial": 1,
+      "inspection": false,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 92.0,
+      "process_cpu": 120.9,
+      "peak_mib": 60.3,
+      "gaps": 100,
+      "ms": {
+        "read": [
+          25.78,
+          74.6,
+          86.99
+        ],
+        "json": [
+          27.69,
+          45.05,
+          45.05
+        ],
+        "upload": [
+          34.74,
+          144.06,
+          144.06
+        ]
+      }
+    },
+    {
+      "protocol": "http/1.1",
+      "trial": 1,
+      "inspection": true,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 76.5,
+      "process_cpu": 131.3,
+      "peak_mib": 60.3,
+      "gaps": 0,
+      "ms": {
+        "read": [
+          32.08,
+          69.44,
+          104.69
+        ],
+        "json": [
+          50.75,
+          173.81,
+          173.81
+        ],
+        "upload": [
+          56.39,
+          88.8,
+          88.8
+        ]
+      }
+    },
+    {
+      "protocol": "http/1.1",
+      "trial": 2,
+      "inspection": true,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 73.7,
+      "process_cpu": 140.0,
+      "peak_mib": 60.3,
+      "gaps": 0,
+      "ms": {
+        "read": [
+          41.88,
+          72.37,
+          146.94
+        ],
+        "json": [
+          39.66,
+          90.51,
+          90.51
+        ],
+        "upload": [
+          41.73,
+          44.76,
+          44.76
+        ]
+      }
+    },
+    {
+      "protocol": "http/1.1",
+      "trial": 2,
+      "inspection": false,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 79.0,
+      "process_cpu": 132.4,
+      "peak_mib": 60.3,
+      "gaps": 100,
+      "ms": {
+        "read": [
+          40.58,
+          63.75,
+          72.9
+        ],
+        "json": [
+          51.9,
+          70.09,
+          70.09
+        ],
+        "upload": [
+          54.93,
+          66.76,
+          66.76
+        ]
+      }
+    },
+    {
+      "protocol": "http/1.1",
+      "trial": 3,
+      "inspection": false,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 75.9,
+      "process_cpu": 142.5,
+      "peak_mib": 60.3,
+      "gaps": 100,
+      "ms": {
+        "read": [
+          42.71,
+          73.02,
+          86.36
+        ],
+        "json": [
+          46.05,
+          185.52,
+          185.52
+        ],
+        "upload": [
+          53.41,
+          85.88,
+          85.88
+        ]
+      }
+    },
+    {
+      "protocol": "http/1.1",
+      "trial": 3,
+      "inspection": true,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 91.6,
+      "process_cpu": 146.5,
+      "peak_mib": 60.3,
+      "gaps": 0,
+      "ms": {
+        "read": [
+          24.97,
+          80.79,
+          176.98
+        ],
+        "json": [
+          25.11,
+          64.62,
+          64.62
+        ],
+        "upload": [
+          28.74,
+          67.22,
+          67.22
+        ]
+      }
+    },
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "inspection": false,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 109.4,
+      "process_cpu": 99.6,
+      "peak_mib": 60.3,
+      "gaps": 100,
+      "ms": {
+        "read": [
+          28.4,
+          38.45,
+          82.82
+        ],
+        "json": [
+          29.7,
+          69.96,
+          69.96
+        ],
+        "upload": [
+          42.33,
+          83.5,
+          83.5
+        ]
+      }
+    },
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "inspection": true,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 108.5,
+      "process_cpu": 99.4,
+      "peak_mib": 60.3,
+      "gaps": 0,
+      "ms": {
+        "read": [
+          31.27,
+          50.88,
+          57.12
+        ],
+        "json": [
+          35.97,
+          44.72,
+          44.72
+        ],
+        "upload": [
+          49.32,
+          51.89,
+          51.89
+        ]
+      }
+    },
+    {
+      "protocol": "h2",
+      "trial": 2,
+      "inspection": true,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 89.8,
+      "process_cpu": 99.4,
+      "peak_mib": 60.3,
+      "gaps": 0,
+      "ms": {
+        "read": [
+          34.42,
+          81.87,
+          147.61
+        ],
+        "json": [
+          29.28,
+          42.33,
+          42.33
+        ],
+        "upload": [
+          38.82,
+          52.56,
+          52.56
+        ]
+      }
+    },
+    {
+      "protocol": "h2",
+      "trial": 2,
+      "inspection": false,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 109.1,
+      "process_cpu": 99.8,
+      "peak_mib": 60.3,
+      "gaps": 100,
+      "ms": {
+        "read": [
+          29.19,
+          46.8,
+          51.05
+        ],
+        "json": [
+          34.38,
+          69.79,
+          69.79
+        ],
+        "upload": [
+          42.08,
+          85.08,
+          85.08
+        ]
+      }
+    },
+    {
+      "protocol": "h2",
+      "trial": 3,
+      "inspection": false,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 102.4,
+      "process_cpu": 99.9,
+      "peak_mib": 60.3,
+      "gaps": 100,
+      "ms": {
+        "read": [
+          31.14,
+          50.07,
+          63.06
+        ],
+        "json": [
+          35.96,
+          41.9,
+          41.9
+        ],
+        "upload": [
+          50.28,
+          60.97,
+          60.97
+        ]
+      }
+    },
+    {
+      "protocol": "h2",
+      "trial": 3,
+      "inspection": true,
+      "requests": 100,
+      "concurrency": 4,
+      "throughput": 96.9,
+      "process_cpu": 99.9,
+      "peak_mib": 60.3,
+      "gaps": 0,
+      "ms": {
+        "read": [
+          35.07,
+          53.95,
+          54.9
+        ],
+        "json": [
+          38.25,
+          48.21,
+          48.21
+        ],
+        "upload": [
+          53.45,
+          58.51,
+          58.51
+        ]
+      }
+    }
+  ]
+}

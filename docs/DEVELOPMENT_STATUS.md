@@ -33,7 +33,7 @@ The generator updates the roadmap, both chart themes, the JSON summary and the m
 
 ## Packaging evidence
 
-A December 13, 2026 Linux integration test used a verified source archive and local packages. It rejected a modified archive, prepared an isolated user environment and restarted the same build offline. An existing workspace was preserved. Verified public downloads, an upgrade and reversal on a supported VM remain outstanding.
+A December 13, 2026 Linux integration test used a verified source archive and local packages. It rejected a modified archive, prepared an isolated user environment and restarted the same build offline. An existing workspace was preserved. The [private VM check](OPERATIONS.md#build-review) later exercised upgrade and reversal. Public distribution remains pending.
 
 ## Latest validation record
 
@@ -48,3 +48,5 @@ The [first P4 replay build](https://github.com/agit8or1/pr0tect/commit/062952888
 The separate Linux packaging check verified the P4 runtime from a clean user directory, on repeat startup and on offline restart. It rejected a modified archive. Each run reported six passing synthetic web workflows, eight monitor settings combinations, three distinct certificate roles, 124 earlier requests on a listed build, 16 incomplete inspections and a disabled honeypot with no observations. The packaging fixture remains internal pending beta review.
 
 The [P4 and P5 acceptance record](TRIAL.md#acceptance-record) covers the restricted method format and one isolated loopback service. These scores exclude general-purpose firewall enforcement, production signing infrastructure and release approval.
+
+The [P6 workflow](https://github.com/agit8or1/pr0tect/actions/runs/49173524334) tested [the scoped changes](https://github.com/agit8or1/pr0tect/commit/7f624ec8a95f1e846fa1ff6d229eb1c70c6ccd41) in an isolated Ubuntu environment. The same runtime passed 118 tests from a clean local checkout. The [release review](OPERATIONS.md) records separate capacity and review blockers. No pilot or production credit was awarded.

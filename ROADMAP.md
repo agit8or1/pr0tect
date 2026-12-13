@@ -17,8 +17,8 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 100% | 100% | 0% | 0% |
-| [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 13% | 15% | 0% | 0% |
-| **Overall (61 items)** | **81%** | **68%** | **0%** | **0%** |
+| [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 96% | 92% | 0% | 0% |
+| **Overall (61 items)** | **99%** | **84%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -302,32 +302,63 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| P6-01 | Event privacy | Verify in-memory inspection, redacted event fields, log rotation and retention limits using synthetic sensitive values. | 50% / 50% / 0% / 0% |
-| P6-02 | Operator reporting | Export a service-level timeline linking advisory, tests, decision, rule revision, rollback and unresolved coverage. | 0% / 0% / 0% / 0% |
-| P6-03 | Notifications | Deduplicate repeated events, deliver a recovery notice and test bounded retries when the destination is offline. | 0% / 0% / 0% / 0% |
-| P6-04 | Outage handling | Test controller, feed, model, disk and upstream failures. Document the observed client response for each failure mode. | 0% / 0% / 0% / 0% |
-| P6-05 | Capacity testing | Measure throughput, concurrency, CPU, memory and p50, p95 and p99 latency with inspection on and off. Publish the hardware, workload, recovery timings and results against the pilot budgets. | 0% / 0% / 0% / 0% |
-| P6-06 | Install and upgrade | Repeat a clean install, in-place upgrade and reversal on a supported Linux VM. Publish exact prerequisites. | 25% / 50% / 0% / 0% |
-| P6-07 | Backup and restore | Restore configuration, trust material and policies on a fresh isolated host. Verify that stale policies stay inactive. | 0% / 0% / 0% / 0% |
-| P6-08 | Release review | Publish a dependency inventory, signed build checks, independent review findings, support limits and unresolved release blockers. | 0% / 0% / 0% / 0% |
-| P6-09 | Incident response mode | Open one scoped case, preserve authorized redacted evidence with integrity hashes and build a UTC timeline. Verify ownership, export, retention and independent investigation closure. | 25% / 50% / 0% / 0% |
-| P6-10 | Configuration drift | Compare the approved configuration with active routes, trust, certificate identities and policy digests. Detect a lab mismatch, suppress duplicate alerts and verify reconciliation without silent overwrites. | 0% / 0% / 0% / 0% |
-| P6-11 | Automated backup verification | Schedule isolated restores of encrypted backups. Detect corruption, obsolete keys and stale policies. Record backup age, last successful restore, recovery time and alerts on failure. | 0% / 0% / 0% / 0% |
-| P6-12 | MSP integration contracts | Test tenant-scoped pairing, inventory import, incident updates, expiring firewall requests and health events against local test doubles. Reject duplicates, revoked permissions and mismatched tenants. Repeat with integrations disabled. | 0% / 0% / 0% / 0% |
-| P6-13 | Passive honeypot | Keep the HTTPS decoy off by default and isolated from real services. Verify redacted evidence collection, safe shutdown, separate reporting consent and listener isolation under load. | 75% / 50% / 0% / 0% |
+| P6-01 | Event privacy | Verify in-memory inspection, redacted event fields, log rotation and retention limits using synthetic sensitive values. | 100% / 100% / 0% / 0% |
+| P6-02 | Operator reporting | Export a service-level timeline linking advisory, tests, decision, rule revision, rollback and unresolved coverage. | 100% / 100% / 0% / 0% |
+| P6-03 | Notifications | Deduplicate repeated events, deliver a recovery notice and test bounded retries when the destination is offline. | 100% / 100% / 0% / 0% |
+| P6-04 | Outage handling | Test controller, feed, model, disk and upstream failures. Document the observed client response for each failure mode. | 100% / 100% / 0% / 0% |
+| P6-05 | Capacity testing | Measure throughput, concurrency, CPU, memory and p50, p95 and p99 latency with inspection on and off. Publish the hardware, workload, recovery timings and results against the pilot budgets. | 75% / 50% / 0% / 0% (blocked) |
+| P6-06 | Install and upgrade | Repeat a clean install, in-place upgrade and reversal on a supported Linux VM. Publish exact prerequisites. | 100% / 100% / 0% / 0% |
+| P6-07 | Backup and restore | Restore configuration, trust material and policies on a fresh isolated host. Verify that stale policies stay inactive. | 100% / 100% / 0% / 0% |
+| P6-08 | Release review | Publish a dependency inventory, signed build checks, independent review findings, support limits and unresolved release blockers. | 75% / 50% / 0% / 0% (blocked) |
+| P6-09 | Incident response mode | Open one scoped case, preserve authorized redacted evidence with integrity hashes and build a UTC timeline. Verify ownership, export, retention and independent investigation closure. | 100% / 100% / 0% / 0% |
+| P6-10 | Configuration drift | Compare the approved configuration with active routes, trust, certificate identities and policy digests. Detect a lab mismatch, suppress duplicate alerts and verify reconciliation without silent overwrites. | 100% / 100% / 0% / 0% |
+| P6-11 | Automated backup verification | Schedule isolated restores of encrypted backups. Detect corruption, obsolete keys and stale policies. Record backup age, last successful restore, recovery time and alerts on failure. | 100% / 100% / 0% / 0% |
+| P6-12 | MSP integration contracts | Test tenant-scoped pairing, inventory import, incident updates, expiring firewall requests and health events against local test doubles. Reject duplicates, revoked permissions and mismatched tenants. Repeat with integrations disabled. | 100% / 100% / 0% / 0% |
+| P6-13 | Passive honeypot | Keep the HTTPS decoy off by default and isolated from real services. Verify redacted evidence collection, safe shutdown, separate reporting consent and listener isolation under load. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · Publish reproducible lab results, supported configurations, open risks and recovery instructions before offering a pilot build.
 
 ### Evidence for P6
 
-- **P6-01 (development)** [Redacted decoy records](docs/HONEYPOT.md#local-evidence) have per-service age and count limits. Whole-system rotation remains open.
-- **P6-01 (ci)** [Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector.
-- **P6-06 (development)** [Package integrity and isolated runtime](docs/DEVELOPMENT_STATUS.md#packaging-evidence). Upgrade and reversal are pending.
-- **P6-06 (ci)** [Linux packaging check](docs/DEVELOPMENT_STATUS.md#packaging-evidence) using a local archive and packages.
-- **P6-09 (development)** [Authenticated evidence bundles](pr0tect/evidence.py) contain a service-scoped UTC timeline. Case management, holds and independent closure remain open.
-- **P6-09 (ci)** [Isolated sensor and reporting tests](scripts/test_honeypot.py) with a simulated collector.
-- **P6-13 (development)** [Separate passive sensor](pr0tect/honeypot.py) with bounded requests, local evidence and no upstream. Independent load tests remain open.
-- **P6-13 (ci)** [Isolated sensor tests](scripts/test_honeypot.py) and [dashboard checks](scripts/test_dashboard.py) verify opt-in capture, separation, shutdown, private export and no browser send action.
+- **P6-01 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · In-memory HTTP metadata, per-service rotation, decoy retention and explicit loss counters.
+- **P6-01 (ci)** [Operations tests](scripts/test_operations.py) and [decoy tests](scripts/test_honeypot.py).
+- **P6-01 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · The isolated service accepted 32 decoy requests without retaining synthetic secrets. Extra records exercised the 1,000-request ceiling.
+- **P6-02 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · Export a scoped, authenticated timeline linking source reviews, workflow tests, revisions, rollback and unresolved listeners.
+- **P6-02 (ci)** [Operations tests](scripts/test_operations.py)
+- **P6-02 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · A retained service history linked the rolled-back trial with its original authenticated assessment.
+- **P6-03 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · Deduplicate notifications, emit recovery, retry twice with delay and count discarded notices.
+- **P6-03 (ci)** [Operations tests](scripts/test_operations.py)
+- **P6-03 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · Repeated drift generated one finding. Four notices covered backup and route failures and recovery.
+- **P6-04 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · Exercise disconnected operation, failed reads, unavailable models, a failed SQLite writer and upstream loss.
+- **P6-04 (ci)** [Operations tests](scripts/test_operations.py) and [recovery checks](scripts/test_rollout.py).
+- **P6-04 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · [Client results](docs/OPERATIONS.md#failure-behavior) include 200, 403 and 502 responses and two recorded write losses.
+- **P6-05 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Capacity preflight](docs/OPERATIONS.md#capacity-preflight) measures separate HTTP versions, CPU, memory, throughput, concurrency and latency. Dedicated multi-host load remains open.
+- **P6-05 (ci)** [Twelve bounded trials](scripts/operations_lab.py) checked every response and required complete enabled decisions.
+- **P6-05 (blocked)** [Dedicated workload and response-time targets remain unverified](docs/OPERATIONS.md#capacity-preflight).
+- **P6-06 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Private packaging checks](scripts/package_cycle.py) cover an old build, upgrade, offline reversal, workspace canary and return to the new build.
+- **P6-06 (ci)** [Package verification](scripts/check_demo_install.py) also rejects modified bytes.
+- **P6-06 (lab)** [Ubuntu VM](https://github.com/agit8or1/pr0tect/actions/runs/49173524334/job/151269632660) and Debian 13 passed fresh setup, upgrade, offline reversal and reactivation.
+- **P6-07 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Encrypted configuration recovery](pr0tect/recovery.py) writes a new inactive database with current independently supplied trust.
+- **P6-07 (ci)** [Operations tests](scripts/test_operations.py) cover corrupt, obsolete and expired material.
+- **P6-07 (lab)** [Fresh VM](https://github.com/agit8or1/pr0tect/actions/runs/49173524334/job/151270419747) verified the replacement issuer, inert policy, no listeners and no delivery.
+- **P6-08 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Release hold](docs/OPERATIONS.md#build-review) records dependencies, QA signing, current support limits and open findings. Independent release review remains outstanding.
+- **P6-08 (ci)** [Build test](scripts/package_cycle.py) rejected an altered manifest and a different issuer.
+- **P6-08 (blocked)** [Independent release review and durable release trust remain pending](docs/OPERATIONS.md#build-review).
+- **P6-09 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Local cases](pr0tect/operations.py) bind redacted evidence, source hashes, owner, UTC actions, independent disposition and retention.
+- **P6-09 (ci)** [Operations tests](scripts/test_operations.py)
+- **P6-09 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · The 32-entry incident survived rollback and expired separately.
+- **P6-10 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · Compare declared routes, current trust, certificate identity and policy digest without applying changes.
+- **P6-10 (ci)** [Operations tests](scripts/test_operations.py)
+- **P6-10 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · The drift exercise observed a changed digest, suppressed duplicates and emitted one recovery.
+- **P6-11 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Scheduled restore verification](pr0tect/recovery.py) checks daily and on version changes. Record age, last success, recovery time and failures.
+- **P6-11 (ci)** [Operations tests](scripts/test_operations.py)
+- **P6-11 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · A damaged test envelope alerted. A new isolated database restored successfully. An aged copy remained inactive.
+- **P6-12 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Disconnected capability contracts](pr0tect/contracts.py) cover scoped pairing, incident updates, expiring restrictions, inventory and health.
+- **P6-12 (ci)** [Operations tests](scripts/test_operations.py)
+- **P6-12 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · Four local contracts passed. Wrong scope, replay and disabled integration were rejected.
+- **P6-13 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Passive decoy](pr0tect/honeypot.py) starts separately and has independent, expiring private and community consents.
+- **P6-13 (ci)** [Decoy tests](scripts/test_honeypot.py) and [Operations tests](scripts/test_operations.py).
+- **P6-13 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · 32 synthetic requests across eight concurrent batches returned empty 404s alongside 16 correct gateway outcomes. Both reporting previews were cancelled.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 

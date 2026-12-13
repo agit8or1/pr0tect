@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [operations and release evidence](docs/OPERATIONS.md), encrypted configuration restore, incident timelines, scoped MSP test contracts, bounded alert retries and an opt-in plain upload budget. The capacity and independent release gates remain open.
+
 - Added [scoped pilot trials](docs/TRIAL.md) with isolated rule review, delegated signing, separate operator approval, monitor windows, health checks, local rollback and patch follow-up. The regular gateway remains in monitor mode.
 
 - Completed [Phase 3 validation](docs/ADVISORIES.md#phase-3-acceptance) with accelerated local refresh, independent publisher history, simulated mitigation outcomes and an inventory gap across three server types.
