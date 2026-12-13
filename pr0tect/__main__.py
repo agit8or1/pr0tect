@@ -188,6 +188,8 @@ def arguments(argv):
     cert.add_argument('--rotate', action='store_true')
     report = commands.add_parser('report', help='write an offline HTML snapshot')
     report.add_argument('output', type=Path)
+    sizing = commands.add_parser('sizing', help='export an offline VM sizing wizard')
+    sizing.add_argument('--export', type=Path, required=True)
     panel = commands.add_parser('dashboard', help='launch the disposable browser demo')
     panel.add_argument('--port', type=int, default=8787)
     panel.add_argument('--open', action='store_true', help='open the local dashboard in your browser')
@@ -203,6 +205,12 @@ def run(args):
         login, seed = prompt(args.scope, new=True, admin=True)
         initialize(args.state, login.tenant, login, seed, upgrade=args.command == 'upgrade')
         return {'tenant': login.tenant, 'state': str(args.state)}
+    if args.command == 'sizing':
+        from .sizing import offline
+        content = offline()
+        with args.export.open('xb') as output:
+            output.write(content)
+        return {'planner': str(args.export.absolute())}
     if args.command == 'dashboard':
         from .dashboard import dashboard
         return dashboard(args)
@@ -223,7 +231,7 @@ def run(args):
                 if line.strip() in ('exit', 'quit') or time.monotonic() >= deadline:
                     break
                 command = arguments(shlex.split(line))
-                if command.command in ('advisory-watch', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard') or command.scope:
+                if command.command in ('advisory-watch', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
                     raise Invalid('Use a separate invocation for this command.')
                 command.state = args.state
                 print(json.dumps(execute(command, inventory), indent=2))

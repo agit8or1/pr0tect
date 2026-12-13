@@ -14,6 +14,7 @@ from pathlib import Path
 
 import h11
 
+from . import sizing
 from .access import Login, totp
 from .advisories import refresh
 from .exposure import review as exposure_review
@@ -37,9 +38,11 @@ def document(snapshot, token=''):
     """The downloadable variant carries the same UI and a redacted trace, with no network access."""
     template = (ASSETS / 'index.html').read_text(encoding='utf-8')
     nonce = secrets.token_hex(18)
-    data = json.dumps(dict(snapshot, token=token), separators=(',', ':')).replace('<', r'\u003c')
+    data = json.dumps(dict(snapshot, token=token, machine=sizing.hardware() if token else None), separators=(',', ':')).replace('<', r'\u003c')
     return (template.replace('@@CSS@@', (ASSETS / 'dashboard.css').read_text(encoding='utf-8'))
+            .replace('@@SIZING_CSS@@', sizing.asset('sizing.css'))
             .replace('@@JS@@', (ASSETS / 'dashboard.js').read_text(encoding='utf-8'))
+            .replace('/*@@SIZING@@*/', sizing.asset('sizing.js'))
             .replace('/*@@REVIEW@@*/', (ASSETS / 'review.js').read_text(encoding='utf-8'))
             .replace('@@VIEWS@@', (ASSETS / 'views.css').read_text(encoding='utf-8'))
             .replace('@@NONCE@@', nonce).replace('@@CONNECT@@', "'self'" if token else "'none'")

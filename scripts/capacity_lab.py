@@ -13,6 +13,7 @@ import resource
 import ssl
 import tempfile
 import time
+from typing import NamedTuple
 
 from h2.connection import H2Connection
 from h2.settings import SettingCodes
@@ -25,9 +26,16 @@ from pr0tect.lab import HOST, ORIGIN, ROOT, profile
 from pr0tect.monitor import RULE_DIGEST
 from pr0tect.store import stamp, utcnow
 
-COUNT = 200
-# Offer a little more than the 250/s target to include the final responses in elapsed time.
-RATE = 260
+class Shape(NamedTuple):
+    cpus: int
+    memory: int
+    connections: int
+    rate: int
+
+
+# Four percent above the comparison rate allows time to drain the last replies.
+STANDARD = Shape(4, 8, 200, 260)
+SMALL = Shape(2, 4, 40, 52)
 CASES = {
     'read': (b'GET', b'/preview', b''),
     'json': (b'POST', b'/publish', b'"' + b'x'*8190 + b'"'),
@@ -178,10 +186,10 @@ async def serve_origin(channel, identity):
         await commands(channel)
 
 
-async def serve_gateway(channel, state, account, ca, enabled):
-    resource.setrlimit(resource.RLIMIT_AS, (8 << 30, 8 << 30))
+async def serve_gateway(channel, state, account, ca, enabled, shape):
+    resource.setrlimit(resource.RLIMIT_AS, (shape.memory << 30,) * 2)
     with account.open() as inv:
-        gw = ObservedGateway(state, inv, 'portal', ca, connections=COUNT, session_requests=4096,
+        gw = ObservedGateway(state, inv, 'portal', ca, connections=shape.connections, session_requests=4096,
                              event_wal=True)
         if not enabled:
             # Baseline exists only in the private child process for this fixture.
@@ -237,19 +245,19 @@ def quantiles(samples):
     return [round(ordered[math.ceil(p*len(samples))-1], 3) for p in (.50, .95, .99)]
 
 
-async def traffic(clients, seconds):
-    n = seconds*RATE
+async def traffic(clients, seconds, shape):
+    n = seconds*shape.rate
     loop = asyncio.get_running_loop()
     first = loop.time()+.05
     elapsed = {kind: [] for kind in CASES}
     late, completion = [], []
     async def lane(index, client):
-        for seq in range(index, n, COUNT):
-            scheduled = first + seq/RATE
+        for seq in range(index, n, shape.connections):
+            scheduled = first + seq/shape.rate
             await asyncio.sleep(max(0, scheduled-loop.time()))
             late.append(1000*(loop.time()-scheduled))
             # Rotate the payload mix across connections while retaining 16/3/1 in each group.
-            case = (seq + seq//COUNT) % 20
+            case = (seq + seq//shape.connections) % 20
             kind = 'read' if case < 16 else 'json' if case < 19 else 'upload'
             await asyncio.wait_for(client.request(kind), 10)
             finished = loop.time()
@@ -262,18 +270,18 @@ async def traffic(clients, seconds):
                 start_lag_ms=quantiles(late), ms={k: quantiles(v) for k,v in elapsed.items()})
 
 
-async def trial(port, ca, channel, protocol, enabled, warm, seconds):
+async def trial(port, ca, channel, protocol, enabled, warm, seconds, shape):
     context = ssl.create_default_context(cafile=ca)
     context.set_alpn_protocols([protocol])
     clients = []
     try:
-        for _ in range(COUNT//10):
+        for _ in range(shape.connections//10):
             group = await asyncio.gather(*(Client.connect(port, context, protocol) for _ in range(10)))
             clients.extend(group)
             await asyncio.gather(*(c.request('read') for c in group))
-        await traffic(clients, warm)
+        await traffic(clients, warm, shape)
         # Wait for the final warm-up observation to commit before resetting counts.
-        expected = COUNT + RATE*warm
+        expected = shape.connections + shape.rate*warm
         for _ in range(50):
             if ask(channel, 'stats')['observed'] == expected:
                 break
@@ -283,36 +291,39 @@ async def trial(port, ca, channel, protocol, enabled, warm, seconds):
                 or inventory['matches']) and inventory['gaps'] == (0 if enabled else expected),
                 'Warm-up accounting mismatch')
         initial = ask(channel, 'reset')
-        require(initial['connections'] == COUNT, 'Connection target missed')
-        result = await traffic(clients, seconds)
+        require(initial['connections'] == shape.connections, 'Connection target missed')
+        result = await traffic(clients, seconds, shape)
         for _ in range(50):
             counts = ask(channel, 'stats')
             if counts['observed'] == result['requests']:
                 break
             await asyncio.sleep(.01)
-        require(counts['connections'] == COUNT and counts['observed'] == result['requests'],
+        require(counts['connections'] == shape.connections and counts['observed'] == result['requests'],
                 'Missing connection or observation')
         require(not (counts['lost'] or counts['errors'] or counts['matches']), 'Gateway decision or audit error')
         require(counts['gaps'] == (0 if enabled else result['requests']), 'Wrong inspection coverage')
-        return dict(result, **counts, cpu_pct_of_four=round(counts['cpu_seconds']*25/result['elapsed'], 2))
+        cpu = 'cpu_pct_of_four' if shape == STANDARD else 'cpu_pct_of_two'
+        counts[cpu] = round(counts['cpu_seconds'] * 100 / (shape.cpus * result['elapsed']), 2)
+        return dict(result, **counts)
     finally:
         for c in clients:
             c.writer.close()
         await asyncio.gather(*(c.writer.wait_closed() for c in clients), return_exceptions=True)
 
 
-def run(seconds, warm, repeats):
+def run(seconds, warm, repeats, shape=STANDARD):
+    n = shape.cpus
     cpus = sorted(os.sched_getaffinity(0))
-    require(len(cpus) >= 6, 'Need four gateway CPUs and two separate client and origin CPUs')
+    require(len(cpus) >= n+2, 'Need separate CPUs for gateway, client and origin')
     sources = [Path(__file__), *sorted((ROOT/'pr0tect').glob('*.py')), ROOT/'requirements.txt',
                ROOT/'examples/portal-policy.json', ROOT/'examples/atlas.json', ROOT/'scripts/lab_support.py']
     hashes = {str(path.resolve().relative_to(ROOT)):hashlib.sha256(path.read_bytes()).hexdigest()
               for path in sources}
     print(json.dumps(dict(at=stamp(utcnow()), python=platform.python_version(), tls=ssl.OPENSSL_VERSION,
                           source_sha256=hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest(),
-                          gateway_cpus=cpus[:4], origin_cpu=cpus[4], client_cpus=cpus[5:],
-                          address_space_gib=8, journal='WAL', synchronous='FULL', rules=RULE_DIGEST, warm=warm, offered=RATE)), flush=True)
-    os.sched_setaffinity(0, cpus[5:])
+                          gateway_cpus=cpus[:n], origin_cpu=cpus[n], client_cpus=cpus[n+1:],
+                          address_space_gib=shape.memory, journal='WAL', synchronous='FULL', rules=RULE_DIGEST, warm=warm, offered=shape.rate)), flush=True)
+    os.sched_setaffinity(0, cpus[n+1:])
     try:
         for protocol in ('http/1.1', 'h2'):
             for number in range(1, repeats+1):
@@ -324,15 +335,15 @@ def run(seconds, warm, repeats):
                             save(inv, profile(ORIGIN,8443))
                             tls = LabTLS(state,inv,'origin')
                             tls.refresh()
-                        with child([cpus[4]], serve_origin, tls.live) as (_, origin_port):
+                        with child([cpus[n]], serve_origin, tls.live) as (_, origin_port):
                             with account.open() as inv:
                                 save(inv, profile(HOST,origin_port))
                                 policy = json.loads((ROOT/'examples/portal-policy.json').read_bytes())
                                 policy['routes'].append(dict(path='/upload', methods=['POST'],
                                     max_bytes=262144, content_types=[], inspection_bytes=262144))
                                 inv.save_policy(json.dumps(policy).encode(),0,'Capacity exercise')
-                            with child(cpus[:4], serve_gateway, state, account, tls.public_root, enabled) as (pipe, port):
-                                result = asyncio.run(trial(port,tls.public_root,pipe,protocol,enabled,warm,seconds))
+                            with child(cpus[:n], serve_gateway, state, account, tls.public_root, enabled, shape) as (pipe, port):
+                                result = asyncio.run(trial(port,tls.public_root,pipe,protocol,enabled,warm,seconds,shape))
                                 print(json.dumps(dict(protocol=protocol,trial=number,inspection=enabled,**result)),flush=True)
     finally:
         os.sched_setaffinity(0, cpus)
@@ -340,5 +351,5 @@ def run(seconds, warm, repeats):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--profile', choices=('smoke','short','full'),default='smoke')
-    run(*{'smoke':(4,2,1),'short':(30,10,3),'full':(900,300,3)}[parser.parse_args().profile])
+    parser.add_argument('--profile', choices=('smoke','small','short','full'),default='smoke')
+    run(*{'smoke':(4,2,1),'small':(20,5,3,SMALL),'short':(30,10,3),'full':(900,300,3)}[parser.parse_args().profile])

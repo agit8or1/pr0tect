@@ -12,6 +12,40 @@ PROBE = """
  const click=k=>select('[data-action="'+k+'"]').click();
  for(const theme of ['dark','light']){
    if(theme!==doc.dataset.theme)click('theme');
+   doc.dataset.qa=theme+'-sizing';
+   click('sizing');
+   const size=k=>select('[data-sz="'+k+'"]').click();
+   const set=(id,value)=>{
+     const field=select('#sz-'+id);
+     field.value=value;
+     field.dispatchEvent(new Event('input',{bubbles:true}));
+   };
+   const preview=()=>select('#sz-preview').innerText;
+   const allocated=()=>select('.sz-big>div').textContent;
+   const fits=()=>select('#workspacePage').scrollWidth<=select('#workspacePage').clientWidth+1;
+   size('reset');
+   if(!fits()||!preview().includes('Small test')||select('[data-sz="detect"]'))return;
+   size('preset-large');
+   if(!fits()||allocated()!=='40 vCPU'||!preview().includes('Unverified scaling'))return;
+   size('next');
+   set('ram','16');
+   if(!fits()||!preview().includes('Shortfall'))return;
+   set('ram','');
+   size('next');
+   if(!select('#sz-message').textContent||select('[data-sz="download"]'))return;
+   set('ram','256');
+   size('custom');
+   set('testRate','125');
+   if(allocated()!=='64 vCPU'||!fits())return;
+   size('custom');
+   size('next');
+   if(!select('[data-sz="download"]')||!fits()||!preview().includes('200-connection limit'))return;
+   size('back');
+   size('back');
+   size('direct');
+   set('rate','10');
+   set('connections','25');
+   if(!fits()||!preview().includes('Small test'))return;
    for(const [page,heading,action,detail] of [
      ['rules','Method replay','methodReplay','Projected decisions'],
      ['certificates','Expiry queue','identity:0','SHA-256'],
@@ -54,7 +88,7 @@ def check(path):
                                     capture_output=True, timeout=30, check=True)
             match = re.search(rb'<html [^>]*data-qa="([^"]+)"', result.stdout)
             status = match[1].decode() if match else 'no result'
-            print(f'Method, certificate and advisory panels, both themes, {size} requested: {status}', flush=True)
+            print(f'Sizing, method, certificate and advisory panels, both themes, {size} requested: {status}', flush=True)
             if status != 'passed':
                 raise RuntimeError('Dashboard layout or interaction check failed.')
 

@@ -6,6 +6,7 @@ const live = Boolean(data.token);
 const captured = data.runs.flatMap(run => run.items);
 let runs = data.runs.slice(), windowSize = 12, busy = false, toastTimer;
 const icons = {
+ cpu:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
  server:'M3 4h18v6H3zM3 14h18v6H3zM6 7h.1M9 7h.1M6 17h.1M9 17h.1',
@@ -55,7 +56,7 @@ const rules = [
  ['WEB-003','Content type','The media type is outside the route’s declared list.','media']
 ];
 const nav = [
- ['Overview',['dashboard','Dashboard','grid'],['service','Services','layers'],['gateway','Gateways','server'],['certificates','Certificates','lock']],
+ ['Overview',['dashboard','Dashboard','grid'],['service','Services','layers'],['gateway','Gateways','server'],['sizing','Sizing wizard','cpu'],['certificates','Certificates','lock']],
  ['Protection',['intel','Threat intel','globe'],['alerts','Findings','alert'],['rules','Rule review','clip'],['policy','Policies','shield']],
  ['Operations',['honeypot','Honeypot','safe'],['requests','Request log','logs'],['test','Test traffic','flow'],['export','Export report','download']]
 ];
@@ -121,6 +122,7 @@ function render(){
  $('dashboard').hidden=page!=='dashboard';
  $('workspacePage').hidden=page==='dashboard';
  if(page==='dashboard')drawGraph();
+ else if(page==='sizing')planner.open();
  else $('workspacePage').innerHTML=page==='intel'?intelPage():page==='certificates'?certificatePage():page==='rules'?reviewPage():page==='honeypot'?decoyPage():servicePage();
 }
 function drawGraph(){
@@ -241,7 +243,7 @@ function search(){
  const input=$('query');
  function update(){
    const text=input.value.toLowerCase().trim();
-   const options=[['intel','Threat intel',data.intel?.id||'Advisories'],['certificates','Certificates','Expiry and TLS identities'],
+   const options=[['sizing','Sizing wizard','VM capacity · CPU, RAM, storage and bandwidth'],['intel','Threat intel',data.intel?.id||'Advisories'],['certificates','Certificates','Expiry and TLS identities'],
     ['honeypot','Honeypot','Evidence and reporting'],['service','Atlas · IIS portal',data.host],['gateway','Gateway health',data.origin],
     ['policy','Service policy','Monitor only'],['test','Test traffic',live?'Local HTTPS lab':'Offline replay'],
     ...rules.map(([id,title,desc])=>['rule:'+id,id+' · '+title,desc])];
@@ -281,7 +283,7 @@ function action(value){
  case 'methodReplay':methodReplay();break;
  case 'decisions':decisionDetail();break;
  case 'identity':identityDetail(Number(key));break;
- case 'certificates':case 'dashboard':case 'service':case 'rules':case 'honeypot':visit(cmd);break;
+ case 'sizing':case 'certificates':case 'dashboard':case 'service':case 'rules':case 'honeypot':visit(cmd);break;
  case 'visit':visit(key);break;
  case 'toggle':if(!busy){draft^=1<<Number(key);render();document.querySelector('[data-action="toggle:'+key+'"]')?.focus({preventScroll:true});}break;
  case 'restore':if(!busy){draft=Number(key);visit('rules');}break;
@@ -316,7 +318,7 @@ function action(value){
     button('rules','Review rules','primary'));break;
  case 'gateway':
    show('Gateway health',dl([['Environment',live?'Local lab':'Offline replay'],['TLS verification','Passed during test'],['Origin',data.origin],['Mode','Monitor only'],['Median round trip',median(rows())+' ms'],['Certificate expires',data.expires.slice(0,10)],['Ruleset',data.ruleset]])+
-   '<h3>Test certificate · SHA-256</h3><div class="box"><code>'+esc(data.fingerprint)+'</code></div><p>These readings describe the recorded test runs. A median round trip includes both TLS connections.</p>'+button('test',live?'Run test':'Replay test','primary'));break;
+   '<h3>Test certificate · SHA-256</h3><div class="box"><code>'+esc(data.fingerprint)+'</code></div><p>These readings describe the recorded test runs. A median round trip includes both TLS connections.</p>'+button('sizing','Sizing wizard')+' '+button('test',live?'Run test':'Replay test','primary'));break;
  case 'rule':ruleView(key);break;
  case 'outcomes':
    show('Request outcomes','<p>Each request contributes to exactly one category. A rule match does not block traffic in this lab.</p>'+
@@ -326,6 +328,8 @@ function action(value){
    show('About this demo',`<p>${live?'This local demo sends fixed HTTPS requests through pr0tect to a private test origin. Stop it with Ctrl+C in your terminal.':'This self-contained preview uses recorded results from the pr0tect loopback lab. Replaying a scenario reuses its captured result and timing. Reload the file to reset.'}</p><p>Atlas is a fictional customer. The charts show requests per test run. Each card opens the underlying records, and the activity legend toggles individual series.</p><p>Only HTTP metadata is evaluated. A successful request does not establish protection against a vulnerability.</p>`+button('test',live?'Run test':'Replay test','primary'));break;
  }
 }
+/*@@SIZING@@*/
+const planner=sizingWizard($('workspacePage'),data.machine);
 /*@@REVIEW@@*/
 document.addEventListener('click',event=>{
  const element=event.target.closest('[data-action]');if(element)action(element.dataset.action);

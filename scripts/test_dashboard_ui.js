@@ -95,3 +95,42 @@ for(const n of [6,12,24]){
 }
 click('series:0');click('series:3');click('series:2');
 console.log('Dashboard rendering logic, panels, themes, chart, ranges review, revision history and 8 replay actions passed');
+
+// Execute the actual embedded calculator independently from the DOM.
+const sizingSource=readFileSync(__dirname+'/../pr0tect/ui/sizing.js','utf8');
+assert.ok(source.includes(sizingSource));
+const model={};
+vm.runInNewContext(sizingSource,model);
+const plan=(name,details={})=>model.sizeGateway({...model.sizingDefaults(name),...details});
+const small=plan('small'),large=plan('large');
+assert.deepEqual([small.estimate.cpu,small.estimate.ram,small.demand.rps,small.demand.connections],[2,4,7,32]);
+assert.deepEqual([large.estimate.cpu,large.estimate.ram,large.demand.rps,large.demand.connections],[40,80,2000,2000]);
+assert.equal(large.demand.logGiB,741.58);
+assert.equal(large.demand.transferMbps,1048.58);
+assert.ok(large.estimate.limits.includes('connection-limit'));
+assert.equal(large.approved,false);
+assert.deepEqual(plan('large',{cpu:160,ram:2048}).demand,large.demand);
+assert.deepEqual(plan('large',{cpu:160,ram:2048}).estimate,large.estimate);
+assert.equal(plan('office',{cpu:1,ram:1}).estimate.limits.join(','),'cpu,ram,above-default');
+const direct={source:'direct',rate:50,connections:40,margin:0};
+assert.equal(plan('office',direct).estimate.cpu,2);
+for(const [rate,connections,count] of [[51,40,1],[251,10,2],[1,201,2],[250,200,1],[1,401,3]]){
+ const result=plan('small',{...direct,rate,connections});
+ assert.equal(result.estimate.cpu,4*count);
+ assert.equal(result.estimate.limits.includes('connection-limit'),connections>200);
+}
+const own=plan('small',{...direct,custom:true,testCpu:6,testRam:16,testRate:40,testConn:12});
+assert.deepEqual([own.estimate.cpu,own.estimate.ram,own.estimate.count],[24,64,4]);
+for(const invalid of ['',NaN,0,-1,0.5,1e9,'5.0','0x10',true,[],[2],'1e2','<script>']){
+ assert.ok(plan('large',{cpu:invalid}).errors.cpu);
+}
+assert.ok(plan('large',{custom:true,testConn:201}).errors.testConn);
+assert.ok(plan('large',{margin:201}).errors.margin);
+assert.equal(plan('large',{days:1,duty:100,bytes:1024}).demand.dailyEvents,172800000);
+assert.equal(plan('small',{source:'direct',users:''}).inputs.users,undefined);
+assert.equal(plan('small',{users:1,rpm:1}).demand.rps,1);
+click('sizing');
+assert.match($('workspacePage').innerHTML,/Sizing wizard/);
+assert.match($('workspacePage').innerHTML,/Small test/);
+assert.doesNotMatch($('workspacePage').innerHTML,/NaN|undefined|data-sz="detect"/);
+console.log('VM sizing passed for compact, high-core, custom, overload and invalid cases');
