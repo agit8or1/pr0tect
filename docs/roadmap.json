@@ -243,25 +243,31 @@
           "id": "P2-07",
           "name": "Source policy",
           "acceptance": "Test trusted proxy handling, IPv4 and IPv6 allowlists, reputation feeds, country restrictions and unknown locations.",
-          "development": 0,
-          "ci": false,
+          "development": 75,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Source policy](pr0tect/sources.py) evaluates trusted proxies, allowlists and local reputation and country snapshots. External feeds remain open.",
+            "ci": "[Offline source checks](scripts/test_sources.py) and [gateway observations](scripts/test_gateway.py)."
+          }
         },
         {
           "id": "P2-08",
           "name": "Request limits",
           "acceptance": "Verify service and route limits with bursty legitimate traffic and clients sharing a public IP.",
-          "development": 0,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Aggregate service and route budgets](docs/GATEWAY.md#source-and-rate-checks) record bursts without denying traffic or penalizing a shared address.",
+            "ci": "[Offline source checks](scripts/test_sources.py) and [gateway observations](scripts/test_gateway.py)."
+          }
         },
         {
           "id": "P2-09",

@@ -1,0 +1,37 @@
+{
+  "version": "web-lab-2",
+  "rules": [
+    {
+      "id": "WEB-001",
+      "check": "method"
+    },
+    {
+      "id": "WEB-002",
+      "check": "body_size"
+    },
+    {
+      "id": "WEB-003",
+      "check": "content_type"
+    },
+    {
+      "id": "SRC-001",
+      "check": "source_allow"
+    },
+    {
+      "id": "SRC-002",
+      "check": "source_reputation"
+    },
+    {
+      "id": "SRC-003",
+      "check": "source_country"
+    },
+    {
+      "id": "RATE-001",
+      "check": "service_rate"
+    },
+    {
+      "id": "RATE-002",
+      "check": "route_rate"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "tenant": "atlas",
+  "service": "portal",
+  "mode": "monitor",
+  "version": 1,
+  "rate": {"per_minute": 120, "burst": 5},
+  "sources": {
+    "snapshot": "synthetic-1",
+    "trusted_proxies": ["192.0.2.10/32", "2001:db8:10::/48"],
+    "allow": ["127.0.0.1/32", "192.0.2.0/24", "2001:db8:1::/48"],
+    "reputation": ["198.51.100.0/24", "2001:db8:2::/48"],
+    "countries": {
+      "192.0.2.0/24": "US",
+      "198.51.100.0/24": "CA",
+      "2001:db8:1::/48": "US",
+      "2001:db8:2::/48": "CA"
+    },
+    "allow_countries": ["US"]
+  },
+  "routes": [
+    {"path": "/publish", "methods": ["POST"], "max_bytes": 8192, "content_types": ["application/json"], "rate": {"per_minute": 60, "burst": 2}},
+    {"path": "/preview", "methods": ["GET", "HEAD"], "max_bytes": 0, "content_types": []}
+  ]
+}

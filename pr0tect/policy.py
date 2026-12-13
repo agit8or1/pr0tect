@@ -2,6 +2,7 @@
 import json
 import re
 
+from .sources import Budget, Sources
 from .profile import MAX_BYTES, Invalid, _shape, _unique, identifier
 
 METHODS = ('GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH')
@@ -14,7 +15,11 @@ def load_policy(data, tenant):
         doc = json.loads(data.decode('utf-8'), object_pairs_hook=_unique)
     except (ValueError, RecursionError):
         raise Invalid('Invalid policy JSON or duplicate key.') from None
-    _shape(doc, {'tenant', 'service', 'mode', 'routes', 'version'})
+    _shape(doc, {'tenant', 'service', 'mode', 'routes', 'version'}, {'sources', 'rate'})
+    if 'sources' in doc:
+        Sources(doc['sources'])
+    if 'rate' in doc:
+        Budget(doc['rate'])
     identifier(doc['service'])
     if identifier(doc['tenant']) != tenant:
         raise Invalid('Policy scope mismatch.')
@@ -24,7 +29,9 @@ def load_policy(data, tenant):
         raise Invalid('A policy needs 1 to 64 routes.')
     paths = set()
     for route in doc['routes']:
-        _shape(route, {'path', 'methods', 'max_bytes', 'content_types'})
+        _shape(route, {'path', 'methods', 'max_bytes', 'content_types'}, {'rate'})
+        if 'rate' in route:
+            Budget(route['rate'])
         path = route['path']
         if (not isinstance(path, str) or not re.fullmatch(r'/[A-Za-z0-9/_-]{0,127}', path)
                 or '//' in path or path in paths):

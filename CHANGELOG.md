@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added optional [source, country, reputation and rate checks](docs/GATEWAY.md#source-and-rate-checks) to the monitor. The web-lab-2 digest covers eight rule IDs. Address and geographic inputs are fictional snapshots.
+
 - Started P2 with a [monitor-only HTTPS gateway](docs/GATEWAY.md), pinned metadata rules, two API policies, bounded HTTP/1.1 forwarding and an end-to-end rehearsal. No production or web server compatibility claims.
 
 - Completed the P1 implementation with the [private certificate lab](docs/TLS_LAB.md), live context rotation, automatic renewal and failure alerts. Independent lab acceptance and release approval are still open.

@@ -86,7 +86,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             event = self.decisions()[0]
             self.assertEqual(event['matches'], matches)
             self.assertEqual(event['route'], path)
-            self.assertEqual(event['ruleset'], 'web-lab-1')
+            self.assertEqual(event['ruleset'], 'web-lab-2')
         await self.call('GET', '/' + sensitive)
         self.assertEqual(self.decisions()[0]['gaps'], ['unconfigured_route'])
         self.assertNotIn(sensitive, json.dumps(self.inventory.events('portal')))
@@ -131,6 +131,21 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         _, _, data = await self.call('POST', '/publish', b'opaque', {'Content-Encoding': 'gzip'})
         self.assertEqual(data, b'opaque')
         self.assertEqual(self.decisions()[0]['gaps'], ['encoded_body'])
+
+    async def test_source_and_rate_matches_do_not_block(self):
+        from pr0tect.monitor import Monitor
+        policy = (Path(__file__).resolve().parents[1] / 'examples/source-policy.json').read_bytes()
+        record = self.inventory.save_policy(policy, 1, 'Observe local traffic')
+        self.gateway.monitor = Monitor(record)
+        for _ in range(3):
+            reply = await self.call('POST', '/publish', b'{}', {
+                'Content-Type': 'application/json', 'X-Forwarded-For': '192.0.2.51'})
+            self.assertEqual((reply[0], reply[2]), (200, b'{}'))
+        event = self.decisions()[0]
+        self.assertEqual(event['source'], 'peer')
+        self.assertEqual(event['matches'], ['RATE-002'])
+        self.assertEqual(event['gaps'], ['unknown_country'])
+        self.assertEqual(event['policy_revision'], 2)
 
     async def test_limits_ruleset_pin_and_live_rotation(self):
         with patch('pr0tect.monitor.RULE_DIGEST', 'incorrect'), self.assertRaises(Invalid):

@@ -93,7 +93,9 @@ class Gateway:
         except h11.ProtocolError:
             raise Refused(400) from None
         head = request.head
-        metadata.update(self.monitor.inspect(head.method, head.target, head.headers, len(request.body)))
+        peer = writer.get_extra_info('peername')
+        metadata.update(self.monitor.inspect(head.method, head.target, head.headers,
+                                             len(request.body), peer[0] if peer else None))
         try:
             response = await forward(request, self.origin, self.trust)
             send_response(writer, conn, response)

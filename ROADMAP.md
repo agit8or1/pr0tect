@@ -13,12 +13,12 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 42% | 25% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 60% | 35% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 0% | 0% | 0% | 0% |
-| **Overall (60 items)** | **22%** | **11%** | **0%** | **0%** |
+| **Overall (60 items)** | **25%** | **13%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -95,8 +95,8 @@ Route one test site through the gateway with blocking disabled.
 | P2-04 | Web rule engine | Load a pinned web ruleset, record its version and show the rule ID and service for each match. | 100% / 50% / 0% / 0% |
 | P2-05 | API policies | Apply method, route, body size and content type policies independently to two API endpoints. | 100% / 50% / 0% / 0% |
 | P2-06 | Inspection limits | Bound body buffering, decompression, parsing time and concurrency. Report skipped inspection without declaring it clean. | 75% / 50% / 0% / 0% |
-| P2-07 | Source policy | Test trusted proxy handling, IPv4 and IPv6 allowlists, reputation feeds, country restrictions and unknown locations. | 0% / 0% / 0% / 0% |
-| P2-08 | Request limits | Verify service and route limits with bursty legitimate traffic and clients sharing a public IP. | 0% / 0% / 0% / 0% |
+| P2-07 | Source policy | Test trusted proxy handling, IPv4 and IPv6 allowlists, reputation feeds, country restrictions and unknown locations. | 75% / 50% / 0% / 0% |
+| P2-08 | Request limits | Verify service and route limits with bursty legitimate traffic and clients sharing a public IP. | 100% / 50% / 0% / 0% |
 | P2-09 | Application baselines | Learn route, method, size and request rate distributions from an approved window per service. Flag low sample counts and behavior changes. Require review before replacing a baseline. | 0% / 0% / 0% / 0% |
 | P2-10 | IIS application profile | Version an IIS profile with declared authentication, redirect, upload and API workflows. Test supported versions and publish the exclusions. Track RD Gateway separately. | 0% / 0% / 0% / 0% |
 
@@ -114,6 +114,10 @@ Route one test site through the gateway with blocking disabled.
 - **P2-05 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
 - **P2-06 (development)** [Transport and inspection limits](docs/GATEWAY.md#scope-and-limits) bound active exchanges and buffering. Encoded content is skipped. Sustained resource tests remain open.
 - **P2-06 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
+- **P2-07 (development)** [Source policy](pr0tect/sources.py) evaluates trusted proxies, allowlists and local reputation and country snapshots. External feeds remain open.
+- **P2-07 (ci)** [Offline source checks](scripts/test_sources.py) and [gateway observations](scripts/test_gateway.py).
+- **P2-08 (development)** [Aggregate service and route budgets](docs/GATEWAY.md#source-and-rate-checks) record bursts without denying traffic or penalizing a shared address.
+- **P2-08 (ci)** [Offline source checks](scripts/test_sources.py) and [gateway observations](scripts/test_gateway.py).
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 
