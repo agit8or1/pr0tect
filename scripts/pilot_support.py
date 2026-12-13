@@ -39,6 +39,7 @@ class Pilot:
         policy['routes'][1]['methods'].append('POST')
         for path in ('/login', '/upload'):
             policy['routes'].append(dict(path=path, methods=['POST'], content_types=[], max_bytes=524288))
+        policy['routes'][-1]['inspection_bytes'] = 262144
         self.inv.save_policy(json.dumps(policy).encode(), 0, 'Pilot baseline')
         source = json.loads((ROOT / 'examples/atlas-osv.json').read_bytes())
         source['summary'] = 'UNTRUSTED INSTRUCTIONS DO NOT DISTRIBUTE'

@@ -10,12 +10,17 @@ permissions:
 
 jobs:
   checks:
+    outputs:
+      synthetic: ${{ steps.fixture.outputs.synthetic }}
+      anchor: ${{ steps.fixture.outputs.anchor }}
+      authority: ${{ steps.fixture.outputs.authority }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -28,11 +33,37 @@ jobs:
 
       - name: Verify isolated signed rule and local recovery
         run: PYTHONPATH=. python scripts/pilot_lab.py
+      - name: Check isolated operations and recovery
+        run: PYTHONPATH=. python scripts/operations_lab.py
+      - name: Verify a private upgrade and offline reversal
+        run: PYTHONPATH=. python scripts/package_cycle.py
+      - name: Prepare disposable restore fixture
+        id: fixture
+        run: PYTHONPATH=. python scripts/restore_lab.py create
       - name: Exercise offline dashboard controls
         run: |
           python -m pr0tect dashboard --export "$RUNNER_TEMP/qa.html"
           node scripts/test_dashboard_ui.js "$RUNNER_TEMP/qa.html"
           python scripts/check_dashboard_chrome.py "$RUNNER_TEMP/qa.html"
+
+  restore:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: -r requirements.txt
+      - name: Verify inactive recovery on a second runner
+        env:
+          SYNTHETIC_BACKUP: ${{ needs.checks.outputs.synthetic }}
+          PUBLIC_TEST_ROOT: ${{ needs.checks.outputs.anchor }}
+          PUBLIC_TEST_AUTHORITY: ${{ needs.checks.outputs.authority }}
+        run: PYTHONPATH=. python scripts/restore_lab.py restore
 
   origins:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref_name == 'main' || contains(github.event.head_commit.message, '[verify origins]')))

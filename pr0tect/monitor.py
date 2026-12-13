@@ -19,13 +19,13 @@ def ruleset():
     return json.loads(data)
 
 
-def body_budget(headers, size, body):
+def body_budget(headers, size, body, plain_limit=INSPECTION_LIMIT):
     """Return a known size lower bound and any gap. Never change the forwarded body."""
     encodings = [v.strip().lower() for k, v in headers if k == b'content-encoding']
+    if not encodings or encodings == [b'identity']:
+        return size, 'inspection_budget' if size > plain_limit else None
     if size > INSPECTION_LIMIT:
         return size, 'inspection_budget'
-    if not encodings or encodings == [b'identity']:
-        return size, None
     if encodings != [b'gzip'] or body is None or len(body) != size:
         return size, 'encoded_body'
     # A single bounded call checks the gzip trailer too. Never flush past the cap
@@ -70,7 +70,8 @@ class Monitor:
             checks['route_rate'] = self.route_rates[path].exceeded()
         if route is None:
             reasons.append('unconfigured_route')
-        measured, gap = body_budget(headers, size, body)
+        limit = route.get('inspection_bytes', INSPECTION_LIMIT) if route else INSPECTION_LIMIT
+        measured, gap = body_budget(headers, size, body, limit)
         if gap:
             reasons.append(gap)
         if route:

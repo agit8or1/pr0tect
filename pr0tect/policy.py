@@ -29,7 +29,7 @@ def load_policy(data, tenant):
         raise Invalid('A policy needs 1 to 64 routes.')
     paths = set()
     for route in doc['routes']:
-        _shape(route, {'path', 'methods', 'max_bytes', 'content_types'}, {'rate'})
+        _shape(route, {'path', 'methods', 'max_bytes', 'content_types'}, {'rate', 'inspection_bytes'})
         if 'rate' in route:
             Budget(route['rate'])
         path = route['path']
@@ -47,4 +47,8 @@ def load_policy(data, tenant):
             raise Invalid('Invalid content types.')
         if type(route['max_bytes']) is not int or not 0 <= route['max_bytes'] <= 1048576:
             raise Invalid('Invalid body size budget.')
+        if 'inspection_bytes' in route:
+            budget = route['inspection_bytes']
+            if type(budget) is not int or not 65536 <= budget <= min(route['max_bytes'], 262144):
+                raise Invalid('Use 64 to 256 KiB within the approved route size limit.')
     return doc
