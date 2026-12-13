@@ -15,10 +15,10 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 80% | 50% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
-| [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
-| [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |
+| [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 4% | 4% | 0% | 0% |
+| [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 7% | 5% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 2% | 4% | 0% | 0% |
-| **Overall (60 items)** | **28%** | **16%** | **0%** | **0%** |
+| **Overall (60 items)** | **30%** | **18%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -165,10 +165,15 @@ Turn advisory evidence into a candidate that can be rejected independently of it
 | P4-07 | Cost limits | Measure worst-case rule time and memory on bounded samples. Quarantine candidates that exceed the agreed budget. | 0% / 0% / 0% / 0% |
 | P4-08 | Bundle verification | Sign approved bundles separately from generation. Reject tampering, unexpected issuers and stale revisions. | 0% / 0% / 0% / 0% |
 | P4-09 | Signing key recovery | Rotate and revoke the pilot publisher key using an independent trust root. Reject new artifacts from the old key, verify offline recovery and prevent a restore from reviving revoked trust. | 0% / 0% / 0% / 0% |
-| P4-10 | Policy simulation | Compare current and proposed decisions on identical approved fixtures and eligible historical metadata. Count new denials, new allowances, unchanged and unevaluable cases by route. Leave active policy untouched. | 0% / 0% / 0% / 0% |
+| P4-10 | Policy simulation | Compare current and proposed decisions on identical approved fixtures and eligible historical metadata. Count new denials, new allowances, unchanged and unevaluable cases by route. Leave active policy untouched. | 50% / 50% / 0% / 0% |
 | P4-11 | Optional AI roles | Exercise research, drafting, independent review, compatibility review and incident analysis on synthetic records. Require source references and record disagreements. Repeat the workflow with all models disabled. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · An invalid or excessively broad candidate cannot reach enforcement even if both models approve it.
+
+### Evidence for P4
+
+- **P4-10 (development)** [Policy simulation](pr0tect/ui/review.js) compares two monitor configurations on identical synthetic cases, with unknowns by route. Historical production metadata and actual deny actions remain outside the lab.
+- **P4-10 (ci)** [Policy change tests](scripts/test_dashboard.py) and [comparison checks](scripts/test_dashboard_ui.js) include stale versions, request outcomes, restoration and gaps.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 
@@ -180,7 +185,7 @@ Move from observation to a narrowly approved block with a reliable way back.
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| P5-01 | Monitor mode | Record what would have matched without denying a request. Show counts and observation windows by service and revision. | 0% / 0% / 0% / 0% |
+| P5-01 | Monitor mode | Record what would have matched without denying a request. Show counts and observation windows by service and revision. | 75% / 50% / 0% / 0% |
 | P5-02 | Promotion approval | Display a policy diff and test results. Bind approval to the exact service, rule digest and time window. | 0% / 0% / 0% / 0% |
 | P5-03 | Staged rollout | Enforce for the selected lab service while a synthetic control stays in monitor mode. Reject scope expansion without a new approval. | 0% / 0% / 0% / 0% |
 | P5-04 | Health checks | Compare request spikes, traffic drops, errors, latency and synthetic health checks against a baseline. Mark insufficient data explicitly. | 0% / 0% / 0% / 0% |
@@ -192,6 +197,11 @@ Move from observation to a narrowly approved block with a reliable way back.
 | P5-10 | Continuous protection verification | Check each declared path and applied digest on a schedule and after changes. Use harmless test requests. Detect routing changes, lost inspection and stale checks. Alert and recompute coverage on recovery. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · Demonstrate a false positive, recover locally during a controller outage, expire a temporary restriction and reconstruct each decision from the audit history.
+
+### Evidence for P5
+
+- **P5-01 (development)** [Revision history](docs/GATEWAY.md#policy-review) keeps observations and time windows for one synthetic service. Broader service-level reporting remains open.
+- **P5-01 (ci)** [Policy change tests](scripts/test_dashboard.py) and [comparison checks](scripts/test_dashboard_ui.js) include stale versions, request outcomes, restoration and gaps.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 

@@ -3,6 +3,7 @@ import asyncio
 import hmac
 import json
 import os
+import re
 import secrets
 import signal
 import tempfile
@@ -14,6 +15,9 @@ from pathlib import Path
 import h11
 
 from .access import Login, totp
+from .compatibility import compare
+from .monitor import Monitor
+from .review import CASES, DEFAULT, MAX_REVISIONS, MIX, candidate, options_for
 from .lab import HOST, ORIGIN, rehearsal, request
 from .profile import Invalid
 from .store import initialize, stamp, utcnow
@@ -21,17 +25,6 @@ from .transport import MAX_HEADERS, Refused, read_request, values
 
 ASSETS = Path(__file__).with_name('ui')
 ADDRESS = '127.0.0.1'
-# Method, path, body, headers, expected status and rule IDs. No user-defined destinations.
-JSON = {'Content-Type': 'application/json'}
-CASES = {
-    'preview': ('GET', '/preview', None, {}, 200, []),
-    'publish': ('POST', '/publish', b'{"state":"ready"}', JSON, 200, []),
-    'method': ('POST', '/preview', None, {}, 200, ['WEB-001']),
-    'media': ('POST', '/publish', b'example', {'Content-Type': 'text/plain'}, 200, ['WEB-003']),
-    'large': ('POST', '/publish', b'"' + b'x' * 65536 + b'"', JSON, 200, ['WEB-002']),
-    'host': ('GET', '/preview', None, {'Host': 'unknown.example'}, 421, []),
-}
-MIX = ['preview', 'publish', 'method', 'preview', 'media', 'large', 'publish', 'host']
 
 
 def document(snapshot, token=''):
@@ -41,6 +34,8 @@ def document(snapshot, token=''):
     data = json.dumps(dict(snapshot, token=token), separators=(',', ':')).replace('<', r'\u003c')
     return (template.replace('@@CSS@@', (ASSETS / 'dashboard.css').read_text(encoding='utf-8'))
             .replace('@@JS@@', (ASSETS / 'dashboard.js').read_text(encoding='utf-8'))
+            .replace('@@REVIEW@@', (ASSETS / 'review.js').read_text(encoding='utf-8'))
+            .replace('@@VIEWS@@', (ASSETS / 'views.css').read_text(encoding='utf-8'))
             .replace('@@NONCE@@', nonce).replace('@@CONNECT@@', "'self'" if token else "'none'")
             .replace('@@DATA@@', data)).encode()
 
@@ -53,6 +48,35 @@ class Dashboard:
         self.number = 0
         self.running = asyncio.Lock()
         self.connections = set()
+        initial = gateway.inventory.show('portal', policy=True)
+        self.base = initial['policy']
+        self.options = options_for(self.base)
+        self.mask = DEFAULT
+        self.history = [dict(revision=initial['revision'], mask=DEFAULT, at=initial['saved_at'])]
+        self.workflows = None
+
+    async def check_workflows(self):
+        if self.running.locked():
+            raise Refused(409)
+        async with self.running:
+            self.workflows = await compare(self.gateway, self.gateway.tls.public_root)
+
+    def apply(self, revision, run_number, mask, fingerprint):
+        # Synchronous through save + switch. No request batch may straddle revisions.
+        if (self.running.locked() or self.gateway.monitor.revision != revision
+                or run_number != self.number or mask == self.mask
+                or len(self.history) >= MAX_REVISIONS):
+            raise Refused(409)
+        policy = candidate(self.base, mask)
+        if not hmac.compare_digest(self.options[mask]['digest'].encode(), fingerprint):
+            raise Refused(409)
+        engine = Monitor(dict(policy=policy, revision=revision + 1))
+        saved = self.gateway.inventory.save_policy(json.dumps(policy).encode(), revision,
+                                                   'Reviewed lab settings after run ' + str(run_number))
+        self.gateway.monitor = engine
+        self.mask = mask
+        self.history.append(dict(revision=saved['revision'], mask=mask, at=saved['saved_at'],
+                                 after=run_number))
 
     async def run(self, cases):
         if self.running.locked():
@@ -61,6 +85,8 @@ class Dashboard:
             results = []
             for name in cases:
                 method, path, body, headers, expected, matches = CASES[name]
+                if self.mask != DEFAULT and expected == 200:
+                    matches = self.options[self.mask]['cases'][name]['matches']
                 before = time.perf_counter()
                 status, _, returned = await asyncio.to_thread(
                     request, self.gateway.port, self.gateway.tls.public_root, method, path, body, headers)
@@ -69,10 +95,12 @@ class Dashboard:
                 decision = next((e['metadata'] for e in events if e['kind'] == 'request'), None)
                 if (not decision or decision['status'] != status or status != expected
                         or decision['matches'] != matches or (body and returned != body)
+                        or decision['policy_revision'] != self.gateway.monitor.revision
                         or (status == 200 and decision['route'] != path)):
                     raise Invalid('Unexpected result in the fixed lab suite.')
                 results.append(dict(case=name, ms=elapsed, status=status, matches=decision['matches'],
-                                    gaps=decision['gaps'], inspection=decision['inspection']))
+                                    revision=decision['policy_revision'], gaps=decision['gaps'],
+                                    inspection=decision['inspection']))
             self.number += 1
             self.runs.append(dict(id=self.number, at=stamp(utcnow()), items=results))
 
@@ -82,6 +110,8 @@ class Dashboard:
         flags = ('host', 'method', 'media', 'large')
         for i, size in enumerate(sizes):
             special = [flags[(i + j) % len(flags)] for j in range((1, 2, 3, 1, 2)[i % 5])]
+            if i == 3:
+                special = ['medium']
             await self.run([('preview', 'publish')[j % 2] for j in range(size - len(special))] + special)
 
     def snapshot(self):
@@ -90,7 +120,8 @@ class Dashboard:
         return dict(runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas',
                     revision=policy['revision'], routes=policy['policy']['routes'],
                     ruleset=self.gateway.monitor.rules['version'], expires=cert['expires'],
-                    fingerprint=cert['sha256'], version=1)
+                    fingerprint=cert['sha256'], version=2, options=self.options, mask=self.mask,
+                    history=self.history, workflows=self.workflows, maxRevisions=MAX_REVISIONS)
 
     async def respond(self, reader, writer):
         _, message = await asyncio.wait_for(read_request(reader, writer, ADDRESS, self.port), 4)
@@ -109,9 +140,18 @@ class Dashboard:
             raise Refused(403)
         actions = {f'/api/run/{name}'.encode(): [name] for name in CASES}
         actions[b'/api/run/mixed'] = MIX
-        if head.target not in actions:
+        change = re.fullmatch(rb'/api/policy/([0-9]{1,3})/([0-9]{1,12})/([0-7])', head.target)
+        if change:
+            digest = values(head.headers, b'x-pr0tect-review')
+            if len(digest) != 1:
+                raise Refused(400)
+            self.apply(*(int(value) for value in change.groups()), digest[0])
+        elif head.target == b'/api/workflows':
+            await self.check_workflows()
+        elif head.target in actions:
+            await self.run(actions[head.target])
+        else:
             raise Refused(404)
-        await self.run(actions[head.target])
         return 'application/json', json.dumps(self.snapshot()).encode()
 
     async def handle(self, reader, writer):
@@ -165,6 +205,7 @@ async def launch(state, inventory, args):
     async with rehearsal(state, inventory) as gateway:
         dashboard = Dashboard(gateway)
         print('Checking the local HTTPS gateway with synthetic traffic…', flush=True)
+        await dashboard.check_workflows()
         await dashboard.warmup()
         if args.export:
             data = document(dashboard.snapshot())

@@ -7,7 +7,8 @@
 <meta name="color-scheme" content="dark light">
 <title>pr0tect · Gateway dashboard</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 44'%3E%3Cpath fill='%230973fc' d='M2 5L20 1L38 5V22Q38 35 20 43Q2 35 2 22Z'/%3E%3Cpath stroke='white' stroke-width='3' d='M11 13H29M11 20H29M11 27H24'/%3E%3C/svg%3E">
-<style>@@CSS@@</style>
+<style>@@CSS@@
+@@VIEWS@@</style>
 </head>
 <body>
 <aside id="sidebar">
@@ -38,7 +39,7 @@
       <button class="avatar" title="Atlas lab details" aria-label="Atlas lab details" data-action="about">AL</button>
     </div>
   </header>
-  <main>
+  <main id="dashboard">
     <div class="titlebar">
       <div class="headline"><h1>Dashboard</h1><span class="badge monitor"><span class="dot"></span>Monitor only</span></div>
       <div class="actions">
@@ -74,6 +75,7 @@
       </section>
     </div>
   </main>
+  <main id="workspacePage" hidden></main>
 </div>
 <dialog id="sheet" aria-labelledby="sheetTitle">
   <div class="sheetHeading"><h2 id="sheetTitle"></h2><button class="iconBtn" data-action="close" aria-label="Close panel"><i data-icon="close"></i></button></div>

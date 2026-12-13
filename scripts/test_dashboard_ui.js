@@ -29,11 +29,24 @@ assert.match($('outcomes').innerHTML,/<b>6</);
 assert.equal(($('attention').innerHTML.match(/class="finding"/g)||[]).length,4);
 assert.equal(($('graph').innerHTML.match(/class="chartHit"/g)||[]).length,12);
 assert.doesNotMatch($('graph').innerHTML,/NaN|undefined/);
-for(const name of ['service','gateway','rules','rule:WEB-001','rule:WEB-003','rule:WEB-002','requests','log:alerts','log:large','row:1-1','log:latency','log:batch-5','policy','test','about','search','outcomes','alerts']){
+for(const [name,text] of [['service','Protection settings'],['visit:workflows','6 of 6 passed'],['visit:traffic','Monitor history'],['visit:history','Policy revisions'],['rules','Projected monitor matches']]){
+ click(name);assert.equal($('workspacePage').hidden,false);
+ assert.ok($('workspacePage').innerHTML.includes(text),name);
+ assert.doesNotMatch($('workspacePage').innerHTML,/NaN|undefined|data-action="save"/);
+}
+click('service');click('toggle:0');click('toggle:1');click('toggle:2');click('rules');
+const summary=$('workspacePage').innerHTML;
+assert.match(summary,/Draft/);
+const counts=[...summary.matchAll(/<tr><td>All<\/td><td>(\d+)<\/td><td>(\d+)<\/td><td>(\d+)<\/td><td>(\d+)<\/td>/g)][0];
+assert.deepEqual(counts.slice(1).map(Number),[0,11,113,10]);
+assert.doesNotMatch(summary,/data-action="save"/);
+click('discard');click('dashboard');
+assert.equal($('workspacePage').hidden,true);
+for(const name of ['gateway','log:revision-1','log:finding-large','rule:WEB-001','rule:WEB-003','rule:WEB-002','requests','log:alerts','log:large','row:1-1','log:latency','log:batch-5','policy','test','about','search','outcomes','alerts']){
  click(name);assert.ok($('sheet').open);assert.ok($('sheetBody').innerHTML.length>40,name);assert.doesNotMatch($('sheetBody').innerHTML,/NaN|undefined/);click('close');
 }
 click('theme');assert.equal(document.documentElement.dataset.theme,'light');
-for(const test of ['preview','publish','host','large','method','media','mixed']){
+for(const test of ['preview','publish','host','medium','large','method','media','mixed']){
  click('test');click('run:'+test);assert.match($('sheetTitle').textContent,/Replay complete/);click('close')
 }
 for(const n of [6,12,24]){
@@ -41,4 +54,4 @@ for(const n of [6,12,24]){
  assert.doesNotMatch($('metrics').innerHTML+ $('outcomes').innerHTML+ $('graph').innerHTML,/undefined|NaN/);
 }
 click('series:0');click('series:3');click('series:2');
-console.log('Dashboard rendering logic, panels, themes, chart, ranges and 7 replay actions passed');
+console.log('Dashboard rendering logic, panels, themes, chart, ranges review, revision history and 8 replay actions passed');

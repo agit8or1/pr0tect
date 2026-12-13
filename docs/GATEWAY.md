@@ -10,6 +10,16 @@ A local browser dashboard shows measured HTTPS results from a temporary gateway 
 
 The dashboard retains at most 24 batches. Redacted reports exclude session credentials. The offline replay handles captured records without network access. All services are private to loopback. Local OS users with loopback access can exercise the lab. It has no public management interface.
 
+## Policy review
+
+The service view separates active settings from the current draft. Three settings control the method list on the preview route and the size and media type checks on the publishing route. A [restricted candidate builder](../pr0tect/review.py) evaluates all eight combinations with separate monitor instances. No external destination or free-form rule can be submitted.
+
+The review compares both policies on the same selected synthetic requests. A route table counts new, cleared, unchanged and unknown outcomes. Refused hosts and incomplete inspection always count as unknown. A change in matches says nothing about actual blocking. All eight configurations remain monitor-only.
+
+A change requires a matching session, origin, service policy revision, last run number and candidate digest. The temporary dashboard serializes saves with test traffic and limits each session to 64 revisions. Earlier observations keep their revision, UTC window and decision. Restoring settings creates a new revision. The offline view can compare drafts without changing the service.
+
+The [dashboard tests](../scripts/test_dashboard.py) exercise a full change and restoration. The [view logic tests](../scripts/test_dashboard_ui.js) account for all 134 requests when comparing the two extreme settings. In the initial sample, 11 matches would clear, 113 outcomes stay unchanged, 10 are unknown and none would start matching. The configuration and history belong only to this temporary fixture.
+
 ## Gateway validation
 
 The gateway rehearsal checks three independent decisions.

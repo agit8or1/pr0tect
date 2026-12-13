@@ -82,3 +82,56 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(b"connect-src 'none'", report)
         self.assertNotRegex(report, rb'<(?:script|img|link)\s+[^>]*(?:src|href)="https?://')
         self.assertNotIn(b'PRIVATE KEY', report)
+
+    async def test_monitor_preview_apply_and_restore_preserve_history(self):
+        await self.app.run(['method', 'medium', 'large', 'media', 'host'])
+        start = self.app.snapshot()
+        self.assertEqual(len(start['options']), 8)
+        self.assertEqual(start['mask'], 7)
+        self.assertEqual(len(self.app.history), 1)
+        for option in start['options']:
+            decisions = option['cases']
+            for bit, name in enumerate(['method', 'medium', 'media']):
+                self.assertEqual(bool(decisions[name]['matches']), bool(option['mask'] & 1 << bit))
+            self.assertEqual(decisions['large']['gaps'], ['inspection_budget'])
+            self.assertEqual(decisions['preview']['matches'], [])
+            self.assertNotIn('host', decisions)
+        path = '/api/policy/1/1/0'
+        review = {**self.auth, 'X-Pr0tect-Review': start['options'][0]['digest']}
+        for bad, status in [({}, 403), (self.auth, 400), ({**review, 'X-Pr0tect-Review': 'wrong'}, 409)]:
+            self.assertEqual((await self.call(path, 'POST', bad))[0], status)
+        self.assertEqual((await self.call('/api/policy/1/2/0', 'POST', review))[0], 409)
+        self.assertEqual((await self.call('/api/policy/1/1/8', 'POST', review))[0], 404)
+        async with self.app.running:
+            self.assertEqual((await self.call(path, 'POST', review))[0], 409)
+        self.assertEqual((await self.call(path, 'POST', review))[0], 200)
+        self.assertEqual((await self.call(path, 'POST', review))[0], 409)
+        await self.app.run(['method', 'medium', 'large', 'media', 'host'])
+        changed = self.app.snapshot()
+        self.assertEqual(changed['runs'][0], start['runs'][0])
+        self.assertEqual(changed['runs'][1]['items'][-1]['status'], 421)
+        for row in changed['runs'][1]['items']:
+            self.assertEqual(row['revision'], 2)
+            self.assertEqual(row['matches'], [])
+        self.assertEqual(changed['runs'][1]['items'][2]['inspection'], 'skipped')
+        restore = {**review, 'X-Pr0tect-Review': start['options'][7]['digest']}
+        self.assertEqual((await self.call('/api/policy/2/2/7', 'POST', restore))[0], 200)
+        await self.app.run(['method', 'medium', 'large', 'media', 'host'])
+        final = self.app.snapshot()
+        self.assertEqual(final['revision'], 3)
+        self.assertEqual([r['mask'] for r in final['history']], [7, 0, 7])
+        self.assertEqual(final['routes'], start['routes'])
+        self.assertEqual([r['matches'] for r in final['runs'][2]['items']],
+                         [r['matches'] for r in start['runs'][0]['items']])
+        self.assertEqual(self.app.gateway.inventory.show('portal', policy=True)['policy']['mode'], 'monitor')
+
+    async def test_workflow_results_separate_from_traffic(self):
+        await self.app.run(['publish'])
+        status, _, body = await self.call('/api/workflows', 'POST', self.auth)
+        result = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result['workflows']['passed'], 6)
+        self.assertEqual(result['workflows']['source'], 'synthetic origin')
+        self.assertEqual(len(result['runs']), 1)
+        self.assertNotIn(b'HttpOnly', body)
+        self.assertNotIn(self.app.token.encode(), body)

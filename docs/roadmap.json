@@ -528,13 +528,16 @@
           "id": "P4-10",
           "name": "Policy simulation",
           "acceptance": "Compare current and proposed decisions on identical approved fixtures and eligible historical metadata. Count new denials, new allowances, unchanged and unevaluable cases by route. Leave active policy untouched.",
-          "development": 0,
-          "ci": false,
+          "development": 50,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Policy simulation](pr0tect/ui/review.js) compares two monitor configurations on identical synthetic cases, with unknowns by route. Historical production metadata and actual deny actions remain outside the lab.",
+            "ci": "[Policy change tests](scripts/test_dashboard.py) and [comparison checks](scripts/test_dashboard_ui.js) include stale versions, request outcomes, restoration and gaps."
+          }
         },
         {
           "id": "P4-11",
@@ -561,13 +564,16 @@
           "id": "P5-01",
           "name": "Monitor mode",
           "acceptance": "Record what would have matched without denying a request. Show counts and observation windows by service and revision.",
-          "development": 0,
-          "ci": false,
+          "development": 75,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Revision history](docs/GATEWAY.md#policy-review) keeps observations and time windows for one synthetic service. Broader service-level reporting remains open.",
+            "ci": "[Policy change tests](scripts/test_dashboard.py) and [comparison checks](scripts/test_dashboard_ui.js) include stale versions, request outcomes, restoration and gaps."
+          }
         },
         {
           "id": "P5-02",
