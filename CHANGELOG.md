@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added a [one-command Linux demo installer](docs/INSTALL.md) with application verification, a local gateway self-test and an offline restart command.
+
 - Added a [browser dashboard](docs/GATEWAY.md#interactive-dashboard) with live loopback test traffic, request and rule details, search, light and dark themes, JSON reports and a standalone offline replay.
 
 - Added [reviewed service baselines](docs/GATEWAY.md#review-an-application-baseline) and evidence checks for each replacement.

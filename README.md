@@ -24,15 +24,19 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 
 </div>
 
-## Launch the dashboard
+## One-command demo
 
-After [installing the lab dependencies](docs/TLS_LAB.md), run the following command in the checkout.
+Paste this into a Linux or Ubuntu WSL terminal with Bash and curl. The [installer](install.sh) downloads the verified demo, prepares a private Python environment and starts the dashboard. On Debian or Ubuntu it may ask for sudo to install missing Python prerequisites.
 
 ```sh
-python3 -m pr0tect dashboard --open
+curl -fsSL https://raw.githubusercontent.com/agit8or1/pr0tect/4e5e61147fef98f3c3166adc72066c774340fe10/install.sh | bash
 ```
 
-Open [the local dashboard](http://127.0.0.1:8787) and choose **Run test**. Try the mixed batch, select a finding and inspect its rule and HTTP response. Every run uses disposable loopback services. See the [dashboard guide](docs/GATEWAY.md#interactive-dashboard) for offline replay and remote lab access.
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787). Choose **Run test → Mixed traffic**, then open **Request log** and select a request. The demo sends synthetic HTTPS traffic through a temporary local gateway. Rule matches stay in monitor mode.
+
+Press **Ctrl+C** to stop. Restart offline with `~/.local/share/pr0tect-demo/start`.
+
+[Installation and removal](docs/INSTALL.md) · [Dashboard guide and remote access](docs/GATEWAY.md#interactive-dashboard) · [Inspect the pinned script](https://github.com/agit8or1/pr0tect/blob/4e5e61147fef98f3c3166adc72066c774340fe10/install.sh)
 
 ## Try the HTTPS gateway
 
@@ -143,8 +147,8 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |
-| [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 0% | 0% | 0% | 0% |
-| **Overall (60 items)** | **26%** | **14%** | **0%** | **0%** |
+| [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 2% | 4% | 0% | 0% |
+| **Overall (60 items)** | **27%** | **15%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 

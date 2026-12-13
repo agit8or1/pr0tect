@@ -17,8 +17,8 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |
-| [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 0% | 0% | 0% | 0% |
-| **Overall (60 items)** | **26%** | **14%** | **0%** | **0%** |
+| [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 2% | 4% | 0% | 0% |
+| **Overall (60 items)** | **27%** | **15%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -204,7 +204,7 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 | P6-03 | Notifications | Deduplicate repeated events, deliver a recovery notice and test bounded retries when the destination is offline. | 0% / 0% / 0% / 0% |
 | P6-04 | Outage handling | Test controller, feed, model, disk and upstream failures. Document the observed client response for each failure mode. | 0% / 0% / 0% / 0% |
 | P6-05 | Capacity testing | Measure throughput, concurrency, CPU, memory and p50, p95 and p99 latency with inspection on and off. Publish the hardware, workload, recovery timings and results against the pilot budgets. | 0% / 0% / 0% / 0% |
-| P6-06 | Install and upgrade | Repeat a clean install, in-place upgrade and reversal on a supported Linux VM. Publish exact prerequisites. | 0% / 0% / 0% / 0% |
+| P6-06 | Install and upgrade | Repeat a clean install, in-place upgrade and reversal on a supported Linux VM. Publish exact prerequisites. | 25% / 50% / 0% / 0% |
 | P6-07 | Backup and restore | Restore configuration, trust material and policies on a fresh isolated host. Verify that stale policies stay inactive. | 0% / 0% / 0% / 0% |
 | P6-08 | Release review | Publish a dependency inventory, signed build checks, independent review findings, support limits and unresolved release blockers. | 0% / 0% / 0% / 0% |
 | P6-09 | Incident response mode | Open one scoped case, preserve authorized redacted evidence with integrity hashes and build a UTC timeline. Verify ownership, export, retention and independent investigation closure. | 0% / 0% / 0% / 0% |
@@ -213,6 +213,11 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 | P6-12 | MSP integration contracts | Test tenant-scoped pairing, inventory import, incident updates, expiring firewall requests and health events against local test doubles. Reject duplicates, revoked permissions and mismatched tenants. Repeat with integrations disabled. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · Publish reproducible lab results, supported configurations, open risks and recovery instructions before offering a pilot build.
+
+### Evidence for P6
+
+- **P6-06 (development)** [Per-user demo installer](install.sh) with a pinned source tree, an isolated environment and a launcher. Upgrade and reversal are pending.
+- **P6-06 (ci)** [Installer integration check](scripts/check_demo_install.py) and [Linux check record](docs/INSTALL.md#automated-checks).
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 

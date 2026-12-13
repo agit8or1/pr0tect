@@ -744,13 +744,16 @@
           "id": "P6-06",
           "name": "Install and upgrade",
           "acceptance": "Repeat a clean install, in-place upgrade and reversal on a supported Linux VM. Publish exact prerequisites.",
-          "development": 0,
-          "ci": false,
+          "development": 25,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Per-user demo installer](install.sh) with a pinned source tree, an isolated environment and a launcher. Upgrade and reversal are pending.",
+            "ci": "[Installer integration check](scripts/check_demo_install.py) and [Linux check record](docs/INSTALL.md#automated-checks)."
+          }
         },
         {
           "id": "P6-07",
