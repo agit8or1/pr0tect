@@ -1,0 +1,145 @@
+"""End-to-end monitor checks against a loopback TLS origin and an independent HTTP client."""
+import asyncio
+import json
+import ssl
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from lab_support import Account
+from pr0tect.lab import HOST, ORIGIN, rehearsal, request
+from pr0tect.monitor import ruleset
+from pr0tect.profile import Invalid
+from pr0tect.transport import MAX_REQUEST
+
+
+class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        # Password derivation is part of fixture setup, outside the request path.
+        asyncio.get_running_loop().slow_callback_duration = 5
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.state = Path(temp.name) / 'atlas'
+        account = Account(self.state)
+        connection = account.open()
+        self.inventory = connection.__enter__()
+        self.addCleanup(connection.__exit__, None, None, None)
+        lab = rehearsal(self.state, self.inventory)
+        self.gateway = await lab.__aenter__()
+        self.addAsyncCleanup(lab.__aexit__, None, None, None)
+        self.trust = self.gateway.tls.public_root
+
+    async def call(self, *args, **kwargs):
+        return await asyncio.to_thread(request, self.gateway.port, self.trust, *args, **kwargs)
+
+    def decisions(self):
+        return [e['metadata'] for e in self.inventory.events('portal')['events'] if e['kind'] == 'request']
+
+    async def raw(self, payload):
+        reader, writer = await asyncio.open_connection(
+            '127.0.0.1', self.gateway.port, ssl=ssl.create_default_context(cafile=self.trust),
+            server_hostname=HOST)
+        try:
+            writer.write(payload)
+            await writer.drain()
+            return await asyncio.wait_for(reader.read(), 3)
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async def test_hostname_and_origin_trust(self):
+        self.assertEqual(self.gateway.server.sockets[0].getsockname()[0], '127.0.0.1')
+        with patch('pr0tect.gateway.forward', side_effect=AssertionError('unexpected forwarding')):
+            for host in ('other.example', f'{HOST}:1'):
+                reply = await self.call('GET', '/preview', headers={'Host': host})
+                self.assertEqual(reply[0], 421)
+        self.gateway.trust = ssl.create_default_context()
+        loop = asyncio.get_running_loop()
+        def expected_disconnect(loop, context):
+            # The fixture sees a reset when our client rejects its private CA.
+            if not isinstance(context.get('exception'), ConnectionResetError):
+                loop.default_exception_handler(context)
+        # This isolated test owns its event loop, including delayed handshake callbacks.
+        loop.set_exception_handler(expected_disconnect)
+        self.assertEqual((await self.call('GET', '/preview'))[0], 502)
+        self.assertIn('upstream_identity_mismatch',
+                      [e['kind'] for e in self.inventory.events('portal')['events']])
+        with self.assertRaises(Invalid):
+            await self.gateway.start(self.gateway.origin.port)
+
+    async def test_two_routes_independent_and_redacted(self):
+        sensitive = 'PRIVATE-VALUE'
+        cases = [
+            ('POST', '/publish', b'{}', 'application/json; charset=UTF-8', []),
+            ('POST', '/publish', sensitive.encode(), 'text/plain', ['WEB-003']),
+            ('POST', '/preview', b'abc', 'text/plain', ['WEB-001', 'WEB-002']),
+            ('GET', '/preview', None, 'text/plain', []),
+            ('PUT', '/publish', b'a' * 8193, 'application/json', ['WEB-001', 'WEB-002']),
+        ]
+        for method, path, body, media, matches in cases:
+            status, _, echoed = await self.call(method, path + '?token=' + sensitive, body,
+                                                {'Content-Type': media, 'Authorization': sensitive,
+                                                 'Cookie': sensitive})
+            self.assertEqual(status, 200)
+            self.assertEqual(echoed, body or b'lab response')
+            event = self.decisions()[0]
+            self.assertEqual(event['matches'], matches)
+            self.assertEqual(event['route'], path)
+            self.assertEqual(event['ruleset'], 'web-lab-1')
+        await self.call('GET', '/' + sensitive)
+        self.assertEqual(self.decisions()[0]['gaps'], ['unconfigured_route'])
+        self.assertNotIn(sensitive, json.dumps(self.inventory.events('portal')))
+
+    async def test_compare_direct_workflows(self):
+        cases = [('GET', '/redirect', None), ('GET', '/cookies', None), ('GET', '/delayed', None),
+                 ('POST', '/publish', bytes(range(256)) * 1024), ('HEAD', '/preview', None)]
+        for method, target, body in cases:
+            direct = await asyncio.to_thread(request, self.gateway.origin.port, self.trust,
+                                             method, target, body, host=ORIGIN)
+            proxied = await self.call(method, target, body)
+            def comparable(response):
+                status, headers, content = response
+                return status, sorted((k.lower(), v) for k, v in headers), content
+            self.assertEqual(comparable(proxied), comparable(direct))
+            if body:
+                self.assertEqual(self.decisions()[0]['gaps'], ['inspection_budget'])
+
+    async def test_http_framing_and_unsupported_upgrades(self):
+        first = b'POST /publish HTTP/1.1\r\nHost: ' + HOST.encode() + b'\r\n'
+        for fields in (b'Content-Length: 0\r\nContent-Length: 0',
+                       b'Connection: upgrade\r\nUpgrade: other',
+                       b'Content-Length: 0\r\nTransfer-Encoding: chunked',
+                       b'Host: other.example'):
+            reply = await self.raw(first + fields + b'\r\n\r\n')
+            self.assertTrue(reply.startswith(b'HTTP/1.1 400 '), reply[:80])
+        ok = await self.raw(first + b'Transfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n')
+        self.assertTrue(ok.startswith(b'HTTP/1.1 200 '))
+        self.assertTrue(ok.endswith(b'abc'))
+        large = await self.raw(first + f'Content-Length: {MAX_REQUEST+1}\r\n\r\n'.encode())
+        self.assertTrue(large.startswith(b'HTTP/1.1 413 '))
+        self.assertEqual(self.decisions()[0]['inspection'], 'skipped')
+
+    async def test_forwarding_sanitizes_source_and_keeps_payload(self):
+        _, _, headers = await self.call('GET', '/headers', headers={
+            'X-Forwarded-For': '192.0.2.1', 'Forwarded': 'for=192.0.2.2', 'X-Real-IP': '192.0.2.3',
+            'X-Forwarded-Host': 'other.example', 'X-Lab': 'allowed'})
+        self.assertNotIn(b'192.0.2.', headers)
+        self.assertNotIn(b'other.example', headers)
+        self.assertIn(b'allowed', headers)
+        self.assertIn(ORIGIN.encode(), headers)
+        _, _, data = await self.call('POST', '/publish', b'opaque', {'Content-Encoding': 'gzip'})
+        self.assertEqual(data, b'opaque')
+        self.assertEqual(self.decisions()[0]['gaps'], ['encoded_body'])
+
+    async def test_limits_ruleset_pin_and_live_rotation(self):
+        with patch('pr0tect.monitor.RULE_DIGEST', 'incorrect'), self.assertRaises(Invalid):
+            ruleset()
+        with patch('pr0tect.gateway.MAX_ACTIVE', 0):
+            self.assertEqual((await self.call('GET', '/preview'))[0], 503)
+        with patch('pr0tect.gateway.DEADLINE', .03):
+            self.assertEqual((await self.call('GET', '/delayed'))[0], 504)
+        first = self.gateway.tls.status()['sha256']
+        self.gateway.tls.refresh(rotate=True)
+        self.assertNotEqual(first, self.gateway.tls.status()['sha256'])
+        self.assertEqual((await self.call('GET', '/preview'))[0], 200)

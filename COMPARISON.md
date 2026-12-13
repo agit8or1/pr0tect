@@ -2,7 +2,7 @@
 
 [Overview](README.md) · [Feature plan](FEATURES.md) · [Roadmap](ROADMAP.md)
 
-**Reviewed December 13, 2026.** Cloudflare and CrowdSec offer working products today. pr0tect has an [offline inventory prototype](docs/INVENTORY.md) and a proposed gateway design. This comparison describes deployment choices and planned capabilities. There are no comparative detection, latency or cost results.
+**Reviewed December 13, 2026.** Cloudflare and CrowdSec offer working products today. pr0tect has an [offline inventory](docs/INVENTORY.md) and a [loopback HTTPS lab](docs/GATEWAY.md). This comparison describes deployment choices and planned capabilities. There are no comparative detection, latency or cost results.
 
 ## Cloudflare
 

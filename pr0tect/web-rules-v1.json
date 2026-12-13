@@ -1,0 +1,8 @@
+{
+  "version": "web-lab-1",
+  "rules": [
+    {"id": "WEB-001", "check": "method"},
+    {"id": "WEB-002", "check": "body_size"},
+    {"id": "WEB-003", "check": "content_type"}
+  ]
+}

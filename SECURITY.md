@@ -1,6 +1,6 @@
 # Security policy
 
-pr0tect has an [offline inventory prototype](docs/INVENTORY.md#operating-limits) for fictional lab data. There is no supported gateway version or security update channel. Nothing in this repository should be placed in a live traffic path.
+pr0tect includes a [loopback-only HTTPS lab](docs/GATEWAY.md) and [private inventory](docs/INVENTORY.md#operating-limits) for fictional data. Keep the local OS account, private keys, authenticator seeds and test endpoints isolated. There is no supported gateway version or security update channel. Nothing in this repository should be placed in a live traffic path.
 
 ## Reporting a concern
 

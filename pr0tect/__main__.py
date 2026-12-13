@@ -1,4 +1,4 @@
-"""Manage a single tenant's offline lab inventory."""
+"""Manage a single tenant and run the private HTTPS lab."""
 import argparse
 import json
 import secrets
@@ -87,6 +87,10 @@ def arguments(argv):
             command.add_argument('--revision', type=int)
         if name in ('run', 'result'):
             command.add_argument('job')
+    serve = commands.add_parser('serve', help='start the monitor-only loopback HTTPS lab')
+    serve.add_argument('service')
+    serve.add_argument('--ca', required=True, type=Path)
+    serve.add_argument('--port', type=int, default=9443)
     probe = commands.add_parser('probe', help='verify a loopback HTTPS origin identity')
     probe.add_argument('service')
     probe.add_argument('--ca', required=True, type=Path)
@@ -95,6 +99,7 @@ def arguments(argv):
     cert.add_argument('--rotate', action='store_true')
     report = commands.add_parser('report', help='write an offline HTML snapshot')
     report.add_argument('output', type=Path)
+    commands.add_parser('gateway-demo', help='run a disposable loopback HTTPS rehearsal')
     sample = commands.add_parser('demo', help='generate a fictional HTML report without saving state')
     sample.add_argument('output', type=Path, nargs='?', default=Path('pr0tect-demo.html'))
     return parser.parse_args(argv)
@@ -105,6 +110,9 @@ def run(args):
         login, seed = prompt(args.scope, new=True, admin=True)
         initialize(args.state, login.tenant, login, seed, upgrade=args.command == 'upgrade')
         return {'tenant': login.tenant, 'state': str(args.state)}
+    if args.command == 'gateway-demo':
+        from .lab import demo as gateway_demo
+        return gateway_demo()
     if args.command == 'demo':
         save_report(args.output, demo(), demo=True)
         return {'report': str(args.output.absolute())}
@@ -119,7 +127,7 @@ def run(args):
                 if line.strip() in ('exit', 'quit') or time.monotonic() >= deadline:
                     break
                 command = arguments(shlex.split(line))
-                if command.command in ('session', 'init', 'upgrade', 'demo') or command.scope:
+                if command.command in ('session', 'init', 'upgrade', 'demo', 'gateway-demo') or command.scope:
                     raise Invalid('Use a separate invocation for this command.')
                 command.state = args.state
                 print(json.dumps(execute(command, inventory), indent=2))
@@ -133,6 +141,10 @@ def run(args):
 
 
 def execute(args, inventory):
+    if args.command == 'serve':
+        import asyncio
+        from .gateway import serve
+        return asyncio.run(serve(args.state, inventory, args.service, args.ca, args.port))
     if args.command == 'probe':
         from .certificates import probe_upstream
         return probe_upstream(inventory, args.service, args.ca)
@@ -177,6 +189,8 @@ def main(argv=None):
     try:
         print(json.dumps(run(arguments(argv)), indent=2))
         return 0
+    except KeyboardInterrupt:
+        return 130
     except Invalid as error:
         message = str(error)
     except ImportError:

@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Started P2 with a [monitor-only HTTPS gateway](docs/GATEWAY.md), pinned metadata rules, two API policies, bounded HTTP/1.1 forwarding and an end-to-end rehearsal. No production or web server compatibility claims.
+
 - Completed the P1 implementation with the [private certificate lab](docs/TLS_LAB.md), live context rotation, automatic renewal and failure alerts. Independent lab acceptance and release approval are still open.
 
 - Added named operators, authenticator codes for administrators, read-only viewers, approved snapshot imports, revisioned monitor policies and authenticated review results. [Upgrade v1 workspaces](docs/INVENTORY.md#keep-an-inventory) before use. Operator identity now requires `--as TENANT/USER`.

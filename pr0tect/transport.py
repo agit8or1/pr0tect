@@ -1,0 +1,138 @@
+"""Bounded HTTP/1.1 exchange for one request and response over each lab connection."""
+import asyncio
+from dataclasses import dataclass
+
+import h11
+
+MAX_HEADERS = 16 * 1024
+MAX_REQUEST = 1024 * 1024
+MAX_RESPONSE = 4 * 1024 * 1024
+HOP = {b'connection', b'keep-alive', b'transfer-encoding', b'upgrade', b'te', b'trailer',
+       b'proxy-authenticate', b'proxy-authorization', b'proxy-connection'}
+
+
+class Refused(Exception):
+    def __init__(self, status):
+        self.status = status
+
+
+@dataclass
+class Message:
+    head: h11.Request | h11.Response
+    body: bytes
+
+
+def values(headers, field):
+    return [v for k, v in headers if k == field]
+
+
+def _tokens(headers, name):
+    return {token.strip().lower() for value in values(headers, name) for token in value.split(b',')}
+
+
+async def _head(reader, conn, error):
+    try:
+        raw = await reader.readuntil(b'\r\n\r\n')
+    except (asyncio.IncompleteReadError, asyncio.LimitOverrunError):
+        raise Refused(error) from None
+    lines = raw[:-4].split(b'\r\n')
+    if len(raw) > MAX_HEADERS or len(lines) > 101 or any(
+            b'\n' in line or b'\r' in line or line.startswith((b' ', b'\t')) for line in lines):
+        raise Refused(error)
+    # Reject ambiguity before h11 coalesces equivalent lengths.
+    pairs = [line.partition(b':') for line in lines[1:]]
+    lengths = [v.strip() for k, _, v in pairs if k.lower() == b'content-length']
+    transfers = [v.strip().lower() for k, _, v in pairs if k.lower() == b'transfer-encoding']
+    if (len(lengths) > 1 or (lengths and (transfers or not lengths[0].isdigit()))
+            or (transfers and transfers != [b'chunked'])):
+        raise Refused(error)
+    conn.receive_data(raw)
+    return conn.next_event()
+
+
+async def _body(reader, conn, budget, error):
+    data = bytearray()
+    while True:
+        event = conn.next_event()
+        if event is h11.NEED_DATA:
+            conn.receive_data(await reader.read(16384))
+        elif isinstance(event, h11.Data):
+            if len(data) + len(event.data) > budget:
+                raise Refused(413 if error == 400 else error)
+            data.extend(event.data)
+        elif isinstance(event, h11.EndOfMessage) and not event.headers:
+            return bytes(data)
+        else:
+            raise Refused(error)
+
+
+async def read_request(reader, writer, host, port):
+    conn = h11.Connection(h11.SERVER, MAX_HEADERS)
+    head = await _head(reader, conn, 400)
+    if not isinstance(head, h11.Request) or head.http_version != b'1.1':
+        raise Refused(400)
+    headers = head.headers
+    authority = values(headers, b'host')
+    if len(authority) != 1 or authority[0].lower() not in (host.encode(), f'{host}:{port}'.encode()):
+        raise Refused(421)
+    if (not head.target.startswith(b'/') or head.target.startswith(b'//') or b'#' in head.target
+            or b'\\' in head.target or head.method in (b'CONNECT', b'TRACE')
+            or values(headers, b'upgrade') or values(headers, b'trailer')
+            or _tokens(headers, b'connection') - {b'close', b'keep-alive'}):
+        raise Refused(400)
+    if any(int(v) > MAX_REQUEST for v in values(headers, b'content-length')):
+        raise Refused(413)
+    expect = values(headers, b'expect')
+    if expect:
+        if [v.lower() for v in expect] != [b'100-continue']:
+            raise Refused(417)
+        writer.write(conn.send(h11.InformationalResponse(status_code=100, headers=[])))
+        await writer.drain()
+    return conn, Message(head, await _body(reader, conn, MAX_REQUEST, 400))
+
+
+def _outgoing(headers):
+    excluded = HOP | _tokens(headers, b'connection')
+    return [(k, v) for k, v in headers if k not in excluded]
+
+
+async def forward(message, origin, tls):
+    """Always dial loopback and authenticate the configured DNS name. Never follow redirects."""
+    reader, writer = await asyncio.open_connection(
+        '127.0.0.1', origin.port or 443, ssl=tls, server_hostname=origin.hostname, limit=MAX_HEADERS)
+    try:
+        head = message.head
+        headers = [(k, v) for k, v in _outgoing(head.headers) if k not in
+                   (b'host', b'expect', b'forwarded', b'content-length', b'x-real-ip')
+                   and not k.startswith(b'x-forwarded-')]
+        headers.extend([(b'host', origin.netloc.encode()), (b'connection', b'close')])
+        if message.body or values(head.headers, b'content-length') or values(head.headers, b'transfer-encoding'):
+            headers.append((b'content-length', str(len(message.body)).encode()))
+        conn = h11.Connection(h11.CLIENT, MAX_HEADERS)
+        writer.write(conn.send(h11.Request(method=head.method, target=head.target, headers=headers)))
+        if message.body:
+            writer.write(conn.send(h11.Data(data=message.body)))
+        writer.write(conn.send(h11.EndOfMessage()))
+        await writer.drain()
+        for _ in range(5):
+            response = await _head(reader, conn, 502)
+            if isinstance(response, h11.Response):
+                return Message(response, await _body(reader, conn, MAX_RESPONSE, 502))
+            if not isinstance(response, h11.InformationalResponse) or response.status_code == 101:
+                break
+        raise Refused(502)
+    finally:
+        writer.close()
+
+
+def send_response(writer, conn, message):
+    headers = _outgoing(message.head.headers)
+    headers.append((b'connection', b'close'))
+    response = h11.Response(status_code=message.head.status_code, reason=message.head.reason,
+                            headers=headers)
+    # Serialize the complete bounded response before writing its first byte.
+    chunks = [conn.send(response)]
+    if message.body:
+        chunks.append(conn.send(h11.Data(data=message.body)))
+    chunks.append(conn.send(h11.EndOfMessage()))
+    writer.writelines(chunks)

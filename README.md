@@ -9,7 +9,7 @@
 
 When a vulnerability is announced, pr0tect will help you find exposed web and network services, check for earlier suspicious activity and test temporary protections while you prepare the vendor patch. After deployment, it will verify the fix and show which services still need attention.
 
-**Early development · Local inventory available · No gateway release yet**
+**Early development · Monitor-only HTTPS lab · No production release**
 
 [![Project status](https://img.shields.io/badge/status-development-2563EB)](CHANGELOG.md) [![Roadmap](https://img.shields.io/badge/roadmap-public-0D9488)](ROADMAP.md) [![Feedback](https://img.shields.io/badge/feedback-GitHub%20Issues-14243A)](https://github.com/agit8or1/pr0tect/issues)
 
@@ -24,6 +24,18 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 
 </div>
 
+## Try the HTTPS gateway
+
+The [loopback lab](docs/GATEWAY.md) creates a temporary HTTPS origin and proxy. A local client sends three requests and checks the responses. A policy match is recorded while the request reaches the origin. Unknown hosts are refused. Both listeners close after the test.
+
+After [installing the lab dependencies](docs/TLS_LAB.md), run the following command from the repository root.
+
+```sh
+python3 -m pr0tect gateway-demo
+```
+
+This prototype checks HTTP/1.1 request metadata on one local service. Keep it out of live traffic.
+
 ## Try the service inventory
 
 Run the [offline inventory demo](docs/INVENTORY.md) from this checkout on Linux with Python 3.10 or later. It uses the standard library.
@@ -32,7 +44,7 @@ Run the [offline inventory demo](docs/INVENTORY.md) from this checkout on Linux 
 python3 -m pr0tect demo
 ```
 
-Open `pr0tect-demo.html` and expand **portal** to see the private route and conflicting version evidence. The [inventory commands](docs/INVENTORY.md#keep-an-inventory) save service profiles, track revisions and generate a report for one tenant. The gateway does not handle traffic yet.
+Open `pr0tect-demo.html` and expand **portal** to see the private route and conflicting version evidence. The [inventory commands](docs/INVENTORY.md#keep-an-inventory) save service profiles, track revisions and generate a report for one tenant.
 
 The [private certificate lab](docs/TLS_LAB.md) exercises issuance, live rotation and upstream TLS verification. The first phase has local automated evidence. Independent pilot review remains open.
 
@@ -117,12 +129,12 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 0% | 0% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 42% | 25% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 0% | 0% | 0% | 0% |
-| **Overall (60 items)** | **15%** | **7%** | **0%** | **0%** |
+| **Overall (60 items)** | **22%** | **11%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 

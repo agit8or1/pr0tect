@@ -13,12 +13,12 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 0% | 0% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 42% | 25% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 0% | 0% | 0% | 0% |
-| **Overall (60 items)** | **15%** | **7%** | **0%** | **0%** |
+| **Overall (60 items)** | **22%** | **11%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -89,18 +89,31 @@ Route one test site through the gateway with blocking disabled.
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| P2-01 | Reverse proxy | Route only configured hostnames to approved upstreams. Reject unknown hosts and validate upstream TLS identities. | 0% / 0% / 0% / 0% |
+| P2-01 | Reverse proxy | Route only configured hostnames to approved upstreams. Reject unknown hosts and validate upstream TLS identities. | 100% / 50% / 0% / 0% |
 | P2-02 | Web server compatibility | Record separate IIS, Apache and Nginx lab results for redirects, cookies, long requests and uploads. | 0% / 0% / 0% / 0% |
-| P2-03 | HTTP semantics | Test HTTP/1.1 and HTTP/2 handling. Reject ambiguous requests consistently and document unsupported upgrades. | 0% / 0% / 0% / 0% |
-| P2-04 | Web rule engine | Load a pinned web ruleset, record its version and show the rule ID and service for each match. | 0% / 0% / 0% / 0% |
-| P2-05 | API policies | Apply method, route, body size and content type policies independently to two API endpoints. | 0% / 0% / 0% / 0% |
-| P2-06 | Inspection limits | Bound body buffering, decompression, parsing time and concurrency. Report skipped inspection without declaring it clean. | 0% / 0% / 0% / 0% |
+| P2-03 | HTTP semantics | Test HTTP/1.1 and HTTP/2 handling. Reject ambiguous requests consistently and document unsupported upgrades. | 50% / 50% / 0% / 0% |
+| P2-04 | Web rule engine | Load a pinned web ruleset, record its version and show the rule ID and service for each match. | 100% / 50% / 0% / 0% |
+| P2-05 | API policies | Apply method, route, body size and content type policies independently to two API endpoints. | 100% / 50% / 0% / 0% |
+| P2-06 | Inspection limits | Bound body buffering, decompression, parsing time and concurrency. Report skipped inspection without declaring it clean. | 75% / 50% / 0% / 0% |
 | P2-07 | Source policy | Test trusted proxy handling, IPv4 and IPv6 allowlists, reputation feeds, country restrictions and unknown locations. | 0% / 0% / 0% / 0% |
 | P2-08 | Request limits | Verify service and route limits with bursty legitimate traffic and clients sharing a public IP. | 0% / 0% / 0% / 0% |
 | P2-09 | Application baselines | Learn route, method, size and request rate distributions from an approved window per service. Flag low sample counts and behavior changes. Require review before replacing a baseline. | 0% / 0% / 0% / 0% |
 | P2-10 | IIS application profile | Version an IIS profile with declared authentication, redirect, upload and API workflows. Test supported versions and publish the exclusions. Track RD Gateway separately. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · A representative web workload runs without unexpected changes to response codes, headers or bodies.
+
+### Evidence for P2
+
+- **P2-01 (development)** The [loopback proxy](pr0tect/gateway.py) requires a configured host and a verified HTTPS origin.
+- **P2-01 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
+- **P2-03 (development)** The [HTTP/1.1 exchange](pr0tect/transport.py) rejects conflicting framing and unsupported upgrades. HTTP/2 remains open.
+- **P2-03 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
+- **P2-04 (development)** The [monitor](pr0tect/monitor.py) checks the pinned ruleset digest and records its version and matched IDs per service. Rules cover metadata only.
+- **P2-04 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
+- **P2-05 (development)** The [two example API routes](examples/portal-policy.json) have independent method, size and media type decisions in monitor mode.
+- **P2-05 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
+- **P2-06 (development)** [Transport and inspection limits](docs/GATEWAY.md#scope-and-limits) bound active exchanges and buffering. Encoded content is skipped. Sustained resource tests remain open.
+- **P2-06 (ci)** [Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 
