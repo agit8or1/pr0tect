@@ -1,0 +1,27 @@
+name: Project verification
+on:
+  push:
+    branches: [main, codex/p1-service-inventory]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check tracking files
+        run: python scripts/dev_status.py --check
+      - name: Test Python changes
+        run: |
+          python -m pip install --only-binary=:all: -r requirements.txt
+          python -m unittest discover -s scripts
