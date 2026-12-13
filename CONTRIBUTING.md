@@ -22,6 +22,6 @@ The reviewer should be able to trace each changed claim to evidence.
 - Describe what happens with missing evidence, opaque traffic and a failed update.
 - Include acceptance criteria and a recovery path for policy changes.
 - Check relative links and both chart themes before submitting.
-- Keep examples synthetic and use real application captures only once a working build exists.
+- Keep examples synthetic. Label [mockups](docs/MOCKUPS.md) as design concepts and keep them separate from future screenshots of working builds.
 
 [Overview](README.md) · [Roadmap](ROADMAP.md)

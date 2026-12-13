@@ -13,7 +13,7 @@ pr0tect will help MSPs and IT teams block attempts to exploit vulnerable service
 
 [![Project status](https://img.shields.io/badge/status-design-2563EB)](CHANGELOG.md) [![Roadmap](https://img.shields.io/badge/roadmap-public-0D9488)](ROADMAP.md) [![Feedback](https://img.shields.io/badge/feedback-GitHub%20Issues-14243A)](https://github.com/agit8or1/pr0tect/issues)
 
-[Overview](#why-pr0tect) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg">
@@ -23,6 +23,21 @@ pr0tect will help MSPs and IT teams block attempts to exploit vulnerable service
 <sub>[Progress by phase](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
 
 </div>
+
+## Interface mockups
+
+These three design concepts use fictional customers and sample data. The figures illustrate the proposed workflow. No gateway tests have run.
+
+[![Dashboard mockup showing service coverage, pending reviews, request activity and gateway health across customers](docs/images/mockups/dashboard-dark.png)](docs/images/mockups/dashboard-dark.png)
+
+**Fleet dashboard** · See which services lack a policy and which rules need approval.
+
+| [Service settings](docs/images/mockups/service-light.png) | [Rule review](docs/images/mockups/rule-review-dark.png) |
+| --- | --- |
+| [![Light theme IIS portal mockup with monitor mode, service details and protection settings](docs/images/mockups/service-light.png)](docs/images/mockups/service-light.png) | [![Dark theme rule review mockup with example validation results, approval scope and rollback controls](docs/images/mockups/rule-review-dark.png)](docs/images/mockups/rule-review-dark.png) |
+| Check what the gateway would block in monitor mode. | Review test results and limit approval to one service. |
+
+[View all three mockups at full size](docs/MOCKUPS.md)
 
 ## Why pr0tect
 
