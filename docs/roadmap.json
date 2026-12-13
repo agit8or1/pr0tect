@@ -872,16 +872,16 @@
           "id": "P6-05",
           "name": "Capacity testing",
           "acceptance": "Measure throughput, concurrency, CPU, memory and p50, p95 and p99 latency with inspection on and off. Publish the hardware, workload, recovery timings and results against the pilot budgets.",
-          "development": 75,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": true,
           "evidence": {
-            "development": "[Three-process capacity exercise](scripts/capacity_lab.py) supports 200 persistent loopback sessions and separate CPU and memory measurement. Long-run acceptance remains open.",
-            "ci": "[Sequential TLS checks](scripts/test_sessions.py) exercise client separation, connection limits, mid-session promotion, failed audit writes and recovery.",
-            "blocked": "[Dedicated workload and response-time targets remain unverified](docs/OPERATIONS.md#capacity-preflight)."
+            "development": "The [capacity driver](scripts/capacity_lab.py) and [paired results](docs/CAPACITY.md) cover 200 concurrent TLS sessions, latency by workload, resource use and response integrity. All 93,600 measured responses matched.",
+            "ci": "[Session tests](scripts/test_sessions.py) cover client separation, limits, promotion and audit recovery. [Report tests](scripts/test_capacity_report.py) check completeness, pairing and thresholds.",
+            "blocked": "[Five of six pairs exceeded a latency limit](docs/CAPACITY.md#paired-differences). Dedicated 15-minute trials and recovery under load remain open."
           }
         },
         {

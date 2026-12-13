@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="438" viewBox="0 0 880 438" role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">
 <title id="t">pr0tect · Web pilot progress</title>
-<desc id="d">Development 99%, Testing and validation 84%, Pilot readiness 0%, Production use 0%. 2 open blockers. P1 development 100%, validation 50%. P2 development 100%, validation 60%. P3 development 100%, validation 100%. P4 development 100%, validation 100%. P5 development 100%, validation 100%. P6 development 96%, validation 92%</desc>
+<desc id="d">Development 99%, Testing and validation 84%, Pilot readiness 0%, Production use 0%. 2 open blockers. P1 development 100%, validation 50%. P2 development 100%, validation 60%. P3 development 100%, validation 100%. P4 development 100%, validation 100%. P5 development 100%, validation 100%. P6 development 98%, validation 92%</desc>
 <rect x="1" y="1" width="878" height="436" rx="15" fill="#ffffff" stroke="#dce6f0"/>
 <text x="26" y="39" text-anchor="start" font-size="24" font-weight="700" fill="#13253c">Web pilot progress</text>
 <rect x="350" y="15" width="180" height="32" rx="8" fill="#fff2d3"/>
@@ -73,8 +73,8 @@
 <text x="26" y="357" text-anchor="start" font-size="16" font-weight="700" fill="#4e6179">P6</text>
 <text x="70" y="357" text-anchor="start" font-size="17" font-weight="400" fill="#13253c">Operations and release</text>
 <rect x="354" y="347" width="168" height="10" rx="5" fill="#dce6f0"/>
-<rect x="354" y="347" width="161.28" height="10" rx="5" fill="#1560d8"/>
-<text x="584" y="358" text-anchor="end" font-size="17" font-weight="700" fill="#1560d8">96%</text>
+<rect x="354" y="347" width="164.64" height="10" rx="5" fill="#1560d8"/>
+<text x="584" y="358" text-anchor="end" font-size="17" font-weight="700" fill="#1560d8">98%</text>
 <rect x="622" y="347" width="168" height="10" rx="5" fill="#dce6f0"/>
 <rect x="622" y="347" width="154.56" height="10" rx="5" fill="#087e71"/>
 <text x="852" y="358" text-anchor="end" font-size="17" font-weight="700" fill="#087e71">92%</text>

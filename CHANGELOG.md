@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Published [twelve short capacity runs](docs/CAPACITY.md) with 200 open TLS connections. The gateway returned 93,600 correct responses. Five of the six paired runs exceeded a latency limit.
+
 - Added optional [sequential TLS sessions](docs/GATEWAY.md#sequential-sessions) for up to 200 loopback connections, a bounded audit writer and [a verifiable build inventory](docs/RELEASE_REVIEW.md). The initial 32 connections and one request per connection remain the defaults.
 
 - Added [operations and release evidence](docs/OPERATIONS.md), encrypted configuration restore, incident timelines, scoped MSP test contracts, bounded alert retries and an opt-in plain upload budget. The capacity and independent release gates remain open.

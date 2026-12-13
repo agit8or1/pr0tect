@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Acceptance criteria](../ROADMAP.md) · [Architecture](ARCHITECTURE.md) · [Scoring](DEVELOPMENT_STATUS.md)
 
-**Proposed target lab tests.** The [local gateway rehearsal](GATEWAY.md) is available separately. All examples below use fictional services. The [short preflight](OPERATIONS.md#capacity-preflight) records initial measurements. Full-load testing and release approval are pending.
+**Proposed target lab tests.** The [local gateway rehearsal](GATEWAY.md), [first preflight](OPERATIONS.md#capacity-preflight) and [200-connection measurements](CAPACITY.md) use synthetic services. Dedicated target testing and release approval are pending.
 
 The first exercise follows one IIS application from an advisory through the vendor fix. Use a second, synthetic tenant and service as isolation controls. Run separate compatibility tests for Apache and Nginx. The pilot needs no hosted AI, production credentials or live MSP connections.
 

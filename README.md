@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=5230821bd93a">
-  <img src="docs/dev-status.svg?v=5230821bd93a" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=59376c4a2386">
+  <img src="docs/dev-status.svg?v=59376c4a2386" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
 </picture></a>
 
 <sub>[Progress by phase](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -32,7 +32,7 @@ The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#w
 
 [Phase 4 and Phase 5](docs/TRIAL.md) now cover signed rule review, an isolated HTTPS trial, emergency restrictions, rollback and patch follow-up. The public gateway command stays in monitor mode.
 
-[Phase 6 operations](docs/OPERATIONS.md) cover incident evidence, isolated restore, private package reversal and separate honeypot opt-ins. The [capacity preflight](docs/OPERATIONS.md#capacity-preflight) verified 1,200 loopback responses. The [new session tests](docs/GATEWAY.md#sequential-sessions) cover connection reuse and audit recovery. The full performance target and [independent review](docs/RELEASE_REVIEW.md) remain open. No public beta has been approved.
+[Phase 6 operations](docs/OPERATIONS.md) cover incident evidence, isolated restore, private package reversal and separate honeypot opt-ins. The [200-connection test](docs/CAPACITY.md) verified 93,600 responses across HTTP/1.1 and HTTP/2. Every short run sustained at least 250 requests per second. Five of six comparisons exceeded a latency limit. Dedicated testing and [independent review](docs/RELEASE_REVIEW.md) remain open. No public beta has been approved.
 
 ## Interface mockups
 
@@ -119,7 +119,7 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 100% | 100% | 0% | 0% |
-| [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 96% | 92% | 0% | 0% |
+| [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 98% | 92% | 0% | 0% |
 | **Overall (61 items)** | **99%** | **84%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)

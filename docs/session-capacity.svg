@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="546" viewBox="0 0 960 546" role="img" aria-labelledby="title desc">
+<title id="title">Gateway capacity with 200 persistent TLS connections</title>
+<desc id="desc">93,600 verified replies. 1 of six pairs met all four added latency limits. The table below the graphic gives the exact differences.</desc>
+<rect width="960" height="546" rx="18" fill="#0d1b2e"/>
+<g font-family="DejaVu Sans, sans-serif">
+<text x="32" y="38" fill="#57e3c2" font-size="14" font-weight="700" text-anchor="start">PR0TECT    /    PHASE 6</text>
+<text x="925" y="38" fill="#acbfd3" font-size="14" font-weight="600" text-anchor="end">SHARED LAB    /    30 s TRIALS</text>
+<text x="32" y="83" fill="#f1f5f9" font-size="30" font-weight="700" text-anchor="start">200 persistent TLS connections</text>
+<text x="32" y="136" fill="#f1f5f9" font-size="25" font-weight="700" text-anchor="start">93,600</text>
+<text x="32" y="160" fill="#acbfd3" font-size="15" font-weight="400" text-anchor="start">Verified responses</text>
+<text x="330" y="136" fill="#f1f5f9" font-size="25" font-weight="700" text-anchor="start">259.967/s</text>
+<text x="330" y="160" fill="#acbfd3" font-size="15" font-weight="400" text-anchor="start">Lowest rate with inspection</text>
+<text x="675" y="136" fill="#f1f5f9" font-size="25" font-weight="700" text-anchor="start">1 of 6</text>
+<text x="675" y="160" fill="#acbfd3" font-size="15" font-weight="400" text-anchor="start">Pairs within latency limits</text>
+<text x="32" y="207" fill="#acbfd3" font-size="15" font-weight="600" text-anchor="start">Protocol / trial</text>
+<text x="264" y="207" fill="#acbfd3" font-size="15" font-weight="600" text-anchor="middle">Req/s on</text>
+<text x="417" y="207" fill="#acbfd3" font-size="15" font-weight="600" text-anchor="middle">Read p95</text>
+<text x="561" y="207" fill="#acbfd3" font-size="15" font-weight="600" text-anchor="middle">JSON p95</text>
+<text x="705" y="207" fill="#acbfd3" font-size="15" font-weight="600" text-anchor="middle">Read p99</text>
+<text x="849" y="207" fill="#acbfd3" font-size="15" font-weight="600" text-anchor="middle">JSON p99</text>
+<text x="32" y="245" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="start">HTTP/1.1  /  1</text>
+<text x="264" y="245" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">259.997</text>
+<rect x="349" y="221" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="417" y="245" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+9.463</text>
+<rect x="493" y="221" width="136" height="36" rx="6" fill="#57e3c2" fill-opacity=".11"/>
+<text x="561" y="245" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">-2.636</text>
+<rect x="637" y="221" width="136" height="36" rx="6" fill="#57e3c2" fill-opacity=".11"/>
+<text x="705" y="245" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">-87.817</text>
+<rect x="781" y="221" width="136" height="36" rx="6" fill="#57e3c2" fill-opacity=".11"/>
+<text x="849" y="245" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">-94.745</text>
+<text x="32" y="286" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="start">HTTP/1.1  /  2</text>
+<text x="264" y="286" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">259.981</text>
+<rect x="349" y="262" width="136" height="36" rx="6" fill="#57e3c2" fill-opacity=".11"/>
+<text x="417" y="286" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">-24.111</text>
+<rect x="493" y="262" width="136" height="36" rx="6" fill="#57e3c2" fill-opacity=".11"/>
+<text x="561" y="286" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">-27.129</text>
+<rect x="637" y="262" width="136" height="36" rx="6" fill="#57e3c2" fill-opacity=".11"/>
+<text x="705" y="286" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">-39.153</text>
+<rect x="781" y="262" width="136" height="36" rx="6" fill="#57e3c2" fill-opacity=".11"/>
+<text x="849" y="286" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">-48.373</text>
+<text x="32" y="327" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="start">HTTP/1.1  /  3</text>
+<text x="264" y="327" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">260.000</text>
+<rect x="349" y="303" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="417" y="327" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+29.098</text>
+<rect x="493" y="303" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="561" y="327" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+30.571</text>
+<rect x="637" y="303" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="705" y="327" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+70.345</text>
+<rect x="781" y="303" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="849" y="327" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+56.654</text>
+<text x="32" y="376" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="start">HTTP/2  /  1</text>
+<text x="264" y="376" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">259.994</text>
+<rect x="349" y="352" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="417" y="376" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+20.487</text>
+<rect x="493" y="352" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="561" y="376" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+28.188</text>
+<rect x="637" y="352" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="705" y="376" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+29.080</text>
+<rect x="781" y="352" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="849" y="376" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+30.791</text>
+<text x="32" y="417" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="start">HTTP/2  /  2</text>
+<text x="264" y="417" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">259.986</text>
+<rect x="349" y="393" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="417" y="417" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+167.126</text>
+<rect x="493" y="393" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="561" y="417" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+176.167</text>
+<rect x="637" y="393" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="705" y="417" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+263.096</text>
+<rect x="781" y="393" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="849" y="417" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+267.125</text>
+<text x="32" y="458" fill="#f1f5f9" font-size="16" font-weight="600" text-anchor="start">HTTP/2  /  3</text>
+<text x="264" y="458" fill="#57e3c2" font-size="16" font-weight="600" text-anchor="middle">259.967</text>
+<rect x="349" y="434" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="417" y="458" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+56.970</text>
+<rect x="493" y="434" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="561" y="458" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+51.953</text>
+<rect x="637" y="434" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="705" y="458" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+99.977</text>
+<rect x="781" y="434" width="136" height="36" rx="6" fill="#ffbf71" fill-opacity=".11"/>
+<text x="849" y="458" fill="#ffbf71" font-size="16" font-weight="600" text-anchor="middle">+102.696</text>
+<text x="32" y="505" fill="#acbfd3" font-size="15" font-weight="400" text-anchor="start">Added milliseconds = inspection on minus off. Negative values indicate faster responses.</text>
+<text x="32" y="529" fill="#acbfd3" font-size="15" font-weight="400" text-anchor="start">Limits    250 req/s minimum    ·    p95 +5 ms    ·    p99 +15 ms</text>
+<text x="923" y="529" fill="#ffbf71" font-size="15" font-weight="600" text-anchor="end">Amber exceeds limit</text>
+</g>
+</svg>

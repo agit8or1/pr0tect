@@ -17,7 +17,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 100% | 100% | 0% | 0% |
-| [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 96% | 92% | 0% | 0% |
+| [P6](ROADMAP.md#p6) · Pilot operations and release review (13) | 98% | 92% | 0% | 0% |
 | **Overall (61 items)** | **99%** | **84%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 36 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
@@ -306,7 +306,7 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 | P6-02 | Operator reporting | Export a service-level timeline linking advisory, tests, decision, rule revision, rollback and unresolved coverage. | 100% / 100% / 0% / 0% |
 | P6-03 | Notifications | Deduplicate repeated events, deliver a recovery notice and test bounded retries when the destination is offline. | 100% / 100% / 0% / 0% |
 | P6-04 | Outage handling | Test controller, feed, model, disk and upstream failures. Document the observed client response for each failure mode. | 100% / 100% / 0% / 0% |
-| P6-05 | Capacity testing | Measure throughput, concurrency, CPU, memory and p50, p95 and p99 latency with inspection on and off. Publish the hardware, workload, recovery timings and results against the pilot budgets. | 75% / 50% / 0% / 0% (blocked) |
+| P6-05 | Capacity testing | Measure throughput, concurrency, CPU, memory and p50, p95 and p99 latency with inspection on and off. Publish the hardware, workload, recovery timings and results against the pilot budgets. | 100% / 50% / 0% / 0% (blocked) |
 | P6-06 | Install and upgrade | Repeat a clean install, in-place upgrade and reversal on a supported Linux VM. Publish exact prerequisites. | 100% / 100% / 0% / 0% |
 | P6-07 | Backup and restore | Restore configuration, trust material and policies on a fresh isolated host. Verify that stale policies stay inactive. | 100% / 100% / 0% / 0% |
 | P6-08 | Release review | Publish a dependency inventory, signed build checks, independent review findings, support limits and unresolved release blockers. | 75% / 50% / 0% / 0% (blocked) |
@@ -332,9 +332,9 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 - **P6-04 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · Exercise disconnected operation, failed reads, unavailable models, a failed SQLite writer and upstream loss.
 - **P6-04 (ci)** [Operations tests](scripts/test_operations.py) and [recovery checks](scripts/test_rollout.py).
 - **P6-04 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · [Client results](docs/OPERATIONS.md#failure-behavior) include 200, 403 and 502 responses and two recorded write losses.
-- **P6-05 (development)** [Three-process capacity exercise](scripts/capacity_lab.py) supports 200 persistent loopback sessions and separate CPU and memory measurement. Long-run acceptance remains open.
-- **P6-05 (ci)** [Sequential TLS checks](scripts/test_sessions.py) exercise client separation, connection limits, mid-session promotion, failed audit writes and recovery.
-- **P6-05 (blocked)** [Dedicated workload and response-time targets remain unverified](docs/OPERATIONS.md#capacity-preflight).
+- **P6-05 (development)** The [capacity driver](scripts/capacity_lab.py) and [paired results](docs/CAPACITY.md) cover 200 concurrent TLS sessions, latency by workload, resource use and response integrity. All 93,600 measured responses matched.
+- **P6-05 (ci)** [Session tests](scripts/test_sessions.py) cover client separation, limits, promotion and audit recovery. [Report tests](scripts/test_capacity_report.py) check completeness, pairing and thresholds.
+- **P6-05 (blocked)** [Five of six pairs exceeded a latency limit](docs/CAPACITY.md#paired-differences). Dedicated 15-minute trials and recovery under load remain open.
 - **P6-06 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Private packaging checks](scripts/package_cycle.py) cover an old build, upgrade, offline reversal, workspace canary and return to the new build.
 - **P6-06 (ci)** [Package verification](scripts/check_demo_install.py) also rejects modified bytes.
 - **P6-06 (lab)** [Ubuntu VM](https://github.com/agit8or1/pr0tect/actions/runs/49173524334/job/151269632660) and Debian 13 passed fresh setup, upgrade, offline reversal and reactivation.

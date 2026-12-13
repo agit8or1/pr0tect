@@ -55,7 +55,11 @@ Each latency cell shows p50 / p95 / p99 in milliseconds. CPU is process time div
 | h2 | 3 | Off | 102.4 | 99.9% | 60.3 | 31.14 / 50.07 / 63.06 | 35.96 / 41.9 / 41.9 | 50.28 / 60.97 / 60.97 |
 | h2 | 3 | On | 96.9 | 99.9% | 60.3 | 35.07 / 53.95 / 54.9 | 38.25 / 48.21 / 48.21 | 53.45 / 58.51 / 58.51 |
 
-**Open capacity finding.** Inspection-enabled trials measured 73.7 to 108.5 requests per second. Several paired p95 and p99 differences exceeded the proposed 5 ms and 15 ms budgets. The small samples, unsynchronized load and shared process prevent attributing the differences to inspection alone. That build capped active requests at 32. The [new session limits](GATEWAY.md#sequential-sessions) permit a 200-connection lab run. The gateway maintainer must repeat the [full protocol-specific trials](PILOT.md#initial-performance-and-recovery-targets) on the dedicated four-vCPU, 8 GiB gateway with separate clients and origin, 200 connections, a five-minute warm-up and three 15-minute trials per configuration. The 250 requests per second target remains unverified.
+**Initial finding.** The earlier build capped active requests at 32. Inspection-enabled trials measured 73.7 to 108.5 requests per second. Several paired p95 and p99 differences exceeded the proposed 5 ms and 15 ms budgets. The small samples, unsynchronized load and shared process prevent attributing the differences to inspection alone.
+
+## Persistent connections
+
+The [follow-up measurements](CAPACITY.md) used the [new session limits](GATEWAY.md#sequential-sessions), three processes and a fully synchronized audit writer. All 93,600 responses matched at 200 concurrent TLS connections. Five of six comparisons missed a latency target. The earlier preflight also included a new connection per request, so the two studies cannot isolate a speedup from session reuse. Dedicated [pilot testing](PILOT.md#initial-performance-and-recovery-targets) remains open.
 
 ## Backup and recovery
 

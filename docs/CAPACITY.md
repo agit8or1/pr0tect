@@ -1,0 +1,64 @@
+# Gateway capacity with 200 TLS connections
+
+[Development status](../README.md#development-status) · [Pilot targets](PILOT.md#initial-performance-and-recovery-targets) · [Raw measurements](session-capacity.jsonl) · [Tested source](https://github.com/agit8or1/pr0tect/commit/4b3eb0b874f0bff47324375b0606d98066108b5e) · [First preflight](OPERATIONS.md#capacity-preflight)
+
+**Capacity remains open.** All 12 short trials sustained at least 250 requests per second, but only the second HTTP/1.1 pair met all four added-latency limits. All three HTTP/2 pairs exceeded the limits. The largest difference was 267.125 ms at the 99th percentile for JSON submissions in the second HTTP/2 pair.
+
+![Short paired trials with 200 TLS connections. Five pairs exceeded a latency limit.](session-capacity.svg)
+
+| Check | Short-run result | Target |
+| --- | --- | --- |
+| Throughput with inspection | 259.967–260.000 requests/s | At least 250 requests/s |
+| Responses | All 93,600 had the expected status and body | No unexpected changes |
+| Inspection | 46,800 checked, zero gaps with inspection on | No skipped inspections |
+| Audit | 93,600 committed observations, zero write losses | Every request recorded before the final count |
+| Resources across all runs | Highest average CPU 20.47%, peak RSS 376.6 MiB | At most 75% CPU and 4 GiB RSS |
+| Added latency | One of six pairs within budget | All pairs within +5 ms at p95 and +15 ms at p99 |
+
+## Paired differences
+
+Rates are requests per second. Each latency column subtracts the baseline percentile from the inspection percentile in milliseconds. A negative number means that percentile was faster with inspection. The [comparison checks](../scripts/test_capacity_report.py) reconcile the chart and tables with the raw data.
+
+| Protocol / trial | Rate off | Rate on | Read p95 | JSON p95 | Read p99 | JSON p99 | Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| HTTP/1.1  /  1 | 260.000 | 259.997 | +9.463 | -2.636 | -87.817 | -94.745 | Miss |
+| HTTP/1.1  /  2 | 260.000 | 259.981 | -24.111 | -27.129 | -39.153 | -48.373 | Met |
+| HTTP/1.1  /  3 | 260.000 | 260.000 | +29.098 | +30.571 | +70.345 | +56.654 | Miss |
+| HTTP/2  /  1 | 259.999 | 259.994 | +20.487 | +28.188 | +29.080 | +30.791 | Miss |
+| HTTP/2  /  2 | 260.000 | 259.986 | +167.126 | +176.167 | +263.096 | +267.125 | Miss |
+| HTTP/2  /  3 | 260.000 | 259.967 | +56.970 | +51.953 | +99.977 | +102.696 | Miss |
+
+## Absolute timings
+
+Each timing cell shows p50 / p95 / p99 in milliseconds. CPU is the process average as a percentage of four CPUs. RSS is the gateway process high-water mark in MiB, including warm-up.
+
+| Protocol / trial | Inspection | Read | JSON | Upload | CPU | RSS |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| HTTP/1.1  /  1 | Off | 3.684 / 55.076 / 204.924 | 3.400 / 59.045 / 203.050 | 12.291 / 77.392 / 262.286 | 16.85% | 376.6 |
+| HTTP/1.1  /  1 | On | 3.997 / 64.539 / 117.107 | 3.652 / 56.409 / 108.305 | 11.854 / 91.229 / 172.908 | 17.96% | 374.6 |
+| HTTP/1.1  /  2 | Off | 3.723 / 44.332 / 92.753 | 3.537 / 45.251 / 97.982 | 11.387 / 64.529 / 144.527 | 16.97% | 374.8 |
+| HTTP/1.1  /  2 | On | 3.331 / 20.221 / 53.600 | 3.151 / 18.122 / 49.609 | 11.560 / 37.002 / 88.001 | 16.50% | 374.0 |
+| HTTP/1.1  /  3 | Off | 2.945 / 12.418 / 22.555 | 2.915 / 10.205 / 25.756 | 10.062 / 25.842 / 40.643 | 15.57% | 372.3 |
+| HTTP/1.1  /  3 | On | 3.851 / 41.516 / 92.900 | 3.593 / 40.776 / 82.410 | 13.805 / 51.157 / 116.406 | 17.45% | 374.7 |
+| HTTP/2  /  1 | Off | 4.518 / 38.643 / 74.395 | 3.944 / 33.205 / 65.655 | 17.382 / 84.840 / 160.788 | 17.64% | 327.5 |
+| HTTP/2  /  1 | On | 6.751 / 59.130 / 103.475 | 5.641 / 61.393 / 96.446 | 20.898 / 109.790 / 195.736 | 20.44% | 328.7 |
+| HTTP/2  /  2 | Off | 4.199 / 20.406 / 51.162 | 3.843 / 17.867 / 49.550 | 17.149 / 45.175 / 92.279 | 17.95% | 329.4 |
+| HTTP/2  /  2 | On | 5.314 / 187.532 / 314.258 | 4.566 / 194.034 / 316.675 | 17.577 / 383.796 / 598.645 | 19.10% | 328.5 |
+| HTTP/2  /  3 | Off | 4.269 / 32.249 / 94.206 | 3.935 / 35.994 / 85.525 | 16.239 / 63.500 / 173.627 | 18.14% | 327.3 |
+| HTTP/2  /  3 | On | 7.190 / 89.219 / 194.183 | 5.483 / 87.947 / 188.221 | 22.038 / 172.512 / 391.407 | 20.47% | 329.6 |
+
+## How the measurements were made
+
+On December 13, 2026, the [lab driver](../scripts/capacity_lab.py) ran three pairs per client protocol. Each run opened 200 TLS connections and made a read on each, warmed up for 10 seconds, then scheduled 7,800 requests over 30 seconds. Each connection handled one request at a time. All 200 remained open through measurement. HTTP/2 used sequential streams. Each client connection had its own verified HTTP/1.1 TLS session to the synthetic origin. Connection setup time is excluded.
+
+Each run included 6,240 reads, 1,170 JSON submissions of 8 KiB and 390 uncompressed uploads of 256 KiB. The upload route alone permitted a 256 KiB inspection budget. Inspection on means monitor-mode metadata checks with no blocking. The baseline replaced only the inspector and counted every intentional skip as a gap. Both configurations used the same file-backed SQLite audit writer with WAL and FULL synchronization. The driver counted committed events separately from the rolling history of 1,000 events. Response completion can precede the audit commit.
+
+The client scheduled 260 requests per second to leave room for the last responses to finish. Rates divide the entire count by the longer of the scheduled interval and actual time through the last reply. The raw `on_time` field counts responses received within the 30-second interval. Timings run from scheduled dispatch to the checked response, so they include any delay in starting a request. The raw `start_lag_ms` field records the client's p50, p95 and p99 dispatch delays. Timings use nearest-rank percentiles.
+
+The gateway, client and synthetic origin ran in three processes on a shared AMD EPYC 9V74 host with Debian 13, Linux 6.18.64, Python 3.12.16 and OpenSSL 3.5.9. CPU affinity assigned CPUs 0–3 to the gateway, 4 to the origin and 5–8 to the client. The gateway had an 8 GiB virtual address space limit. Other users of the host, storage and scheduler were uncontrolled. The [raw file](session-capacity.jsonl) records source and rule hashes, environment and all runs in execution order. Each pair used a fresh workspace per configuration. Pair 2 ran inspection first for each protocol.
+
+## Open findings
+
+The gateway maintainer needs to isolate delays in client scheduling, gateway handling, storage and the origin. Both baseline and inspection times varied. A difference between two runs cannot establish which component caused it. Repeat the [target exercise](PILOT.md#initial-performance-and-recovery-targets) with a dedicated four-vCPU, 8 GiB gateway, separate client and origin, five minutes of warm-up and three 15-minute trials per configuration. The short run earns no target-lab or pilot approval.
+
+[Rollback through the next successful request](TRIAL.md#acceptance-record) took 23.50 ms in a separate unloaded exercise. The [isolated database restore](OPERATIONS.md#backup-and-recovery) took 4.95 ms on a second VM. Recovery during sustained load and the full host rebuild time still need measurement.
