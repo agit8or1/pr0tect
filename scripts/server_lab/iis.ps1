@@ -1,6 +1,5 @@
 param([string]$Root, [int]$Port, [switch]$Cleanup)
 $ErrorActionPreference = "Stop"
-Import-Module Microsoft.PowerShell.Security
 Import-Module WebAdministration
 $name = "pr0tect-ci-$Port"
 $thumb = Join-Path $Root 'thumbprint'
@@ -12,7 +11,12 @@ if ($Cleanup) {
     }
     if (Test-Path $thumb) {
         $id = Get-Content $thumb
-        Remove-Item "Cert:\LocalMachine\My\$id" -DeleteKey
+        $store = [System.Security.Cryptography.X509Certificates.X509Store]::new("My", "LocalMachine")
+        $store.Open("ReadWrite")
+        try {
+            $matchesInStore = $store.Certificates.Find('FindByThumbprint', $id, $false)
+            foreach ($item in $matchesInStore) { $store.Remove($item) }
+        } finally { $store.Close() }
     }
     return
 }

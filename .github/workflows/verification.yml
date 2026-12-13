@@ -61,4 +61,8 @@ jobs:
         run: |
           $result = Install-WindowsFeature Web-Server,Web-Asp-Net45,Web-Scripting-Tools
           if (-not $result.Success) { throw 'IIS feature installation failed' }
-      - run: python -m scripts.server_lab.check ${{ matrix.server }}
+      - if: matrix.server == 'IIS'
+        shell: powershell
+        run: python -m scripts.server_lab.check IIS
+      - if: matrix.server != 'IIS'
+        run: python -m scripts.server_lab.check ${{ matrix.server }}
