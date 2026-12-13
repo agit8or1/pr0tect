@@ -1,7 +1,10 @@
 """Manage a single tenant's offline lab inventory."""
 import argparse
 import json
+import secrets
+import shlex
 import sqlite3
+import time
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -9,7 +12,8 @@ from tempfile import TemporaryDirectory
 
 from .profile import MAX_BYTES, Invalid
 from .report import save_report
-from .store import initialize, open_inventory, stamp, utcnow
+from .access import Login, prompt, totp
+from .store import digest, initialize, open_inventory, stamp, utcnow
 
 
 def demo():
@@ -39,33 +43,50 @@ def demo():
     ]
     with TemporaryDirectory() as folder:
         state = Path(folder) / 'lab'
-        initialize(state, 'atlas')
-        with open_inventory(state) as inventory:
+        # A one-use administrator for this disposable demo only.
+        seed = secrets.token_bytes(20)
+        password = secrets.token_hex(24)
+        login = Login('atlas', 'demo', password, totp(seed, int(time.time()) // 30))
+
+        def populate(inventory):
             for profile in profiles:
-                inventory.apply(json.dumps(profile).encode(), 0, 'Initial fictional lab review')
+                data = json.dumps(profile).encode()
+                inventory.apply(data, 0, 'Initial fictional lab review', approved=digest(data))
             snapshot = inventory.snapshot()
             for item in snapshot['services']:
                 item['author'] = 'Lab operator'
             return snapshot
+
+        return initialize(state, 'atlas', login, seed, on_enroll=populate)
 
 
 def arguments(argv):
     parser = argparse.ArgumentParser(prog='python3 -m pr0tect', description=__doc__, allow_abbrev=False)
     parser.add_argument('--state', type=Path, default=Path('.pr0tect'),
                         help='private tenant directory (default: .pr0tect)')
+    parser.add_argument('--as', dest='scope', metavar='TENANT/USER', help='operator identity')
     commands = parser.add_subparsers(dest='command', required=True)
-    init = commands.add_parser('init', help='create a new private tenant directory')
-    init.add_argument('tenant')
-    apply = commands.add_parser('apply', help='save a complete service snapshot')
-    apply.add_argument('profile', type=Path)
-    apply.add_argument('--expect', required=True, type=int, help='current revision, or 0 to create')
-    apply.add_argument('--reason', required=True)
+    commands.add_parser('session', help='run commands in one five-minute login')
+    commands.add_parser('init', help='enroll the first administrator in a new workspace')
+    commands.add_parser('upgrade', help='enroll an administrator in a v1 workspace')
+    for name in ('add-viewer', 'disable'):
+        commands.add_parser(name).add_argument('name')
+    commands.add_parser('inspect', help='review a snapshot before approval').add_argument('file', type=Path)
+    for name in ('apply', 'policy-save'):
+        save = commands.add_parser(name)
+        save.add_argument('file', type=Path)
+        save.add_argument('--expect', required=True, type=int, help='current revision, or 0 to create')
+        save.add_argument('--reason', required=True)
+        if name == 'apply':
+            save.add_argument('--approve-sha256', required=True, help='digest returned by inspect')
     commands.add_parser('list', help='list current services and review findings')
-    show = commands.add_parser('show', help='read one service revision')
-    show.add_argument('service')
-    show.add_argument('--revision', type=int)
-    history = commands.add_parser('history', help='show the change log for one service')
-    history.add_argument('service')
+    for name in ('show', 'history', 'policy', 'policy-history', 'events', 'queue', 'run', 'result'):
+        command = commands.add_parser(name)
+        command.add_argument('service')
+        if name in ('show', 'policy'):
+            command.add_argument('--revision', type=int)
+        if name in ('run', 'result'):
+            command.add_argument('job')
     report = commands.add_parser('report', help='write an offline HTML snapshot')
     report.add_argument('output', type=Path)
     sample = commands.add_parser('demo', help='generate a fictional HTML report without saving state')
@@ -74,25 +95,70 @@ def arguments(argv):
 
 
 def run(args):
-    if args.command == 'init':
-        initialize(args.state, args.tenant)
-        return {'tenant': args.tenant, 'state': str(args.state)}
+    if args.command in ('init', 'upgrade'):
+        login, seed = prompt(args.scope, new=True, admin=True)
+        initialize(args.state, login.tenant, login, seed, upgrade=args.command == 'upgrade')
+        return {'tenant': login.tenant, 'state': str(args.state)}
     if args.command == 'demo':
         save_report(args.output, demo(), demo=True)
         return {'report': str(args.output.absolute())}
-    with open_inventory(args.state) as inventory:
-        if args.command == 'apply':
-            with args.profile.open('rb') as stream:
-                return inventory.apply(stream.read(MAX_BYTES + 1), args.expect, args.reason)
-        if args.command == 'show':
-            return inventory.show(args.service, args.revision)
-        if args.command == 'history':
-            return inventory.history(args.service)
-        if args.command == 'list':
-            return inventory.snapshot()
-        if args.command == 'report':
-            save_report(args.output, inventory.snapshot())
-            return {'tenant': inventory.tenant, 'report': str(args.output.absolute())}
+    login, _ = prompt(args.scope)
+    with open_inventory(args.state, login) as inventory:
+        if args.command != 'session':
+            return execute(args, inventory)
+        deadline = time.monotonic() + 300
+        while time.monotonic() < deadline:
+            try:
+                line = input(f'{inventory.tenant}/{inventory.user}> ')
+                if line.strip() in ('exit', 'quit') or time.monotonic() >= deadline:
+                    break
+                command = arguments(shlex.split(line))
+                if command.command in ('session', 'init', 'upgrade', 'demo') or command.scope:
+                    raise Invalid('Use a separate invocation for this command.')
+                command.state = args.state
+                print(json.dumps(execute(command, inventory), indent=2))
+            except EOFError:
+                break
+            except Invalid as error:
+                print(str(error), file=sys.stderr)
+            except (SystemExit, ValueError, OSError, sqlite3.Error):
+                print('Command failed. Check arguments and workspace.', file=sys.stderr)
+        return {'session': 'closed'}
+
+
+def execute(args, inventory):
+    if args.command == 'add-viewer':
+        inventory.require(admin=True)
+        viewer, _ = prompt(f'{inventory.tenant}/{args.name}', new=True)
+        return inventory.add_viewer(viewer)
+    if args.command == 'disable':
+        return inventory.disable(args.name)
+    if args.command in ('inspect', 'apply', 'policy-save'):
+        inventory.require(admin=True)
+        with args.file.open('rb') as stream:
+            data = stream.read(MAX_BYTES + 1)
+        if args.command == 'inspect':
+            return inventory.inspect(data)
+        if args.command == 'policy-save':
+            return inventory.save_policy(data, args.expect, args.reason)
+        return inventory.apply(data, args.expect, args.reason, approved=args.approve_sha256)
+    if args.command in ('show', 'policy'):
+        return inventory.show(args.service, args.revision, policy=args.command == 'policy')
+    if args.command in ('history', 'policy-history'):
+        return inventory.history(args.service, policy=args.command == 'policy-history')
+    if args.command == 'queue':
+        return inventory.queue_review(args.service)
+    if args.command == 'run':
+        return inventory.run_review(args.service, args.job)
+    if args.command == 'result':
+        return inventory.review_result(args.service, args.job)
+    if args.command == 'events':
+        return inventory.events(args.service)
+    if args.command == 'list':
+        return inventory.snapshot()
+    if args.command == 'report':
+        save_report(args.output, inventory.snapshot())
+        return {'tenant': inventory.tenant, 'report': str(args.output.absolute())}
 
 
 def main(argv=None):
@@ -105,7 +171,7 @@ def main(argv=None):
         message = 'Destination exists. Choose a new directory or output file.'
     except FileNotFoundError:
         message = 'File or workspace missing. Check paths and run init for a new tenant.'
-    except (OSError, sqlite3.Error, KeyError, ValueError):
+    except (EOFError, OSError, sqlite3.Error, KeyError, ValueError):
         message = 'Operation failed. Check permissions, storage, operator identity and database.'
     print(f'pr0tect: {message}', file=sys.stderr)
     return 1

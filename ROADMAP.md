@@ -12,13 +12,13 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| [P1](ROADMAP.md#p1) · Service inventory and access (9) | 38% | 16% | 0% | 0% |
+| [P1](ROADMAP.md#p1) · Service inventory and access (9) | 77% | 38% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 0% | 0% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 0% | 0% | 0% | 0% |
-| **Overall (60 items)** | **5%** | **2%** | **0%** | **0%** |
+| **Overall (60 items)** | **11%** | **5%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -48,12 +48,12 @@ Agree on what the pilot can see and change before it handles traffic.
 | --- | --- | --- | --- |
 | P1-01 | Service record | Save the service owner, public hostname, upstream, product, version source and review date. Flag incomplete records. | 100% / 50% / 0% / 0% |
 | P1-02 | Exposure mapping | Separate public and private listeners. Show whether alternate routes can bypass the gateway and record how the owner checked them. | 100% / 50% / 0% / 0% |
-| P1-03 | Operator access | Require MFA for privileged access. Verify that a viewer can read a policy but cannot change or promote it. | 0% / 0% / 0% / 0% |
-| P1-04 | Policy history | Record the author, reason and previous revision for each change. Reject edits based on an outdated revision. | 0% / 0% / 0% / 0% |
+| P1-03 | Operator access | Require MFA for privileged access. Verify that a viewer can read a policy but cannot change or promote it. | 100% / 50% / 0% / 0% |
+| P1-04 | Policy history | Record the author, reason and previous revision for each change. Reject edits based on an outdated revision. | 100% / 50% / 0% / 0% |
 | P1-05 | Secrets and certificates | Keep private keys out of exports and logs. Rotate a test certificate without interrupting the active service. | 0% / 0% / 0% / 0% |
-| P1-06 | Safe defaults | A fresh installation exposes no management listener to the public network and starts new services in monitor mode. | 75% / 50% / 0% / 0% |
-| P1-07 | Tenant isolation | Bind services, users, jobs, signing scope, caches, events and exports to one tenant. Reject cross-tenant requests and missing scope using two isolated fixtures. | 25% / 0% / 0% / 0% |
-| P1-08 | Service fingerprinting | Import approved inventory and configuration snapshots. Reconcile product, component, build, source and observation time. Flag stale or conflicting evidence for review. | 50% / 0% / 0% / 0% |
+| P1-06 | Safe defaults | A fresh installation exposes no management listener to the public network and starts new services in monitor mode. | 100% / 50% / 0% / 0% |
+| P1-07 | Tenant isolation | Bind services, users, jobs, signing scope, caches, events and exports to one tenant. Reject cross-tenant requests and missing scope using two isolated fixtures. | 100% / 50% / 0% / 0% |
+| P1-08 | Service fingerprinting | Import approved inventory and configuration snapshots. Reconcile product, component, build, source and observation time. Flag stale or conflicting evidence for review. | 100% / 50% / 0% / 0% |
 | P1-09 | Certificate lifecycle | Automate issuance and renewal with a test issuer. Alert on impending expiry, failed renewal or upstream identity mismatch. Retain the last valid certificate when replacement fails. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · A second operator can reproduce the service profile, verify its ownership and demonstrate that a second test tenant cannot read or change it.
@@ -64,10 +64,16 @@ Agree on what the pilot can see and change before it handles traffic.
 - **P1-01 (ci)** Profile validation, draft gaps and CLI round trip. [Local automated check record](docs/INVENTORY.md#automated-check-record).
 - **P1-02 (development)** [Listener declarations and bypass review](pr0tect/profile.py) with a [per-service report](pr0tect/report.py).
 - **P1-02 (ci)** Public, private, direct and unknown routes with check notes. [Local automated check record](docs/INVENTORY.md#automated-check-record).
-- **P1-06 (development)** [Offline CLI](pr0tect/__main__.py) with monitor-only records. Recheck defaults when network listeners arrive.
-- **P1-06 (ci)** Monitor default, refusal of enforcement and demo with sockets disabled. [Local automated check record](docs/INVENTORY.md#automated-check-record).
-- **P1-07 (development)** [One tenant per local workspace](pr0tect/store.py). OS permissions control file access. Shared operator authorization and worker isolation remain open.
-- **P1-08 (development)** [Snapshot review](pr0tect/profile.py) compares instances, components, products, sources, builds and timestamps. Source approval is manual.
+- **P1-03 (development)** [Operator enrollment and login](pr0tect/access.py), scoped roles and revocation. The local OS owner remains trusted.
+- **P1-03 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
+- **P1-04 (development)** [Monitor policies](pr0tect/policy.py) and [transactional history](pr0tect/store.py) preserve revisions and reject stale updates.
+- **P1-04 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
+- **P1-06 (development)** [Local CLI](pr0tect/__main__.py) opens no management listener. Profiles and policies only accept monitor mode.
+- **P1-06 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
+- **P1-07 (development)** [Tenant-scoped storage](pr0tect/store.py) binds identities, services, jobs, review keys, caches, events and exports. Workspaces have separate databases.
+- **P1-07 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
+- **P1-08 (development)** [Snapshot inspection](pr0tect/profile.py) and [exact input approval](pr0tect/store.py) retain conflicting and stale inventory and configuration facts.
+- **P1-08 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 

@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="268" viewBox="0 0 880 268" role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">
 <title id="t">pr0tect development status</title>
-<desc id="d">60 pilot items · 33 later. Development 5%, Testing and validation 2%, Pilot readiness 0%, Production use 0%</desc>
+<desc id="d">60 pilot items · 33 later. Development 11%, Testing and validation 5%, Pilot readiness 0%, Production use 0%</desc>
 <rect x="1" y="1" width="878" height="266" rx="12" fill="#ffffff" stroke="#d0d7de"/>
 <text x="26" y="39" font-size="23" font-weight="700" fill="#14243a">First web pilot</text>
 <text x="852" y="38" font-size="19" text-anchor="end" fill="#4b5d72">60 pilot items · 33 later</text>
 <path d="M26 57H854" stroke="#d0d7de"/>
 <text x="26" y="91" font-size="21" fill="#14243a">Development</text>
 <rect x="293" y="78" width="470" height="12" rx="6" fill="#d0d7de"/>
-<rect x="293" y="78" width="23.5" height="12" rx="6" fill="#2563eb"/>
-<text x="852" y="91" font-size="23" text-anchor="end" font-weight="700" fill="#2563eb">5%</text>
+<rect x="293" y="78" width="51.7" height="12" rx="6" fill="#2563eb"/>
+<text x="852" y="91" font-size="23" text-anchor="end" font-weight="700" fill="#2563eb">11%</text>
 <text x="26" y="139" font-size="21" fill="#14243a">Testing and validation</text>
 <rect x="293" y="126" width="470" height="12" rx="6" fill="#d0d7de"/>
-<rect x="293" y="126" width="9.4" height="12" rx="6" fill="#0d9488"/>
-<text x="852" y="139" font-size="23" text-anchor="end" font-weight="700" fill="#0d9488">2%</text>
+<rect x="293" y="126" width="23.5" height="12" rx="6" fill="#0d9488"/>
+<text x="852" y="139" font-size="23" text-anchor="end" font-weight="700" fill="#0d9488">5%</text>
 <text x="26" y="187" font-size="21" fill="#14243a">Pilot readiness</text>
 <rect x="293" y="174" width="470" height="12" rx="6" fill="#d0d7de"/>
 <rect x="293" y="174" width="0.0" height="12" rx="6" fill="#6d28d9"/>

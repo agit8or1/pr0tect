@@ -1,0 +1,10 @@
+{
+  "tenant": "atlas",
+  "service": "portal",
+  "version": 1,
+  "mode": "monitor",
+  "routes": [
+    {"path": "/publish", "methods": ["POST"], "max_bytes": 8192, "content_types": ["application/json"]},
+    {"path": "/preview", "methods": ["GET", "HEAD"], "max_bytes": 0, "content_types": []}
+  ]
+}

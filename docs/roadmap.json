@@ -42,25 +42,31 @@
           "id": "P1-03",
           "name": "Operator access",
           "acceptance": "Require MFA for privileged access. Verify that a viewer can read a policy but cannot change or promote it.",
-          "development": 0,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Operator enrollment and login](pr0tect/access.py), scoped roles and revocation. The local OS owner remains trusted.",
+            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures."
+          }
         },
         {
           "id": "P1-04",
           "name": "Policy history",
           "acceptance": "Record the author, reason and previous revision for each change. Reject edits based on an outdated revision.",
-          "development": 0,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Monitor policies](pr0tect/policy.py) and [transactional history](pr0tect/store.py) preserve revisions and reject stale updates.",
+            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures."
+          }
         },
         {
           "id": "P1-05",
@@ -78,43 +84,45 @@
           "id": "P1-06",
           "name": "Safe defaults",
           "acceptance": "A fresh installation exposes no management listener to the public network and starts new services in monitor mode.",
-          "development": 75,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Offline CLI](pr0tect/__main__.py) with monitor-only records. Recheck defaults when network listeners arrive.",
-            "ci": "Monitor default, refusal of enforcement and demo with sockets disabled. [Local automated check record](docs/INVENTORY.md#automated-check-record)."
+            "development": "[Local CLI](pr0tect/__main__.py) opens no management listener. Profiles and policies only accept monitor mode.",
+            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures."
           }
         },
         {
           "id": "P1-07",
           "name": "Tenant isolation",
           "acceptance": "Bind services, users, jobs, signing scope, caches, events and exports to one tenant. Reject cross-tenant requests and missing scope using two isolated fixtures.",
-          "development": 25,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[One tenant per local workspace](pr0tect/store.py). OS permissions control file access. Shared operator authorization and worker isolation remain open."
+            "development": "[Tenant-scoped storage](pr0tect/store.py) binds identities, services, jobs, review keys, caches, events and exports. Workspaces have separate databases.",
+            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures."
           }
         },
         {
           "id": "P1-08",
           "name": "Service fingerprinting",
           "acceptance": "Import approved inventory and configuration snapshots. Reconcile product, component, build, source and observation time. Flag stale or conflicting evidence for review.",
-          "development": 50,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Snapshot review](pr0tect/profile.py) compares instances, components, products, sources, builds and timestamps. Source approval is manual."
+            "development": "[Snapshot inspection](pr0tect/profile.py) and [exact input approval](pr0tect/store.py) retain conflicting and stale inventory and configuration facts.",
+            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures."
           }
         },
         {

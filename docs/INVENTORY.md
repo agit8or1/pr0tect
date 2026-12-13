@@ -14,37 +14,58 @@ Open `pr0tect-demo.html` in a browser. Expand **portal** to see a direct route a
 
 ## Keep an inventory
 
-The default workspace is a new private directory named `.pr0tect`. Run the following sequence once in a fresh checkout.
+From a private terminal, enroll a new administrator. The default directory is `.pr0tect`. For a separate tenant use a different private directory with `--state DIRECTORY` before the command. A fresh workspace opens no network listener.
 
 ```sh
-python3 -m pr0tect init atlas
-python3 -m pr0tect apply examples/atlas.json --expect 0 --reason "Record the lab portal"
-python3 -m pr0tect list
-python3 -m pr0tect show portal
-python3 -m pr0tect report pr0tect-atlas.html
+python3 -m pr0tect --as atlas/operator init
+python3 -m pr0tect --as atlas/operator session
 ```
 
-The [Atlas profile](../examples/atlas.json) leaves the private route unchecked. It also has a fixed observation date, so the version evidence ages over time. The report counts services, with one bypass status per service. A declared direct route takes priority. Missing checks or an unknown route still appear in the expanded findings. “None reported” means all listed routes were marked as passing through the gateway and had a check note. Other paths could exist.
+Choose a unique passphrase of 15 to 256 characters and enter the displayed key into a separate authenticator app. Confirm the six-digit code. Wait for the next code before starting the session. Each administrator login consumes one 30-second code. Five failed attempts lock the account for a minute. Keep the system clock accurate. Keep the terminal private, with recording disabled.
+
+For an existing v1 lab, first back up the closed private directory. Use `upgrade` in place of `init` with the original tenant. This one-time enrollment requires the OS owner. Review and reapply any legacy profile before using it. A failed migration rolls back. To revert a successful migration, restore the backup separately with the previous code and keep it offline.
+
+### Review a snapshot
+
+In the five-minute session, use the following command.
+
+```text
+inspect examples/atlas.json
+```
+
+Review the tenant, hostname, owner, sources, observations, route evidence and findings. Replace DIGEST below with the displayed SHA-256 only if you approve this exact input. The [Atlas profile](../examples/atlas.json) leaves the private route unchecked and its fixed observation ages over time.
+
+```text
+apply examples/atlas.json --expect 0 --approve-sha256 DIGEST --reason "Reviewed Atlas lab inventory"
+show portal
+list
+report pr0tect-atlas.html
+policy-save examples/portal-policy.json --expect 0 --reason "Monitor two API routes"
+policy portal
+policy-history portal
+queue portal
+```
+
+Replace JOB with the identifier returned by `queue`.
+
+```text
+run portal JOB
+result portal JOB
+events portal
+exit
+```
+
+A queued review is bound to the submitting operator, service, tenant and profile revision. Execution rechecks permissions, refuses obsolete work and records a per-tenant HMAC over a scoped, timestamped result. The cache preserves historical review findings. Use `show` for current freshness. These tags only authenticate cached reviews within this installation. Policy bundle publication is a separate milestone.
 
 ### Review a change
 
-Copy the example to `.pr0tect/atlas-review.json`, then edit the private listener to reflect the fictional owner's review. For example, replace its `"via": "unknown"` line with the following two fields.
+Use `--expect 0` for a new service or policy and the current revision to replace it. Each save appends the authenticated author, reason, previous revision and UTC time. Review the latest revision if a concurrent edit wins. Correct mistakes by appending a new revision. The CLI keeps profile and policy history separate. For example, `show portal --revision 1`, `history portal` and `policy portal --revision 1` retrieve earlier records. Reinspect every replacement profile. Omitted fields become gaps.
 
-```json
-"via": "direct",
-"check": "Lab owner confirmed a direct route in the routing table"
-```
+A direct route takes precedence in the report. “None reported” means each declared listener had a check note and was marked as passing through the gateway. Other paths could exist. The [policy example](../examples/portal-policy.json) accepts only monitor mode and literal paths. Promotion remains disabled.
 
-```sh
-python3 -m pr0tect apply .pr0tect/atlas-review.json --expect 1 --reason "Record the private route"
-python3 -m pr0tect history portal
-python3 -m pr0tect show portal --revision 1
-python3 -m pr0tect show portal --revision 2
-```
+### Reproduce the record as a viewer
 
-Each save replaces the entire current profile and retains all previous revisions. Omitted fields become gaps. Use `--expect 0` to create a service and the current revision to update it. If another write wins, review the latest profile and reconcile the changes before retrying. A failed transaction leaves the prior revision intact. To correct a mistake, save the corrected profile as a new revision with a reason. A historical read shows the saved facts with freshness evaluated at read time.
-
-Use `--state DIRECTORY` **before** the command to select another private workspace. For example, `python3 -m pr0tect --state .pr0tect/harbor init harbor` creates a second database. Applying the Atlas profile there fails because the tenant differs. Reads and reports use the tenant stored at initialization. No command accepts a tenant override for an existing workspace.
+As administrator, run `add-viewer reviewer` and set a separate password privately. End the session. Start `python3 -m pr0tect --as atlas/reviewer session`, enter the viewer password and press Enter at the code prompt. Compare `show portal` and `policy portal` with the administrator's view. A policy write or new review job must fail. An administrator can revoke the account with `disable reviewer`. For a tenant isolation check, create a second workspace with another tenant and repeat the read with the original tenant credentials. Authentication must fail.
 
 ## Profile fields
 
@@ -56,29 +77,21 @@ Use `--state DIRECTORY` **before** the command to select another private workspa
 | `listeners` | Each entry records `scope` (public or private), `host`, `port`, `via` (gateway, direct or unknown) and an optional `check` note. A missing note leaves a review finding. |
 | `observations` | One current snapshot per `instance`, `component` and `source` identifier. Include `product`, `build` and UTC `observed_at` in YYYY-MM-DDTHH:MM:SSZ format. Keep each source's evidence when they disagree. |
 
-The importer rejects unknown fields, duplicate keys, invalid values, future dates and profiles over 128 KiB. Each list is limited to 128 entries. Text fields are limited to 256 printable characters. Enter only intentionally selected facts from approved lab snapshots. The importer does not authenticate the source. The seven-day freshness window is an initial lab setting. The review compares products and builds within each instance and component. It flags missing declared sources and disagreements without choosing a winner.
+The importer rejects unknown fields, duplicate keys, invalid values, future dates and profiles over 128 KiB. Each list is limited to 128 entries. Text fields are limited to 256 printable characters. Enter only intentionally selected facts from approved lab snapshots. Approval attests to the reviewed input. External source authenticity must be checked by the operator. The seven-day freshness window is an initial lab setting. The review compares products and builds within each instance and component. It flags missing declared sources and disagreements without choosing a winner.
 
 ## Operating limits
 
-- The local OS account owns the directory and database. Keep the parent directory trusted. The CLI rejects shared permissions on the state directory or database. An operator with filesystem access to two workspaces can open both. Separate OS accounts are needed to separate operators at this stage.
-- The SQLite database, command output and HTML are plaintext. Reports include hostnames, change reasons and the local author. Keep notes free of secrets. Store exports outside the project in a private location. An existing report is never overwritten.
-- This is an inventory history. There is no tamper-resistant audit store, role-based access, MFA, automatic certificate handling, live inspection, enforcement or external integration. No service or coverage claim is verified by this report.
+- The OS owner of the private workspace is trusted. Role checks apply to CLI operations. Do not give viewers shell or file access as that owner. For mutually untrusted operators use separate OS accounts and supervised lab sessions. There is no remote management endpoint.
+- SQLite contains password verifiers, authenticator seeds, the review key and service data. Protect the entire directory, backups and terminal. There is no automated MFA recovery. Use separate factors for each workspace.
+- Reports include service details, author and reason. Omit secrets from free text. Keep exports private. Existing output files are never overwritten.
 
 ## Automated check record
 
-On December 13, 2026, the local Linux run used Python 3.12.16 and SQLite 3.53.1. All 14 [inventory tests](../scripts/test_inventory.py) and 14 existing tests passed. Reproduce the run with the following commands.
+The December 13, 2026 Linux run used Python 3.12.16 and SQLite 3.53.1. Reproduce the checks from the repository root.
 
 ```sh
 python3 -m unittest discover -s scripts -v
 python3 scripts/dev_status.py --check
 ```
 
-| Roadmap item | Evidence and remaining work |
-| --- | --- |
-| P1-01 | The CLI round trip, saved revisions and missing-field tests cover the service record. |
-| P1-02 | The listener test separates public and private paths and distinguishes direct, unknown and documented gateway routes. Checks are operator declarations. |
-| P1-06 | The demo runs with sockets disabled. The importer defaults to monitor mode and refuses enforcement. Recheck when a network service exists. |
-| P1-07 | Two isolated databases use identical service IDs and hostnames. Missing and conflicting scopes fail. Authenticated sessions, jobs, signing, caches and event storage remain open. |
-| P1-08 | The tests compare per-instance sources, preserve conflicting observations and exercise the seven-day boundary. External source approval and automatic ingestion remain open. |
-
-The automated checks ran locally. A target lab run, independent pilot review and production evidence are still outstanding.
+The [inventory tests](../scripts/test_inventory.py) cover draft records, conflicting builds, stale evidence, private storage, failure atomicity and simultaneous writes. The [access tests](../scripts/test_access.py) cover MFA, replay, lockout, revocation, policy history, changed approvals, v1 migration and overlapping service and job IDs across two tenants. The second operator is an automated viewer fixture. Independent review and a target lab run are pending.

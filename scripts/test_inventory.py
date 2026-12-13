@@ -1,9 +1,8 @@
 """Exercise the local inventory with synthetic profiles and isolated state."""
 import json
-import os
+from contextlib import redirect_stdout, redirect_stderr
+from io import StringIO
 import sqlite3
-import subprocess
-import sys
 import tempfile
 import threading
 import unittest
@@ -12,10 +11,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from pr0tect.__main__ import demo
+from pr0tect.__main__ import demo, main
+from lab_support import Account, save
 from pr0tect.profile import FRESHNESS, MAX_BYTES, Invalid, load_profile, review
 from pr0tect.report import render, save_report
-from pr0tect.store import initialize, open_inventory
+from pr0tect.store import digest, open_inventory
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = (ROOT / 'examples/atlas.json').read_bytes()
@@ -115,22 +115,22 @@ class InventoryTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.state = self.root / 'one'
         self.path = self.state / 'inventory.sqlite3'
-        initialize(self.state, 'atlas')
+        self.account = Account(self.state)
         clock = patch('pr0tect.store.utcnow', return_value=NOW)
         clock.start()
         self.addCleanup(clock.stop)
 
     def test_history_and_reopen(self):
-        with open_inventory(self.state) as inventory:
-            first = inventory.apply(SAMPLE, 0, 'Create')
+        with self.account.open() as inventory:
+            first = save(inventory, SAMPLE, 0, 'Create')
             self.assertIsNone(first['previous'])
-            self.assertIn(f'uid {os.geteuid()}', first['author'])
+            self.assertEqual('operator', first['author'])
             self.assertEqual(first['saved_at'], '2026-12-13T12:00:00Z')
             with self.assertRaises(Invalid):
-                inventory.apply(SAMPLE, 1, '')
-            second = inventory.apply(encoded(owner='New owner'), 1, 'Transfer ownership')
+                save(inventory, SAMPLE, 1, '')
+            second = save(inventory, encoded(owner='New owner'), 1, 'Transfer ownership')
             self.assertEqual(second['previous'], 1)
-        with open_inventory(self.state) as inventory:
+        with self.account.open() as inventory:
             self.assertEqual(inventory.show('portal'), second)
             self.assertEqual(inventory.show('portal', 1), first)
             self.assertEqual(inventory.snapshot()['services'], [second])
@@ -142,50 +142,58 @@ class InventoryTests(unittest.TestCase):
 
     def test_overlapping_service_names_do_not_mix(self):
         other = self.root / 'two'
-        initialize(other, 'harbor')
+        other_account = Account(other, 'harbor')
         alternate = encoded(tenant='harbor', owner='Harbor operator')
-        with open_inventory(self.state) as atlas, open_inventory(other) as harbor:
-            atlas.apply(SAMPLE, 0, 'Atlas only')
+        with self.account.open() as atlas, other_account.open() as harbor:
+            save(atlas, SAMPLE, 0, 'Atlas only')
             self.assertEqual(harbor.snapshot()['services'], [])
             with self.assertRaises(Invalid):
                 harbor.show('portal')
             with self.assertRaises(Invalid):
                 harbor.history('portal')
-            harbor.apply(alternate, 0, 'Harbor only')
+            save(harbor, alternate, 0, 'Harbor only')
             for store, data in ((atlas, alternate), (harbor, SAMPLE), (atlas, b'{"service":"portal"}')):
                 with self.assertRaises(Invalid):
-                    store.apply(data, 1, 'Wrong scope')
+                    save(store, data, 1, 'Wrong scope')
             self.assertNotIn('Harbor', render(atlas.snapshot()))
             self.assertNotIn('Atlas only', render(harbor.snapshot()))
             self.assertEqual(harbor.show('portal')['profile']['owner'], 'Harbor operator')
             self.assertEqual(atlas.show('portal')['revision'], 1)
 
     def test_concurrent_writers_cannot_overwrite_each_other(self):
-        with open_inventory(self.state) as inventory:
-            inventory.apply(SAMPLE, 0, 'Initial')
+        with self.account.open() as inventory:
+            save(inventory, SAMPLE, 0, 'Initial')
         barrier = threading.Barrier(2, timeout=5)
 
-        def save(name):
-            with open_inventory(self.state) as store:
+        # Acquire separate authenticated connections before racing only the writes.
+        lock = threading.Lock()
+
+        def submit(name):
+            with lock:
+                cm = self.account.open()
+                store = cm.__enter__()
+            try:
                 barrier.wait()
                 try:
-                    return store.apply(encoded(owner=name), 1, name)['revision']
+                    return save(store, encoded(owner=name), 1, name)['revision']
                 except Invalid as error:
                     self.assertIn('Revision conflict', str(error))
                     return None
+            finally:
+                cm.__exit__(None, None, None)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            self.assertCountEqual(pool.map(save, ('First', 'Second')), [2, None])
-        with open_inventory(self.state) as inventory:
+            self.assertCountEqual(pool.map(submit, ('First', 'Second')), [2, None])
+        with self.account.open() as inventory:
             self.assertEqual(len(inventory.history('portal')['history']), 2)
 
     def test_database_failure_cannot_split_history_from_profile(self):
-        with open_inventory(self.state) as inventory:
-            saved = inventory.apply(SAMPLE, 0, 'First revision')
+        with self.account.open() as inventory:
+            saved = save(inventory, SAMPLE, 0, 'First revision')
             inventory._db.execute("""CREATE TRIGGER simulate_failure AFTER INSERT ON revisions
                                      BEGIN SELECT RAISE(ABORT, 'failed'); END""")
             with self.assertRaises(sqlite3.Error):
-                inventory.apply(encoded(owner='Uncommitted'), 1, 'Attempt')
+                save(inventory, encoded(owner='Uncommitted'), 1, 'Attempt')
             self.assertEqual(inventory.show('portal'), saved)
             self.assertEqual(len(inventory.history('portal')['history']), 1)
 
@@ -193,19 +201,19 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(self.state.stat().st_mode & 0o777, 0o700)
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
         with self.assertRaises(FileExistsError):
-            initialize(self.state, 'harbor')
+            Account(self.state, 'harbor')
         alias = self.root / 'link'
         alias.symlink_to(self.state)
-        with self.assertRaises(Invalid), open_inventory(alias):
+        with self.assertRaises(Invalid), open_inventory(alias, None):
             pass
         self.path.chmod(0o644)
-        with self.assertRaises(Invalid), open_inventory(self.state):
+        with self.assertRaises(Invalid), self.account.open():
             pass
 
     def test_report_escapes_input_and_never_overwrites(self):
         target = self.root / 'report.html'
-        with open_inventory(self.state) as inventory:
-            inventory.apply(encoded(owner='<b>Owner & team</b>'), 0, '<script>demo</script>')
+        with self.account.open() as inventory:
+            save(inventory, encoded(owner='<b>Owner & team</b>'), 0, '<script>demo</script>')
             snapshot = inventory.snapshot()
         save_report(target, snapshot)
         page = target.read_text(encoding='utf-8')
@@ -230,14 +238,16 @@ class InventoryTests(unittest.TestCase):
 
     def test_command_line_round_trip(self):
         def cli(*args, code=0):
-            result = subprocess.run([sys.executable, '-m', 'pr0tect', '--state', self.state, *args],
-                                    cwd=ROOT, text=True, capture_output=True, timeout=10)
-            self.assertEqual(result.returncode, code, result.stderr)
-            return json.loads(result.stdout) if not code else result.stderr
+            out, err = StringIO(), StringIO()
+            with self.account.credentials() as login, patch(
+                    'pr0tect.__main__.prompt', return_value=(login, None)), redirect_stdout(out), redirect_stderr(err):
+                actual = main(['--state', str(self.state), '--as', 'atlas/operator', *map(str, args)])
+            self.assertEqual(actual, code, err.getvalue())
+            return json.loads(out.getvalue()) if not code else err.getvalue()
 
         source = self.root / 'profile.json'
         source.write_bytes(encoded(reviewed_on='2000-01-01', observations=[]))
-        args = ('apply', source, '--expect', '0', '--reason', 'Lab test')
+        args = ('apply', source, '--approve-sha256', digest(source.read_bytes()), '--expect', '0', '--reason', 'Lab test')
         self.assertEqual(cli(*args)['revision'], 1)
         self.assertIn('Revision conflict', cli(*args, code=1))
         self.assertEqual(cli('list')['services'], [cli('show', 'portal')])

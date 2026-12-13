@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added named operators, authenticator codes for administrators, read-only viewers, approved snapshot imports, revisioned monitor policies and authenticated review results. [Upgrade v1 workspaces](docs/INVENTORY.md#keep-an-inventory) before use. Operator identity now requires `--as TENANT/USER`.
+
 - Added the [Linux inventory CLI](docs/INVENTORY.md), private per-tenant SQLite storage, revision checks, listener and build review, and a self-contained HTML report. The offline demo uses fictional services. No traffic handling or policy enforcement is enabled.
 - Added [inventory tests](scripts/test_inventory.py) and recorded the first P1 evidence. Lab testing and release review are pending.
 
