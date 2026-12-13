@@ -9,9 +9,9 @@
 
 When a vulnerability is announced, pr0tect will help you find exposed web and network services, check for earlier suspicious activity and test temporary protections while you prepare the vendor patch. After deployment, it will verify the fix and show which services still need attention.
 
-**Design phase · Web applications and APIs first · No installable release yet**
+**Early development · Local inventory available · No gateway release yet**
 
-[![Project status](https://img.shields.io/badge/status-design-2563EB)](CHANGELOG.md) [![Roadmap](https://img.shields.io/badge/roadmap-public-0D9488)](ROADMAP.md) [![Feedback](https://img.shields.io/badge/feedback-GitHub%20Issues-14243A)](https://github.com/agit8or1/pr0tect/issues)
+[![Project status](https://img.shields.io/badge/status-development-2563EB)](CHANGELOG.md) [![Roadmap](https://img.shields.io/badge/roadmap-public-0D9488)](ROADMAP.md) [![Feedback](https://img.shields.io/badge/feedback-GitHub%20Issues-14243A)](https://github.com/agit8or1/pr0tect/issues)
 
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
@@ -23,6 +23,16 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 <sub>[Progress by phase](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
 
 </div>
+
+## Try the service inventory
+
+Run the [offline inventory demo](docs/INVENTORY.md) from this checkout on Linux with Python 3.10 or later. It uses the standard library.
+
+```sh
+python3 -m pr0tect demo
+```
+
+Open `pr0tect-demo.html` and expand **portal** to see the private route and conflicting version evidence. The [inventory commands](docs/INVENTORY.md#keep-an-inventory) save service profiles, track revisions and generate a report for one tenant. The gateway does not handle traffic yet.
 
 ## Interface mockups
 
@@ -104,13 +114,13 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Pilot phase | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| [P1](ROADMAP.md#p1) · Service inventory and access (9) | 0% | 0% | 0% | 0% |
+| [P1](ROADMAP.md#p1) · Service inventory and access (9) | 38% | 16% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 0% | 0% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 0% | 0% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 0% | 0% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 0% | 0% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (12) | 0% | 0% | 0% | 0% |
-| **Overall (60 items)** | **0%** | **0%** | **0%** | **0%** |
+| **Overall (60 items)** | **5%** | **2%** | **0%** | **0%** |
 
 Updated 2026-12-13 · 33 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -122,6 +132,7 @@ Start with the roadmap for delivery order or the feature plan for coverage by se
 
 | Guide | What it covers |
 | --- | --- |
+| [Local inventory](docs/INVENTORY.md) | Run the demo, import a service profile and review its history |
 | [Roadmap](ROADMAP.md) | Milestones, dependencies and acceptance criteria for each item |
 | [First web pilot](docs/PILOT.md) | An example exposure report, lab scenarios, performance targets and recovery exercises |
 | [Feature plan](FEATURES.md) | Protection modes, service profiles and inspection limits |

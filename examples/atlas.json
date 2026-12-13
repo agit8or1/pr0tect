@@ -1,0 +1,35 @@
+{
+  "tenant": "atlas",
+  "service": "portal",
+  "owner": "Web operations",
+  "hostname": "portal.atlas.example",
+  "upstream": "https://origin.atlas.example:8443",
+  "product": "IIS",
+  "version_source": "inventory",
+  "reviewed_on": "2026-12-11",
+  "listeners": [
+    {
+      "scope": "public",
+      "host": "portal.atlas.example",
+      "port": 443,
+      "via": "gateway",
+      "check": "Owner reviewed the lab routing table"
+    },
+    {
+      "scope": "private",
+      "host": "origin.atlas.example",
+      "port": 8443,
+      "via": "unknown"
+    }
+  ],
+  "observations": [
+    {
+      "instance": "web-01",
+      "product": "IIS",
+      "component": "web-server",
+      "build": "demo-1",
+      "source": "inventory",
+      "observed_at": "2026-12-11T12:00:00Z"
+    }
+  ]
+}

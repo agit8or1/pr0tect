@@ -2,7 +2,7 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md)
 
-**Everything on this page is planned.** The first pilot will ask whether an operator can protect a web service temporarily, measure the impact and remove the protection safely after patching.
+**The [local inventory](docs/INVENTORY.md) implements part of the service profile. Traffic handling and enforcement are planned.** The first pilot will ask whether an operator can protect a web service temporarily, measure the impact and remove the protection safely after patching.
 
 ## A service profile
 

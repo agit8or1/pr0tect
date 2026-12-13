@@ -1,6 +1,6 @@
 # Security policy
 
-pr0tect is in the design phase. There is no supported gateway version or security update channel. Nothing in this repository should be placed in a live traffic path.
+pr0tect has an [offline inventory prototype](docs/INVENTORY.md#operating-limits) for fictional lab data. There is no supported gateway version or security update channel. Nothing in this repository should be placed in a live traffic path.
 
 ## Reporting a concern
 

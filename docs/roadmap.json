@@ -12,25 +12,31 @@
           "id": "P1-01",
           "name": "Service record",
           "acceptance": "Save the service owner, public hostname, upstream, product, version source and review date. Flag incomplete records.",
-          "development": 0,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Service profiles](pr0tect/profile.py) and [SQLite revision storage](pr0tect/store.py).",
+            "ci": "Profile validation, draft gaps and CLI round trip. [Local automated check record](docs/INVENTORY.md#automated-check-record)."
+          }
         },
         {
           "id": "P1-02",
           "name": "Exposure mapping",
           "acceptance": "Separate public and private listeners. Show whether alternate routes can bypass the gateway and record how the owner checked them.",
-          "development": 0,
-          "ci": false,
+          "development": 100,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Listener declarations and bypass review](pr0tect/profile.py) with a [per-service report](pr0tect/report.py).",
+            "ci": "Public, private, direct and unknown routes with check notes. [Local automated check record](docs/INVENTORY.md#automated-check-record)."
+          }
         },
         {
           "id": "P1-03",
@@ -72,37 +78,44 @@
           "id": "P1-06",
           "name": "Safe defaults",
           "acceptance": "A fresh installation exposes no management listener to the public network and starts new services in monitor mode.",
-          "development": 0,
-          "ci": false,
+          "development": 75,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Offline CLI](pr0tect/__main__.py) with monitor-only records. Recheck defaults when network listeners arrive.",
+            "ci": "Monitor default, refusal of enforcement and demo with sockets disabled. [Local automated check record](docs/INVENTORY.md#automated-check-record)."
+          }
         },
         {
           "id": "P1-07",
           "name": "Tenant isolation",
           "acceptance": "Bind services, users, jobs, signing scope, caches, events and exports to one tenant. Reject cross-tenant requests and missing scope using two isolated fixtures.",
-          "development": 0,
+          "development": 25,
           "ci": false,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[One tenant per local workspace](pr0tect/store.py). OS permissions control file access. Shared operator authorization and worker isolation remain open."
+          }
         },
         {
           "id": "P1-08",
           "name": "Service fingerprinting",
           "acceptance": "Import approved inventory and configuration snapshots. Reconcile product, component, build, source and observation time. Flag stale or conflicting evidence for review.",
-          "development": 0,
+          "development": 50,
           "ci": false,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Snapshot review](pr0tect/profile.py) compares instances, components, products, sources, builds and timestamps. Source approval is manual."
+          }
         },
         {
           "id": "P1-09",

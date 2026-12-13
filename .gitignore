@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.pr0tect/
+*.sqlite3
+*.sqlite3-*
+pr0tect-*.html
