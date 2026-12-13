@@ -116,7 +116,35 @@ def tables(pairs):
     return '\n'.join(lines)
 
 
+def diagnostic_table(data):
+    """Summarize a separate, instrumented 20-second pass without pooling study results."""
+    meta, *rows = data
+    require(meta['warm'] == 5 and meta['offered'] == 260 and len(rows) == 4)
+    require(len({row['profile_sha256'] for row in rows}) == 1)
+    lines = ['| Protocol | Inspection | Dispatch lag | Inspector | Upstream | Audit | Loop delay | Longest GC |',
+             '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |']
+    for row, (protocol, enabled) in zip(rows, ((p, flag) for p in LABELS for flag in [False, True])):
+        require(row['protocol'] == protocol and row['inspection'] is enabled)
+        require(row['seconds'] == 20 and row['connections'] == 200 and row['trial'] == 1)
+        require(row['requests'] == row['observed'] == 5200 and row['gaps'] == (0 if enabled else 5200))
+        require(row['errors'] == row['lost'] == row['matches'] == 0)
+        stats = row['timing_ms']
+        values = [row['start_lag_ms'][2]]
+        for key in ('inspect', 'upstream', 'audit', 'event_loop'):
+            record = stats[key]
+            require(record['n'] == 5200 if key != 'event_loop' else record['n'] > 0)
+            p50, p95, p99 = record['percentiles']
+            require(0 <= p50 <= p95 <= p99 <= record['maximum'] and isfinite(record['maximum']))
+            values.append(p99)
+        fmt = ' | '.join(f'{v:.3f}' for v in values)
+        gc = f"{stats['gc']['maximum']:.3f}" if 'gc' in stats else 'None'
+        state = 'On' if enabled else 'Off'
+        lines.append(f"| {LABELS[protocol]} | {state} | {fmt} | {gc} |")
+    return '\n'.join(lines)
+
+
 if __name__ == '__main__':
     pairs = compare(load())
     (DOCS / 'session-capacity.svg').write_text(chart(pairs))
     print(tables(pairs))
+    print(diagnostic_table([json.loads(line) for line in (DOCS/'capacity-profile.jsonl').read_text().splitlines()]))

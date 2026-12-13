@@ -1,8 +1,9 @@
 import unittest
 from decimal import Decimal
+import json
 from xml.etree import ElementTree
 
-from capacity_report import DOCS, chart, compare, load, tables, within
+from capacity_report import DOCS, chart, compare, diagnostic_table, load, tables, within
 
 
 class CapacityReportTests(unittest.TestCase):
@@ -44,3 +45,21 @@ class CapacityReportTests(unittest.TestCase):
             data[1]['ms']['upload'] = bad
             with self.assertRaises(ValueError):
                 compare(data)
+
+    def test_profile_sample_counts_and_published_timings(self):
+        data = [json.loads(line) for line in (DOCS/'capacity-profile.jsonl').read_text().splitlines()]
+        self.assertEqual(data[0]['source_sha256'], load()[0]['source_sha256'])
+        self.assertIn(diagnostic_table(data), (DOCS/'CAPACITY.md').read_text())
+        with self.assertRaises(ValueError):
+            diagnostic_table(data[:-1])
+        data[-1]['timing_ms']['inspect']['n'] -= 1
+        with self.assertRaises(ValueError):
+            diagnostic_table(data)
+
+    def test_resource_and_load_summary(self):
+        _, *rows = load()
+        self.assertEqual(sum(row['requests'] for row in rows), 93600)
+        self.assertEqual(min(row['rate'] for row in rows if row['inspection']), 259.967)
+        self.assertEqual(round(max(row['peak_mib'] for row in rows), 1), 376.6)
+        self.assertEqual(max(row['cpu_pct_of_four'] for row in rows), 20.47)
+        self.assertEqual(sum(within(d) for *_, d in compare(load())), 1)

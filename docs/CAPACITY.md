@@ -57,8 +57,25 @@ The client scheduled 260 requests per second to leave room for the last response
 
 The gateway, client and synthetic origin ran in three processes on a shared AMD EPYC 9V74 host with Debian 13, Linux 6.18.64, Python 3.12.16 and OpenSSL 3.5.9. CPU affinity assigned CPUs 0–3 to the gateway, 4 to the origin and 5–8 to the client. The gateway had an 8 GiB virtual address space limit. Other users of the host, storage and scheduler were uncontrolled. The [raw file](session-capacity.jsonl) records source and rule hashes, environment and all runs in execution order. Each pair used a fresh workspace per configuration. Pair 2 ran inspection first for each protocol.
 
+## Timing diagnostics
+
+A [separate instrumented exercise](../scripts/capacity_profile.py) verified 20,800 more responses on the same shared host. It repeated the 200-connection workload for 20 seconds per configuration after a five-second warm-up, with the baseline first for each protocol. Each result contains 5,200 measured requests. The [four records](capacity-profile.jsonl) are excluded from the original comparison because timing instrumentation changes the workload.
+
+Values are p99 milliseconds across all request types except the last column, which gives the longest observed garbage collection (GC) pause. “None” means the callback observed no collection during measurement.
+
+| Protocol | Inspection | Dispatch lag | Inspector | Upstream | Audit | Loop delay | Longest GC |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| HTTP/1.1 | Off | 11.841 | 0.031 | 126.125 | 251.922 | 31.930 | 39.115 |
+| HTTP/1.1 | On | 17.020 | 0.515 | 35.316 | 66.593 | 25.298 | None |
+| HTTP/2 | Off | 45.898 | 0.033 | 70.729 | 113.993 | 36.984 | 10.064 |
+| HTTP/2 | On | 14.580 | 0.604 | 38.123 | 65.482 | 22.522 | 9.643 |
+
+Dispatch lag measures the client starting late. The inspector timing covers the metadata check or its baseline substitute. Upstream time starts after inspection and includes the round trip, response parsing and time waiting to resume on the gateway. Audit time covers queuing through commit acknowledgement after response handling. It may delay the next request on that connection. Loop delay measures how late the gateway resumed a 10 ms timer. These intervals overlap and their percentiles cannot be added.
+
+With inspection enabled, the p99 for the inspector itself was 0.515 ms on HTTP/1.1 and 0.604 ms on HTTP/2. Upstream, audit and scheduling delays were much larger in both modes. The longest observed loop delay was 302.502 ms with HTTP/1.1 inspection disabled. The four runs point to delays outside the synchronous metadata check. They cannot identify the cause of earlier latency spikes or rule out indirect costs of inspection.
+
 ## Open findings
 
-The gateway maintainer needs to isolate delays in client scheduling, gateway handling, storage and the origin. Both baseline and inspection times varied. A difference between two runs cannot establish which component caused it. Repeat the [target exercise](PILOT.md#initial-performance-and-recovery-targets) with a dedicated four-vCPU, 8 GiB gateway, separate client and origin, five minutes of warm-up and three 15-minute trials per configuration. The short run earns no target-lab or pilot approval.
+The gateway maintainer needs to repeat these measurements with isolated resources and correlate late responses with upstream, scheduler and disk timings. Both baseline and inspection times varied. A difference between two runs cannot establish which component caused it. Repeat the [target exercise](PILOT.md#initial-performance-and-recovery-targets) with a dedicated four-vCPU, 8 GiB gateway, separate client and origin, five minutes of warm-up and three 15-minute trials per configuration. The short run earns no target-lab or pilot approval.
 
 [Rollback through the next successful request](TRIAL.md#acceptance-record) took 23.50 ms in a separate unloaded exercise. The [isolated database restore](OPERATIONS.md#backup-and-recovery) took 4.95 ms on a second VM. Recovery during sustained load and the full host rebuild time still need measurement.

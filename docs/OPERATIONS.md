@@ -59,7 +59,7 @@ Each latency cell shows p50 / p95 / p99 in milliseconds. CPU is process time div
 
 ## Persistent connections
 
-The [follow-up measurements](CAPACITY.md) used the [new session limits](GATEWAY.md#sequential-sessions), three processes and a fully synchronized audit writer. All 93,600 responses matched at 200 concurrent TLS connections. Five of six comparisons missed a latency target. The earlier preflight also included a new connection per request, so the two studies cannot isolate a speedup from session reuse. Dedicated [pilot testing](PILOT.md#initial-performance-and-recovery-targets) remains open.
+The [follow-up measurements](CAPACITY.md) used the [new session limits](GATEWAY.md#sequential-sessions), three processes and a fully synchronized audit writer. All 93,600 responses matched at 200 concurrent TLS connections. Five of six comparisons missed a latency target. [Separate timing diagnostics](CAPACITY.md#timing-diagnostics) measured client dispatch, inspection, upstream, audit and gateway scheduling delays. The earlier preflight also included a new connection per request, so the two studies cannot isolate a speedup from session reuse. Dedicated [pilot testing](PILOT.md#initial-performance-and-recovery-targets) remains open.
 
 ## Backup and recovery
 
