@@ -24,6 +24,16 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 
 </div>
 
+## Launch the dashboard
+
+After [installing the lab dependencies](docs/TLS_LAB.md), run the following command in the checkout.
+
+```sh
+python3 -m pr0tect dashboard --open
+```
+
+Open [the local dashboard](http://127.0.0.1:8787) and choose **Run test**. Try the mixed batch, select a finding and inspect its rule and HTTP response. Every run uses disposable loopback services. See the [dashboard guide](docs/GATEWAY.md#interactive-dashboard) for offline replay and remote lab access.
+
 ## Try the HTTPS gateway
 
 The [loopback lab](docs/GATEWAY.md) creates a temporary HTTPS origin and proxy. A local client sends three requests and checks the responses. A policy match is recorded while the request reaches the origin. Unknown hosts are refused. Both listeners close after the test.

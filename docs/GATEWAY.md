@@ -4,6 +4,17 @@
 
 The P2 lab proxies a single fictional site to one approved HTTPS origin. Both network endpoints are fixed to IPv4 loopback. The proxy evaluates HTTP/1.1 metadata in monitor mode. It does not evaluate exploit signatures, decrypt third-party traffic, change firewall rules or promote a policy.
 
+## Interactive dashboard
+
+Use `python3 -m pr0tect dashboard --open` from the checkout with the lab dependencies installed. The startup sequence runs 134 real HTTPS requests in 12 synthetic batches. The display shows 113 requests without a match, 15 matches that reached the origin and 6 rejected hostnames. Latency is the measured local round trip, including TLS. This short rehearsal is not a capacity benchmark.
+
+- Choose **Run test** for a specific scenario or a mixed batch. The test runner accepts only predefined scenarios. It cannot take an arbitrary destination or access a persistent tenant workspace.
+- Open a metric, finding, chart point or request to follow a decision. The graph shows batches in order. Click a legend entry to hide or restore a series. The display retains the latest 24 batches. Use Ctrl+K to search, the sun icon to change theme and **Export report** for a redacted JSON snapshot.
+- The dashboard uses local HTTP on 127.0.0.1:8787. The gateway and origin use HTTPS on ephemeral loopback ports. The UI is a disposable local lab. Any local OS user with loopback access can view and exercise it. No management actions or customer records are available. Do not publish it to a network.
+- Use `--port 0` to choose a free local dashboard port. For a remote lab, leave the listener private and forward the same port from your workstation with `ssh -N -L 8787:127.0.0.1:8787 user@lab-host`. Open [the dashboard](http://127.0.0.1:8787) on the workstation.
+- Ctrl+C closes all three listeners and removes the temporary workspace. The installed files remain available. Refresh the page after restarting the process.
+- For a portable offline replay, run `python3 -m pr0tect dashboard --export pr0tect-replay.html`. Open the file in a browser with JavaScript enabled. **Replay test** reuses measured requests and timings without network access. Reload to reset. Run `node scripts/test_dashboard_ui.js pr0tect-replay.html` for a logic check using Node.js 20 or later. Node is optional.
+
 ## Run the disposable lab
 
 Install the [lab dependencies](TLS_LAB.md) in a Linux virtual environment. From the repository root, run the following command.

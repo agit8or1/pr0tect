@@ -1,0 +1,197 @@
+"""An interactive, disposable view of fixed scenarios on the real loopback gateway."""
+import asyncio
+import hmac
+import json
+import os
+import secrets
+import signal
+import tempfile
+import time
+import webbrowser
+from collections import deque
+from pathlib import Path
+
+import h11
+
+from .access import Login, totp
+from .lab import HOST, ORIGIN, rehearsal, request
+from .profile import Invalid
+from .store import initialize, stamp, utcnow
+from .transport import MAX_HEADERS, Refused, read_request, values
+
+ASSETS = Path(__file__).with_name('ui')
+ADDRESS = '127.0.0.1'
+# Method, path, body, headers, expected status and rule IDs. No user-defined destinations.
+JSON = {'Content-Type': 'application/json'}
+CASES = {
+    'preview': ('GET', '/preview', None, {}, 200, []),
+    'publish': ('POST', '/publish', b'{"state":"ready"}', JSON, 200, []),
+    'method': ('POST', '/preview', None, {}, 200, ['WEB-001']),
+    'media': ('POST', '/publish', b'example', {'Content-Type': 'text/plain'}, 200, ['WEB-003']),
+    'large': ('POST', '/publish', b'"' + b'x' * 65536 + b'"', JSON, 200, ['WEB-002']),
+    'host': ('GET', '/preview', None, {'Host': 'unknown.example'}, 421, []),
+}
+MIX = ['preview', 'publish', 'method', 'preview', 'media', 'large', 'publish', 'host']
+
+
+def document(snapshot, token=''):
+    """The downloadable variant carries the same UI and a redacted trace, with no network access."""
+    template = (ASSETS / 'index.html').read_text(encoding='utf-8')
+    nonce = secrets.token_hex(18)
+    data = json.dumps(dict(snapshot, token=token), separators=(',', ':')).replace('<', r'\u003c')
+    return (template.replace('@@CSS@@', (ASSETS / 'dashboard.css').read_text(encoding='utf-8'))
+            .replace('@@JS@@', (ASSETS / 'dashboard.js').read_text(encoding='utf-8'))
+            .replace('@@NONCE@@', nonce).replace('@@CONNECT@@', "'self'" if token else "'none'")
+            .replace('@@DATA@@', data)).encode()
+
+
+class Dashboard:
+    def __init__(self, gateway):
+        self.gateway = gateway
+        self.token = secrets.token_urlsafe(32)
+        self.runs = deque(maxlen=24)
+        self.number = 0
+        self.running = asyncio.Lock()
+        self.connections = set()
+
+    async def run(self, cases):
+        if self.running.locked():
+            raise Refused(409)
+        async with self.running:
+            results = []
+            for name in cases:
+                method, path, body, headers, expected, matches = CASES[name]
+                before = time.perf_counter()
+                status, _, returned = await asyncio.to_thread(
+                    request, self.gateway.port, self.gateway.tls.public_root, method, path, body, headers)
+                elapsed = round((time.perf_counter() - before) * 1000, 1)
+                events = self.gateway.inventory.events('portal')['events']
+                decision = next((e['metadata'] for e in events if e['kind'] == 'request'), None)
+                if (not decision or decision['status'] != status or status != expected
+                        or decision['matches'] != matches or (body and returned != body)
+                        or (status == 200 and decision['route'] != path)):
+                    raise Invalid('Unexpected result in the fixed lab suite.')
+                results.append(dict(case=name, ms=elapsed, status=status, matches=decision['matches'],
+                                    gaps=decision['gaps'], inspection=decision['inspection']))
+            self.number += 1
+            self.runs.append(dict(id=self.number, at=stamp(utcnow()), items=results))
+
+    async def warmup(self):
+        # Vary the number of requests in each batch. Every displayed decision comes from TLS.
+        sizes = (7, 10, 13, 10, 9, 12, 15, 11, 8, 10, 13, 16)
+        flags = ('host', 'method', 'media', 'large')
+        for i, size in enumerate(sizes):
+            special = [flags[(i + j) % len(flags)] for j in range((1, 2, 3, 1, 2)[i % 5])]
+            await self.run([('preview', 'publish')[j % 2] for j in range(size - len(special))] + special)
+
+    def snapshot(self):
+        cert = self.gateway.tls.status()
+        policy = self.gateway.inventory.show('portal', self.gateway.monitor.revision, policy=True)
+        return dict(runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas',
+                    revision=policy['revision'], routes=policy['policy']['routes'],
+                    ruleset=self.gateway.monitor.rules['version'], expires=cert['expires'],
+                    fingerprint=cert['sha256'], version=1)
+
+    async def respond(self, reader, writer):
+        _, message = await asyncio.wait_for(read_request(reader, writer, ADDRESS, self.port), 4)
+        head = message.head
+        if message.body or values(head.headers, b'host') != [f'{ADDRESS}:{self.port}'.encode()]:
+            raise Refused(400)
+        if head.method == b'GET' and head.target == b'/':
+            return 'text/html; charset=utf-8', document(self.snapshot(), self.token)
+        if head.method == b'GET' and head.target == b'/api/state':
+            return 'application/json', json.dumps(self.snapshot()).encode()
+        if head.method != b'POST':
+            raise Refused(404)
+        auth = values(head.headers, b'x-pr0tect-session')
+        if (values(head.headers, b'origin') != [self.url.encode()] or len(auth) != 1
+                or not hmac.compare_digest(auth[0], self.token.encode())):
+            raise Refused(403)
+        actions = {f'/api/run/{name}'.encode(): [name] for name in CASES}
+        actions[b'/api/run/mixed'] = MIX
+        if head.target not in actions:
+            raise Refused(404)
+        await self.run(actions[head.target])
+        return 'application/json', json.dumps(self.snapshot()).encode()
+
+    async def handle(self, reader, writer):
+        if len(self.connections) >= 16:
+            writer.close()
+            return
+        task = asyncio.current_task()
+        self.connections.add(task)
+        try:
+            try:
+                content_type, data = await self.respond(reader, writer)
+                status = 200
+            except Refused as error:
+                status, content_type, data = error.status, 'text/plain', b'Request refused.'
+            except (h11.ProtocolError, asyncio.TimeoutError, ValueError):
+                status, content_type, data = 400, 'text/plain', b'Invalid lab request.'
+            except Exception:
+                status, content_type, data = 503, 'text/plain', b'Lab unavailable. Restart the demo.'
+            writer.write((f'HTTP/1.1 {status} Response\r\nContent-Length: {len(data)}\r\n'
+                          f'Content-Type: {content_type}\r\nCache-Control: no-store\r\n'
+                          'X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n'
+                          'Referrer-Policy: no-referrer\r\nConnection: close\r\n\r\n').encode() + data)
+            await asyncio.wait_for(writer.drain(), 4)
+        except (OSError, asyncio.TimeoutError):
+            pass
+        finally:
+            self.connections.discard(task)
+            writer.close()
+
+    async def start(self, port):
+        if not 0 <= port <= 65535:
+            raise Invalid('Choose a port between 0 and 65535.')
+        try:
+            self.server = await asyncio.start_server(self.handle, ADDRESS, port, limit=MAX_HEADERS)
+        except OSError:
+            raise Invalid('Dashboard port unavailable. Try --port 0 for a free local port.') from None
+        self.port = self.server.sockets[0].getsockname()[1]
+        self.url = f'http://{ADDRESS}:{self.port}'
+        return self.url
+
+    async def close(self):
+        self.server.close()
+        tasks = list(self.connections)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await self.server.wait_closed()
+
+
+async def launch(state, inventory, args):
+    async with rehearsal(state, inventory) as gateway:
+        dashboard = Dashboard(gateway)
+        print('Checking the local HTTPS gateway with synthetic traffic…', flush=True)
+        await dashboard.warmup()
+        if args.export:
+            data = document(dashboard.snapshot())
+            with os.fdopen(os.open(args.export, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600), 'wb') as output:
+                output.write(data)
+            return {'report': str(args.export.absolute())}
+        url = await dashboard.start(args.port)
+        print(f'\n  pr0tect demo   {url}\n  Local session only. Press Ctrl+C to stop.\n', flush=True)
+        stop = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            loop.add_signal_handler(sig, stop.set)
+        try:
+            if args.open:
+                await asyncio.to_thread(webbrowser.open, url)
+            await stop.wait()
+        finally:
+            await dashboard.close()
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                loop.remove_signal_handler(sig)
+        return {'dashboard': 'stopped'}
+
+
+def dashboard(args):
+    with tempfile.TemporaryDirectory(prefix='pr0tect-') as folder:
+        state = Path(folder) / 'state'
+        seed = secrets.token_bytes(20)
+        login = Login('atlas', 'demo', secrets.token_hex(24), totp(seed, int(time.time()) // 30))
+        return initialize(state, 'atlas', login, seed,
+                          on_enroll=lambda inventory: asyncio.run(launch(state, inventory, args)))

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-@@NONCE@@'; style-src 'unsafe-inline'; img-src data:; connect-src @@CONNECT@@; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>pr0tect · Gateway dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 44'%3E%3Cpath fill='%230973fc' d='M2 5L20 1L38 5V22Q38 35 20 43Q2 35 2 22Z'/%3E%3Cpath stroke='white' stroke-width='3' d='M11 13H29M11 20H29M11 27H24'/%3E%3C/svg%3E">
+<style>@@CSS@@</style>
+</head>
+<body>
+<aside id="sidebar">
+  <div class="brand">
+    <svg width="38" height="42" viewBox="0 0 40 44" aria-hidden="true">
+      <defs><linearGradient id="shield" x2=".8" y2="1"><stop stop-color="#369fff"/><stop offset="1" stop-color="#0650ed"/></linearGradient></defs>
+      <path fill="url(#shield)" d="M2 5L20 1L38 5V21Q38 35 20 43Q2 35 2 21Z"/>
+      <path opacity=".17" fill="#033499" d="M20 1L38 5V21Q38 35 20 43Z"/>
+      <path stroke="white" stroke-width="3.4" stroke-linecap="round" d="M12 13H28M12 20H28M12 27H23"/>
+    </svg>
+    <span>pr<em>0</em>tect</span>
+  </div>
+  <nav aria-label="Demo navigation" id="navigation"></nav>
+  <div class="asideFoot">
+    <button data-action="about" class="navItem" title="About this demo"><i data-icon="info"></i><span>About this demo</span></button>
+    <div class="labLabel"><span class="light"></span><span id="sessionKind">Local lab</span></div>
+  </div>
+</aside>
+<button id="shade" aria-label="Close navigation" data-action="menu" hidden></button>
+<div class="workspace">
+  <header class="top">
+    <button class="iconBtn mobile" data-action="menu" aria-label="Toggle navigation"><i data-icon="menu"></i></button>
+    <button class="tenant subtle" data-action="service"><i data-icon="building"></i>Atlas<span class="tenantSuffix"> · Lab</span><i data-icon="chevron"></i></button>
+    <button class="search" data-action="search" aria-label="Search requests, services and rules"><i data-icon="search"></i><span>Search requests, services, rules</span><kbd>Ctrl K</kbd></button>
+    <div class="tools">
+      <button class="iconBtn notify" data-action="alerts" aria-label="Review findings" title="Review findings"><i data-icon="bell"></i></button>
+      <button class="iconBtn" id="theme" data-action="theme" aria-label="Switch color theme" title="Switch color theme"><i data-icon="sun"></i></button>
+      <button class="avatar" title="Atlas lab details" aria-label="Atlas lab details" data-action="about">AL</button>
+    </div>
+  </header>
+  <main>
+    <div class="titlebar">
+      <div class="headline"><h1>Dashboard</h1><span class="badge monitor"><span class="dot"></span>Monitor only</span></div>
+      <div class="actions">
+        <label class="range"><i data-icon="clock"></i>
+          <select id="range" aria-label="Display recent test runs">
+            <option value="6">Last 6 runs</option>
+            <option value="12" selected>Last 12 runs</option>
+            <option value="24">Last 24 runs</option>
+          </select>
+          <i data-icon="chevron"></i>
+        </label>
+        <button class="primary" data-action="test" id="testBtn"><i data-icon="play"></i><span>Run test</span></button>
+      </div>
+    </div>
+    <section class="metrics" id="metrics" aria-label="Request metrics"></section>
+    <div class="panels">
+      <section class="panel attention">
+        <div class="panelTitle"><h2>Needs attention</h2><button data-action="alerts" class="link">View all <i data-icon="arrow"></i></button></div>
+        <div id="attention"></div>
+      </section>
+      <section class="panel outcomes">
+        <div class="panelTitle"><h2>Request outcomes</h2><button class="iconBtn" data-action="outcomes" title="How decisions are counted" aria-label="How decisions are counted"><i data-icon="info"></i></button></div>
+        <div id="outcomes"></div>
+      </section>
+      <section class="panel activity">
+        <div class="panelTitle"><h2>Request activity</h2><span class="subtleText" id="period"></span></div>
+        <div id="graph"></div>
+        <div id="legend"></div>
+      </section>
+      <section class="panel health">
+        <div class="panelTitle"><h2>Gateway health</h2><button class="iconBtn" data-action="gateway" title="Gateway details" aria-label="Gateway details"><i data-icon="expand"></i></button></div>
+        <div id="health"></div>
+      </section>
+    </div>
+  </main>
+</div>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <div class="sheetHeading"><h2 id="sheetTitle"></h2><button class="iconBtn" data-action="close" aria-label="Close panel"><i data-icon="close"></i></button></div>
+  <div id="sheetBody"></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<noscript>Enable JavaScript to explore your local gateway results.</noscript>
+<script nonce="@@NONCE@@" id="initial" type="application/json">@@DATA@@</script>
+<script nonce="@@NONCE@@">@@JS@@</script>
+</body>
+</html>

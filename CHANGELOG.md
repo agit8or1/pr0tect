@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added a [browser dashboard](docs/GATEWAY.md#interactive-dashboard) with live loopback test traffic, request and rule details, search, light and dark themes, JSON reports and a standalone offline replay.
+
 - Added [reviewed service baselines](docs/GATEWAY.md#review-an-application-baseline) and evidence checks for each replacement.
 
 - Added optional [source, country, reputation and rate checks](docs/GATEWAY.md#source-and-rate-checks) to the monitor. The web-lab-2 digest covers eight rule IDs. Address and geographic inputs are fictional snapshots.

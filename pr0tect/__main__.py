@@ -109,6 +109,10 @@ def arguments(argv):
     cert.add_argument('--rotate', action='store_true')
     report = commands.add_parser('report', help='write an offline HTML snapshot')
     report.add_argument('output', type=Path)
+    panel = commands.add_parser('dashboard', help='launch the disposable browser demo')
+    panel.add_argument('--port', type=int, default=8787)
+    panel.add_argument('--open', action='store_true', help='open the local dashboard in your browser')
+    panel.add_argument('--export', type=Path, help='write a standalone, offline replay and exit')
     commands.add_parser('gateway-demo', help='run a disposable loopback HTTPS rehearsal')
     sample = commands.add_parser('demo', help='generate a fictional HTML report without saving state')
     sample.add_argument('output', type=Path, nargs='?', default=Path('pr0tect-demo.html'))
@@ -120,6 +124,9 @@ def run(args):
         login, seed = prompt(args.scope, new=True, admin=True)
         initialize(args.state, login.tenant, login, seed, upgrade=args.command == 'upgrade')
         return {'tenant': login.tenant, 'state': str(args.state)}
+    if args.command == 'dashboard':
+        from .dashboard import dashboard
+        return dashboard(args)
     if args.command == 'gateway-demo':
         from .lab import demo as gateway_demo
         return gateway_demo()
@@ -137,7 +144,7 @@ def run(args):
                 if line.strip() in ('exit', 'quit') or time.monotonic() >= deadline:
                     break
                 command = arguments(shlex.split(line))
-                if command.command in ('session', 'init', 'upgrade', 'demo', 'gateway-demo') or command.scope:
+                if command.command in ('session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard') or command.scope:
                     raise Invalid('Use a separate invocation for this command.')
                 command.state = args.state
                 print(json.dumps(execute(command, inventory), indent=2))

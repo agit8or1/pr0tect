@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Feature plan](../FEATURES.md) · [Roadmap](../ROADMAP.md)
 
-These AI-generated design concepts illustrate the proposed workflow. All customers, traffic, test results and performance figures are fictional. The [loopback prototype](GATEWAY.md) has a command-line interface.
+These AI-generated design concepts illustrate the proposed workflow. All customers, traffic, test results and performance figures are fictional. The [working dashboard](GATEWAY.md#interactive-dashboard) uses one fictional customer and measured lab results. The mockups below illustrate the broader product vision.
 
 [Dashboard](#fleet-dashboard) · [Service settings](#service-settings) · [Rule review](#rule-review)
 
