@@ -10,8 +10,8 @@
   "project": {
     "items": 103,
     "percentages": [
-      75,
-      74,
+      80,
+      79,
       0,
       0
     ],
@@ -30,8 +30,8 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      33,
-      32,
+      46,
+      44,
       0,
       0
     ],
@@ -173,6 +173,50 @@
       ],
       "blocked": 0
     },
+    "F1-04": {
+      "name": "Authentication signals",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F1-05": {
+      "name": "Identity integration",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F2-01": {
+      "name": "SMTP",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F2-02": {
+      "name": "IMAP and POP3",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "F2-03": {
       "name": "DNS",
       "items": 1,
@@ -211,6 +255,17 @@
       "items": 1,
       "percentages": [
         50,
+        50,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F4-05": {
+      "name": "Rem0te",
+      "items": 1,
+      "percentages": [
+        75,
         50,
         0,
         0
@@ -381,8 +436,8 @@
     "F1": {
       "items": 5,
       "percentages": [
-        0,
-        0,
+        40,
+        40,
         0,
         0
       ],
@@ -391,8 +446,8 @@
     "F2": {
       "items": 4,
       "percentages": [
-        25,
-        25,
+        75,
+        75,
         0,
         0
       ],
@@ -411,8 +466,8 @@
     "F4": {
       "items": 8,
       "percentages": [
-        31,
-        31,
+        40,
+        37,
         0,
         0
       ],

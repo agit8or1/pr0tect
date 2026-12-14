@@ -1,15 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/859afdb7eee31041180a0a8f8cdb1450fbc88472) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/fa5b38697837161373037ea2851372bd44018090) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `fb797ec2de6a886fdff9efd03200ddb4d87651fee06c475ccd56b532fd4a3f1e` |
-| Canonical review subject | `c4eafc60f5d29bbabee722615cd24ce080172193477476a331d5a9218600b514` |
+| Package file table | `28499bea463bf49fe3d68d570b0646c604b4ae2f0447d109b3b49f9e20edf823` |
+| Canonical review subject | `f93bb076b6db3c737cd333a1e2f7655a88f9f442398b70f941e0193d8b90856a` |
 
 ## Review scope
+
+Review [mail](MAIL.md) for TLS validation and data retention, [identity decisions](IDENTITY_GATE.md) for replay and shared-address handling, and [patch evidence](REM0TE.md) for scope, freshness and separation of approval keys.
 
 Review the [DNS lab](DNS.md) for loopback isolation, framing, exact exceptions, response validation, administrator access and listener cleanup.
 

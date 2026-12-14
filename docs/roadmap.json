@@ -1158,25 +1158,33 @@
           "id": "F1-04",
           "name": "Authentication signals",
           "acceptance": "Correlate trusted failure events, detect repeated failures and apply time-limited restrictions with shared-IP safeguards.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Signed failure correlation](pr0tect/identity_gate.py) uses one-use challenges and subject-scoped timers.",
+            "ci": "[Identity tests](scripts/test_identity_gate.py) reject replay and mismatched scope and check expiry.",
+            "lab": "[TCP relay](docs/IDENTITY_GATE.md#linux-acceptance) preserved access for a second identity on the same address."
+          }
         },
         {
           "id": "F1-05",
           "name": "Identity integration",
           "acceptance": "Verify MFA at supported identity boundaries. Preview restricted access, test timed recovery and identify unsupported clients.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Signed MFA boundary](pr0tect/identity_gate.py) previews restrictions and rejects unsupported clients.",
+            "ci": "[Local MFA tests](scripts/test_identity_gate.py) require both factors and reject reused codes.",
+            "lab": "[Nine connections](docs/IDENTITY_GATE.md#linux-acceptance) with a synthetic provider, a single-factor denial and timed recovery."
+          }
         }
       ]
     },
@@ -1191,25 +1199,33 @@
           "id": "F2-01",
           "name": "SMTP",
           "acceptance": "Test relay compatibility, command sequencing, STARTTLS transitions and mail queue health without storing message bodies.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[SMTP fixture](pr0tect/mail_lab.py) checks sequencing, TLS upgrade and a bounded queue.",
+            "ci": "[Mail tests](scripts/test_mail_lab.py) include an unrelated issuer and saturation.",
+            "lab": "[SMTP relay](docs/MAIL.md#linux-acceptance) rejected four out-of-order commands and accepted a synthetic message after STARTTLS."
+          }
         },
         {
           "id": "F2-02",
           "name": "IMAP and POP3",
           "acceptance": "Measure login and synchronization behavior over supported TLS modes. Document where only connection metadata is visible.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Mailbox fixture](pr0tect/mail_lab.py) measures login and metadata sync over implicit TLS.",
+            "ci": "[Standard library clients](scripts/test_mail_lab.py) verify a message count and identifiers.",
+            "lab": "[IMAP and POP3](docs/MAIL.md#linux-acceptance) each synchronized one synthetic entry over TLS."
+          }
         },
         {
           "id": "F2-03",
@@ -1368,13 +1384,16 @@
           "id": "F4-05",
           "name": "Rem0te",
           "acceptance": "Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement.",
-          "development": 0,
-          "ci": false,
+          "development": 75,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Offline patch verification](docs/REM0TE.md) checks separate approval, inventory, restart and retest. Native signed export remains open.",
+            "ci": "[Synthetic review](scripts/test_rem0te.py) rejects stale scans, mismatched signatures and missing restart evidence before retirement."
+          }
         },
         {
           "id": "F4-06",

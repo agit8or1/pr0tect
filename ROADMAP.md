@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **75%** | **74%** | **0%** | **0%** |
+| **Full project (103 items)** | **80%** | **79%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,11 +22,11 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **33%** | **32%** | **0%** | **0%** |
-| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 0% | 0% | 0% | 0% |
-| [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 25% | 25% | 0% | 0% |
+| **Beyond the web pilot (37 items)** | **46%** | **44%** | **0%** | **0%** |
+| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 40% | 40% | 0% | 0% |
+| [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 75% | 75% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 25% | 25% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 31% | 31% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 40% | 37% | 0% | 0% |
 | [F5](ROADMAP.md#f5) · Deployment and availability (5) | 60% | 50% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 75% | 75% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
@@ -424,10 +424,19 @@ Extend the policy model to remote access after the web pilot.
 | F1-01 | SSH | Validate source restrictions, connection limits and authentication event correlation without collecting credentials. | 0% / 0% / 0% / 0% |
 | F1-02 | RDP | Test native client compatibility, source policies and session metadata. Show when the gateway cannot see authentication outcomes. | 0% / 0% / 0% / 0% |
 | F1-03 | RD Gateway | Validate HTTPS transport, long-lived sessions and optional UDP paths separately. Mark unverified paths as uncovered. | 0% / 0% / 0% / 0% |
-| F1-04 | Authentication signals | Correlate trusted failure events, detect repeated failures and apply time-limited restrictions with shared-IP safeguards. | 0% / 0% / 0% / 0% |
-| F1-05 | Identity integration | Verify MFA at supported identity boundaries. Preview restricted access, test timed recovery and identify unsupported clients. | 0% / 0% / 0% / 0% |
+| F1-04 | Authentication signals | Correlate trusted failure events, detect repeated failures and apply time-limited restrictions with shared-IP safeguards. | 100% / 100% / 0% / 0% |
+| F1-05 | Identity integration | Verify MFA at supported identity boundaries. Preview restricted access, test timed recovery and identify unsupported clients. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · Publish separate compatibility and visibility results for each supported client and transport.
+
+### Evidence for F1
+
+- **F1-04 (development)** [Signed failure correlation](pr0tect/identity_gate.py) uses one-use challenges and subject-scoped timers.
+- **F1-04 (ci)** [Identity tests](scripts/test_identity_gate.py) reject replay and mismatched scope and check expiry.
+- **F1-04 (lab)** [TCP relay](docs/IDENTITY_GATE.md#linux-acceptance) preserved access for a second identity on the same address.
+- **F1-05 (development)** [Signed MFA boundary](pr0tect/identity_gate.py) previews restrictions and rejects unsupported clients.
+- **F1-05 (ci)** [Local MFA tests](scripts/test_identity_gate.py) require both factors and reject reused codes.
+- **F1-05 (lab)** [Nine connections](docs/IDENTITY_GATE.md#linux-acceptance) with a synthetic provider, a single-factor denial and timed recovery.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
@@ -439,8 +448,8 @@ Introduce one protocol parser at a time with its own compatibility tests.
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| F2-01 | SMTP | Test relay compatibility, command sequencing, STARTTLS transitions and mail queue health without storing message bodies. | 0% / 0% / 0% / 0% |
-| F2-02 | IMAP and POP3 | Measure login and synchronization behavior over supported TLS modes. Document where only connection metadata is visible. | 0% / 0% / 0% / 0% |
+| F2-01 | SMTP | Test relay compatibility, command sequencing, STARTTLS transitions and mail queue health without storing message bodies. | 100% / 100% / 0% / 0% |
+| F2-02 | IMAP and POP3 | Measure login and synchronization behavior over supported TLS modes. Document where only connection metadata is visible. | 100% / 100% / 0% / 0% |
 | F2-03 | DNS | Check request format, response handling and policy exceptions across UDP and TCP. Verify large valid responses. | 100% / 100% / 0% / 0% |
 | F2-04 | SIP | Validate registration and call signaling with a lab PBX. Keep media payloads out of inspection logs. | 0% / 0% / 0% / 0% |
 
@@ -448,6 +457,12 @@ Introduce one protocol parser at a time with its own compatibility tests.
 
 ### Evidence for F2
 
+- **F2-01 (development)** [SMTP fixture](pr0tect/mail_lab.py) checks sequencing, TLS upgrade and a bounded queue.
+- **F2-01 (ci)** [Mail tests](scripts/test_mail_lab.py) include an unrelated issuer and saturation.
+- **F2-01 (lab)** [SMTP relay](docs/MAIL.md#linux-acceptance) rejected four out-of-order commands and accepted a synthetic message after STARTTLS.
+- **F2-02 (development)** [Mailbox fixture](pr0tect/mail_lab.py) measures login and metadata sync over implicit TLS.
+- **F2-02 (ci)** [Standard library clients](scripts/test_mail_lab.py) verify a message count and identifiers.
+- **F2-02 (lab)** [IMAP and POP3](docs/MAIL.md#linux-acceptance) each synchronized one synthetic entry over TLS.
 - **F2-03 (development)** [Loopback DNS monitor](pr0tect/dns_lab.py) for exact .test name and type exceptions.
 - **F2-03 (ci)** [DNS tests](scripts/test_dns_lab.py) cover wire format, matching, timeout and policy failures.
 - **F2-03 (lab)** [Linux acceptance](docs/DNS.md#linux-acceptance) · 13 UDP and TCP exchanges including a complete 8,124-byte TCP retry.
@@ -489,7 +504,7 @@ Coordinate protection across sites with explicit tenant boundaries.
 | F4-02 | Policy templates | Preview inherited settings, customer overrides and proposed changes before a staged fleet rollout. | 100% / 100% / 0% / 0% |
 | F4-03 | Agit8or Connect | Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector. | 50% / 50% / 0% / 0% |
 | F4-04 | Clientst0r | Map an event to Customer 360, open one incident per condition and update the ticket on recovery. | 0% / 0% / 0% / 0% |
-| F4-05 | Rem0te | Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement. | 0% / 0% / 0% / 0% |
+| F4-05 | Rem0te | Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement. | 75% / 50% / 0% / 0% |
 | F4-06 | OPNManager | Preview IP reputation and geographic restrictions plus approved, expiring firewall actions. Test rejection, expiry and rollback separately on OPNsense and pfSense where supported. | 0% / 0% / 0% / 0% |
 | F4-07 | m0nitor | Link gateway health changes to network observations without sharing raw request contents. | 0% / 0% / 0% / 0% |
 | F4-08 | Client reporting | Export a per-customer summary of exposed services, coverage gaps, temporary rules and outstanding updates. | 100% / 100% / 0% / 0% |
@@ -503,6 +518,8 @@ Coordinate protection across sites with explicit tenant boundaries.
 - **F4-02 (lab)** [Two groups](docs/CUSTOMERS.md#lab-verification) retained both operating policies and showed the winning layer for each setting.
 - **F4-03 (development)** [Offline event receiver](docs/CONNECT.md) verifies manual grants and signed alerts. Interactive pairing and online exchange remain open.
 - **F4-03 (ci)** [Connect tests](scripts/test_connect.py) cover a reference vector, service and workspace scope, conflicts, revocation and persistent deduplication.
+- **F4-05 (development)** [Offline patch verification](docs/REM0TE.md) checks separate approval, inventory, restart and retest. Native signed export remains open.
+- **F4-05 (ci)** [Synthetic review](scripts/test_rem0te.py) rejects stale scans, mismatched signatures and missing restart evidence before retirement.
 - **F4-08 (development)** [Client report](pr0tect/client_report.py) produces scoped HTML and JSON summaries of exposure, updates, certificate review and temporary controls.
 - **F4-08 (ci)** [Workspace tests](scripts/test_customer.py) check permissions, redaction, stale data, expiration and tampered control records.
 - **F4-08 (lab)** [Two customers](docs/CUSTOMERS.md#lab-verification) shared a service ID with distinct findings. Both exports and the printed layout were checked locally.

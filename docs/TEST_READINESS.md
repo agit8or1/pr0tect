@@ -7,14 +7,14 @@
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
 | Web pilot | 64 of 66 | 2 |
-| Additional product tracks | 11 of 37 | 26 |
-| All functions | 75 of 103 | 28 |
+| Additional product tracks | 15 of 37 | 22 |
+| All functions | 79 of 103 | 24 |
 
 These counts require complete implementation, both types of test evidence and no open blocker. The [progress chart](../README.md#development-status) also awards partial credit. Neither measure grants deployment approval.
 
 The web pilot still needs [dedicated capacity trials](CAPACITY.md) and [independent release review](RELEASE_REVIEW.md). Five of six short-run pairs missed a latency target. The dedicated test requires a four-vCPU gateway with 8 GiB of memory, a separate client and a separate origin. Independent review requires an assessor and trusted release and reviewer keys.
 
-The [DNS lab](DNS.md) now covers exact name and type exceptions and large replies. Of the 26 open expansion criteria, 24 have no implementation credit. The others cover Agit8or Connect and multi-process VM capacity. The [container check](CONTAINER.md#hosted-verification) covers the supported isolated HTTPS monitor only. See the [roadmap](../ROADMAP.md) for the exact protocol, integration, application and deployment requirements.
+The [DNS lab](DNS.md) now covers exact name and type exceptions and large replies. See the [mail](MAIL.md) and [identity](IDENTITY_GATE.md) checks for the supported TLS and authentication boundaries. Of the 22 open expansion criteria, 19 have no implementation credit. The others cover Agit8or Connect, [Rem0te](REM0TE.md) and multi-process VM capacity. The [container check](CONTAINER.md#hosted-verification) covers the supported isolated HTTPS monitor only. See the [roadmap](../ROADMAP.md) for the exact protocol, integration, application and deployment requirements.
 
 ## Work sequence for the week
 
@@ -42,7 +42,7 @@ On an isolated Linux development runner with the project's test dependencies alr
 python scripts/readiness.py --exercise --json
 ```
 
-The exercise checks generated tracking files, verifies the local package inventory, runs the Python suite and exercises the signed trial, [rollback during traffic](CAPACITY.md#rollback-during-traffic), operations recovery and a timed HTTPS outage. It uses synthetic fixtures and temporary state. Results go to standard output and test logs go to standard error. Review any skipped tests. The separate [verification workflow](../.github/workflows/verification.yml) covers server compatibility, container checks, browser checks, package reversal and a second restore runner. Neither command installs a service.
+The exercise checks generated tracking files, verifies the local package inventory, runs the Python suite and exercises the signed trial, [rollback during traffic](CAPACITY.md#rollback-during-traffic), operations recovery, a timed HTTPS outage, DNS, mail and signed identity decisions. It uses synthetic fixtures and temporary state. Results go to standard output and test logs go to standard error. Review any skipped tests. The separate [verification workflow](../.github/workflows/verification.yml) covers server compatibility, container checks, browser checks, package reversal and a second restore runner. Neither command installs a service.
 
 | Exit | Meaning |
 | --- | --- |
