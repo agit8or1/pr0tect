@@ -24,7 +24,123 @@ MAX_SESSION_SECONDS = 1800
 DEADLINE = 10
 
 
-class Gateway:
+class SessionHandler:
+    """One connection, one upstream session, and identical inspection in both modes."""
+    def remember_origin(self, der):
+        # Retain only the latest successfully authenticated public leaf in memory.
+        from .store import stamp, utcnow
+        self.verified_origin = der, stamp(utcnow())
+
+    async def inspect_request(self, request, peer):
+        head = request.head
+        return self.monitor.inspect(head.method, head.target, head.headers,
+                                    len(request.body), peer, body=request.body)
+
+    async def exchange(self, reader, writer, metadata, stream, session, reuse, idle):
+        try:
+            if stream:
+                request = await stream.read(self.host, self.port)
+            else:
+                conn, request = await read_request(reader, writer, self.host, self.port, idle=idle)
+                # Never reuse a connection with ambiguous buffered bytes.
+                reuse = (reuse and not conn.trailing_data[0] and
+                         b'close' not in _tokens(request.head.headers, b'connection'))
+        except h11.ProtocolError:
+            raise Refused(400) from None
+        peer = writer.get_extra_info('peername')
+        metadata.update(await self.inspect_request(request, peer[0] if peer else None))
+        if self.stage is not None:
+            try:
+                denied = self.stage.decide(metadata, peer[0] if peer else None, self.revision)
+            except (sqlite3.Error, Invalid):
+                raise Refused(503) from None
+            if denied:
+                raise Refused(403)
+        try:
+            response = await forward(request, self.origin, self.trust, verified=self.remember_origin, session=session)
+            if stream:
+                again = await stream.respond(response, reuse=reuse)
+            else:
+                again = send_response(writer, conn, response, reuse=reuse)
+            return response.head.status_code, again
+        except ssl.SSLCertVerificationError:
+            self.verified_origin = None
+            self.record('upstream_identity_mismatch', {})
+            raise Refused(502) from None
+        except (OSError, h11.ProtocolError):
+            raise Refused(502) from None
+
+    async def handle(self, reader, writer):
+        task = asyncio.current_task()
+        tls = writer.get_extra_info('ssl_object')
+        stream = None
+        if tls and tls.selected_alpn_protocol() == 'h2':
+            stream = Stream(reader, writer, reusable=self.session_requests > 1)
+        session = OriginSession() if self.session_requests > 1 else None
+        loop = asyncio.get_running_loop()
+        life = MAX_SESSION_SECONDS
+        if session and getattr(self.tls, 'active', None):
+            life = min(life, (self.tls.active[0].not_valid_after_utc - utcnow()).total_seconds())
+        end = loop.time() + life
+        limit = self.connections if self.connections is not None else MAX_ACTIVE
+        admitted = len(self.active) < limit
+        if admitted:
+            self.active.add(task)
+        try:
+            for index in range(self.session_requests):
+                if index and (getattr(self, "draining", False) or loop.time() + DEADLINE >= end):
+                    break
+                reuse = index + 1 < self.session_requests and loop.time() + 2 * DEADLINE < end
+                if not await self._one(reader, writer, stream, session, admitted, reuse, index > 0):
+                    break
+        finally:
+            self.active.discard(task)
+            if session:
+                session.close()
+            writer.close()
+
+    async def _one(self, reader, writer, stream, session, admitted, reuse, idle):
+        metadata = dict(mode='monitor', protocol='h2' if stream else 'http/1.1', inspection='skipped',
+                        gaps=['transport'], matches=[], policy_revision=self.monitor.revision)
+        status, again = 503, False
+        try:
+            if not admitted:
+                raise Refused(503)
+            try:
+                exchange = self.exchange(reader, writer, metadata, stream, session, reuse, idle)
+                status, again = await asyncio.wait_for(exchange, DEADLINE)
+            except IdleClose:
+                return False
+            except H2Error:
+                raise Refused(400) from None
+            except asyncio.TimeoutError:
+                if idle and 'method' not in metadata and (not stream or stream.stream is None):
+                    return False
+                raise Refused(504) from None
+        except Refused as error:
+            status = error.status
+            if metadata['gaps'] == ['transport']:
+                reason = {413: 'request_limit', 421: 'unknown_host', 503: 'concurrency_limit',
+                          504: 'request_timeout'}.get(status, 'transport')
+                metadata['gaps'] = [reason]
+            if stream:
+                stream.error(status)
+            else:
+                writer.write(f'HTTP/1.1 {status} Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'.encode())
+        except OSError:
+            status = 499
+        if admitted and not writer.is_closing():
+            try:
+                await asyncio.wait_for(writer.drain(), DEADLINE)
+            except (OSError, asyncio.TimeoutError):
+                writer.transport.abort()
+                status, again = 499, False
+        await self.record_request(dict(metadata, status=status))
+        return again and not writer.is_closing()
+
+
+
+class Gateway(SessionHandler):
     def __init__(self, directory, inventory, service, ca, *, identity=None, connections=None, session_requests=1, event_wal=False):
         inventory.require(admin=True)
         if connections is not None and (type(connections) is not int or not 1 <= connections <= MAX_CONNECTIONS):
@@ -87,10 +203,16 @@ class Gateway:
             raise Invalid('Use a valid lab port.')
         if port and port == (self.origin.port or 443):
             raise Invalid('The origin and listener cannot share a port.')
+        self.prepare()
+        return await self._listen(port)
+
+    def prepare(self):
         # A covering index keeps bounded retention off the full event table.
         self.inventory._db.execute("""CREATE INDEX IF NOT EXISTS request_window
             ON events(tenant,service,id) WHERE kind='request'""")
         self.tls.refresh()
+
+    async def _listen(self, port):
         self.server = await asyncio.start_server(
             self.handle, '127.0.0.1', port, ssl=self.tls.context, ssl_handshake_timeout=5,
             limit=MAX_HEADERS, backlog=max(64, self.connections or MAX_ACTIVE), start_serving=False)
@@ -161,118 +283,16 @@ class Gateway:
         losses, self.lost_events = self.lost_events, 0
         return await self.journal.write(dict(metadata, profile_revision=self.revision, lost_events=losses))
 
-    def remember_origin(self, der):
-        # Retain only the latest successfully authenticated public leaf in memory.
-        from .store import stamp, utcnow
-        self.verified_origin = der, stamp(utcnow())
 
-    async def exchange(self, reader, writer, metadata, stream, session, reuse, idle):
-        try:
-            if stream:
-                request = await stream.read(self.host, self.port)
-            else:
-                conn, request = await read_request(reader, writer, self.host, self.port, idle=idle)
-                # Never reuse a connection with ambiguous buffered bytes.
-                reuse = (reuse and not conn.trailing_data[0] and
-                         b'close' not in _tokens(request.head.headers, b'connection'))
-        except h11.ProtocolError:
-            raise Refused(400) from None
-        head = request.head
-        peer = writer.get_extra_info('peername')
-        metadata.update(self.monitor.inspect(head.method, head.target, head.headers,
-                                             len(request.body), peer[0] if peer else None,
-                                             body=request.body))
-        if self.stage is not None:
-            try:
-                denied = self.stage.decide(metadata, peer[0] if peer else None, self.revision)
-            except (sqlite3.Error, Invalid):
-                raise Refused(503) from None
-            if denied:
-                raise Refused(403)
-        try:
-            response = await forward(request, self.origin, self.trust, verified=self.remember_origin, session=session)
-            if stream:
-                again = await stream.respond(response, reuse=reuse)
-            else:
-                again = send_response(writer, conn, response, reuse=reuse)
-            return response.head.status_code, again
-        except ssl.SSLCertVerificationError:
-            self.verified_origin = None
-            self.record('upstream_identity_mismatch', {})
-            raise Refused(502) from None
-        except (OSError, h11.ProtocolError):
-            raise Refused(502) from None
-
-    async def handle(self, reader, writer):
-        task = asyncio.current_task()
-        tls = writer.get_extra_info('ssl_object')
-        stream = None
-        if tls and tls.selected_alpn_protocol() == 'h2':
-            stream = Stream(reader, writer, reusable=self.session_requests > 1)
-        session = OriginSession() if self.session_requests > 1 else None
-        loop = asyncio.get_running_loop()
-        life = MAX_SESSION_SECONDS
-        if session and getattr(self.tls, 'active', None):
-            life = min(life, (self.tls.active[0].not_valid_after_utc - utcnow()).total_seconds())
-        end = loop.time() + life
-        limit = self.connections if self.connections is not None else MAX_ACTIVE
-        admitted = len(self.active) < limit
-        if admitted:
-            self.active.add(task)
-        try:
-            for index in range(self.session_requests):
-                if index and loop.time() + DEADLINE >= end:
-                    break
-                reuse = index + 1 < self.session_requests and loop.time() + 2 * DEADLINE < end
-                if not await self._one(reader, writer, stream, session, admitted, reuse, index > 0):
-                    break
-        finally:
-            self.active.discard(task)
-            if session:
-                session.close()
-            writer.close()
-
-    async def _one(self, reader, writer, stream, session, admitted, reuse, idle):
-        metadata = dict(mode='monitor', protocol='h2' if stream else 'http/1.1', inspection='skipped',
-                        gaps=['transport'], matches=[], policy_revision=self.monitor.revision)
-        status, again = 503, False
-        try:
-            if not admitted:
-                raise Refused(503)
-            try:
-                exchange = self.exchange(reader, writer, metadata, stream, session, reuse, idle)
-                status, again = await asyncio.wait_for(exchange, DEADLINE)
-            except IdleClose:
-                return False
-            except H2Error:
-                raise Refused(400) from None
-            except asyncio.TimeoutError:
-                if idle and 'method' not in metadata and (not stream or stream.stream is None):
-                    return False
-                raise Refused(504) from None
-        except Refused as error:
-            status = error.status
-            if metadata['gaps'] == ['transport']:
-                reason = {413: 'request_limit', 421: 'unknown_host', 503: 'concurrency_limit',
-                          504: 'request_timeout'}.get(status, 'transport')
-                metadata['gaps'] = [reason]
-            if stream:
-                stream.error(status)
-            else:
-                writer.write(f'HTTP/1.1 {status} Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'.encode())
-        except OSError:
-            status = 499
-        if admitted and not writer.is_closing():
-            try:
-                await asyncio.wait_for(writer.drain(), DEADLINE)
-            except (OSError, asyncio.TimeoutError):
-                writer.transport.abort()
-                status, again = 499, False
-        await self.record_request(dict(metadata, status=status))
-        return again and not writer.is_closing()
-
-
-async def serve(directory, inventory, service, ca, port, identity=None, *, connections=None, session_requests=1, event_wal=False):
+async def serve(directory, inventory, service, ca, port, identity=None, *, connections=None, session_requests=1, event_wal=False,
+                workers=1):
+    if workers != 1:
+        from .pool import serve_pool, worker_count
+        count = worker_count(workers)
+        if count > 1:
+            return await serve_pool(directory, inventory, service, ca, port, count, identity=identity,
+                                    connections=connections, session_requests=session_requests,
+                                    event_wal=event_wal)
     gateway = Gateway(directory, inventory, service, ca, identity=identity,
                       connections=connections, session_requests=session_requests, event_wal=event_wal)
     result = await gateway.start(port)

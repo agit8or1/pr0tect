@@ -20,13 +20,13 @@ def retain(inv, service):
 
 class RequestJournal:
     """The event loop owns the queue. All writes run on one dedicated SQLite connection."""
-    def __init__(self, directory, inv, service):
+    def __init__(self, directory, inv, service, *, enable_wal=True):
         db = inv._db
         filename = db.execute('PRAGMA database_list').fetchone()[2]
         if not filename or not os.path.samefile(directory / 'inventory.sqlite3', filename):
             raise Invalid('The audit store must match the approved private workspace.')
         inv.require(admin=True)
-        if db.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
+        if enable_wal and db.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
             raise Invalid('Write-ahead logging is unavailable for this workspace.')
         db.execute('PRAGMA synchronous=FULL')
         self.service = service

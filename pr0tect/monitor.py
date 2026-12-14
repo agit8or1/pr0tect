@@ -54,7 +54,15 @@ class Monitor:
         self.service_rate = Budget(doc['rate']) if 'rate' in doc else None
         self.route_rates = {path: Budget(r['rate']) for path, r in self.routes.items() if 'rate' in r}
 
-    def inspect(self, method, target, headers, size, peer, *, body=None):
+    def rate_checks(self, path):
+        checks = {}
+        if self.service_rate:
+            checks['service_rate'] = self.service_rate.exceeded()
+        if path in self.route_rates:
+            checks['route_rate'] = self.route_rates[path].exceeded()
+        return checks
+
+    def inspect(self, method, target, headers, size, peer, *, body=None, rates=None):
         # No raw target, header values, cookies, query fields or bodies enter the event.
         path = target.partition(b'?')[0]
         route = self.routes.get(path)
@@ -64,10 +72,7 @@ class Monitor:
             source_fields = dict(source=source, source_snapshot=self.sources.snapshot)
             if self.sources.feed:
                 source_fields['reputation_sha256'] = self.sources.feed['sha256']
-        if self.service_rate:
-            checks['service_rate'] = self.service_rate.exceeded()
-        if path in self.route_rates:
-            checks['route_rate'] = self.route_rates[path].exceeded()
+        checks.update(self.rate_checks(path) if rates is None else rates)
         if route is None:
             reasons.append('unconfigured_route')
         limit = route.get('inspection_bytes', INSPECTION_LIMIT) if route else INSPECTION_LIMIT

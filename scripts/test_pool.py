@@ -1,0 +1,164 @@
+"""Multiprocess loopback integration tests. All names, keys and clients are disposable."""
+import asyncio
+import json
+import ssl
+import sys
+import unittest
+from unittest.mock import patch
+
+from capacity_lab import Client, origin
+from lab_support import save
+from pilot_support import Pilot
+from pr0tect.certificates import LabTLS
+from pr0tect.lab import HOST, ORIGIN, profile
+from pr0tect.pool import Pool, worker_count
+from pr0tect.profile import Invalid
+
+
+class Sizing(unittest.TestCase):
+    def test_worker_bounds(self):
+        for cpu, ram, expected in [(2,4,1), (40,128,10), (96,128,16), (1024,4096,128)]:
+            with patch('pr0tect.sizing.hardware', return_value=dict(cpu=cpu,ram=ram)):
+                self.assertEqual(worker_count('auto'),expected)
+        for number in (0,-1,'0','129',True,2.2,'six'):
+            with self.assertRaises(Invalid):
+                worker_count(number)
+        self.assertEqual(worker_count('40'),40)
+
+
+@unittest.skipUnless(sys.platform.startswith('linux'),'Linux descriptor passing')
+class PoolTests(Pilot, unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        asyncio.get_running_loop().slow_callback_duration = 5
+        save(self.inv, profile(ORIGIN, 8443))
+        tls = LabTLS(self.state, self.inv, 'origin')
+        tls.refresh()
+        self.ca = tls.public_root
+        self.backend = await asyncio.start_server(origin, '127.0.0.1', 0, ssl=tls.context)
+        self.addCleanup(self.backend.close)
+        self.prepare(self.backend.sockets[0].getsockname()[1])
+
+    async def start(self, **kw):
+        self.pool = Pool(self.state, self.inv, 'portal', self.ca, 2, session_requests=8, **kw)
+        self.addAsyncCleanup(self.pool.close)
+        return await self.pool.start()
+
+    async def connect(self, proto='http/1.1'):
+        ctx = ssl.create_default_context(cafile=self.ca)
+        ctx.set_alpn_protocols([proto])
+        c = await Client.connect(self.pool.port, ctx, proto)
+        self.addCleanup(c.writer.close)
+        return c
+
+    async def wait(self, condition):
+        for _ in range(500):
+            if condition():
+                return
+            await asyncio.sleep(.02)
+        self.fail(str(self.pool.status()))
+
+    def records(self):
+        return [e['metadata'] for e in self.inv.events('portal')['events'] if e['kind']=='request']
+
+    async def test_dispatch(self):
+        status = await self.start(connections=2,event_wal=True)
+        self.assertEqual(status['connection_limit'], 4)
+        self.assertEqual(status['journal'], 'wal')
+        clients = [await self.connect(proto) for proto in ('http/1.1','h2')*2]
+        for case in ('read','json','upload'):
+            await asyncio.gather(*(c.request(case) for c in clients))
+        await self.wait(lambda: len(self.records())==12)
+        self.assertEqual([s.active for s in self.pool.slots],[2,2])
+        self.assertEqual({e['worker'] for e in self.records()},{1,2})
+        self.assertEqual({e['protocol'] for e in self.records()},{'http/1.1','h2'})
+        self.assertTrue(all(e['status']==200 and not e['lost_events'] for e in self.records()))
+
+    async def test_exit_preserves_service_and_policy(self):
+        await self.start()
+        failed = await self.connect()
+        survivor = await self.connect('h2')
+        await failed.request('read')
+        await survivor.request('json')
+        await self.wait(lambda: sum(s.committed for s in self.pool.slots)==2)
+        first, second = self.pool.slots
+        self.assertNotEqual(first.process.pid,second.process.pid)
+        policy = self.inv.show('portal',policy=True)['policy']
+        policy['routes'][1]['methods'] = ['POST']
+        self.inv.save_policy(json.dumps(policy).encode(),1,'Pending restart')
+        first.process.kill()
+        await survivor.request('read')
+        await self.wait(lambda: first.generation==2 and first.ready)
+        recovered = await self.connect()
+        await recovered.request('read')
+        await self.wait(lambda: len(self.records())==4)
+        self.assertEqual(first.interrupted,1)
+        self.assertEqual(second.generation,1)
+        self.assertEqual({e['policy_revision'] for e in self.records()},{1})
+        self.assertFalse(any(e['matches'] for e in self.records()))
+        self.assertEqual({e['generation'] for e in self.records()},{1,2})
+        events = [e for e in self.inv.events('portal')['events'] if e['kind']=='worker_exit']
+        self.assertTrue(events[0]['metadata']['audit_gap_possible'])
+
+    async def test_budget_is_global_across_workers_and_restart(self):
+        policy = self.inv.show('portal',policy=True)['policy']
+        policy['rate'] = policy['routes'][1]['rate'] = {'burst':1,'per_minute':1}
+        self.inv.save_policy(json.dumps(policy).encode(),1,'Shared budgets')
+        await self.start()
+        for protocol in ('h2','http/1.1'):
+            c = await self.connect(protocol)
+            await c.request('read')
+        await self.wait(lambda: len(self.records())==2)
+        self.assertEqual(sorted(len(e['matches']) for e in self.records()),[0,2])
+        first = self.pool.slots[0]
+        first.process.kill()
+        await self.wait(lambda: first.ready and first.generation==2)
+        third = await self.connect()
+        await third.request('read')
+        await self.wait(lambda: len(self.records())==3)
+        self.assertEqual(set(self.records()[0]['matches']),{'RATE-001','RATE-002'})
+
+    async def test_cert_rotation_and_credit_return(self):
+        import hashlib
+        started = await self.start(connections=1)
+        first, second = await self.connect(), await self.connect('h2')
+        await first.request('read')
+        await second.request('json')
+        with self.assertRaises((OSError,asyncio.IncompleteReadError)):
+            await asyncio.wait_for(self.connect(),3)
+        self.assertEqual(self.pool.rejected,1)
+        status = self.pool.refresh_identity(rotate=True)
+        await self.pool.ready(5)
+        self.assertNotEqual(status['sha256'],started['sha256'])
+        await second.request('json')
+        for c in (first,second):
+            c.writer.close()
+        await self.wait(lambda: not any(s.active for s in self.pool.slots))
+        for proto in ('h2','http/1.1'):
+            c = await self.connect(proto)
+            cert = c.writer.get_extra_info('ssl_object').getpeercert(binary_form=True)
+            self.assertEqual(hashlib.sha256(cert).hexdigest(), status['sha256'])
+            await c.request('read')
+        await self.wait(lambda: len(self.records())==5)
+
+    async def test_repeated_failure_stops_pool_and_reaps_children(self):
+        with patch('pr0tect.pool.RESTART_LIMIT',0):
+            await self.start()
+            self.pool.slots[0].process.kill()
+            await asyncio.wait_for(self.pool.failed.wait(), 5)
+            await self.pool.close()
+            self.assertTrue(all(not s.ready and s.channel is None for s in self.pool.slots))
+            with self.assertRaises(OSError):
+                await self.connect()
+
+    async def test_audit_failure_is_counted_once_and_recovers(self):
+        import sqlite3
+        info = await self.start()
+        self.assertEqual(info['journal'],'delete')
+        c = await self.connect()
+        with patch.object(self.pool.gateway.journal,'_commit',side_effect=sqlite3.OperationalError('full')):
+            await c.request('read')
+            await self.wait(lambda: self.pool.write_errors==1)
+        await c.request('json')
+        await self.wait(lambda: len(self.records())==1)
+        self.assertEqual(self.records()[0]['lost_events'],1)
+        self.assertEqual(self.pool.status()['write_errors'],1)

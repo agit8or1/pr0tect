@@ -149,7 +149,8 @@ def arguments(argv):
     serve.add_argument('--port', type=int, default=9443)
     serve.add_argument('--event-wal', action='store_true',
                        help='enable persistent SQLite write-ahead logging for the local workspace')
-    serve.add_argument('--connections', type=int, help='active TLS connections, 1 to 200 (default 32)')
+    serve.add_argument('--workers', default='1', help='Linux monitor workers, 1 to 128 or auto (default 1)')
+    serve.add_argument('--connections', type=int, help='TLS connections per worker, 1 to 200 (default 32)')
     serve.add_argument('--session-requests', type=int, default=1,
                        help='sequential requests per connection, 1 to 4096 (default 1)')
     serve.add_argument('--identity', nargs=3, type=Path, metavar=('CHAIN', 'KEY', 'ISSUER_CA'))
@@ -307,7 +308,7 @@ def execute(args, inventory):
         from .gateway import serve
         return asyncio.run(serve(args.state, inventory, args.service, args.ca, args.port, args.identity,
                                  connections=args.connections, session_requests=args.session_requests,
-                                 event_wal=args.event_wal))
+                                 event_wal=args.event_wal, workers=args.workers))
     if args.command == 'honeypot':
         import asyncio
         from .honeypot import serve

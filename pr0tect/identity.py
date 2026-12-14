@@ -89,7 +89,7 @@ def verify_server(ctx, name, roots):
                     pass
             target.write(output.read())
         if len(ready) == 2:
-            return
+            return client.getpeercert(binary_form=True)
     raise Invalid('The candidate TLS identity did not complete verification.')
 
 
