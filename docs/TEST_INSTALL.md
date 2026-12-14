@@ -6,10 +6,12 @@ Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, cor
 
 ## Existing installation · Upgrade to live service protection
 
+**Try [Software updates](#github-software-updates) first.** Use the repair command only for migration, missing system packages or recovery. The sidebar and Dashboard return with build `eb438f2c80`.
+
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to install the live gateway branch and retain existing accounts. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/fecffa0d45c029a9b03145877fad402e946ceb46/scripts/install-service.sh -o "$f"; echo "50bff2f94e07ab7521e44a135ed6866d00de50544bdec47b012e387ba387e0cd  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/45fc4cc0ab9d1cc42313b39be330c2c79862aafc/scripts/install-service.sh -o "$f"; echo "f851b42a4ebbe064afb37b37e6010978ded4aee7628b4dc57bdce2278c5445b3  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -38,7 +40,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/fecffa0d45c029a9b03145877fad402e946ceb46/scripts/install-service.sh -o "$f"; echo "50bff2f94e07ab7521e44a135ed6866d00de50544bdec47b012e387ba387e0cd  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/45fc4cc0ab9d1cc42313b39be330c2c79862aafc/scripts/install-service.sh -o "$f"; echo "f851b42a4ebbe064afb37b37e6010978ded4aee7628b4dc57bdce2278c5445b3  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin security**.
@@ -70,11 +72,20 @@ The service starts at boot. Account state, listener settings and private keys ar
 
 ## GitHub software updates
 
-Choose **Software updates → Check GitHub**. Review the revision and package SHA-256. Compare with the local journal, enter its one-time code within three minutes and select **Install update**. The next launch changes only after the file and gateway checks succeed. Run `sudo systemctl restart pr0tect` on the VM and reload. Use **Review rollback** to switch back to the preceding application version following the same confirmation process. Rollback does not restore data. Never share journal codes.
+In **Software updates → Check GitHub**, review the revision and package SHA-256 before you proceed. Schedule downtime. Restarting disconnects clients, resets listener counters and ends admin sessions.
+
+- **If the form asks for a terminal code** (including build `1067cf3650`), run the command below *after* checking GitHub. Match the revision and enter the 12-character code in **Install update** within three minutes. Keep this code private. Once the UI confirms selection, run `sudo systemctl restart pr0tect` and reload. This one transition uses the updater already installed on your VM.
+
+```bash
+sudo journalctl -u pr0tect -n 30 --no-pager -o cat | grep 'one-time code' | tail -1
+```
+
+- **If the form asks for your password**, enter your own admin password and a fresh six-digit authenticator code within three minutes. Choose **Install & restart**. The service tests the package and WAF worker, selects the new launcher and exits. The installed systemd unit restarts it. The browser waits up to 90 seconds for the reviewed revision, then returns to sign-in. Check **Dashboard** and test your listeners. If verification times out, confirm the running revision and check `sudo systemctl status pr0tect` before retrying.
+- **Review rollback** uses the same confirmation process when a previous build is available. It switches application code only. If the UI cannot start, use the pinned repair command and inspect the service journal locally.
 
 The updater checks github.com via Git HTTPS first. If both Git and the GitHub API are unavailable, the updater can compare the published manifest. A cached match cannot establish the latest revision or authorize installation. For DNS, TLS or connectivity errors, check the VM's access to api.github.com, raw.githubusercontent.com and codeload.github.com over HTTPS. For a local integrity mismatch, inspect unexpected changes before repairing. A new review invalidates earlier confirmation codes.
 
-Only the pr0tect `codex/live-service-wizard` branch is queried, on demand. The installer pins a fixed build. Subsequent updates trust the GitHub repository and its file table. They lack independent release signatures. Dependency changes require a new compatible installation. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
+Only the pr0tect `codex/live-service-wizard` branch is queried, on demand. The installer pins a fixed build. Subsequent updates trust the GitHub repository and its file table. They lack independent release signatures. Changed pinned Python wheels are staged in a separate environment. New host packages or migration from another channel require the VM installer. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
 
 ## Two-guest recovery rehearsal
 
