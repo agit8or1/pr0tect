@@ -38,8 +38,8 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
-REVISION = '5e9b76b6a84a7f3f911709f9c91adb02093a72de'
-EXPECTED = '13001f9717e04d3f4938f6f569638a410ed75de2923f897ea83b2b4312362c2d'
+REVISION = '1067cf3650c618a85d7e6836230b15deadd71aa3'
+EXPECTED = '75274e0c50560a28f3f40a5b2b7acd079fd69d35c990b2108424f07ccde95fc7'
 ROOT = Path.home() / '.local' / 'share' / 'pr0tect-demo'
 SOURCE = 'https://codeload.github.com/agit8or1/pr0tect/zip/' + REVISION
 
@@ -129,6 +129,9 @@ set -eu
 umask 077
 dir="$(dirname "$(readlink -f "$0")")"
 cd "$dir/app"
+if [[ "${PR0TECT_SYSTEMD:-}" == 1 ]]; then
+    exec "$dir/env/bin/python" -EsB -m pr0tect.managed
+fi
 exec "$dir/env/bin/python" -EsB -m pr0tect dashboard "$@"
 """)
             run.chmod(0o700)
