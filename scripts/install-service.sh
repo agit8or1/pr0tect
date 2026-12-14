@@ -17,6 +17,16 @@ if ((repair)); then
     [[ -f "$unit" && -d "$config" && ! -L "$config" && -d "$home" && ! -L "$home" ]] || die 'Existing systemd installation required.'
     [[ $(systemctl show -p User --value pr0tect) == pr0tect ]] || die 'Unexpected service identity.'
     address=$(cat "$config/address")
+    # Another wizard stored routes separately. Never silently drop active routes on upgrade.
+    runuser -u pr0tect -- env -i PATH="$PATH" HOME="$home" python3 -I - <<'LEGACY'
+from pathlib import Path
+import sqlite3
+database = Path.home() / 'web-services/routes.sqlite'
+if database.exists():
+    with sqlite3.connect(database.as_uri() + '?mode=ro',uri=True) as db:
+        if db.execute('SELECT 1 FROM routes LIMIT 1').fetchone():
+            raise SystemExit('Existing web-services routes detected. Plan migration before switching branches. Service unchanged.')
+LEGACY
 else
 [[ ! -e /usr/local/sbin/pr0tect-admin && ! -L /usr/local/sbin/pr0tect-admin ]] || die 'Existing pr0tect-admin command found.'
 cd /
@@ -49,15 +59,19 @@ print(addr)
 PY
 )
 fi
-if [[ ! -x /usr/bin/git ]]; then
-    apt-get update
-    apt-get install -y --no-install-recommends git
+# Required by the live gateway. Never serve HTTPS without its native rule engine.
+apt-get update
+engine=libmodsecurity3
+if apt-cache show libmodsecurity3t64 2>/dev/null | grep '^Package: libmodsecurity3t64$' >/dev/null; then
+    engine=libmodsecurity3t64
 fi
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git "$engine" modsecurity-crs certbot
+[[ -r /etc/modsecurity/crs/crs-setup.conf ]] || die 'Install the distribution OWASP CRS configuration first.'
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 \
- https://raw.githubusercontent.com/agit8or1/pr0tect/7a3c30939126b9bb6b0dbf5594674bf1618b35a9/scripts/lab_package.sh -o "$tmp/package"
-echo '94e1f630bbbfef7a4371dc3d13bed224d23cb2b3355c73be26fb3be18ee163ec  '"$tmp/package" | sha256sum -c -
+ https://raw.githubusercontent.com/agit8or1/pr0tect/68fee52057571bf7ee3082674bbda2de3d1e7642/scripts/lab_package.sh -o "$tmp/package"
+echo '66682374d4b5dd02b66acd8047f9d823456f43367889fae97d60b7163b2f7b17  '"$tmp/package" | sha256sum -c -
 if ((repair)); then
     old=$(runuser -u pr0tect -- readlink -f "$home/.local/share/pr0tect-demo/start")
     [[ $old == "$home"/.local/share/pr0tect-demo/*/run ]] || die 'Unexpected prior launcher.'
@@ -68,6 +82,16 @@ fi
 if ! runuser -u pr0tect -- env -i PATH="$PATH" HOME="$home" PR0TECT_INSTALL_ONLY=1 /bin/bash < "$tmp/package"; then
     echo "Package failed. No service started. The dedicated account and $home remain for inspection." >&2
     exit 1
+fi
+# Validate native rules as the unprivileged gateway before switching the running service.
+if ! runuser -u pr0tect -- env -i PATH="$PATH" HOME="$home" /bin/bash -c '
+    set -eu
+    dir=$(dirname "$(readlink -f "$HOME/.local/share/pr0tect-demo/start")")
+    cd "$dir/app"
+    "$dir/env/bin/python" -EsB -c "from pathlib import Path; from pr0tect.waf_worker import Engine; Engine(Path(chr(47)))"
+'; then
+    if ((repair)); then runuser -u pr0tect -- ln -sfnT "$old" "$home/.local/share/pr0tect-demo/start"; fi
+    die 'ModSecurity preflight failed. Check the installed OWASP CRS and permissions.'
 fi
 if ((repair)); then
     systemctl restart pr0tect.service
@@ -133,14 +157,40 @@ install -m 0755 "$tmp/admin" /usr/local/sbin/pr0tect-admin
 systemctl daemon-reload
 systemctl enable --now pr0tect.service
 fi
+install -d -o root -g pr0tect -m 0750 "$config/renewed"
+cat > "$tmp/cert" <<'CERT'
+#!/bin/bash
+set -euo pipefail
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+[[ $EUID == 0 ]] || exit 1
+lineage=${RENEWED_LINEAGE:-${1:-}}
+[[ $lineage =~ ^/etc/letsencrypt/live/pr0tect-([a-z0-9][a-z0-9_-]{0,62})$ ]] || exit 0
+name=${BASH_REMATCH[1]}
+folder=/etc/pr0tect/renewed
+temp=$(mktemp "$folder/.bundle.XXXXXXXX")
+trap 'rm -f -- "$temp"' EXIT
+openssl x509 -in "$lineage/fullchain.pem" -checkend 0 -noout >/dev/null
+cat "$lineage/fullchain.pem" >"$temp"
+openssl pkey -in "$lineage/privkey.pem" -outform PEM -passin pass: >>"$temp"
+chown root:pr0tect "$temp"
+chmod 0640 "$temp"
+mv -fT "$temp" "$folder/$name.pem"
+CERT
+install -d /etc/letsencrypt/renewal-hooks/deploy
+install -o root -g root -m 0755 "$tmp/cert" /etc/letsencrypt/renewal-hooks/deploy/pr0tect
+systemctl enable --now certbot.timer
+expected=$(sed -n "s/^REVISION = '\([0-9a-f]\{40\}\)'$/\1/p" "$tmp/package")
+[[ $expected =~ ^[a-f0-9]{40}$ ]] || die 'Could not verify application build.'
 url="https://$address:8787"
 for i in {1..90}; do
-    if curl -qfs --noproxy '*' --max-time 3 --cacert "$config/dashboard.crt" "$url/" -o "$tmp/status" &&
+    if curl -qfs --noproxy '*' --max-time 3 --cacert "$config/dashboard.crt" -D "$tmp/headers" "$url/" -o "$tmp/status" &&
+       tr -d '\r' < "$tmp/headers" | grep -Fxi "X-Pr0tect-Gateway: $expected" >/dev/null &&
        curl -qfs --noproxy '*' --max-time 3 --cacert "$config/dashboard.crt" "$url/setup" -o "$tmp/setup" &&
        grep -Eq 'Set up pr0tect|Setup complete' "$tmp/setup" &&
        grep -Eq 'Administrator sign in|Set up pr0tect' "$tmp/status" &&
        [[ $(curl -qs --noproxy '*' --max-time 3 --cacert "$config/dashboard.crt" -o /dev/null -w '%{http_code}' "$url/api/state") == 401 ]]; then
-        echo "pr0tect service ready on HTTPS port 8787"
+        echo "pr0tect live gateway ${expected:0:10} verified on HTTPS port 8787"
         openssl x509 -in "$config/dashboard.crt" -noout -fingerprint -sha256
         runuser -u pr0tect -- env -i PATH="$PATH" HOME="$home" python3 -I - "$url" <<'ENROLLMENT'
 from pathlib import Path
