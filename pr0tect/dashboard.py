@@ -71,6 +71,7 @@ class Dashboard(LocalHTTP):
         self.workflows = None
         self.intel = None
         self.updates = None
+        self.community = None
         # A different ALPN context keeps the decoy HTTP/1.1-only.
         decoy_tls = LabTLS(gateway.tls.folder.parent, gateway.inventory, 'portal')
         self.decoy = Honeypot(gateway.inventory, 'portal', decoy_tls)
@@ -86,11 +87,15 @@ class Dashboard(LocalHTTP):
                 await self.decoy.start()
             elif target == b'/api/decoy/stop':
                 await self.decoy.stop()
-            elif target == b'/api/decoy/sample' and self.decoy.server:
-                status, _, body = await asyncio.to_thread(
-                    request, self.decoy.port, self.gateway.tls.public_root, 'GET', '/lab-example')
-                if status != 404 or body or self.decoy.dropped:
-                    raise Refused(503)
+            elif target in (b'/api/decoy/sample', b'/api/decoy/compare') and self.decoy.server:
+                compare_case = target.endswith(b'/compare')
+                if compare_case and not self.community:
+                    raise Refused(404)
+                for _ in range(10 if compare_case else 1):
+                    status, _, body = await asyncio.to_thread(
+                        request, self.decoy.port, self.gateway.tls.public_root, 'GET', '/lab-example')
+                    if status != 404 or body or self.decoy.dropped:
+                        raise Refused(503)
             elif target == b'/api/decoy/export':
                 return self.decoy.evidence.export()
             elif target not in (b'/api/decoy/start', b'/api/decoy/refresh', b'/api/decoy/sample'):
@@ -100,7 +105,11 @@ class Dashboard(LocalHTTP):
             return self.decoy_status()
 
     def decoy_status(self):
-        return dict(active=bool(self.decoy.server), dropped=self.decoy.dropped,
+        review = None
+        if self.community:
+            desk, day, checksum = self.community
+            review = desk.review(day, checksum, self.decoy.evidence, pending_drops=self.decoy.dropped)
+        return dict(active=bool(self.decoy.server), dropped=self.decoy.dropped, community=review,
                     **self.decoy.evidence.summary())
 
     async def check_workflows(self):
@@ -268,14 +277,14 @@ class Dashboard(LocalHTTP):
         if (values(head.headers, b'origin') != [self.url.encode()] or len(auth) != 1
                 or not hmac.compare_digest(auth[0], self.token.encode())):
             raise Refused(403)
-        if self.updates and head.target in (b'/api/updates/preview', b'/api/updates/confirm'):
+        if self.updates and head.target in (b'/api/updates/preview', b'/api/updates/confirm', b'/api/updates/recovery'):
             if head.target.endswith(b'/preview'):
                 result = self.updates.review()
             else:
                 ticket = values(head.headers,b'x-pr0tect-review')
                 if len(ticket) != 1:
                     raise Refused(400)
-                self.updates.confirm(ticket[0])
+                self.updates.confirm(ticket[0], recovery=head.target.endswith(b'/recovery'))
                 result = self.snapshot()
             return 'application/json', json.dumps(result).encode()
         if head.target == b'/api/client-report':
@@ -310,6 +319,9 @@ class Dashboard(LocalHTTP):
     async def close(self):
         await super().close()
         await self.decoy.stop()
+        if self.community:
+            self.community[0].db.close()
+            self.community = None
 
 
 async def launch(state, inventory, args):
@@ -320,7 +332,9 @@ async def launch(state, inventory, args):
         await dashboard.check_workflows()
         await dashboard.warmup()
         examples = ASSETS.parents[1] / 'examples'
-        from .update_lab import UpdateLab
+        import sqlite3
+        from .update_lab import UpdateLab, review_fixture
+        dashboard.community = review_fixture(sqlite3.connect(':memory:'))
         dashboard.updates = UpdateLab(inventory, (examples / 'atlas-osv.json').read_bytes())
         refresh(inventory, 'atlas-catalog', 'kev', 'Fictional lab data', examples / 'atlas-kev.json')
         # Date the fictional EPSS sample at capture so the freshness rule also runs offline.
@@ -332,6 +346,7 @@ async def launch(state, inventory, args):
         dashboard.intel = exposure_review(inventory, 'portal', 'LAB-2099-1')
         if args.export:
             data = document(dashboard.snapshot())
+            dashboard.community[0].db.close()
             with os.fdopen(os.open(args.export, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600), 'wb') as output:
                 output.write(data)
             return {'report': str(args.export.absolute())}

@@ -116,6 +116,18 @@ async function changeSession(save){
   show('Unable to confirm this change','<p>Reload the dashboard to check the current revision and results before trying again.</p>'+button('close','Close'));
  }finally{busy=false;}
 }
+function communityReview(s){
+ const r=s.community;
+ if(!r)return '';
+ const labels={reviewable:'Ready for review',disputed:'Disputed',storage_full:'Review capacity reached',insufficient_sample:'Small sample',unconfirmed:'Unconfirmed',insufficient_local:'Awaiting local evidence',local_mismatch:'Different pattern'};
+ return `<section class="surface"><div class="heading"><h2>Community review</h2>
+ <span class="badge ${r.state==='reviewable'?'teal':'amber'}">${labels[r.state]||'Quarantined'}</span></div>
+ <p>Fictional aggregate · Two reviewer groups signed the example. Compare their finding with authenticated local observations.</p>
+ ${dl([['Sample majority',r.signal||'None'],['Reviewer groups',r.groups],['Local majority',r.local||'Unconfirmed'],['Local observations',r.observations]])}
+ <p>Checks need at least ${r.minimum} observations and a clear majority. A match never changes traffic policy.</p>
+ ${live&&s.active?button('sensor:compare','Add 10 local tests and compare','ghost wide'):''}
+ </section>`;
+}
 function decoyPage(){
  const s=data.decoy;
  const rows=s.recent.map(item=>`<button class="setting" data-action="evidence:${item.id}">
@@ -135,6 +147,7 @@ function decoyPage(){
  <section class="surface"><h2>Evidence controls</h2>
  ${dl([['Scope','Atlas · IIS portal'],['Retention',s.retention_days+' days / '+s.limit+' events'],['Source','Daily pseudonym'],['Verification','SHA-256 + HMAC']])}
  <p>Raw addresses, URLs, headers and bodies are excluded. This temporary workspace and its verification key disappear on shutdown.</p></section>
+ ${communityReview(s)}
  <section class="surface"><h2>Optional reporting</h2><p>Separate approvals. Automatic reporting is off.</p>
  ${['private','community'].map(k=>`<button class="setting" data-action="report:${k}"><span class="tile">${icon(k==='private'?'lock':'globe')}</span><span class="grow"><b>${k==='private'?'Private collector':'pr0tect community'}</b><small>Preview counts only</small></span><span class="badge muted">Off</span>${icon('right')}</button>`).join('')}</section></div></div>`;
 }
@@ -166,7 +179,7 @@ async function sensorAction(key){
      show('Evidence export',`<p>${result.manifest.entries.length} records · Manifest SHA-256</p><code>${esc(result.sha256)}</code><p>Local export only. Nothing was reported.</p>`+button('close','Close'));
    }else{
      data.decoy=result;render();
-     toast(({start:'Isolated sensor started.',stop:'Sensor stopped. Evidence retained.',sample:'Test observation recorded.',refresh:'Evidence updated.'})[key]);
+     toast(({start:'Isolated sensor started.',stop:'Sensor stopped. Evidence retained.',sample:'Test observation recorded.',compare:'Local comparison updated.',refresh:'Evidence updated.'})[key]);
    }
  }catch{
    show('Sensor unavailable','<p>Refresh the evidence timeline to check its current state.</p>'+button('close','Close'));
@@ -208,7 +221,7 @@ function intelPage(){
  <div class="titlebar"><div><div class="headline"><h1>${esc(r.id)}</h1><span class="badge blue">Synthetic advisory</span></div>
  <p>Atlas · ${esc(data.host)} · Review captured ${esc(timeLabel(r.as_of))}</p></div>${button('visit:traffic','Traffic history')}</div>
  <div class="notice">${icon('info')}<span>${esc(r.conclusion)}</span></div>
- ${data.signedFeeds?.length?`<div class="heading"><span class="badge ${data.signedFeeds.some(s=>s.state!=='current')?'amber':'teal'}">${data.signedFeeds.some(s=>s.state!=='current')?'Signed feed needs attention':'Signed feed verified'} · ${live?'Local status':'At capture'}</span>${headerLink('visit:updates','Offline updates')}</div>`:''}
+ ${data.signedFeeds?.length?`<div class="heading"><span class="badge ${data.signedFeeds.some(s=>s.state!=='current'||s.sync?.attention)?'amber':'teal'}">${data.signedFeeds.some(s=>s.state!=='current'||s.sync?.attention)?'Signed feed needs attention':'Signed feed verified'} · ${live?'Local status':'At capture'}</span>${headerLink('visit:updates','Offline updates')}</div>`:''}
  <div class="split"><div class="stack"><section class="surface">
  <div class="heading"><h2>Earlier activity</h2><span class="badge amber">${r.leads?'Review needed':'No qualifying lead'}</span></div>
  <p>Retained requests before import, including compatibility tests. This review stays fixed as new traffic arrives.</p>
@@ -308,6 +321,19 @@ function methodReplay(){
 
 let feedTicket=null;
 const feedName=state=>({current:'Verified',recalled:'Recalled',rotated:'Issuer changed',expired:'Expired',clock_error:'Check clock',awaiting:'Awaiting update'}[state]||'Unknown');
+function recallChecks(s){
+ const result=s.sync;
+ const state=result?.attention?'Check required':result?'Verified':'No checks recorded';
+ const labels={rejected:'Rejected',unavailable:'Unavailable',updated:'New list applied',unchanged:'No change',stale:'Stale list'};
+ return `<section class="surface"><div class="heading"><h2>Recall checks</h2>
+  <span class="badge ${result?.attention?'amber':result?'teal':'blue'}">${state}</span></div>
+  ${result?dl([['Last result',labels[result.result]||'Unknown'],['Last check',timeLabel(result.checked)],
+   ['Last verified',result.verified?timeLabel(result.verified):'None'],['Last failed check',result.failed?timeLabel(result.failed):'None']]):
+   '<p>An administrator can opt in to HTTPS checks every five minutes. No reports or traffic data are sent.</p>'}
+  ${result?.failed&&result.result==='updated'?'<p>The simulated retry applied the signed list after an outage. No network request was made.</p>':''}
+  ${result?.attention?'<p>Check the connection and list age. Existing withdrawals remain in force.</p>':''}
+ </section>`;
+}
 function updatesPage(){
  const list=data.signedFeeds||[];
  return `<div class="crumb">${headerLink('intel','Threat intel')}Offline updates</div>
@@ -320,7 +346,7 @@ function updatesPage(){
  <div class="sensorStats"><div><strong>${s.sequence}</strong>Update</div><div><strong>${s.epoch}</strong>Key epoch</div><div><strong>${s.recall_sequence}</strong>Recall list</div></div>
  ${dl([['Signed on',s.issued?timeLabel(s.issued):'Pending'],['Update expires',s.expires?timeLabel(s.expires):'Pending'],['Issuer expires',timeLabel(s.authority_expires)]])}
  ${headerLink('feedProof:'+i,'Inspect verification details')}
- </section>`).join('')||'<div class="notice">No signed feeds configured.</div>'}
+ </section>${recallChecks(s)}`).join('')||'<div class="notice">No signed feeds configured.</div>'}
  </div>
  <section class="surface"><h2>Review before applying</h2>
  ${!live?'<p>This offline report shows status at capture. Changes require a live local session.</p>':
@@ -337,13 +363,13 @@ function feedProof(i){
  show('Feed verification',dl([['Source',s.source],['State',feedName(s.state)],['Feed revision',s.revision||'Pending']])+
   line('Authorized Ed25519 public key',s.issuer)+line('Snapshot SHA-256',s.sha256)+line('Content ID for recalls',s.content));
 }
-async function feedAction(confirm){
+async function feedAction(confirm,recovery=false){
  if(!live||busy||confirm&&!feedTicket)return;
  const headers={'X-Pr0tect-Session':data.token};
  if(confirm)headers['X-Pr0tect-Review']=feedTicket;
  feedTicket=null;busy=true;
  try{
-  const res=await fetch('/api/updates/'+(confirm?'confirm':'preview'),{method:'POST',headers,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
+  const res=await fetch('/api/updates/'+(recovery?'recovery':confirm?'confirm':'preview'),{method:'POST',headers,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
   if(!res.ok)throw Error();
   const result=await res.json();
   if(confirm){hydrate(result);visit('updates');toast('Local feed status updated.');return;}
@@ -357,7 +383,9 @@ async function feedAction(confirm){
     [['Update sequence',result.sequence],['Records',result.records],['Key epoch',result.epoch],['Expires',timeLabel(result.expires)]])+
    `<h3>${recall?'Content ID':'File SHA-256'}</h3><div class="box"><code>${esc(recall?result.content:result.sha256)}</code></div>
    <p>Confirm within 90 seconds. This affects only the disposable lab.</p>`+
-   button('feedConfirm',recall?'Confirm recall':'Apply signed update','primary wide')+button('close','Cancel','ghost wide'));
+   button('feedConfirm',recall?'Confirm recall':'Apply signed update','primary wide')+
+   (recall?'<p>To test recovery instead, simulate an outage and apply this same notice on retry. No connection leaves the lab.</p>'+
+   button('feedRecovery','Simulate outage and retry','ghost wide'):'')+button('close','Cancel','ghost wide'));
  }catch{show('Check the current feed','<p>The preview expired or could not be verified. Refresh before trying again.</p>');}
  finally{busy=false;}
 }

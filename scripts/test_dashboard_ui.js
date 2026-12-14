@@ -57,6 +57,8 @@ for(const [index,source] of initial.intel.sources.entries()){
 }
 click('visit:updates');
 assert.match($('workspacePage').innerHTML,/Signed advisory feeds/);
+assert.match($('workspacePage').innerHTML,/No checks recorded/);
+assert.doesNotMatch($('workspacePage').innerHTML,/data-action="feedRecovery"/);
 assert.match($('workspacePage').innerHTML,/Verified/);
 assert.doesNotMatch($('workspacePage').innerHTML,/data-action="feedPreview"/);
 click('feedProof:0');assert.match($('sheetBody').innerHTML,/Content ID for recalls/);click('close');
@@ -82,6 +84,8 @@ assert.deepEqual(counts.slice(1).map(Number),[0,11,113,10]);
 assert.doesNotMatch(summary,/data-action="save"/);
 click('discard');click('honeypot');
 assert.match($('workspacePage').innerHTML,/Evidence timeline/);
+assert.match($('workspacePage').innerHTML,/Awaiting local evidence/);
+assert.doesNotMatch($('workspacePage').innerHTML,/sensor:compare/);
 assert.match($('workspacePage').innerHTML,/Private collector/);
 assert.match($('workspacePage').innerHTML,/pr0tect community/);
 for(const channel of ['community','private']){

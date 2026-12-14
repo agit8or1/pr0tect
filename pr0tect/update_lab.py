@@ -55,12 +55,34 @@ class UpdateLab:
         self.pending = ticket.encode(), time.monotonic()+90, detail
         return dict(ticket=ticket, **detail)
 
-    def confirm(self, ticket):
+    def confirm(self, ticket, *, recovery=False):
         pending, self.pending = self.pending, None
         if not pending or not secrets.compare_digest(pending[0],ticket) or pending[1] <= time.monotonic():
             raise Invalid('Refresh the preview.')
         item = pending[2]
-        if item['action'] == 'import':
+        if recovery:
+            if item['action'] != 'recall':
+                raise Invalid('Review a signed recall before testing recovery.')
+            from .recall_sync import _record
+            _record(self.inv, SOURCE, None, 'unavailable')
+            _record(self.inv, SOURCE, json.dumps(self.notice).encode(), approval=item['approval'])
+        elif item['action'] == 'import':
             offline.update(self.inv,SOURCE,self.next,self.raw,approval=item['approval'])
         else:
             offline.recall(self.inv,SOURCE,self.notice,approval=item['approval'])
+
+
+def review_fixture(db):
+    """Two fictional reviewer groups in the disposable dashboard. No network or shared keys."""
+    from .collector import Collector
+    from .corroboration import ReviewDesk, attest
+    from .evidence import encode
+    receiver = Collector(db)
+    keys = [Ed25519PrivateKey.generate() for _ in range(2)]
+    desk = ReviewDesk(receiver, 'lab', {public(key):'lab-'+str(n) for n,key in enumerate(keys)})
+    raw = encode(dict(schema='pr0tect-counts-v1', observations=15, methods={'GET':13,'POST':2}, incomplete=0))
+    receiver.receive(raw)
+    day, checksum = db.execute('SELECT day,checksum FROM pending_counts').fetchone()
+    for key in keys:
+        desk.submit(attest(key, 'lab', day, raw, 'confirm'))
+    return desk, day, checksum

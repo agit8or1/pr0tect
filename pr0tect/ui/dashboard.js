@@ -310,6 +310,7 @@ function action(value){
  case 'feedProof':feedProof(Number(key));break;
  case 'feedPreview':feedAction(false);break;
  case 'feedConfirm':feedAction(true);break;
+ case 'feedRecovery':feedAction(true,true);break;
  case 'buildEvidence':buildEvidence();break;
  case 'signalEvidence':signalEvidence();break;
  case 'source':sourceDetail(Number(key));break;

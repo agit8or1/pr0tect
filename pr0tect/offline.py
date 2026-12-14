@@ -82,7 +82,12 @@ def _check(packet, domain, source, kind, key):
 
 def read_packet(path):
     from .advisories import _read
-    raw = _read(path, MAX_PACKET)
+    return parse_packet(_read(path, MAX_PACKET))
+
+
+def parse_packet(raw):
+    if not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_PACKET:
+        raise Invalid('Signed packet outside the size limit.')
     try:
         return json.loads(raw.decode('utf-8'), object_pairs_hook=_unique)
     except (ValueError, RecursionError):
@@ -146,23 +151,34 @@ def authorize(inv, source, kind, root, packet):
 def recall(inv, source, packet, *, preview=False, approval=None):
     """Only the independently pinned root can withdraw content, even after issuer expiry."""
     with inv._write():
-        row = _entry(inv, identifier(source))
-        _authority(row)
-        data = _check(packet, RECALL, source, row['kind'], row['root'])
-        old = _recall_list(row)
-        if (_utc(data['issued']) > utcnow() or not data['withdrawn'] or data['sequence'] <= old['sequence']
-                or not set(old['withdrawn']).issubset(data['withdrawn'])):
-            raise Invalid('Recall must be current, increasing and cumulative.')
-        token = fingerprint([inv.tenant, row['authority'], row['receipt'], old, packet])
-        if preview:
-            return dict(source=source, sequence=data['sequence'], targets=data['withdrawn'], approval=token)
-        if approval is not None and token != approval:
-            raise Invalid('Review the current recall again.')
-        inv._db.executemany('INSERT OR IGNORE INTO feed_recalls VALUES(?,?,?)',
-                            [(inv.tenant, row['kind'], content) for content in data['withdrawn']])
-        inv._db.execute('UPDATE feed_authorities SET recall=? WHERE tenant=? AND source=?',
-                        (json.dumps(packet,sort_keys=True), inv.tenant, source))
-        return dict(source=source, sequence=data['sequence'], withdrawn=len(data['withdrawn']))
+        return _merge_recall(inv, identifier(source), packet, utcnow(), preview=preview, approval=approval)
+
+
+def _merge_recall(inv, source, packet, now, *, preview=False, approval=None, sync=False):
+    """Run inside the writer lock. A repeated poll is harmless only for the exact signed list."""
+    row = _entry(inv, source)
+    _authority(row)
+    data = _check(packet, RECALL, source, row['kind'], row['root'])
+    old = _recall_list(row)
+    if (_utc(data['issued']) > now or data['issued'] < old.get('issued', '') or
+            not set(old['withdrawn']).issubset(data['withdrawn'])):
+        raise Invalid('Recall must be current and cumulative.')
+    if sync and approval is None and data == old:
+        return 'unchanged'
+    if data['sequence'] <= old['sequence'] or (not sync and not data['withdrawn']):
+        raise Invalid('Recall must advance the sequence.')
+    token = fingerprint([inv.tenant, row['authority'], row['receipt'], old, packet])
+    if preview:
+        return dict(source=source, sequence=data['sequence'], targets=data['withdrawn'], approval=token)
+    if approval is not None and token != approval:
+        raise Invalid('Review the current recall again.')
+    inv._db.executemany('INSERT OR IGNORE INTO feed_recalls VALUES(?,?,?)',
+                        [(inv.tenant, row['kind'], content) for content in data['withdrawn']])
+    inv._db.execute('UPDATE feed_authorities SET recall=? WHERE tenant=? AND source=?',
+                    (json.dumps(packet,sort_keys=True), inv.tenant, source))
+    if sync:
+        return 'updated'
+    return dict(source=source, sequence=data['sequence'], withdrawn=len(data['withdrawn']))
 
 
 def _banned(inv, kind, content):
@@ -257,7 +273,9 @@ def status(inv, now=None):
         return []
     rows = inv._db.execute('SELECT * FROM feed_authorities WHERE tenant=? ORDER BY source', (inv.tenant,))
     now = now or utcnow()
-    return [_summary(inv,row,now) for row in rows]
+    from .recall_sync import checks
+    results = checks(inv, now)
+    return [dict(_summary(inv, row, now), sync=results.get(row['source'])) for row in rows]
 
 
 def content_id(kind, records):

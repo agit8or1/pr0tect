@@ -111,6 +111,10 @@ def arguments(argv):
         adapter.add_argument('file', type=Path)
         adapter.add_argument('--terms', required=True)
     commands.add_parser('feed-status', help='show signed source trust, expiry and recall counters')
+    sync = commands.add_parser('feed-sync', help='check an HTTPS recall list for a pinned source')
+    sync.add_argument('source')
+    sync.add_argument('--url', required=True)
+    sync.add_argument('--watch', action='store_true', help='repeat in the foreground until interrupted')
     authority = commands.add_parser('feed-authority', help='pin or rotate a root-authorized feed issuer')
     authority.add_argument('source')
     authority.add_argument('kind', choices=('kev','osv','epss'))
@@ -260,7 +264,7 @@ def run(args):
                 if line.strip() in ('exit', 'quit') or time.monotonic() >= deadline:
                     break
                 command = arguments(shlex.split(line))
-                if command.command in ('advisory-watch', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
+                if command.command in ('advisory-watch', 'feed-sync', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
                     raise Invalid('Use a separate invocation for this command.')
                 command.state = args.state
                 print(json.dumps(execute(command, inventory), indent=2))
@@ -289,6 +293,11 @@ def execute(args, inventory):
         if args.command == 'feed-status':
             return offline.status(inventory)
         inventory.require(admin=True)
+        if args.command == 'feed-sync':
+            import asyncio
+            from . import recall_sync
+            check = recall_sync.watch if args.watch else recall_sync.once
+            return asyncio.run(check(inventory, args.source, args.url))
         packet = offline.read_packet(args.packet)
         if args.command == 'feed-authority':
             return offline.authorize(inventory,args.source,args.kind,args.root_key,packet)
@@ -436,8 +445,10 @@ def execute(args, inventory):
 
 def main(argv=None):
     try:
-        print(json.dumps(run(arguments(argv)), indent=2))
-        return 0
+        args = arguments(argv)
+        result = run(args)
+        print(json.dumps(result, indent=2))
+        return int(args.command == 'feed-sync' and result['attention'])
     except KeyboardInterrupt:
         return 130
     except Invalid as error:
