@@ -72,9 +72,7 @@ function softwarePage(){
  }else if(r?.state==='review'){
   panel=`<h2>${r.operation==='install'?'Review GitHub build':'Review rollback'}</h2>
    <p>Revision <code>${esc(r.revision)}</code></p><p>Package SHA-256 <code>${esc(r.package_sha256)}</code></p>
-   ${s.browser?`<p>Confirm within three minutes. ${s.automatic?'The gateway will restart and disconnect active clients.':'Restart the service manually after switching.'} Wait for a new authenticator code after signing in.</p>
-   <label>Administrator password <input type="password" autocomplete="current-password" id="buildPassword"></label>
-   <label>Authenticator code <input type="password" autocomplete="one-time-code" inputmode="numeric" id="buildCode" maxlength="6"></label>`:
+   ${s.browser?`<p>Confirm within three minutes. ${s.automatic?'The gateway will restart and disconnect active clients.':'Restart the service manually after switching.'} Your signed-in administrator session authorizes this change.</p>`:
    `<p>Compare the revision with your terminal.</p><label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>`}
    <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,s.automatic?(r.operation==='install'?'Install & restart':'Roll back & restart'):r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;
  }else if(r?.state==='busy'){
@@ -95,15 +93,13 @@ async function softwareAction(key){
  const headers={'X-Pr0tect-Session':data.token};
  let body;
  if(key==='install'||key==='rollback'){
-  const code=$('buildCode')?.value.trim();
   if(data.software?.browser){
-   const password=$('buildPassword')?.value;
-   if(!password||!/^[0-9]{6}$/.test(code||''))return toast('Enter your password and six-digit authenticator code.');
    headers['Content-Type']='application/json';
-   body=JSON.stringify({password,code,ticket:softwareResult.ticket});
+   body=JSON.stringify({ticket:softwareResult.ticket});
   }else{
-  if(!/^[0-9a-f]{12}$/.test(code||''))return toast('Enter the 12-character code from the terminal.');
-  headers['X-Pr0tect-Code']=code;
+   const code=$('buildCode')?.value.trim();
+   if(!/^[0-9a-f]{12}$/.test(code||''))return toast('Enter the 12-character code from the terminal.');
+   headers['X-Pr0tect-Code']=code;
   }
  }
  softwareResult={state:'busy'};render();

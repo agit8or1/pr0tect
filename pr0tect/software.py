@@ -336,7 +336,7 @@ class Software:
                     self.reviewer = None
                     if not await verify():
                         self.review = None
-                        raise UpdateError('Confirmation failed. Review again with your password and a new authenticator code.')
+                        raise UpdateError('Session expired. Sign in and review the build again.')
                 return await asyncio.to_thread(self.select, action, code)
         except UpdateError as exc:
             message = str(exc)

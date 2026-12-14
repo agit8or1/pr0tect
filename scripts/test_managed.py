@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock, Mock
 
 from pr0tect import managed
 from pr0tect.transport import Refused
@@ -34,6 +34,27 @@ class ManagedTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('token',snapshot)
         with self.assertRaises(Refused):
             await self.call(b'/response')
+
+    async def test_click_uses_existing_admin_session_and_queues_one_restart(self):
+        headers = [(b'origin',self.app.url.encode()),(b'x-pr0tect-session',self.app.token.encode()),
+                   (b'content-type',b'application/json')]
+        head=SimpleNamespace(method=b'POST',target=b'/api/software/install',headers=headers)
+        message=SimpleNamespace(head=head,body=b'{"ticket":"review"}',session_key=b'admin')
+        self.app.authorization=SimpleNamespace(sessions={b'admin':True})
+        self.app.restart=Mock()
+        async def submit(action,ticket,*,session,verify):
+            self.assertEqual((action,ticket,session),('install',b'review',b'admin'))
+            self.assertTrue(await verify())
+            return dict(state='restart',revision='a'*40)
+        self.app.software=SimpleNamespace(request=AsyncMock(side_effect=submit))
+        with patch.object(managed.asyncio.get_running_loop(),'call_later') as schedule:
+            result=json.loads((await self.app.route(message))[1])
+            self.assertTrue(result['automatic'])
+            schedule.assert_called_once_with(1,self.app.restart)
+            message.body=b'{}'
+            with self.assertRaises(Refused):
+                await self.app.route(message)
+            self.app.software.request.assert_awaited_once()
 
     async def test_separate_authenticated_actions(self):
         headers = [(b'origin', self.app.url.encode()),(b'x-pr0tect-session',self.app.token.encode()),

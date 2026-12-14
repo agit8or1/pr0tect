@@ -7,7 +7,6 @@ import secrets
 import signal
 import os
 
-from . import access, operators
 
 from .live import Routes
 from .waf import Firewall
@@ -74,23 +73,18 @@ class GatewayAdmin(LocalHTTP):
                     raise Refused(400)
                 try:
                     data = json.loads(message.body)
-                    if (not isinstance(data,dict) or set(data) != {'ticket','password','code'}
+                    if (not isinstance(data,dict) or set(data) != {'ticket'}
                             or not all(isinstance(v,str) for v in data.values())):
                         raise ValueError
                     ticket = data['ticket'].encode('ascii')
-                    login = access.Login(operators.TENANT,message.operator,data['password'],data['code'])
                 except ValueError:
                     raise Refused(400) from None
             elif message.body:
                 raise Refused(400)
 
+            # Sessions.guard already checked the operator, cookie, peer and security policy.
             async def verify():
-                try:
-                    async with self.authorization.lock:
-                        user = await asyncio.to_thread(self.authorization.verify,login)
-                    return user == message.operator and message.session_key in self.authorization.sessions
-                except ValueError:
-                    return False
+                return message.session_key in self.authorization.sessions
 
             result = await self.software.request(action,ticket,session=message.session_key,verify=verify)
             if (self.restart and action in ('install','rollback') and result.get('revision')
