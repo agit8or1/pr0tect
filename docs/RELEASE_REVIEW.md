@@ -1,17 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/d6c900259060001c1805be746e387274bca53289) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/c6c03a64266cc8f752d0bd28719c1e0306723974) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `d2b289581fa93d68f801e075a8a2462769693ed52f7c138238a4c0f86cace4a6` |
-| Canonical review subject | `23a92ff78b3c91bdf82a62fd4ceda07a20615aba1312ae11494a15fa1eb9c759` |
+| Package file table | `8c52f0ca65a67c2acb808117f344a3942e9372eb2a3f5d213accfe047e68195a` |
+| Canonical review subject | `928a064d8aff117afa07f4cddcbbc068c6cdd0bf57ee8eabc6a67a6a6ca1a8ae` |
 
 ## Review scope
 
-Check [automatic monitoring](../pr0tect/health_watch.py) for certificate changes, revoked access, request attribution, stale results and cleanup during cancellation. Verify that ordinary requests remain audited while checks run.
+Check [automatic monitoring](../pr0tect/health_watch.py) for certificate changes, revoked access, request attribution, stale results and cleanup during cancellation. Verify that ordinary requests remain audited while checks run. Review report permissions, exported fields and isolation between workspaces. Check the effect of stale observations on incident timing.
 
 Review the [service wizard](../pr0tect/onboarding.py) for authorization, temporary certificate handling, destination restrictions, failure handling, review expiry and atomic profile and policy writes. A passing local check establishes no external coverage.
 

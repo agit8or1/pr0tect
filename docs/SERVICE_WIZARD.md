@@ -14,7 +14,7 @@ python -m pr0tect dashboard --open
 
 1. Under **Services**, select **+ Add service**. Enter a unique service ID, owner, gateway hostname, server profile and observed build. Select a stable health path. The default example works without any external server.
 2. Select **Continue**, review the proposed route and select **Run tests**. To see how a failure is handled, select `/redirect` first. The wizard reports HTTP 302 and withholds the save action. Go back and select `/preview` to retry.
-3. Review the results. Expand the workflow details to inspect the origin certificate fingerprint. Choose **Save & start monitor** within two minutes. The wizard starts a separate listener on an automatically assigned local port and checks the saved route again.
+3. Review the results. Expand the workflow details to inspect the origin certificate fingerprint. Optionally choose a schedule under **Automatic checks after startup**. Choose **Save & start monitor** within two minutes. The wizard starts a separate listener on an automatically assigned local port and checks the saved route again.
 4. Under **Service monitors**, use **Test again**, **Stop** or **Start & test**. A failed manual retest leaves the configuration available with its listener stopped. The existing IIS portal keeps its own settings.
 
 The dashboard allows up to eight additional services. They survive page reloads and disappear when the demo exits. The dashboard uses the same synthetic origin for all three product labels. The offline replay cannot create listeners.
@@ -79,6 +79,23 @@ The first failure shows **First failure**. Two consecutive failures show **Down*
 
 The Services page refreshes every five seconds while visible with the detail panel closed. The CLI prints local JSON state changes. The workspace keeps an authenticated summary and up to 100 transition events per service. Health history excludes response bodies. Scheduled requests stay out of ordinary request statistics. Automatic checks never stop the listener, enable blocking or send external alerts.
 
+## Review service health
+
+Open **Services → Needs attention** to see failed checks, paused or stale monitoring, startup errors and upcoming certificate renewals first. Select **All** to restore the complete list. Unchecked services have no automatic result. A running listener alone does not establish application health.
+
+- **Health history** gives a suggested next step for the current problem. Check the time of the last observation before taking action.
+- **Recent checks** counts up to 30 automatic and on-demand comparisons. Pauses, stops and configuration changes add no samples. This is a count of observed results. It does not measure uptime.
+- **Last recovery** measures the interval from the first observed failure to the next successful observation. A stale interval breaks the sequence. Actual outage times between observations remain unknown.
+- **Certificate** warns when the approved origin certificate has 14 days or less remaining, even while checks pass. Confirm any replacement with the service owner. The monitor never accepts a new fingerprint automatically.
+
+Choose **Save JSON** to refresh and download all added demo monitors, including those hidden by the filter. If a refresh fails, no report downloads. For an enrolled workspace, use the following administrator command.
+
+```sh
+python -m pr0tect --state ./lab --as atlas/operator health-report
+```
+
+The CLI reads saved observations across the current workspace without contacting services. It includes unchecked inventory entries and verifies stored summary integrity before returning a report. Both reports include service IDs, so review them before sharing. They omit hostnames, paths, upstream addresses, response data, certificate fingerprints and session credentials.
+
 ## Planned extensions
 
 - **Before cutover** — verify DNS and certificate deployment from a separately authorized test client, check for alternate paths, and preserve a rollback plan.
@@ -87,7 +104,7 @@ The Services page refreshes every five seconds while visible with the detail pan
 
 ## Verification
 
-Run `PYTHONPATH=. python scripts/health_lab.py` for a 90-second local outage exercise. The [scheduled checks](../scripts/test_health_watch.py) also cover concurrent traffic, disabled accounts, changed approval, paused traffic, timeouts, stale results and history integrity. Chromium exercised schedule, immediate check and disable at desktop and phone widths.
+Run `PYTHONPATH=. python scripts/health_lab.py` for a 90-second local outage exercise. The [scheduled checks](../scripts/test_health_watch.py) also cover concurrent traffic, disabled accounts, changed approval, paused traffic, timeouts, stale results and history integrity. Chromium exercised opt-in scheduling during approval, immediate checks, filtering, JSON downloads and stopping checks at desktop and phone widths.
 
 On December 14, 2026 Chromium exercised the live dashboard at 1440 × 900 and 390 × 900. Both layouts rejected a redirect, accepted the corrected path, discarded an earlier review after editing, tested all six workflows, started a monitor, rechecked it, stopped and restarted it, retained it on reload and canceled a second setup. The separate [Python checks](../scripts/test_onboarding.py) reopened a saved workspace and verified that a failed audit write left no profile or policy behind.
 

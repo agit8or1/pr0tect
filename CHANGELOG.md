@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added optional scheduling at wizard approval, a **Needs attention** filter, failure guidance, 14-day certificate warnings, recent pass counts and recovery timing. Export [service health](docs/SERVICE_WIZARD.md#review-service-health) through the dashboard or `health-report`.
+
 - Added opt-in [automatic HTTPS checks](docs/SERVICE_WIZARD.md#automatic-health-checks) with failure and recovery history, dashboard controls, CLI status and a repeatable outage exercise.
 
 - Added the [service wizard](docs/SERVICE_WIZARD.md) as P1-10, bringing the roadmap to 103 criteria and the web pilot to 66. A disposable dashboard can manage additional local monitors. The CLI saves an approved profile, policy and test record together after successful HTTPS checks.
