@@ -38,8 +38,8 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
-REVISION = 'e1734a487f1695b031d86686f447a52f9c168b80'
-EXPECTED = 'd499c9b1dbb1d789477fc78eb812e651ad7167b15fa8f1460220d6af68fe3b41'
+REVISION = '7527ed9406f3007c269ff85bccd401739ff3058c'
+EXPECTED = '1fb03e0ea195728a0ccf0f4292c4bd6c838eea7adab2ad8a01a08622ccd0c268'
 ROOT = Path.home() / '.local' / 'share' / 'pr0tect-demo'
 SOURCE = 'https://codeload.github.com/agit8or1/pr0tect/zip/' + REVISION
 
@@ -82,7 +82,8 @@ def unpack(archive, app):
 def install():
     if sys.version_info < (3, 10):
         raise SystemExit('Python 3.10 or later is required.')
-    print('pr0tect  ·  local HTTPS demo  ·  ' + REVISION[:10], flush=True)
+    label = 'managed gateway' if os.environ.get('PR0TECT_INSTALL_ONLY') == '1' else 'local HTTPS demo'
+    print('pr0tect  ·  ' + label + '  ·  ' + REVISION[:10], flush=True)
     ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
     info = ROOT.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
