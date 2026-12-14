@@ -14,11 +14,17 @@ foreach (['/index.php','/remote.php','/ocs/v2.php','/ocs/v1.php','/status.php','
         return;
     }
 }
-if (preg_match('#^/(apps|core|dist|themes)/[a-zA-Z0-9_/.@-]+\.(js|mjs|css|svg|png|woff2|ico)$#D', $path)
+if (preg_match('#^/(apps|core|dist|themes)/[a-zA-Z0-9_/.@-]+\.(js|mjs|css|svg|png|webp|woff2|ico)$#D', $path)
     && !str_contains($path,'..')) {
     if (is_file('/srv/nc'.$path) && preg_match('/[.]m?js$/D',$path)) {
         header('Content-Type: text/javascript');
-        readfile('/srv/nc'.$path);
+        if (str_contains($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip')) {
+            header('Content-Encoding: gzip');
+            header('Vary: Accept-Encoding');
+            echo gzencode(file_get_contents('/srv/nc'.$path), 3);
+        } else {
+            readfile('/srv/nc'.$path);
+        }
         return;
     }
     return false;

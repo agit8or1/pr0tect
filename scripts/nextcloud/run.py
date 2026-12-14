@@ -143,6 +143,7 @@ def share(call,payload,password,trust):
     doc = json.loads(call('POST',OCS+'?format=json',[200,201],fields,
                     {'Content-Type':'application/x-www-form-urlencoded'}))['ocs']
     require(doc['meta']['status']=='ok' and int(doc['data']['share_type'])==3,'Share creation failed')
+    require(int(doc['data']['permissions']) in (1,17),'Unexpected write or delete permission')
     print('Nextcloud reported link permissions',int(doc['data']['permissions']))
     ref = str(int(doc['data']['id']))
     saved = json.loads(call('GET',OCS+'/'+ref+'?format=json',[200]))['ocs']['data']
@@ -167,6 +168,10 @@ def sync(call,payload,password,trust):
         output = (result.stdout+result.stderr).lower()
         markers = [s for s in ('certificate','ssl','401','403','404','unable','not found','unknown option',
                    'invalid option','untrusted','permission','refused','credentials','error') if s.encode() in output]
+        for flag in ('self-signed','hostname','issuer','ssl handshake','authentication','not authorized',
+                     'connection closed','protocol','could not','timeout','error transferring','not trusted'):
+            if flag.encode() in output:
+                print('Nextcloud sync diagnostic',flag)
         raise RuntimeError(f'Native sync failed {result.returncode} {markers}')
     require((folder/'report.txt').read_bytes()==payload,'Download mismatch')
     require(call('GET',FILES+'sync/client.txt',[200])==b'fixture','Upload mismatch')
@@ -202,15 +207,27 @@ async def main():
         inv.save_policy(json.dumps(dict(tenant='atlas',service='portal',mode='monitor',
                                         version=1,routes=routes)).encode(),0,'Monitor')
         gateway = Gateway(state,inv,'portal',tls.public_root)
+        gateway.tls.protocols = ['http/1.1']
         await gateway.start(PORT)
         stack.push_async_callback(gateway.close)
         trust = gateway.tls.public_root
+        anchors = Path('/tmp/client-trust')
+        anchors.mkdir(mode=0o700)
+        (anchors/'issuer.pem').write_bytes(trust.read_bytes())
+        subprocess.run(['openssl','rehash',str(anchors)],check=True)
+        (anchors/'ca-certificates.crt').symlink_to(anchors/'issuer.pem')
+        os.environ.update(SSL_CERT_DIR=str(anchors),SSL_CERT_FILE=str(trust))
         await spawn('chromedriver','--port=19515')
         errors = []
         for test in (workflow,browser):
             try:
                 await asyncio.to_thread(test,password,trust)
             except Exception as exc:
+                if hasattr(exc,'read'):
+                    try:
+                        print('Nextcloud browser protocol',json.load(exc)['value']['error'])
+                    except (KeyError,ValueError):
+                        pass
                 print('Nextcloud',test.__name__,type(exc).__name__,str(exc)[:125] if type(exc)==RuntimeError else '')
                 errors.append(test.__name__)
         if errors and Path('/tmp/nc.log').exists():

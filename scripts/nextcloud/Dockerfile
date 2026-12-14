@@ -13,5 +13,7 @@ RUN python -m pip install --no-cache-dir --only-binary=:all: -r requirements.txt
 COPY pr0tect/ pr0tect/
 COPY examples/ examples/
 COPY run.py lab_support.py web_lab.py router.php ./
+# The disposable client trust directory is populated with the ephemeral lab CA.
+RUN mv /etc/ssl/certs /etc/ssl/build-certs && ln -s /tmp/client-trust /etc/ssl/certs
 USER 65532:65532
 CMD ["python","run.py"]
