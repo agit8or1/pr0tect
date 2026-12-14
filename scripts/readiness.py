@@ -46,6 +46,7 @@ def exercise():
         ['scripts/review_build.py'],
         ['-m','unittest','discover','-s','scripts'],
         ['scripts/pilot_lab.py'],
+        ['scripts/recovery_load.py'],
         ['scripts/operations_lab.py'],
         ['scripts/health_lab.py'],
     ]

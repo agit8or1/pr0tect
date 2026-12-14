@@ -42,7 +42,7 @@ On an isolated Linux development runner with the project's test dependencies alr
 python scripts/readiness.py --exercise --json
 ```
 
-The exercise checks generated tracking files, verifies the local package inventory, runs the Python suite and exercises the signed trial, operations recovery and a timed HTTPS outage. It uses synthetic fixtures and temporary state. Results go to standard output and test logs go to standard error. Review any skipped tests. The separate [verification workflow](../.github/workflows/verification.yml) covers server compatibility, container checks, browser checks, package reversal and a second restore runner. Neither command installs a service.
+The exercise checks generated tracking files, verifies the local package inventory, runs the Python suite and exercises the signed trial, [rollback during traffic](CAPACITY.md#rollback-during-traffic), operations recovery and a timed HTTPS outage. It uses synthetic fixtures and temporary state. Results go to standard output and test logs go to standard error. Review any skipped tests. The separate [verification workflow](../.github/workflows/verification.yml) covers server compatibility, container checks, browser checks, package reversal and a second restore runner. Neither command installs a service.
 
 | Exit | Meaning |
 | --- | --- |

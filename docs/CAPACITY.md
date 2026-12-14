@@ -80,7 +80,7 @@ With inspection enabled, the p99 for the inspector itself was 0.515 ms on HTTP/1
 
 The gateway maintainer needs to repeat these measurements with isolated resources and correlate late responses with upstream, scheduler and disk timings. Both baseline and inspection times varied. A difference between two runs cannot establish which component caused it. Repeat the [target exercise](PILOT.md#initial-performance-and-recovery-targets) with a dedicated four-vCPU, 8 GiB gateway, separate client and origin, five minutes of warm-up and three 15-minute trials per configuration. The short run earns no target-lab or pilot approval.
 
-[Rollback through the next successful request](TRIAL.md#acceptance-record) took 23.50 ms in a separate unloaded exercise. The [isolated database restore](OPERATIONS.md#backup-and-recovery) took 4.95 ms on a second VM. Recovery during sustained load and the full host rebuild time still need measurement.
+[Rollback through the next successful request](TRIAL.md#acceptance-record) took 23.50 ms in a separate unloaded exercise. The [isolated database restore](OPERATIONS.md#backup-and-recovery) took 4.95 ms on a second VM. A [short rollback test](#rollback-during-traffic) now covers concurrent requests. Dedicated sustained load and a full host rebuild still need measurement.
 
 ## December 14 regression check
 
@@ -94,3 +94,48 @@ The table gives inspection-on minus inspection-off latency in milliseconds. Each
 | HTTP/2 | −0.172 | +0.043 | −0.693 | −11.051 |
 
 Reproduce from the repository root with `PYTHONPATH=. python scripts/capacity_lab.py --profile smoke`.
+
+
+## Rollback during traffic
+
+On December 14, 2026 the [signed trial rehearsal](../scripts/recovery_load.py) restored a previously allowed POST while 199 background TLS connections remained open. The last gateway slot served one HTTP/1.1 control request at a time. The background clients used the protocol in the first column. The test ran in a single event loop on a shared Linux host with a synthetic origin, so the two runs cannot establish a protocol speed difference.
+
+| Background | Connections | Responses | Responses/s | Audit records | Lost | Gaps | Rollback to HTTP 200 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| HTTP/1.1 | 199 | 2,600 | 259.988 | 2,602 | 0 | 0 | 114.472 ms |
+| HTTP/2 | 199 | 2,600 | 259.819 | 2,602 | 0 | 0 | 13.403 ms |
+
+The test waits for the two initial monitor observations to commit before approval. It verifies the denial, warms the background workload for two seconds and measures ten seconds at 260 offered requests per second. After at least 1,300 observations it verifies HTTP 403 again, waits for the control connection to close, then measures from the local rollback call through the first HTTP 200 and correct response body. The control uses a fresh TLS connection. Both runs quarantined the trial and continued to serve the background workload. Audit counts include the two measured control requests.
+
+The [observations](rollback-load.jsonl) include the committed counts before and after rollback. Both times were within the 30-second recovery budget in this exercise. This does not verify full host recovery, the dedicated 200-connection capacity target or behavior during a network partition.
+
+Reproduce with `PYTHONPATH=. python scripts/recovery_load.py`. The [readiness exercise](TEST_READINESS.md) runs this check as well.
+
+## Timing the slowest requests
+
+The [instrumented run](capacity-tail.jsonl) on December 14, 2026 matched 20,800 client observations to gateway records. Four runs each used 200 persistent TLS connections with a five-second warm-up and 20 seconds of measurement. The client offered 260 requests/s. The gateway had four assigned CPUs, the origin one and the client four on the same Linux host. All 10,400 inspection-enabled decisions completed without gaps. No audit writes were lost.
+
+The [profiler](../scripts/capacity_profile.py) uses a shared monotonic clock, local socket and request order. Each connection carries only one outstanding request. The [matcher](../scripts/capacity_tail.py) rejects missing or misordered records. It discards individual timings and socket identifiers after aggregation. This is a diagnostic run, separate from the uninstrumented comparison.
+
+The table shows mean milliseconds within the slowest 1% of each request type, rounding the number of requests up. These are means of selected requests, distinct from p99. Dispatch lag measures how late the client started. Time before inspection includes request transfer and parsing. Upstream includes forwarding and waiting for the origin. Other time includes response delivery and remaining gateway work.
+
+| Protocol | Inspection | Request | Slowest | Total | Dispatch lag | Before inspection | Inspector | Upstream | Other | Prior audit overlap | Timer overlap |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| HTTP/1.1 | Off | read | 42 | 14.842 | 0.702 | 8.944 | 0.003 | 4.793 | 0.399 | 0.000 | 8.313 |
+| HTTP/1.1 | Off | json | 8 | 17.109 | 1.267 | 11.608 | 0.004 | 3.134 | 1.095 | 0.000 | 9.668 |
+| HTTP/1.1 | Off | upload | 3 | 26.131 | 1.015 | 9.470 | 0.004 | 11.706 | 3.936 | 0.000 | 9.178 |
+| HTTP/1.1 | On | read | 42 | 31.422 | 9.629 | 14.541 | 0.042 | 6.850 | 0.360 | 0.000 | 15.699 |
+| HTTP/1.1 | On | json | 8 | 33.772 | 9.962 | 14.755 | 0.106 | 8.688 | 0.261 | 0.000 | 14.158 |
+| HTTP/1.1 | On | upload | 3 | 42.829 | 4.382 | 13.857 | 0.017 | 22.848 | 1.725 | 0.000 | 23.979 |
+| HTTP/2 | Off | read | 42 | 18.290 | 0.985 | 9.129 | 0.004 | 6.347 | 1.825 | 0.000 | 9.913 |
+| HTTP/2 | Off | json | 8 | 23.077 | 2.574 | 14.299 | 0.017 | 5.506 | 0.682 | 0.000 | 15.072 |
+| HTTP/2 | Off | upload | 3 | 45.693 | 0.555 | 18.682 | 0.004 | 21.069 | 5.382 | 0.000 | 24.522 |
+| HTTP/2 | On | read | 42 | 14.677 | 2.869 | 5.404 | 0.025 | 4.691 | 1.687 | 0.000 | 4.280 |
+| HTTP/2 | On | json | 8 | 20.243 | 3.446 | 9.967 | 0.410 | 5.331 | 1.089 | 0.000 | 7.892 |
+| HTTP/2 | On | upload | 3 | 34.456 | 8.822 | 11.186 | 0.028 | 11.795 | 2.625 | 0.000 | 7.770 |
+
+For the slowest inspected reads, the inspector itself averaged 0.042 ms on HTTP/1.1 and 0.025 ms on HTTP/2. The same requests averaged 31.422 ms and 14.677 ms end to end. In these samples, waiting before inspection and for the origin took more time than the inspector. No selected request overlapped its own connection’s previous audit commit. This does not exclude disk contention or indirect inspection costs elsewhere. Keep inspection and audit durability enabled while repeating measurements on dedicated hardware.
+
+The last two columns overlap the other measurements. Prior audit overlap counts time waiting on the previous request's audit receipt on the same connection after client dispatch. Timer overlap counts time coincident with a gateway timer waking at least two milliseconds late. It can include normal work or scheduling delays and cannot establish a cause. The two columns must not be added to total latency.
+
+Reproduce with `PYTHONPATH=. python scripts/capacity_profile.py` on an isolated Linux runner with sufficient CPUs. Use `python scripts/timing_report.py` to reconcile the published tables. Instrumentation adds overhead. The original dedicated capacity requirements still apply.

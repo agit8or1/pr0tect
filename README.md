@@ -26,6 +26,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 
 ## Development preview
 
+A [rollback during traffic](docs/CAPACITY.md#rollback-during-traffic) restored a permitted request while 199 background TLS connections stayed open. [Matched request timings](docs/CAPACITY.md#timing-the-slowest-requests) separate client delay, inspection and origin time. Dedicated capacity testing remains open.
+
 **Installation on hold.** The [December 21 testing checkpoint](docs/TEST_READINESS.md) tracks missing functions and includes a repeatable isolated rehearsal. Use [service dependencies](docs/SERVICE_WIZARD.md#service-dependencies) to review upstream issues alongside each service’s own result.
 
 Try **Services → + Add service** in the [service wizard](docs/SERVICE_WIZARD.md). Test the origin certificate, routing, audit trail and six application workflows before starting a separate local monitor. Schedule checks during review and open [Needs attention](docs/SERVICE_WIZARD.md#review-service-health) to investigate failures and upcoming certificate renewals. [Plan maintenance](docs/SERVICE_WIZARD.md#planned-maintenance) to pause checks for a single service during scheduled work. Use `add-service` to save a tested configuration in an enrolled workspace.

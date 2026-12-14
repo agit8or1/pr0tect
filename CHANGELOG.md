@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added a [signed rollback rehearsal under load](docs/CAPACITY.md#rollback-during-traffic) to the readiness exercise. The isolated profiler now matches the slowest requests with inspection, upstream, event loop and prior audit timing.
+
 - Added a [persistent container lab](docs/CONTAINER.md#persistent-monitor) with administrator sign-in, a private named volume, fixed loopback endpoints, verified restart and Docker health checks.
 
 - Added [service dependency tracking](docs/SERVICE_WIZARD.md#service-dependencies), direct and indirect health context, circular link checks and a [test readiness report](docs/TEST_READINESS.md).

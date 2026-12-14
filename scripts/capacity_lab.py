@@ -171,7 +171,7 @@ async def commands(channel, gateway=None):
                 return
             if command == 'reset':
                 gateway.reset()
-            channel.send(gateway.report())
+            channel.send(gateway.trace() if command == 'trace' else gateway.report())
     finally:
         loop.remove_reader(channel.fileno())
 
@@ -245,7 +245,7 @@ def quantiles(samples):
     return [round(ordered[math.ceil(p*len(samples))-1], 3) for p in (.50, .95, .99)]
 
 
-async def traffic(clients, seconds, shape):
+async def traffic(clients, seconds, shape, *, trace=None):
     n = seconds*shape.rate
     loop = asyncio.get_running_loop()
     first = loop.time()+.05
@@ -255,12 +255,16 @@ async def traffic(clients, seconds, shape):
         for seq in range(index, n, shape.connections):
             scheduled = first + seq/shape.rate
             await asyncio.sleep(max(0, scheduled-loop.time()))
-            late.append(1000*(loop.time()-scheduled))
+            dispatch = loop.time()
+            late.append(1000*(dispatch-scheduled))
             # Rotate the payload mix across connections while retaining 16/3/1 in each group.
             case = (seq + seq//shape.connections) % 20
             kind = 'read' if case < 16 else 'json' if case < 19 else 'upload'
             await asyncio.wait_for(client.request(kind), 10)
             finished = loop.time()
+            if trace is not None:
+                port = client.writer.get_extra_info('sockname')[1]
+                trace.setdefault(port,[]).append((kind,scheduled,dispatch,finished))
             completion.append(finished)
             elapsed[kind].append(1000*(finished-scheduled))
     await asyncio.gather(*(lane(i, c) for i,c in enumerate(clients)))
@@ -292,7 +296,8 @@ async def trial(port, ca, channel, protocol, enabled, warm, seconds, shape):
                 'Warm-up accounting mismatch')
         initial = ask(channel, 'reset')
         require(initial['connections'] == shape.connections, 'Connection target missed')
-        result = await traffic(clients, seconds, shape)
+        trace = {} if initial.get('instrumented') else None
+        result = await traffic(clients, seconds, shape, trace=trace)
         for _ in range(50):
             counts = ask(channel, 'stats')
             if counts['observed'] == result['requests']:
@@ -304,6 +309,9 @@ async def trial(port, ca, channel, protocol, enabled, warm, seconds, shape):
         require(counts['gaps'] == (0 if enabled else result['requests']), 'Wrong inspection coverage')
         cpu = 'cpu_pct_of_four' if shape == STANDARD else 'cpu_pct_of_two'
         counts[cpu] = round(counts['cpu_seconds'] * 100 / (shape.cpus * result['elapsed']), 2)
+        if trace is not None:
+            from capacity_tail import correlate
+            counts['tail'] = correlate(trace,ask(channel,'trace'),result['requests'])
         return dict(result, **counts)
     finally:
         for c in clients:
