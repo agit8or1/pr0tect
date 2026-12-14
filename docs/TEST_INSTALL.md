@@ -7,15 +7,15 @@ Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, cor
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to update the service and enable browser setup. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/354badefbda581d0204f259fac4654617165ccf3/scripts/install-service.sh -o "$f"; echo "e493f73a77c6ba393f98b7573195c78ecd17a88750ae7ab022213cbbd87c854f  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/252214204d6ee82870dc5ab9128aefbc2a430dc5/scripts/install-service.sh -o "$f"; echo "ed652aa0c69e07e92d8b7c877c6bf640356b41bc99c4bef68a2a339e12c2e615  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
 
 ## First administrator
 
-1. Check the certificate fingerprint against the VM console. Open the **full private link** ending in `/#setup=…` on your workstation. Keep it private. Anyone with this link and network access could claim an empty installation. The link expires in one hour. If it expires or is lost, rerun repair to replace it.
-2. Choose your dashboard username and a unique password of 15–256 characters in the browser. These are separate from your Ubuntu credentials.
+1. Check the certificate fingerprint against the VM console. Open the **full private link** ending in `/setup#setup=…` on your workstation. Keep it private. Anyone with this link and network access could claim an empty installation. The link expires in one hour. If it expires or is lost, rerun repair to replace it.
+2. If you see the old login form, open the full link in a new private window. Older links ending in `/#setup=…` can leave an existing tab on the previous login screen. On **Set up pr0tect**, you can also paste the portion after `#setup=` if your browser dropped it. Choose your dashboard username and a unique password of 15–256 characters in the browser. These are separate from your Ubuntu credentials.
 3. Add an account in your authenticator app. Scan the QR code in the browser or expand **Enter a setup key instead**. Enter the six digits the app now shows and select **Create account and sign in**. This opens the dashboard immediately.
 4. Bookmark the plain HTTPS address without the setup fragment. Future sign-ins require your password and a fresh authenticator code.
 
@@ -36,7 +36,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/354badefbda581d0204f259fac4654617165ccf3/scripts/install-service.sh -o "$f"; echo "e493f73a77c6ba393f98b7573195c78ecd17a88750ae7ab022213cbbd87c854f  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/252214204d6ee82870dc5ab9128aefbc2a430dc5/scripts/install-service.sh -o "$f"; echo "ed652aa0c69e07e92d8b7c877c6bf640356b41bc99c4bef68a2a339e12c2e615  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin → Security**.
