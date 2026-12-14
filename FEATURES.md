@@ -86,7 +86,8 @@ Connection controls can restrict who connects and how often. Application control
 | --- | --- | --- |
 | [HTTP and HTTPS](ROADMAP.md#p2) | Web application firewall rules, route limits and API policies | HTTPS inspection requires TLS termination. Large or unsupported bodies may be only partially inspected. |
 | [RD Gateway](ROADMAP.md#f1) | Source policy and session health with trusted gateway events | HTTPS transport does not guarantee visibility into the desktop session or UDP path. |
-| [RDP and SSH](ROADMAP.md#f1) | Source and connection controls, authentication events where integrated | Encrypted sessions hide prompts, commands and outcomes from a generic proxy. |
+| [SSH](docs/SSH.md) | Check source restrictions and connection limits, then correlate a server event | The relay cannot inspect commands or verify MFA. |
+| [RDP](ROADMAP.md#f1) | Source and connection controls, authentication events where integrated | Encrypted sessions hide prompts, commands and outcomes from a generic proxy. |
 | [SMTP, IMAP and POP3](docs/MAIL.md) | Check STARTTLS, queue delay, login and metadata sync | The relay sees connection metadata only. |
 | [DNS](docs/DNS.md) | Test UDP and TCP replies in Services | Only synthetic .test names and a limited record set. |
 | [SIP](ROADMAP.md#f2) | Check call signaling | Voice media need separate treatment. |

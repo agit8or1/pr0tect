@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **87%** | **85%** | **0%** | **0%** |
+| **Full project (103 items)** | **88%** | **86%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,8 +22,8 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **65%** | **63%** | **0%** | **0%** |
-| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 40% | 40% | 0% | 0% |
+| **Beyond the web pilot (37 items)** | **68%** | **66%** | **0%** | **0%** |
+| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 60% | 60% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 75% | 75% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 50% | 50% | 0% | 0% |
 | [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 78% | 75% | 0% | 0% |
@@ -421,7 +421,7 @@ Extend the policy model to remote access after the web pilot.
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| F1-01 | SSH | Validate source restrictions, connection limits and authentication event correlation without collecting credentials. | 0% / 0% / 0% / 0% |
+| F1-01 | SSH | Validate source restrictions, connection limits and authentication event correlation without collecting credentials. | 100% / 100% / 0% / 0% |
 | F1-02 | RDP | Test native client compatibility, source policies and session metadata. Show when the gateway cannot see authentication outcomes. | 0% / 0% / 0% / 0% |
 | F1-03 | RD Gateway | Validate HTTPS transport, long-lived sessions and optional UDP paths separately. Mark unverified paths as uncovered. | 0% / 0% / 0% / 0% |
 | F1-04 | Authentication signals | Correlate trusted failure events, detect repeated failures and apply time-limited restrictions with shared-IP safeguards. | 100% / 100% / 0% / 0% |
@@ -431,6 +431,9 @@ Extend the policy model to remote access after the web pilot.
 
 ### Evidence for F1
 
+- **F1-01 (development)** [SSH monitor](pr0tect/ssh_monitor.py) correlates an active stream with one trusted server outcome.
+- **F1-01 (ci)** [Session checks](scripts/test_ssh_monitor.py) reject swapped, expired and reused references.
+- **F1-01 (lab)** [Native OpenSSH exercise](docs/SSH.md#linux-acceptance) verified source and capacity limits and a public-key authentication event.
 - **F1-04 (development)** [Signed failure correlation](pr0tect/identity_gate.py) uses one-use challenges and subject-scoped timers.
 - **F1-04 (ci)** [Identity tests](scripts/test_identity_gate.py) reject replay and mismatched scope and check expiry.
 - **F1-04 (lab)** [TCP relay](docs/IDENTITY_GATE.md#linux-acceptance) preserved access for a second identity on the same address.

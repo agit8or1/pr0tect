@@ -1,15 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/94345a14968b45ecb24f35038a6b8b2b73211b73) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/456b763d3c3fceed8e185e0303bb94b8893ed912) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `b6257f993ee65620aee8adb6432741d9b06247b022b1da4ad7f6770eeba03598` |
-| Canonical review subject | `d37295fd3cf5405afced44b9f57b5c1adcffed7a3abd50df031748d56d84156f` |
+| Package file table | `7a05276955bf07434dd7b86dd1f19f842a1f7c0771cc4b2d9394a7abe766ff12` |
+| Canonical review subject | `e7d52a16beb1b00de4655c44cf8b5dbbb64c960e294d1d2487c6d63a5ebd4afe` |
 
 ## Review scope
+
+Review the [SSH adapter](SSH.md) for source restrictions, session attribution, key isolation and disposal after disconnect.
 
 Review [SDK grants and incident plans](CONNECT.md), [provider limits](AI_REVIEW.md) and [protocol certificate handoff](TLS_LAB.md#protocol-handoff). Verify which actions cross a trust boundary and which are simulated.
 

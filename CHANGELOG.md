@@ -4,6 +4,7 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added a [native OpenSSH check](docs/SSH.md) with source and connection limits and per-session authentication outcomes.
 - Added [Connect SDK pairing and Customer 360 plans](docs/CONNECT.md), [budgeted second opinions](docs/AI_REVIEW.md) and [protocol certificate checks](docs/TLS_LAB.md#protocol-handoff).
 - Verified [monitor failover](docs/AVAILABILITY.md), [delegated site reviews](docs/CUSTOMERS.md#delegated-site-reviews), [m0nitor correlation](docs/NETWORK_REPORT.md) and [infrastructure protocols](docs/TRANSPORT.md#infrastructure-visibility-matrix). Added key identifiers to lab certificates.
 - Added [Test mail](docs/MAIL.md), [signed identity checks](docs/IDENTITY_GATE.md) and [offline Rem0te evidence review](docs/REM0TE.md).

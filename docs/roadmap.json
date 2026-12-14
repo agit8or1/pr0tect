@@ -1122,13 +1122,17 @@
           "id": "F1-01",
           "name": "SSH",
           "acceptance": "Validate source restrictions, connection limits and authentication event correlation without collecting credentials.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[SSH monitor](pr0tect/ssh_monitor.py) correlates an active stream with one trusted server outcome.",
+            "ci": "[Session checks](scripts/test_ssh_monitor.py) reject swapped, expired and reused references.",
+            "lab": "[Native OpenSSH exercise](docs/SSH.md#linux-acceptance) verified source and capacity limits and a public-key authentication event."
+          }
         },
         {
           "id": "F1-02",

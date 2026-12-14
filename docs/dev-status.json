@@ -10,8 +10,8 @@
   "project": {
     "items": 103,
     "percentages": [
-      87,
-      85,
+      88,
+      86,
       0,
       0
     ],
@@ -30,8 +30,8 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      65,
-      63,
+      68,
+      66,
       0,
       0
     ],
@@ -164,6 +164,17 @@
     },
     "P6-14": {
       "name": "VM sizing wizard",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F1-01": {
+      "name": "SSH",
       "items": 1,
       "percentages": [
         100,
@@ -513,8 +524,8 @@
     "F1": {
       "items": 5,
       "percentages": [
-        40,
-        40,
+        60,
+        60,
         0,
         0
       ],

@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=ed368555857b">
-  <img src="docs/dev-status.svg?v=ed368555857b" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=2c5636e2cf45">
+  <img src="docs/dev-status.svg?v=2c5636e2cf45" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
 </picture></a>
 
 <sub>[Progress by track](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -107,7 +107,8 @@ The first pilot focuses on a reverse proxy for HTTP and HTTPS. Later modules wil
 | --- | --- | --- |
 | IIS, Apache, Nginx and APIs | Inspect requests, apply service rules and measure false positives | First pilot |
 | Signed authentication | Check MFA and temporary per-account restrictions on a TCP relay | [Local identity lab](docs/IDENTITY_GATE.md) |
-| Remote access | Restrict sources and correlate authentication events for SSH, RDP and RD Gateway | Later |
+| SSH | Match trusted server outcomes to admitted sessions | [OpenSSH lab](docs/SSH.md) |
+| RDP and RD Gateway | Restrict sources and correlate authentication events | Later |
 | DNS | Check exact name and record type permissions and TCP retry | [Loopback lab](docs/DNS.md) |
 | SMTP, IMAP and POP3 | Test STARTTLS, queue health and encrypted mailbox sync | [Local mail lab](docs/MAIL.md) |
 | SIP | Validate supported protocol exchanges where the gateway has visibility | Later |
@@ -140,7 +141,7 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **87%** | **85%** | **0%** | **0%** |
+| **Full project (103 items)** | **88%** | **86%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -148,8 +149,8 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **65%** | **63%** | **0%** | **0%** |
-| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 40% | 40% | 0% | 0% |
+| **Beyond the web pilot (37 items)** | **68%** | **66%** | **0%** | **0%** |
+| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 60% | 60% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 75% | 75% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 50% | 50% | 0% | 0% |
 | [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 78% | 75% | 0% | 0% |
