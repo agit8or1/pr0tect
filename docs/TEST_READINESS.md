@@ -1,0 +1,51 @@
+# December 21 testing checkpoint
+
+**Hold installation.** The target for December 21, 2026 is an isolated web rehearsal with a report of every unfinished roadmap item. Full functionality remains the installation criterion. A web rehearsal alone cannot meet that criterion.
+
+## Evidence as of December 14
+
+| Scope | Complete implementation with automated and target lab evidence | Open |
+| --- | ---: | ---: |
+| Web pilot | 64 of 66 | 2 |
+| Additional product tracks | 9 of 37 | 28 |
+| All functions | 73 of 103 | 30 |
+
+These counts require complete implementation, both types of test evidence and no open blocker. The [progress chart](../README.md#development-status) also awards partial credit. Neither measure grants deployment approval.
+
+The web pilot still needs [dedicated capacity trials](CAPACITY.md) and [independent release review](RELEASE_REVIEW.md). Five of six short-run pairs missed a latency target. The dedicated test requires a four-vCPU gateway with 8 GiB of memory, a separate client and a separate origin. Independent review requires an assessor and trusted release and reviewer keys.
+
+Of the 28 open expansion criteria, 25 have no implementation credit. The others cover Agit8or Connect, container deployment and multi-process VM capacity. See the [roadmap](../ROADMAP.md) for the exact protocol, integration, application and deployment requirements.
+
+## Work sequence for the week
+
+| Target | Check | Evidence needed |
+| --- | --- | --- |
+| Dec 14–15 | Inventory, wizard, monitoring and service dependencies | Reject circular relationships, preserve each monitor’s result, detect failures after maintenance and validate the report |
+| Dec 16–17 | Web workflows and response | Exercise all six workflows on IIS, Apache and Nginx, rehearse a signed trial, confirm rollback and test a clean restore |
+| Dec 18–19 | Performance and review | Compare paired latency results with the published budgets and record any missing target hardware or independent findings |
+| Dec 20–21 | Candidate decision | Verify the exact candidate, rerun the rehearsal and publish the remaining criteria. Keep the installation hold if any function is missing |
+
+These dates are planning targets. The schedule itself does not launch jobs or certify a release.
+
+## Reproduce the check
+
+From a source checkout, run the following read-only roadmap check with Python 3.12. It requires only the standard library.
+
+```sh
+python scripts/readiness.py
+python scripts/readiness.py --json
+```
+
+On an isolated Linux development runner with the project's test dependencies already present, use the combined exercise.
+
+```sh
+python scripts/readiness.py --exercise --json
+```
+
+The exercise checks generated tracking files, verifies the local package inventory, runs the Python suite and exercises the signed trial, operations recovery and a timed HTTPS outage. It uses synthetic fixtures and temporary state. Results go to standard output and test logs go to standard error. Review any skipped tests. The separate [verification workflow](../.github/workflows/verification.yml) covers server compatibility, container checks, browser checks, package reversal and a second restore runner. Neither command installs a service.
+
+| Exit | Meaning |
+| --- | --- |
+| 2 | Hold. The report lists open criteria, even when local tests passed. |
+| 1 | A test, build check or validation failed. Investigate before proceeding. |
+| 0 | No open criteria found in the declared roadmap. Independent review of the actual evidence and explicit authorization are still required. |

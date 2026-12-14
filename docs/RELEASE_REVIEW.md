@@ -1,17 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/02c76438c024f658b43ac775ef6c1e2ed0da3ca2) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/8e64080951ff7d9fe0f1127090f81930cc63c7fc) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `851aabece824de8614e213a7549c04f001b4990d379aa1cd70fcf48556ab526d` |
-| Canonical review subject | `cf5ed81824882b543ade785277d0467e775f7b6888de541fce7a1838d4bdaf57` |
+| Package file table | `10af2cac579dc54c6a32feb946dda4958300aaf92246500a2739fc04c1f4864d` |
+| Canonical review subject | `1d41cffde475c4b1518e9f5ee33a47bdcfba37a2dd663778f3b009a3df28054b` |
 
 ## Review scope
 
-Check [automatic monitoring](../pr0tect/health_watch.py) for certificate changes, revoked access, request attribution, stale results and cleanup during cancellation. Verify that ordinary requests remain audited while checks run. Review report permissions, exported fields and isolation between workspaces. Check the effect of stale observations on incident timing. Verify [maintenance windows](../pr0tect/maintenance.py) for scope, signature checks, clock changes, cancellation, resumption and an origin outage spanning expiry.
+Check [automatic monitoring](../pr0tect/health_watch.py) for certificate changes, revoked access, request attribution, stale results and cleanup during cancellation. Verify that ordinary requests remain audited while checks run. Review report permissions, exported fields and isolation between workspaces, including [dependency relationships](../pr0tect/dependencies.py). Check the effect of stale observations on incident timing. Verify [maintenance windows](../pr0tect/maintenance.py) for scope, signature checks, clock changes, cancellation, resumption and an origin outage spanning expiry.
 
 Review the [service wizard](../pr0tect/onboarding.py) for authorization, temporary certificate handling, destination restrictions, failure handling, review expiry and atomic profile and policy writes. A passing local check establishes no external coverage.
 

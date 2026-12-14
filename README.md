@@ -26,6 +26,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 
 ## Development preview
 
+**Installation on hold.** The [December 21 testing checkpoint](docs/TEST_READINESS.md) tracks missing functions and includes a repeatable isolated rehearsal. Use [service dependencies](docs/SERVICE_WIZARD.md#service-dependencies) to review upstream issues alongside each service’s own result.
+
 Try **Services → + Add service** in the [service wizard](docs/SERVICE_WIZARD.md). Test the origin certificate, routing, audit trail and six application workflows before starting a separate local monitor. Schedule checks during review and open [Needs attention](docs/SERVICE_WIZARD.md#review-service-health) to investigate failures and upcoming certificate renewals. [Plan maintenance](docs/SERVICE_WIZARD.md#planned-maintenance) to pause checks for a single service during scheduled work. Use `add-service` to save a tested configuration in an enrolled workspace.
 
 The [inventory](docs/INVENTORY.md#linux-acceptance) and [two-worker gateway](docs/GATEWAY.md#two-worker-acceptance) exercises verified workspace isolation, certificate renewal, routing, inspection limits and baseline reviews. The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#workflow-compatibility) on IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. The [certificate inventory](docs/TLS_LAB.md#certificate-inventory) also tracks public X.509 certificates for other services.

@@ -116,6 +116,24 @@ python -m pr0tect --state ./lab --as atlas/operator health-report
 
 The CLI reads saved observations across the current workspace without contacting services. It includes unchecked inventory entries and verifies stored summary integrity before returning a report. Both reports include service IDs, so review them before sharing. They omit hostnames, paths, upstream addresses, response data, certificate fingerprints and session credentials.
 
+## Service dependencies
+
+After adding at least two services, open **Dependencies** on the service that relies on another. Select the services it requires and save. To remove all links, clear the selections and save. Reopening the panel shows the saved choices and which services directly require this one.
+
+[View the mobile dependency controls](images/wizard/dependencies-mobile.png)
+
+For an enrolled workspace, an administrator can replace the direct dependencies of an existing service, review the report and clear the mapping.
+
+```sh
+python -m pr0tect --state ./lab --as atlas/operator health-dependencies billing --requires auth search
+python -m pr0tect --state ./lab --as atlas/operator health-report
+python -m pr0tect --state ./lab --as atlas/operator health-dependencies billing --clear
+```
+
+Each service accepts up to eight distinct dependencies in its own workspace. Circular paths are rejected. Reports include direct requirements, direct dependents and non-healthy observations for direct and indirect dependencies. The dashboard counts missing or unchecked observations as needing attention. A planned maintenance state appears for context without adding an outage alert. A successful application check remains successful even when an upstream service is down.
+
+Relationships are operator supplied. A failed upstream check suggests where to investigate and cannot establish causation. Relationships never initiate probes, change policy or silence alerts. The workspace authenticates the mapping and retains up to 100 change events per service. Exported reports include linked service IDs.
+
 ## Planned extensions
 
 - **Before cutover** — verify DNS and certificate deployment from a separately authorized test client, check for alternate paths, and preserve a rollback plan.
