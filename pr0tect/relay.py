@@ -122,6 +122,9 @@ class Relay(asyncio.DatagramProtocol):
                 self.timers.pop(peer).cancel()
         task.add_done_callback(finished)
 
+    async def _connect(self):
+        return await asyncio.open_connection(*self.target)
+
     async def _stream(self, peer, reader, writer):
         async def pump(source, destination):
             while True:
@@ -135,7 +138,7 @@ class Relay(asyncio.DatagramProtocol):
         remote = None
         paths = []
         try:
-            upstream, remote = await asyncio.wait_for(asyncio.open_connection(*self.target),5)
+            upstream, remote = await asyncio.wait_for(self._connect(),5)
             paths = [self.loop.create_task(pump(reader,remote)),self.loop.create_task(pump(upstream,writer))]
             await asyncio.gather(*paths)
         except (OSError,asyncio.TimeoutError,RuntimeError):

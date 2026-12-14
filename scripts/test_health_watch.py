@@ -37,6 +37,31 @@ class HealthTests(unittest.IsolatedAsyncioTestCase):
         self.events = []
         self.watch = health.Watch(self.gw,30,emit=self.events.append)
 
+    async def test_network_report(self):
+        import json
+        from export_probe import export
+        from test_network_report import fixture
+        now = health.utcnow().replace(microsecond=0)
+        root = self.gw.directory
+        fixture(root/'network',now.timestamp())
+        export(root/'network',root/'samples','atlas','billing','branch',4)
+        for offset,reason in [(90,'ok'),(60,'timeout'),(30,'timeout'),(0,'ok')]:
+            with patch.object(health,'utcnow',return_value=now-timedelta(seconds=offset)):
+                self.watch._store(reason,5)
+        command = arguments(['m0nitor-report','billing','branch','4',str(root/'samples')])
+        result = execute(command,self.inv)
+        self.assertEqual([(x['gateway'],x['network']) for x in result['transitions']],
+                         [('recovered','responding'),('down','partial-loss'),
+                          ('failing','unreachable'),('healthy','responding')])
+        self.assertNotIn('sensitive',json.dumps(result))
+        data = json.loads((root/'samples').read_bytes())
+        data['samples'] = data['samples'][:1]
+        (root/'samples').write_text(json.dumps(data))
+        self.assertEqual(execute(command,self.inv)['transitions'][0]['network'],'unknown')
+        command.site='other'
+        with self.assertRaises(Invalid):
+            execute(command,self.inv)
+
     async def test_real_traffic_is_recorded_separately(self):
         result, reply = await asyncio.gather(self.watch.check(),asyncio.to_thread(
             request,self.gw.port,self.gw.tls.public_root,'GET','/preview',host='billing.test'))

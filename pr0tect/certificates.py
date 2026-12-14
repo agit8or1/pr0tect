@@ -52,6 +52,8 @@ def _issue(now, common_name, *, issuer=None, hostname=None):
                .public_key(key.public_key()).serial_number(x509.random_serial_number())
                .not_valid_before(now - timedelta(minutes=1))
                .not_valid_after(now + timedelta(days=365 if root else 30))
+               .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), False)
+               .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(signer.public_key()), False)
                .add_extension(x509.BasicConstraints(ca=root, path_length=0 if root else None), True)
                .add_extension(x509.KeyUsage(True, False, False, False, False, root, root,
                                            None, None), True))
