@@ -1,0 +1,62 @@
+"""Opt-in native interoperability checks on disposable Linux workers."""
+import io
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import tarfile
+import unittest
+
+from desktop.run import summary
+from pr0tect.relay import LOCAL,Relay
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def selected(name):
+    if os.getenv('PR0TECT_NATIVE_LAB')==name:
+        return True
+    if not all(os.getenv(key)==expected for key,expected in {
+            'GITHUB_ACTIONS':'true','RUNNER_ENVIRONMENT':'github-hosted','RUNNER_OS':'Linux',
+            'GITHUB_EVENT_NAME':'push','GITHUB_REPOSITORY':'agit8or1/pr0tect',
+            'GITHUB_REF':'refs/heads/codex/p1-service-inventory'}.items()):
+        return False
+    event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+    return f'[verify {name}]' in (event.get('head_commit') or {}).get('message','')
+
+
+def native(name,files,*,timeout=70):
+    stream = io.BytesIO()
+    with tarfile.open(fileobj=stream,mode='w') as archive:
+        for source,dest in files.items():
+            path = ROOT/source
+            if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(ROOT):
+                raise ValueError('Invalid fixture input')
+            archive.add(path,arcname=dest,recursive=False)
+    image = subprocess.check_output(['docker','build','--quiet','-'],input=stream.getvalue(),timeout=210).decode().strip()
+    if not re.fullmatch('sha256:[0-9a-f]{64}',image):
+        raise RuntimeError('Unexpected build output')
+    tag = 'pr0tect-'+name+'-'+secrets.token_hex(8)
+    try:
+        subprocess.run(['docker','run','--rm','--name',tag,'--network=none','--read-only',
+            '--user=65532:65532','--cap-drop=ALL','--security-opt=no-new-privileges=true',
+            '--pids-limit=192','--memory=1g','--cpus=2',
+            '--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=256m,mode=1777',image],timeout=timeout,check=True)
+    finally:
+        subprocess.run(['docker','rm','-f',tag],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=15)
+
+
+class Native(unittest.TestCase):
+    def test_no_inferred_authentication(self):
+        relay = Relay('tcp',13389,allow=[LOCAL])
+        relay.stats.update(admitted=1,denied=1)
+        relay.sessions[(LOCAL,18000)] = object()
+        self.assertEqual(summary(relay,2.5),dict(admitted=1,denied=1,active=1,duration_ms=2500,
+                        authentication='unknown',desktop_inspection=False))
+
+    @unittest.skipUnless(selected('rdp'),'Opt-in native RDP lab')
+    def test_rdp(self):
+        native('rdp',{'scripts/desktop/Dockerfile':'Dockerfile','scripts/desktop/run.py':'run.py',
+                      **{'pr0tect/'+f:'pr0tect/'+f for f in ('__init__.py','profile.py','relay.py')}})
