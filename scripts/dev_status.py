@@ -56,118 +56,173 @@ def summarize(items):
 
 
 def report(plan):
-    pilot = [p for p in plan['phases'] if p['scope'] == 'pilot']
-    items = [i for p in pilot for i in p['items']]
-    if not items:
+    phases = plan['phases']
+    by_scope = {s: [p['id'] for p in phases if p['scope'] == s] for s in ('pilot', 'future')}
+    if not by_scope['pilot']:
         raise ValueError('No pilot scope')
-    later = sum(len(p['items']) for p in plan['phases'] if p['scope'] == 'future')
-    return dict(schemaVersion=2, asOf=plan['asOf'], labels=LABELS, pilot=summarize(items), futureItems=later,
-                workerScaling=summarize([i for p in plan['phases'] for i in p['items'] if i['id']=='F5-05']),
-                phases={p['id']: summarize(p['items']) for p in plan['phases']})
+    # Roll up individual criteria once. Never average rounded percentages or count
+    # a feature twice because its detail is visible under a track.
+    pilot = [i for p in phases if p['scope'] == 'pilot' for i in p['items']]
+    other = [i for p in phases if p['scope'] == 'future' for i in p['items']]
+    details = {i['id']: dict(name=i['name'], **summarize([i])) for i in pilot
+               if i['blocked'] or i['id'] in ('P6-13', 'P6-14')}
+    details.update({i['id']: dict(name=i['name'], **summarize([i])) for i in other
+                    if i['development'] or i['ci'] or i['lab'] or i['blocked']})
+    return dict(schemaVersion=2, asOf=plan['asOf'], labels=LABELS,
+                project=summarize(pilot + other), pilot=summarize(pilot),
+                expansion=summarize(other), futureItems=len(other),
+                workerScaling=summarize([i for i in other if i['id'] == 'F5-05']),
+                groups=by_scope, titles={p['id']: p['title'] for p in phases}, features=details,
+                phases={p['id']: summarize(p['items']) for p in phases})
 
 
 PHASE_NAMES = {
     'P1': 'Inventory and access', 'P2': 'Web gateway and policies',
     'P3': 'Threat intelligence', 'P4': 'Rule validation',
     'P5': 'Enforcement and recovery', 'P6': 'Operations and release',
+    'F1': 'Remote access and authentication', 'F4': 'MSP management and integrations',
+    'F6': 'Optional intelligence exchange', 'F8': 'Certificate management',
 }
 
 
 def chart(data, dark):
-    bg, edge, ink, muted, blue, teal, highlight = (
-        ('#0e1b2c', '#2b4158', '#f3f8ff', '#b7c9db', '#61adff', '#30d5bb', '#162b43') if dark else
-        ('#ffffff', '#dce6f0', '#13253c', '#4e6179', '#1560d8', '#087e71', '#eef5ff'))
-    pilot = data['pilot']
-    phases = [(key, value) for key, value in data['phases'].items() if key.startswith('P')]
-    height = 265 + 39 * len(phases)
-    summary = ', '.join(f'{label} {value}%' for label, value in zip(LABELS, pilot['percentages']))
-    blocked = pilot['blocked']
-    warning = f"{blocked} open blocker" + ("s" if blocked != 1 else "")
-    if blocked:
-        summary += ". " + warning
-    alt = [f"{key} development {row['percentages'][0]}%, validation {row['percentages'][1]}%"
-           for key, row in phases]
-    worker = data['workerScaling']['percentages']
-    alt.append(f'Worker pool outside pilot, development {worker[0]}%, validation {worker[1]}%')
+    bg, edge, ink, muted, blue, teal, band, panel, warn, amber = (
+        ('#0c1727', '#253b54', '#f0f6ff', '#adc2da', '#68b1ff', '#42d8ba',
+         '#19334f', '#112339', '#3e301e', '#ffcc75') if dark else
+        ('#ffffff', '#dce6f0', '#112740', '#506580', '#155fc9', '#007a68',
+         '#e8f2ff', '#f4f8fc', '#fff3d9', '#814900'))
+    total = data['project']
+    rows = []
+    for scope, key, heading in [('pilot', 'pilot', 'Web pilot'), ('future', 'expansion', 'Beyond the web pilot')]:
+        if not data['groups'][scope]:
+            continue
+        rows.append(('section', key, heading, data[key]))
+        for pid in data['groups'][scope]:
+            rows.append(('track', pid, PHASE_NAMES.get(pid, data['titles'][pid]), data['phases'][pid]))
+            for fid, value in data['features'].items():
+                if fid.startswith(pid + '-'):
+                    rows.append(('detail', fid, value['name'], value))
+
+    sizes = dict(section=49, track=38, detail=33)
+    height = 227 + sum(sizes[kind] for kind, *_ in rows) + 56
+    count = total['blocked']
+    warning = f"{count} open blocker" + ("s" if count != 1 else "")
+    alt = [f"Project, {total['items']} items. " + ', '.join(
+        f'{label} {value}%' for label, value in zip(LABELS, total['percentages']))]
+    if count:
+        alt.append(warning)
+    for kind, key, name, metrics in rows:
+        name = data['titles'].get(key, name)
+        dev, test, *_ = metrics['percentages']
+        state = ', blocked' if kind == 'detail' and metrics['blocked'] else ''
+        alt.append(f'{key} {name}, development {dev}%, validation {test}%{state}')
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="880" height="{height}" viewBox="0 0 880 {height}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="{height}" viewBox="0 0 1000 {height}" '
         'role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">',
-        '<title id="t">pr0tect · Web pilot progress</title>',
-        f'<desc id="d">{escape(". ".join([summary, *alt]))}</desc>',
-        f'<rect x="1" y="1" width="878" height="{height-2}" rx="15" fill="{bg}" stroke="{edge}"/>']
+        '<title id="t">pr0tect · Project progress</title>',
+        f'<desc id="d">{escape(". ".join(alt))}</desc>',
+        f'<rect x="1" y="1" width="998" height="{height-2}" rx="17" fill="{bg}" stroke="{edge}"/>']
 
     def label(x, y, value, color=ink, size=17, weight=400, align='start'):
         svg.append(f'<text x="{x}" y="{y}" text-anchor="{align}" font-size="{size}" '
-                   f'font-weight="{weight}" fill="{color}">{escape(value)}</text>')
+                   f'font-weight="{weight}" fill="{color}">{escape(str(value))}</text>')
 
-    def bar(x, y, percent, color, overall):
-        svg.append(f'<rect x="{x}" y="{y-10}" width="168" height="10" rx="5" fill="{edge}"/>')
+    def rect(x, y, w, h, color, radius):
+        svg.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="{color}"/>')
+
+    def meter(x, y, width, height, percent, color):
+        rect(x, y, width, height, edge, height // 2)
         if percent:
-            svg.append(f'<rect x="{x}" y="{y-10}" width="{1.68*percent:.2f}" height="10" rx="5" fill="{color}"/>')
-        label(x+230, y+1, f'{percent}%', color if percent else muted, 20 if overall else 17, 700, 'end')
+            rect(x, y, round(width * percent / 100, 2), height, color, height // 2)
 
-    label(26, 39, 'Web pilot progress', size=24, weight=700)
-    if blocked:
-        bg_warning, ink_warning = ('#3d2c13', '#facc71') if dark else ('#fff2d3', '#835000')
-        svg.append(f'<rect x="350" y="15" width="180" height="32" rx="8" fill="{bg_warning}"/>')
-        label(440, 37, warning, ink_warning, 16, 700, 'middle')
-    label(853, 38, 'Updated ' + data['asOf'], muted, 16, align='end')
-    label(26, 78, 'Phase', muted, weight=600)
-    for x, value, color in [(354, 'Development', blue), (622, 'Validation', teal)]:
-        label(x, 78, value, color, weight=700)
-    svg.append(f'<rect x="12" y="90" width="856" height="46" rx="8" fill="{highlight}"/>')
-    for index, (key, row) in enumerate([('overall', pilot), *phases]):
-        y = 119 if not index else 123 + index * 39
-        svg.append(f'<g id="{key}">')
-        if index:
-            label(26, y, key, muted, 16, 700)
-            label(70, y, PHASE_NAMES.get(key, key))
-        else:
-            label(26, y, f"Overall · {pilot['items']} items", size=19, weight=700)
-        for x, number, color in zip((354, 622), row['percentages'], (blue, teal)):
-            bar(x, y, number, color, not index)
-        svg.append('</g>')
-    y = height-81
-    svg.append('<g id="worker-scaling">')
-    svg.append(f'<path d="M26 {y-32}H854" stroke="{edge}"/>')
-    label(26, y, 'F5-05', muted, 16, 700)
-    label(86, y, 'Worker pool · Outside pilot', size=17)
-    for x, number, color in zip((354, 622), worker, (blue, teal)):
-        bar(x, y, number, color, False)
+    label(28, 44, 'Project progress', size=28, weight=700)
+    label(264, 43, f"{total['items']} items across {len(data['phases'])} tracks", muted, 17)
+    if count:
+        rect(590, 17, 164, 34, warn, 9)
+        label(672, 40, warning, amber, 17, 700, 'middle')
+    label(972, 40, 'Updated ' + data['asOf'], muted, 16, align='end')
+
+    svg.append('<g id="overall">')
+    for i, (name, value, color) in enumerate(zip(
+            ('Development', 'Validation', 'Pilot readiness', 'Production use'), total['percentages'],
+            (blue, teal, ink, ink))):
+        x = 18 + 244 * i
+        rect(x, 68, 232, 111, panel, 10)
+        label(x+16, 97, name, muted, 17, 600)
+        label(x+15, 141, f'{value}%', color, 38, 700)
+        meter(x+16, 157, 200, 7, value, color)
     svg.append('</g>')
-    svg.append(f'<path d="M26 {height-57}H854" stroke="{edge}"/>')
-    for x, title, number in zip((26, 302), LABELS[2:], pilot['percentages'][2:]):
-        label(x, height-22, title, muted)
-        label(x+151, height-22, str(number)+'%', ink, 18, 700)
-    label(853, height-22, f"{data['futureItems']} later items excluded", muted, 16, align='end')
+    label(28, 211, 'Track', muted, 16, 700)
+    label(399, 211, 'Items', muted, 16, 700, 'middle')
+    label(458, 211, 'Development', blue, 16, 700)
+    label(727, 211, 'Validation', teal, 16, 700)
+
+    top = 227
+    for kind, key, name, metrics in rows:
+        h = sizes[kind]
+        y = top + h//2 + 6
+        section, detail = kind == 'section', kind == 'detail'
+        ident = 'worker-scaling' if key == 'F5-05' else key
+        svg.append(f'<g id="{escape(ident)}">')
+        if section:
+            rect(15, top+2, 970, h-4, band, 8)
+            label(28, y, name, ink, 19, 700)
+        elif detail:
+            svg.append(f'<path d="M44 {y-19}v13h13" fill="none" stroke="{muted}" stroke-width="1.5"/>')
+            label(68, y, key, muted, 15, 600)
+            label(128, y, name, muted, 16)
+            if metrics['blocked']:
+                rect(358, y-18, 82, 25, warn, 6)
+                label(399, y, 'Blocked', amber, 15, 700, 'middle')
+        else:
+            label(28, y, key, muted, 16, 700)
+            label(68, y, name, ink, 17)
+        if not detail:
+            label(399, y, metrics['items'], ink if section else muted, 17, 700 if section else 400, 'middle')
+        for x, value, color in zip((458, 727), metrics['percentages'], (blue, teal)):
+            thickness = 6 if detail else 10
+            meter(x, y-6-thickness//2, 184, thickness, value, color)
+            label(x+245, y, f'{value}%', color if value else muted, 19 if section else 16 if detail else 17,
+                  700 if value or section else 400, 'end')
+        svg.append('</g>')
+        top += h
+    svg.append(f'<path d="M26 {top+7}H974" stroke="{edge}"/>')
+    label(28, top+37, 'Each item counts once. Indented features are included in their track.', muted, 16)
     return '\n'.join(svg + ['</svg>', ''])
 
 
 def phase_table(plan, data):
-    lines = ['| Pilot phase | Dev | Test | Pilot ready | Production use |', '| --- | ---: | ---: | ---: | ---: |']
-    for phase in plan['phases']:
-        if phase['scope'] == 'pilot':
-            key = phase['id']
-            row = data['phases'][key]
-            numbers = ' | '.join(f'{v}%' for v in row['percentages'])
-            lines.append(f"| [{key}](ROADMAP.md#{key.lower()}) · {phase['title']} ({row['items']}) | {numbers} |")
-    values = ' | '.join(f'**{v}%**' for v in data['pilot']['percentages'])
-    lines += [f"| **Overall ({data['pilot']['items']} items)** | {values} |", '',
-              f"Updated {data['asOf']} · {data['futureItems']} later items excluded · "
-              '[Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)']
+    lines = ['| Roadmap | Dev | Test | Pilot ready | Production use |', '| --- | ---: | ---: | ---: | ---: |']
+
+    def summary(key, title):
+        row = data[key]
+        values = ' | '.join(f'**{v}%**' for v in row['percentages'])
+        lines.append(f"| **{title} ({row['items']} items)** | {values} |")
+
+    summary('project', 'Full project')
+    for group, key, title in [('pilot', 'pilot', 'Web pilot'), ('future', 'expansion', 'Beyond the web pilot')]:
+        if not data['groups'][group]:
+            continue
+        summary(key, title)
+        for pid in data['groups'][group]:
+            row = data['phases'][pid]
+            values = ' | '.join(f'{v}%' for v in row['percentages'])
+            lines.append(f"| [{pid}](ROADMAP.md#{pid.lower()}) · {data['titles'][pid]} ({row['items']}) | {values} |")
+    lines += ['', f"Updated {data['asOf']} · [Method](docs/DEVELOPMENT_STATUS.md) · "
+              '[Machine-readable status](docs/dev-status.json)']
     return '\n'.join(lines)
 
 
 def roadmap(plan, data, table):
     lines = ['# pr0tect roadmap', '', '<!-- Generated from docs/roadmap.json by scripts/dev_status.py -->', '',
              'The first pilot covers one web service in a lab. Additional synthetic fixtures test isolation and rollout. '
-             'Phases P1 through P6 build on each other. Later tracks follow the pilot review. '
+             'Phases P1 through P6 build on each other. Tracks F1 through F8 cover the broader product. '
              'These are acceptance criteria, with no promised dates.', '',
              '[Overview](README.md) · [Feature plan](FEATURES.md) · [Scoring](docs/DEVELOPMENT_STATUS.md) · '
-             '[Source inventory](docs/roadmap.json)', '', '## Pilot scope', '',
+             '[Source inventory](docs/roadmap.json)', '', '<a name="pilot-scope"></a>', '', '## Project scope', '',
              'Dev and Test track implementation and validation. Pilot ready requires a recorded review. '
              'Production use requires separate field evidence. See the [pilot scenarios and targets](docs/PILOT.md).',
-             '', table, '', '## Later work', '', 'Each later track needs its own compatibility and release review.', '']
+             '', table, '', '<a name="later-work"></a>', '', '## Product tracks', '', 'Each additional track needs its own compatibility and release review.', '']
     for p in plan['phases']:
         if p['scope'] == 'future':
             lines.append(f"- [{p['id']} · {p['title']}](#{p['id'].lower()}) ({len(p['items'])} items)")
@@ -187,7 +242,7 @@ def roadmap(plan, data, table):
         lines += ['', f"**Exit criterion** · {p['gate']}"]
         if notes:
             lines += ['', '### Evidence for ' + p['id'], ''] + notes
-        lines += ['', '[Back to pilot scope](#pilot-scope) · [Later work](#later-work)']
+        lines += ['', '[Back to project scope](#project-scope) · [Product tracks](#product-tracks)']
     return '\n'.join(lines) + '\n'
 
 

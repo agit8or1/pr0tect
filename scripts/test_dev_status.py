@@ -62,24 +62,49 @@ class ReportingTests(unittest.TestCase):
         data = report(self.plan)
         self.assertEqual(data['schemaVersion'], 2)
         self.assertEqual(len(LABELS), 4)
-        data['pilot']['percentages'] = [100, 75, 50, 0]
         for dark in (True, False):
             root = ET.fromstring(chart(data, dark))
-            for key in ['overall', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6']:
+            overall = root.find("{*}g[@id='overall']")
+            self.assertEqual([e.text for e in overall.findall('{*}text')][1::2],
+                             [f'{p}%' for p in data['project']['percentages']])
+            for key, row in dict(data['phases'], pilot=data['pilot'], expansion=data['expansion']).items():
                 section = root.find(f"{{*}}g[@id='{key}']")
                 values = [e.text for e in section.findall('{*}text')]
-                metrics = data['pilot' if key == 'overall' else 'phases']
-                row = metrics if key == 'overall' else metrics[key]
+                self.assertEqual(values[-3:], [str(row['items']), *[f'{p}%' for p in row['percentages'][:2]]])
+            for key, row in data['features'].items():
+                ident = 'worker-scaling' if key == 'F5-05' else key
+                section = root.find(f"{{*}}g[@id='{ident}']")
+                values = [e.text for e in section.findall('{*}text')]
+                self.assertIn(row['name'], values)
+                self.assertEqual('Blocked' in values, bool(row['blocked']))
                 self.assertEqual(values[-2:], [f'{p}%' for p in row['percentages'][:2]])
-            self.assertIn('Pilot readiness 50%, Production use 0%', root.find('{*}desc').text)
-            self.assertEqual([e.text for e in root.findall('{*}text')][-5:-1],
-                             ['Pilot readiness', '50%', 'Production use', '0%'])
+            self.assertIn('Production use', root.find('{*}desc').text)
+
+    def test_all_work_counted_once_including_unstarted_tracks(self):
+        data = report(self.plan)
+        items = [i for p in self.plan['phases'] for i in p['items']]
+        self.assertEqual(data['project'], summarize(items))
+        self.assertEqual(data['project']['items'], data['pilot']['items'] + data['futureItems'])
+        self.assertEqual(data['expansion']['items'], data['futureItems'])
+        self.assertEqual(data['project']['blocked'], sum(i['blocked'] for i in items))
+        for p in self.plan['phases']:
+            self.assertIn(p['id'], data['groups'][p['scope']])
+        # An additional track contributes by item, including a new outside blocker.
+        item = dict(self.item, id='F9-01', name='A & B', blocked=True, development=0, ci=False, lab=False,
+                    evidence={'blocked': 'example'})
+        self.plan['phases'].append(dict(id='F9', title='Mail & voice', scope='future', items=[item]))
+        updated = report(self.plan)
+        self.assertEqual(updated['pilot'], data['pilot'])
+        self.assertEqual(updated['project'], summarize(items+[item]))
+        root = ET.fromstring(chart(updated, False))
+        self.assertIn('Mail & voice', root.find('{*}desc').text)
+        self.assertIn('A & B', root.find('{*}desc').text)
 
     def test_chart_reports_open_blockers(self):
         data = report(self.plan)
         for dark in (True, False):
             for count, label in [(0, None), (1, '1 open blocker'), (2, '2 open blockers')]:
-                data['pilot']['blocked'] = count
+                data['project']['blocked'] = count
                 root = ET.fromstring(chart(data, dark))
                 flags = [e.text for e in root.findall('{*}text') if 'blocker' in e.text]
                 self.assertEqual(flags, [label] if count else [])

@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Roadmap](../ROADMAP.md) · [Source inventory](roadmap.json) · [Generated figures](dev-status.json)
 
-The charts cover the **first web pilot**. Each pilot item has the same weight. Future tracks have their own figures and do not enter the total. Design documents, examples, artwork and reporting tools earn no gateway implementation credit.
+The **full project** includes every acceptance criterion in the roadmap. The cards at the top count all items once, including planned work. The two shaded rows show the web pilot and the additional product tracks separately. Indented rows identify blocked work, the honeypot, the sizing wizard and active work beyond the pilot. They contribute only through their parent track. Design documents, examples, artwork and reporting tools earn no gateway implementation credit.
 
 ## Evidence and scoring
 
@@ -17,7 +17,7 @@ Record a reproducible reference under the matching key in each item's `evidence`
 
 An item can pass its lab run and still be awaiting review. A reviewed rollback feature with no field evidence scores **100 / 100 / 100 / 0**. If a blocker opens, it scores **100 / 100 / 0 / 0** until resolved. Remove obsolete approvals and evidence when behavior changes. A reviewer still needs to assess each reference.
 
-Add individual scores for each measure, divide by the number of items and round down. The overall total uses individual items rather than phase averages. Percentages never authorize deployment. Each phase has a separate exit review.
+For each scope, sum the individual scores, divide by the number of items in that scope and round down once. A track with ten criteria carries twice the weight of a track with five. Percentages never authorize deployment. Each phase has a separate exit review.
 
 ## Updating the numbers
 
@@ -29,7 +29,7 @@ python3 scripts/dev_status.py --check
 python3 -m unittest discover -s scripts
 ```
 
-The generator updates the roadmap, both chart themes, the JSON summary and the marked README table. The check catches stale output and missing evidence. In [summary schema version 2](dev-status.json), pair the four entries in each `percentages` array with their matching `labels`. The third value now tracks pilot readiness. The fourth tracks documented production use.
+The generator updates the roadmap, both chart themes, the JSON summary and the marked README table. The check catches stale output and missing evidence. In [summary schema version 2](dev-status.json), pair the four entries in each `percentages` array with their matching `labels`. The additive `project` and `expansion` fields cover the full project and work beyond the pilot. Existing `pilot`, `futureItems`, `phases` and `workerScaling` fields retain their scope. The `features` rows show selected details already counted in the totals.
 
 ## Packaging evidence
 
@@ -37,7 +37,7 @@ A December 13, 2026 Linux integration test used a verified source archive and lo
 
 ## Latest validation record
 
-The [worker pool](WORKERS.md) has its own F5-05 row on both graphics. The row is excluded from the pilot totals. Implementation is complete for the loopback monitor. Automated checks earn 50% validation. [Three synthetic series](WORKERS.md#shared-host-measurements) covered 1, 2, 4, 10 and 40 workers sharing six gateway CPUs. The target-hardware requirement still calls for a dedicated VM with at least 40 vCPUs.
+The [worker pool](WORKERS.md) has its own F5-05 row on both graphics. The row counts once under F5 in the full project and stays outside the pilot subtotal. Implementation is complete for the loopback monitor. Automated checks earn 50% validation. [Three synthetic series](WORKERS.md#shared-host-measurements) covered 1, 2, 4, 10 and 40 workers sharing six gateway CPUs. The target-hardware requirement still calls for a dedicated VM with at least 40 vCPUs.
 
 On December 13, 2026 the [P2 compatibility run](https://github.com/agit8or1/pr0tect/actions/runs/49161575107) passed six direct and proxied web workflows on each of IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. The [gateway report](GATEWAY.md#workflow-compatibility) identifies the host OS, exact scope and exclusions.
 

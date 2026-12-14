@@ -2,29 +2,43 @@
 
 <!-- Generated from docs/roadmap.json by scripts/dev_status.py -->
 
-The first pilot covers one web service in a lab. Additional synthetic fixtures test isolation and rollout. Phases P1 through P6 build on each other. Later tracks follow the pilot review. These are acceptance criteria, with no promised dates.
+The first pilot covers one web service in a lab. Additional synthetic fixtures test isolation and rollout. Phases P1 through P6 build on each other. Tracks F1 through F8 cover the broader product. These are acceptance criteria, with no promised dates.
 
 [Overview](README.md) · [Feature plan](FEATURES.md) · [Scoring](docs/DEVELOPMENT_STATUS.md) · [Source inventory](docs/roadmap.json)
 
-## Pilot scope
+<a name="pilot-scope"></a>
+
+## Project scope
 
 Dev and Test track implementation and validation. Pilot ready requires a recorded review. Production use requires separate field evidence. See the [pilot scenarios and targets](docs/PILOT.md).
 
-| Pilot phase | Dev | Test | Pilot ready | Production use |
+| Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
+| **Full project (99 items)** | **66%** | **55%** | **0%** | **0%** |
+| **Web pilot (62 items)** | **99%** | **84%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 60% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Overall (62 items)** | **99%** | **84%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **10%** | **6%** | **0%** | **0%** |
+| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 0% | 0% | 0% | 0% |
+| [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 0% | 0% | 0% | 0% |
+| [F3](ROADMAP.md#f3) · Other network services (4) | 0% | 0% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 0% | 0% | 0% | 0% |
+| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 20% | 10% | 0% | 0% |
+| [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 31% | 25% | 0% | 0% |
+| [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
+| [F8](ROADMAP.md#f8) · Certificate management across services (3) | 50% | 33% | 0% | 0% |
 
-Updated 2026-12-13 · 37 later items excluded · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
+Updated 2026-12-13 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
-## Later work
+<a name="later-work"></a>
 
-Each later track needs its own compatibility and release review.
+## Product tracks
+
+Each additional track needs its own compatibility and release review.
 
 - [F1 · Remote access and authentication](#f1) (5 items)
 - [F2 · Mail, DNS and voice](#f2) (4 items)
@@ -80,7 +94,7 @@ Agree on what the pilot can see and change before it handles traffic.
 - **P1-09 (development)** [Certificate lifecycle](docs/TLS_LAB.md) includes automatic private issuance, renewal and verified hot reload of externally issued PEM chains with separate upstream trust.
 - **P1-09 (ci)** [Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence).
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="p2"></a>
 
@@ -128,7 +142,7 @@ Route one test site through the gateway with blocking disabled.
 - **P2-10 (ci)** [Synthetic HTTPS checks](scripts/test_compatibility.py) verify the opt-in marker, response contract, discrepancy detection and redacted evidence.
 - **P2-10 (lab)** [IIS 10.0 on Windows Server 2022](https://github.com/agit8or1/pr0tect/actions/runs/49161575107/job/151231479557) passed all six checks against a private ASP.NET handler.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="p3"></a>
 
@@ -176,7 +190,7 @@ Match advisories to service versions and review earlier events within the limits
 - **P3-08 (ci)** [Isolated coverage tests](scripts/test_coverage.py) cover all four outcomes, direct paths, incomplete checks, skipped inspections, stale evidence and expiry.
 - **P3-08 (lab)** [Three-server acceptance](docs/ADVISORIES.md#phase-3-acceptance) · Projected listener checks covered all four outcomes, direct paths, gaps, stale checks and expiry. The gateway stayed in monitor mode.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="p4"></a>
 
@@ -236,7 +250,7 @@ Turn advisory evidence into a candidate that can be rejected independently of it
 - **P4-11 (ci)** [Rule validation tests](scripts/test_validation.py) · Run five optional roles on synthetic evidence, retain the sources and objections, then repeat with the providers disabled.
 - **P4-11 (lab)** [Isolated Linux exercise](docs/TRIAL.md#acceptance-record) · Run five optional roles on synthetic evidence, retain the sources and objections, then repeat with the providers disabled.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="p5"></a>
 
@@ -292,7 +306,7 @@ Move from observation to a narrowly approved block with a reliable way back.
 - **P5-10 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes.
 - **P5-10 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="p6"></a>
 
@@ -364,7 +378,7 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 - **P6-14 (ci)** [Python quota checks](scripts/test_sizing.py), [model checks](scripts/test_dashboard_ui.js) and [Chrome interaction checks](scripts/check_dashboard_chrome.py).
 - **P6-14 (lab)** [UI exercise](docs/SIZING.md#wizard-verification) verified both themes, seven widths, offline JSON and print output. Actual multi-process performance remains unverified.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="f1"></a>
 
@@ -382,7 +396,7 @@ Extend the policy model to remote access after the web pilot.
 
 **Exit criterion** · Publish separate compatibility and visibility results for each supported client and transport.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="f2"></a>
 
@@ -399,7 +413,7 @@ Introduce one protocol parser at a time with its own compatibility tests.
 
 **Exit criterion** · Each published profile states exactly what it parses before and after encryption.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="f3"></a>
 
@@ -416,7 +430,7 @@ Offer a clearly labeled network policy when a service has no application parser.
 
 **Exit criterion** · A coverage report distinguishes connection controls from verified application inspection.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="f4"></a>
 
@@ -437,7 +451,7 @@ Coordinate protection across sites with explicit tenant boundaries.
 
 **Exit criterion** · A two-customer test proves that actions, secrets, exports and alerts cannot cross customer boundaries.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="f5"></a>
 
@@ -460,7 +474,7 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 - **F5-05 (development)** [Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). The 40+ vCPU target check is open.
 - **F5-05 (ci)** [Worker tests](scripts/test_pool.py) cover both TLS protocols, recovery, shared rate limits, certificate rotation, admission, interrupted sessions and audit failure.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="f6"></a>
 
@@ -484,7 +498,7 @@ Share useful signals without depending on a central service.
 - **F6-02 (development)** [Collector boundary](docs/HONEYPOT.md#collector-boundary) isolates untrusted counts, rejects extra fields and deduplicates identical daily samples. Corroboration and abuse controls remain open.
 - **F6-02 (ci)** [Receiver contract tests](scripts/test_collector.py) cover invalid fields, count consistency, transport requirements and bounded intake.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="f7"></a>
 
@@ -501,7 +515,7 @@ Extend the IIS pilot profile with separate, versioned workflow tests for each ap
 
 **Exit criterion** · Publish the tested versions, protocols, inspection limits, compatible workflows and rollback procedure for each profile.
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
 <a name="f8"></a>
 
@@ -524,4 +538,4 @@ Treat certificate ownership, renewal and trust as a shared capability across pro
 - **F8-02 (development)** [Protocol-independent inventory and PEM identities](docs/TLS_LAB.md#certificate-inventory).
 - **F8-02 (ci)** [Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py).
 
-[Back to pilot scope](#pilot-scope) · [Later work](#later-work)
+[Back to project scope](#project-scope) · [Product tracks](#product-tracks)

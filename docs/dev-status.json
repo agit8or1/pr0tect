@@ -7,6 +7,16 @@
     "Pilot readiness",
     "Production use"
   ],
+  "project": {
+    "items": 99,
+    "percentages": [
+      66,
+      55,
+      0,
+      0
+    ],
+    "blocked": 2
+  },
   "pilot": {
     "items": 62,
     "percentages": [
@@ -16,6 +26,16 @@
       0
     ],
     "blocked": 2
+  },
+  "expansion": {
+    "items": 37,
+    "percentages": [
+      10,
+      6,
+      0,
+      0
+    ],
+    "blocked": 0
   },
   "futureItems": 37,
   "workerScaling": {
@@ -27,6 +47,143 @@
       0
     ],
     "blocked": 0
+  },
+  "groups": {
+    "pilot": [
+      "P1",
+      "P2",
+      "P3",
+      "P4",
+      "P5",
+      "P6"
+    ],
+    "future": [
+      "F1",
+      "F2",
+      "F3",
+      "F4",
+      "F5",
+      "F6",
+      "F7",
+      "F8"
+    ]
+  },
+  "titles": {
+    "P1": "Service inventory and access",
+    "P2": "Web gateway and service policies",
+    "P3": "Threat intelligence and exposure history",
+    "P4": "Rule authoring and validation",
+    "P5": "Enforcement and recovery",
+    "P6": "Pilot operations and release review",
+    "F1": "Remote access and authentication",
+    "F2": "Mail, DNS and voice",
+    "F3": "Other network services",
+    "F4": "MSP management and integrations",
+    "F5": "Deployment and availability",
+    "F6": "Optional intelligence exchange",
+    "F7": "Application profiles",
+    "F8": "Certificate management across services"
+  },
+  "features": {
+    "P6-05": {
+      "name": "Capacity testing",
+      "items": 1,
+      "percentages": [
+        100,
+        50,
+        0,
+        0
+      ],
+      "blocked": 1
+    },
+    "P6-08": {
+      "name": "Release review",
+      "items": 1,
+      "percentages": [
+        75,
+        50,
+        0,
+        0
+      ],
+      "blocked": 1
+    },
+    "P6-13": {
+      "name": "Passive honeypot",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "P6-14": {
+      "name": "VM sizing wizard",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F5-05": {
+      "name": "Multi-process VM capacity",
+      "items": 1,
+      "percentages": [
+        100,
+        50,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F6-01": {
+      "name": "Opt-in sharing",
+      "items": 1,
+      "percentages": [
+        100,
+        50,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F6-02": {
+      "name": "Abuse resistance",
+      "items": 1,
+      "percentages": [
+        25,
+        50,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F8-01": {
+      "name": "Cross-protocol inventory",
+      "items": 1,
+      "percentages": [
+        100,
+        50,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F8-02": {
+      "name": "External certificate lifecycle",
+      "items": 1,
+      "percentages": [
+        50,
+        50,
+        0,
+        0
+      ],
+      "blocked": 0
+    }
   },
   "phases": {
     "P1": {
