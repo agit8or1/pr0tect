@@ -1,0 +1,8 @@
+{
+  "tenant": "atlas",
+  "version": 1,
+  "listeners": [
+    {"name": "remote-stream", "protocol": "tcp", "port": 0, "upstream": 14443, "allow": ["127.0.0.1"], "limit": 16, "idle": 300},
+    {"name": "remote-datagrams", "protocol": "udp", "port": 0, "upstream": 13391, "allow": ["127.0.0.1"], "limit": 16, "idle": 30}
+  ]
+}

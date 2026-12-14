@@ -69,7 +69,20 @@ class SharedContract(unittest.IsolatedAsyncioTestCase):
         await batch(b'{}', 503, clients[2:3])
         self.assertEqual(ctrl.counts()['paused'], 1)
         await reconnect([2])
+        # Lose a worker with a live client while the signature pause is active.
+        victim = pool.slots[0]
+        victim.process.kill()
+        for _ in range(500):
+            lost = [i for i, c in enumerate(clients) if c.reader.at_eof() or c.writer.is_closing()]
+            if victim.generation == 2 and victim.ready and len(lost) == 1:
+                break
+            await asyncio.sleep(.02)
+        else:
+            self.fail('Replacement or interrupted client was not observed')
+        await reconnect(lost)
+        previous = victim.committed
         await batch(b'{"state":false}', 503)
+        self.assertEqual(victim.committed, previous + 1)
         await reconnect(range(WORKERS))
         await batch(valid, 200)
         state = ctrl.state()
@@ -78,10 +91,13 @@ class SharedContract(unittest.IsolatedAsyncioTestCase):
         stats = pool.status()
         self.assertEqual(stats['ready'], WORKERS)
         self.assertEqual(stats['findings'], 3*WORKERS+3)
-        self.assertTrue(all(slot.generation == 1 and slot.committed >= 5 for slot in pool.slots))
-        for metric in ('rejected', 'gaps', 'write_errors', 'interrupted', 'recoveries'):
+        self.assertEqual([slot.generation for slot in pool.slots], [2] + [1]*(WORKERS-1))
+        self.assertTrue(all(slot.committed >= 5 for slot in pool.slots))
+        self.assertEqual(stats['recoveries'], 1)
+        self.assertEqual(stats['interrupted'], 1)
+        for metric in ('rejected', 'gaps', 'write_errors'):
             self.assertEqual(stats[metric], 0, metric)
-        print(f'{WORKERS} workers, {count} HTTP/2 requests, {WORKERS+1} paused, valid traffic preserved')
+        print(f'{WORKERS} workers, {count} HTTP/2 requests, {WORKERS+1} paused, replacement enforced pause and resume, valid traffic preserved')
 
 
 if __name__ == '__main__':

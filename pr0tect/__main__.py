@@ -132,6 +132,10 @@ def arguments(argv):
     net.add_argument('probe',type=int)
     net.add_argument('file',type=Path)
     from .firewall import TARGETS,ACTIONS
+    sweep = commands.add_parser('firewall-reconcile', help='recheck a page of offline firewall decisions')
+    sweep.add_argument('service')
+    sweep.add_argument('target', choices=TARGETS)
+    sweep.add_argument('--after')
     for name in ('firewall-preview','firewall-review'):
         fw = commands.add_parser(name,help='simulate a firewall decision offline without device changes')
         fw.add_argument('service')
@@ -233,6 +237,11 @@ def arguments(argv):
     dns.add_argument('upstream',type=int)
     dns.add_argument('--port',type=int,default=0)
     dns.add_argument('--allow',action='append',default=[],metavar='NAME:TYPE')
+    group = commands.add_parser('transport-group', help='check or start a private TCP/UDP listener plan')
+    group.add_argument('file', type=Path)
+    mode = group.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--check', action='store_true')
+    mode.add_argument('--approve', metavar='SHA256')
     relay = commands.add_parser('relay-lab', help='run an isolated IPv4 loopback TCP or UDP relay')
     relay.add_argument('protocol', choices=('tcp','udp'))
     relay.add_argument('upstream', type=int)
@@ -373,7 +382,7 @@ def run(args):
                 if line.strip() in ('exit', 'quit') or time.monotonic() >= deadline:
                     break
                 command = arguments(shlex.split(line))
-                if command.command in ('rd-gateway-demo', 'infrastructure-demo', 'identity-demo', 'mail-demo', 'dns-demo', 'dns-lab', 'relay-lab', 'advisory-watch', 'feed-sync', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
+                if command.command in ('rd-gateway-demo', 'infrastructure-demo', 'identity-demo', 'mail-demo', 'dns-demo', 'dns-lab', 'relay-lab', 'transport-group', 'advisory-watch', 'feed-sync', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
                     raise Invalid('Use a separate invocation for this command.')
                 command.state = args.state
                 print(json.dumps(execute(command, inventory), indent=2))
@@ -387,6 +396,9 @@ def run(args):
 
 
 def execute(args, inventory):
+    if args.command == 'firewall-reconcile':
+        from .firewall import reconcile
+        return reconcile(inventory, args.service, args.target, args.after)
     if args.command in ('firewall-preview','firewall-review'):
         from . import firewall
         if args.command=='firewall-preview':
@@ -516,6 +528,10 @@ def execute(args, inventory):
         import asyncio
         from .dns_lab import serve
         return asyncio.run(serve(inventory,args))
+    if args.command == 'transport-group':
+        import asyncio
+        from .transport_group import serve
+        return asyncio.run(serve(inventory, args))
     if args.command == 'relay-lab':
         import asyncio
         from .relay import serve

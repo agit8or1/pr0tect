@@ -74,6 +74,7 @@ class Dashboard(LocalHTTP):
         self.workflows = None
         self.intel = None
         self.updates = None
+        self.software = None
         self.community = None
         # A different ALPN context keeps the decoy HTTP/1.1-only.
         decoy_tls = LabTLS(gateway.tls.folder.parent, gateway.inventory, 'portal')
@@ -254,7 +255,8 @@ class Dashboard(LocalHTTP):
         allowed = ['GET', 'HEAD', 'POST'] if self.mask & 1 else ['GET', 'HEAD']
         impact = compare_methods(self.gateway.inventory, policy, self.gateway.revision, '/preview', allowed)
         custom = [dict(id=rule_id(r), rule=r) for r in self.base.get('custom_rules', [])]
-        return dict(services=self.services.snapshot() if self.services else None,
+        return dict(software=self.software.status() if self.software else None,
+                    services=self.services.snapshot() if self.services else None,
                     signedFeeds=offline.status(self.gateway.inventory),
                     profileRevision=self.gateway.revision, custom=custom, customLimit=MAX_RULES, controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
                     revision=policy['revision'], routes=policy['policy']['routes'],
@@ -284,6 +286,13 @@ class Dashboard(LocalHTTP):
         if (values(head.headers, b'origin') != [self.url.encode()] or len(auth) != 1
                 or not hmac.compare_digest(auth[0], self.token.encode())):
             raise Refused(403)
+        if self.software and head.target in (b'/api/software/check', b'/api/software/previous',
+                                             b'/api/software/install', b'/api/software/rollback'):
+            code = values(head.headers, b'x-pr0tect-code')
+            if len(code) > 1:
+                raise Refused(400)
+            result = await self.software.request(head.target.split(b'/')[-1].decode(), code[0] if code else b'')
+            return 'application/json', json.dumps(result).encode()
         if self.updates and head.target in (b'/api/updates/preview', b'/api/updates/confirm', b'/api/updates/recovery'):
             if head.target.endswith(b'/preview'):
                 result = self.updates.review()
@@ -370,6 +379,8 @@ async def launch(state, inventory, args):
             with os.fdopen(os.open(args.export, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600), 'wb') as output:
                 output.write(data)
             return {'report': str(args.export.absolute())}
+        from .software import installed
+        dashboard.software = installed()
         url = await dashboard.start(args.port)
         print(f'\n  pr0tect demo   {url}\n  Local session only. Press Ctrl+C to stop.\n', flush=True)
         stop = asyncio.Event()

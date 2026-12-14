@@ -54,7 +54,7 @@ class Relay(asyncio.DatagramProtocol):
         self.live = False
         self.front = self.server = None
 
-    async def start(self, port=0):
+    async def start(self, port=0, *, paused=False):
         if (self.live or type(port) is not int or (port and not 1024 <= port <= 65535)
                 or port == self.target[1]):
             raise Invalid('Choose a separate local listener.')
@@ -65,7 +65,7 @@ class Relay(asyncio.DatagramProtocol):
         else:
             self.front,_ = await self.loop.create_datagram_endpoint(lambda:self,local_addr=(LOCAL,port))
             self.port = self.front.get_extra_info('sockname')[1]
-        self.live = True
+        self.live = not paused
         if self.port == self.target[1]:
             await self.close()
             raise Invalid('Refusing a relay loop.')

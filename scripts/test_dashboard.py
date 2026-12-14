@@ -158,3 +158,15 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         for action in ('report', 'send', 'private', 'community'):
             await post(action, 404)
         self.assertNotIn('lab-example', json.dumps(packet))
+
+    async def test_software_requires_installer_origin_and_session(self):
+        from unittest.mock import AsyncMock
+        url = '/api/software/check'
+        self.assertEqual((await self.call(url, 'POST', self.auth))[0], 404)
+        self.app.software = AsyncMock()
+        self.app.software.request.return_value = dict(state='current')
+        for headers in ({}, dict(self.auth, Origin='https://wrong.example')):
+            self.assertEqual((await self.call(url, 'POST', headers))[0], 403)
+        self.app.software.request.assert_not_awaited()
+        self.assertEqual((await self.call(url, 'POST', self.auth))[0], 200)
+        self.app.software.request.assert_awaited_once_with('check', b'')

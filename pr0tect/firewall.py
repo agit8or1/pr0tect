@@ -68,26 +68,50 @@ def transition(inv,service,target,ref,action):
         require(target in TARGETS and action in ACTIONS)
         key = inv.tenant,identifier(service),target,identifier(ref)
         setup(inv)
-        row = inv._db.execute('''SELECT payload,mac FROM firewall_previews
-            WHERE tenant=? AND service=? AND target=? AND ref=?''',key).fetchone()
-        require(row and isinstance(row[1],str) and row[1].isascii() and hmac.compare_digest(inv._mac(service,'firewall_preview',row[0]),row[1]))
-        doc = json.loads(row[0])
-        require((doc['service'],doc['target'],doc['ref'])==key[1:])
-        before = doc['state']
+        return _apply(inv, key, action, utcnow())
+
+
+def reconcile(inv, service, target, after=None):
+    """Recheck a page in a single transaction. No external actions or address output."""
+    with inv._write():
+        require(target in TARGETS)
+        service = identifier(service)
+        cursor = '' if after is None else identifier(after)
+        inv.show(service)
+        setup(inv)
+        keys = inv._db.execute("""SELECT ref FROM firewall_previews
+            WHERE tenant=? AND service=? AND target=? AND ref>?
+            ORDER BY ref LIMIT 101""", (inv.tenant, service, target, cursor)).fetchall()
         now = utcnow()
-        if before in ('pending','simulated'):
-            if now>=_utc(doc['expires']):
-                doc['state'] = 'expired'
-            elif (now<_utc(doc['created']) or inv.show(service)['revision']!=doc['profile']
-                  or inv.show(service,policy=True)['revision']!=doc['policy']):
-                doc['state'] = 'invalidated'
-        if action!='status':
-            expected,next_state = {'approve':('pending','simulated'),'reject':('pending','rejected'),
-                                   'rollback':('simulated','rolled_back')}[action]
-            require(doc['state']==expected)
-            doc['state'] = next_state
-        if before!=doc['state']:
-            inv._db.execute('''UPDATE firewall_previews SET payload=?,mac=?
-                WHERE tenant=? AND service=? AND target=? AND ref=?''',(*encode(inv,doc),*key))
-            inv._event(service,'firewall_preview',dict(ref=ref,target=target,actor=inv.user,state=doc['state']))
-        return doc
+        rows = []
+        for key in keys[:100]:
+            doc = _apply(inv, (inv.tenant, service, target, key[0]), 'status', now)
+            rows.append({k: doc[k] for k in ('ref', 'state', 'expires')})
+        return dict(service=service, target=target, checked=stamp(now), records=rows,
+                    after=rows[-1]['ref'] if len(keys)>100 else None, device_changed=False)
+
+
+def _apply(inv, key, action, now):
+    _, service, target, ref = key
+    row = inv._db.execute('''SELECT payload,mac FROM firewall_previews
+        WHERE tenant=? AND service=? AND target=? AND ref=?''',key).fetchone()
+    require(row and isinstance(row[1],str) and row[1].isascii() and hmac.compare_digest(inv._mac(service,'firewall_preview',row[0]),row[1]))
+    doc = json.loads(row[0])
+    require((doc['service'],doc['target'],doc['ref'])==key[1:])
+    before = doc['state']
+    if before in ('pending','simulated'):
+        if now>=_utc(doc['expires']):
+            doc['state'] = 'expired'
+        elif (now<_utc(doc['created']) or inv.show(service)['revision']!=doc['profile']
+              or inv.show(service,policy=True)['revision']!=doc['policy']):
+            doc['state'] = 'invalidated'
+    if action!='status':
+        expected,next_state = {'approve':('pending','simulated'),'reject':('pending','rejected'),
+                               'rollback':('simulated','rolled_back')}[action]
+        require(doc['state']==expected)
+        doc['state'] = next_state
+    if before!=doc['state']:
+        inv._db.execute('''UPDATE firewall_previews SET payload=?,mac=?
+            WHERE tenant=? AND service=? AND target=? AND ref=?''',(*encode(inv,doc),*key))
+        inv._event(service,'firewall_preview',dict(ref=ref,target=target,actor=inv.user,state=doc['state']))
+    return doc

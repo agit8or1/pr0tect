@@ -161,3 +161,6 @@ pre.box { white-space:pre-wrap; overflow-wrap:anywhere }
 @media(max-width:620px){
  #monitorList .monitorHeading .wizActions button { flex:auto }
 }
+.softwarePanel{overflow-wrap:anywhere;margin-bottom:16px}
+.softwarePanel .actions{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px}
+.softwarePanel input{padding:9px;border-radius:6px;max-width:100%;font:inherit}

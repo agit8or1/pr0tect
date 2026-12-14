@@ -81,3 +81,21 @@ class Firewall(unittest.TestCase):
         doc = fw.preview(*self.scope,'opnsense','198.51.100.1')
         self.assertIn('feed_window',doc['gaps'])
         self.assertEqual(doc['state'],'held')
+
+    def test_reconcile_rollback_and_scope(self):
+        first, second = sorted(fw.preview(*self.scope, 'pfsense', '198.51.100.1')['ref']
+                               for _ in range(2))
+        other = fw.preview(*self.scope, 'opnsense', '198.51.100.1')
+        fw.transition(*self.scope, 'pfsense', first, 'approve')
+        self.inv._db.execute("UPDATE firewall_previews SET mac='invalid' WHERE ref=?", (second,))
+        self.inv._db.commit()
+        later = utcnow() + timedelta(hours=1)
+        with patch('pr0tect.firewall.utcnow', return_value=later), self.assertRaises(Invalid):
+            fw.reconcile(*self.scope, 'pfsense')
+        self.assertEqual(fw.transition(*self.scope, 'pfsense', first, 'status')['state'], 'simulated')
+        with patch('pr0tect.firewall.utcnow', return_value=later):
+            result = execute(arguments(['firewall-reconcile','portal','opnsense']), self.inv)
+        self.assertEqual(result['records'], [dict(ref=other['ref'], state='expired', expires=other['expires'])])
+        self.assertNotIn('198.51.100.1', json.dumps(result))
+        self.assertFalse(result['device_changed'])
+        self.assertEqual(fw.reconcile(*self.scope,'opnsense',other['ref'])['records'], [])

@@ -65,6 +65,7 @@ const nav = [
 ];
 if(live){
  nav[1].push(['templates','Policy templates','layers'],['response','Traffic controls','ban']);
+ nav[2].push(['software','Software updates','download']);
  nav[2].splice(1,0,['client','Client report','clip']);
 }
 const controlLabel = () => data.controls?.stopped?'Inbound stopped':data.controls?.paused?'Traffic paused':data.controls?.armed?'Response armed':'Monitor only';
@@ -138,6 +139,7 @@ function render(){
  if(page==='dashboard')drawGraph();
  else if(page==='sizing')planner.open();
  else if(page==='addService')$('workspacePage').innerHTML=wizardPage();
+ else if(page==='software')$('workspacePage').innerHTML=softwarePage();
  else if(page==='updates')$('workspacePage').innerHTML=updatesPage();
  else if(page==='client')$('workspacePage').innerHTML=clientPage();
  else if(page==='templates')$('workspacePage').innerHTML=templatePage();
@@ -287,11 +289,55 @@ function exportReport(){
 function menu(on){
  $('sidebar').classList.toggle('open',on);$('shade').hidden=!on;
 }
+let softwareResult=null;
+function softwarePage(){
+ const s=data.software, r=softwareResult;
+ const title='<div class="titlebar"><div><h1>Software updates</h1><p>Standalone Linux preview</p></div></div>';
+ if(!s)return title+'<section class="surface"><h2>Installer required</h2><p>Run the installed preview as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
+ let panel='';
+ if(s.restart||r?.state==='restart'){
+  panel='<h2>Restart to switch builds</h2><p>Stop the preview with Ctrl+C, then run <code>~/.local/share/pr0tect-demo/start</code>. This discards the temporary session.</p>';
+ }else if(r?.state==='review'){
+  panel=`<h2>${r.operation==='install'?'Review GitHub build':'Review rollback'}</h2>
+   <p>Revision <code>${esc(r.revision)}</code></p><p>Package SHA-256 <code>${esc(r.package_sha256)}</code></p>
+   <p>Confirm the revision against the one in your terminal. This runs the selected build’s gateway test and changes the next launch.</p>
+   <label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>
+   <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;
+ }else if(r?.state==='busy'){
+  panel='<p role="status">Checking the selected build…</p>';
+ }else{
+  panel=`<p role="status">${r?.state==='current'?'Installed files match the GitHub preview.':r?.state==='error'?'Update request failed. Reload to confirm the selected build. Check the connection, code and package compatibility.':''}</p>
+   <div class="actions">${button('software:check','Check GitHub','primary')}${s.rollback?button('software:previous','Review rollback · '+s.rollback.slice(0,10)):''}</div>`;
+ }
+ return title+`<section class="surface softwarePanel"><h2>Running build · ${esc(s.current.slice(0,12))}</h2>
+ <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
+ <p>Manual updates trust this development branch. These builds have no independent release signature. New dependencies require a fresh installer.</p></section>
+ <section class="surface softwarePanel">${panel}</section>`;
+}
+async function softwareAction(key){
+ if(!live||softwareResult?.state==='busy')return;
+ if(!key)return visit('software');
+ if(key==='cancel'){softwareResult=null;render();return;}
+ const headers={'X-Pr0tect-Session':data.token};
+ if(key==='install'||key==='rollback'){
+  const code=$('buildCode')?.value.trim();
+  if(!/^[0-9a-f]{12}$/.test(code||''))return toast('Enter the 12-character code from the terminal.');
+  headers['X-Pr0tect-Code']=code;
+ }
+ softwareResult={state:'busy'};render();
+ try{
+  const res=await fetch('/api/software/'+key,{method:'POST',headers,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(150000)});
+  if(!res.ok)throw Error();
+  softwareResult=await res.json();
+ }catch{softwareResult={state:'error'};}
+ if(page==='software')render();
+}
 function action(value){
  const [cmd,key]=value.split(':');
  if(cmd==='menu')return menu(!$('sidebar').classList.contains('open'));
  menu(false);
  switch(cmd){
+ case 'software':softwareAction(key);break;
  case 'wizard':wizardAction(key,...value.split(':').slice(2));break;
  case 'close':$('sheet').close();break;
  case 'client':loadClient();break;
