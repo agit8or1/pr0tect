@@ -1,15 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/eba0d4403997104763ee1684864139303c649c53) · [Verification run](https://github.com/agit8or1/pr0tect/actions/runs/49296276260) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/7f3fec44c8e4a141135c3502c047c7e8736764c7) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `3d69185684c05973247170f872acf325c5dc03ff23749a3ac53010ac8c4bbf1e` |
-| Canonical review subject | `07a69fd88ab6f73d1126fd4610b45c92a1ddb518605bd8d0df62bca2767c74d0` |
+| Package file table | `b9b959cf01cd4bac13d9b228d43a3beacf5db2103d6acec93db264330c66be01` |
+| Canonical review subject | `75b2c17a9837c54f76978f92b912523d817699ceec38d78b4d200001575bf1dc` |
 
 ## Review scope
+
+Review the [service wizard](../pr0tect/onboarding.py) for authorization, temporary certificate handling, destination restrictions, failure handling, review expiry and atomic profile and policy writes. A passing local check establishes no external coverage.
 
 Review the [transport lab](TRANSPORT.md) for session cleanup and resource limits. Review [signed alert intake](CONNECT.md) for connection scope, stale bindings, replay after restore and offline key enrollment. Check the [container configuration](CONTAINER.md) separately from the application digest. Evaluate [recall polling](OFFLINE.md#optional-https-recall-checks) during publisher outages and verify [reviewer independence](HONEYPOT.md#independent-review-of-counts).
 
