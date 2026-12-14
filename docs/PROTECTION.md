@@ -4,7 +4,7 @@
 
 ## Confirm the running application
 
-Sign in and look for **Live gateway** and the application revision next to the logo. A clean VM shows 0 / 0 listening, 0 forwarded, 0 blocked and 0 errors. Adding a service changes the listening count. The setup probe, **Test origin** and management visits do not change the traffic counters. A client or external monitor connecting to an enabled listener can generate traffic even before a public DNS change. Refresh to see current counts. The dashboard is not a historical accounting system. Counters reset after process restart or listener recreation.
+Sign in and look for **Live gateway** and the application revision next to the logo. A clean VM shows 0 listening, 0 forwarded, 0 blocked and 0 errors. Adding a service changes the listening count. The setup probe, **Test origin** and management visits do not change the traffic counters. A client or external monitor connecting to an enabled listener can generate traffic even before a public DNS change. Refresh to see current counts. The top counters reset after process restart or listener recreation. The hourly chart retains aggregate activity across restarts.
 
 The managed service does not run the Atlas sample workspace. Use this read-only check on the VM to distinguish an older listener from the installed build. It prints only the managed revision or a diagnostic.
 
@@ -82,3 +82,14 @@ In the editor add `dns_cloudflare_api_token = YOUR_ZONE_TOKEN` using your actual
 Self-signed trial certificates, manually uploaded PEM files, origin certificates and the management IP certificate are not enrolled automatically. Rotate those before expiry or enroll the public listener as above.
 
 [OWASP CRS scoring](https://coreruleset.org/docs/2-how-crs-works/2-1-anomaly_scoring/) · [Certbot renewal and hooks](https://eff-certbot.readthedocs.io/en/stable/using.html#renewing-certificates) · [Cloudflare plugin](https://certbot-dns-cloudflare.readthedocs.io/en/stable/)
+
+## Investigate traffic
+
+1. Open **Traffic log** and select **Refresh**. Search by client address, service, protocol, status or reason. Filter for blocked requests, WAF blocks, errors or forwarded traffic. **Export JSON** includes all matching rows, including client IPs. Handle exports as private data.
+2. Check the reason. A WAF block is part of the blocked total. A request policy refusal can occur before WAF inspection. A forwarded HTTP response can have a 4xx or 5xx status from the origin. For TCP and TLS, forwarding records opening the upstream connection. DNS records a validated reply. Rejections before a TLS handshake completes are outside these counts.
+3. Verify the connecting peer before choosing **Block IP**. A proxy or NAT address can represent many clients. Confirming adds a persistent single-address deny rule to this service. **Unblock** removes an individual rule. Broader ranges remain in force.
+4. In **WAF & policies** select a service. Edit allowed and denied IPv4 networks, the per-IP minute limit and, for HTTPS, the methods. Use **Apply policy**. New admissions use the saved policy immediately. Existing streams stay connected. If another operator changed the policy, refresh and review the new values. To reverse a change, apply the previous settings. Test both an allowed and a denied client after a change.
+
+The latest 1,000 decisions are held in memory across services until process exit. They omit request paths, bodies, headers and DNS names. The 24 hourly buckets cover all services, including removed ones, and include the current partial hour. Counts are checkpointed locally about once a minute and on graceful shutdown. Abrupt shutdown can lose recent counts. No traffic samples populate an empty gateway.
+
+**Admin history** shows the latest 500 recorded changes and session events, including the operator and the selected software revision. It omits passwords, MFA codes and policy contents. A selection can precede a successful start. Confirm the running revision after restart. The local database is editable by the service account and provides no independent tamper evidence.
