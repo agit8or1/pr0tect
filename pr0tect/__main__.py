@@ -262,6 +262,9 @@ def arguments(argv):
     panel.add_argument('--port', type=int, default=8787)
     panel.add_argument('--open', action='store_true', help='open the local dashboard in your browser')
     panel.add_argument('--export', type=Path, help='write a standalone, offline replay and exit')
+    lab = commands.add_parser('gateway-lab',help='start the persistent synthetic HTTPS monitor')
+    lab.add_argument('--prepare',action='store_true',help='seed an empty atlas workspace')
+    lab.add_argument('--once',action='store_true',help='test both routes and exit')
     commands.add_parser('gateway-demo', help='run a disposable loopback HTTPS rehearsal')
     sample = commands.add_parser('demo', help='generate a fictional HTML report without saving state')
     sample.add_argument('output', type=Path, nargs='?', default=Path('pr0tect-demo.html'))
@@ -422,6 +425,10 @@ def execute(args, inventory):
         if not args.cancel and not args.minutes:
             raise Invalid('Choose a positive duration or use --cancel.')
         return change(inventory,args.service,0 if args.cancel else args.minutes,args.start)
+    if args.command == 'gateway-lab':
+        import asyncio
+        from .persistent_lab import run
+        return asyncio.run(run(args.state,inventory,setup=args.prepare,once=args.once))
     if args.command == 'health-dependencies':
         from .dependencies import update
         return update(inventory,args.service,args.requires or [])
