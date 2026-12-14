@@ -3,6 +3,7 @@ const data=JSON.parse($('initial').textContent), live=true;
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(action,label,cls='ghost')=>'<button class="'+cls+'" data-action="'+action+'">'+esc(label)+'</button>';
 let page='service',toastTimer;
+$('gatewayBuild').textContent='Live gateway · '+(data.software?.current.slice(0,10)||'source');
 const request=window.fetch.bind(window);
 window.fetch=async(...args)=>{
  const response=await request(...args);
@@ -25,8 +26,8 @@ function firewall(){
  return '<div class="titlebar"><h1>Firewall &amp; setup</h1>'+button('protect:new','+ Add service','primary')+'</div>'+
  '<section class="surface"><h2>1. Keep administration private</h2><p>Place this gateway on a separate DMZ network. Allow TCP 8787 to '+bind+' only from your admin VLAN or VPN. Never forward 8787 from the internet.</p></section>'+
  '<section class="surface"><h2>2. Forward only the service port</h2><p>Start with one trusted test source. Use destination NAT and preserve the client IP. Allow the VM to reach each origin only on its configured port.</p>'+
- (data.protection.services.map(s=>'<h3>'+esc(s.name)+' · '+(s.running?'Listening':'Stopped')+'</h3><p>Client DNS '+esc(s.host)+' → firewall public IP → '+bind+':'+s.port+' → '+esc(s.address)+':'+s.upstream+' over TCP</p>').join('')||
- '<p>Example for HTTPS — public TCP 443 → '+bind+':8443 → private web server TCP 443.</p>')+
+ (data.protection.services.map(s=>'<h3>'+esc(s.name)+' · '+(s.running?'Listening':'Stopped')+'</h3><p>Client DNS '+esc(s.host)+' → firewall public IP → '+bind+':'+s.port+' → '+esc(s.address)+':'+s.upstream+(s.kind==='dns'?' over UDP':' over TCP')+'</p>').join('')||
+ '<p>Add a service to see its actual firewall mapping here.</p>')+
  '<p>Each listener needs a distinct port. Two sites sharing public TCP 443 need separate public addresses or a compatible upstream router.</p></section>'+
  '<section class="surface"><h2>3. Verify the client path</h2><p>Use the real hostname from an allowed test client. Check the certificate and response. Refresh Services and confirm the forwarded count increased. Confirm a denied test cannot reach the origin. Remove direct origin access, including IPv6 bypasses.</p>'+
  '<p>Keep a rollback plan. No firewall, DNS or NAT settings are changed by this app.</p>'+
@@ -54,11 +55,21 @@ document.addEventListener('click',e=>{
 });
 render();
 function protocolFields(){
- const tls=$('lr-kind')?.value==='tls';
+ const kind=$('lr-kind')?.value;
+ if(!kind)return;
+ const pass=['tcp','dns'].includes(kind);
+ $('lr-web-tip').hidden=pass;
+ $('lr-cert-tip').hidden=pass;
+ $('lr-pass-tip').hidden=!pass;
+ for(const name of ['identity','ca','cert','key'])$('lr-'+name).closest('label').hidden=pass;
  for(const name of ['path','methods']){
   const field=$('lr-'+name);
-  if(field)field.closest('label').hidden=tls;
+  if(field)field.closest('label').hidden=kind!=='https';
  }
 }
-document.addEventListener('change',event=>{if(event.target.id==='lr-kind')protocolFields();});
+document.addEventListener('change',event=>{if(event.target.id==='lr-kind'){
+ const dns=event.target.value==='dns';
+ if(dns||$('lr-upstream').value==='53')$('lr-upstream').value=dns?'53':'443';
+ protocolFields();
+}});
 document.addEventListener('click',event=>{if(event.target.closest('[data-action^="protect:"]'))protocolFields();});

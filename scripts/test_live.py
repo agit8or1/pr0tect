@@ -7,7 +7,7 @@ import socket
 import ssl
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock, Mock
 
 from pr0tect import live
 
@@ -22,7 +22,8 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.enterContext(patch.object(live,'PRIVATE',(ipaddress.ip_network('127.0.0.0/8'),)))
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.routes = live.Routes('127.0.0.1',folder)
+        self.filter = Mock(available=True, blocked=AsyncMock(return_value=False))
+        self.routes = live.Routes('127.0.0.1',folder,self.filter)
         self.addAsyncCleanup(self.routes.close)
         origin = dict(host='origin.example',cert='',key='',ca='')
         ctx,_,_ = live.contexts(origin)
@@ -67,6 +68,13 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
         finally:
             writer.close()
 
+    async def test_empty_and_origin_tests_do_not_generate_traffic(self):
+        self.assertEqual(self.routes.snapshot()['services'],[])
+        await self.enable()
+        result = await self.request('probe',name='portal')
+        self.assertEqual(result['services'][0]['counts'],dict(forwarded=0,blocked=0,errors=0,waf=0))
+        self.assertEqual(result['services'][0]['active'],0)
+
     async def test_forward_block_and_restart(self):
         await self.enable()
         request = b'GET /home HTTP/1.1\r\nHost: app.example\r\nX-Forwarded-For: spoofed\r\n\r\n'
@@ -77,7 +85,7 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.received),1)
         self.assertEqual(self.routes.snapshot()['services'][0]['counts']['blocked'],3)
         await self.routes.close()
-        restored = live.Routes(self.routes.bind,self.routes.folder)
+        restored = live.Routes(self.routes.bind,self.routes.folder,self.filter)
         self.addAsyncCleanup(restored.close)
         await restored.restore()
         self.assertIn(b'200 OK',await self.send(request))
@@ -98,6 +106,15 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
         await self.request('enable',ticket=review['ticket'])
         self.assertIn(b'200',await self.send(b'GET / HTTP/1.1\r\nHost: app.example\r\n\r\n'))
         self.assertIn(b'403',await self.send(b'HEAD / HTTP/1.1\r\nHost: app.example\r\n\r\n'))
+
+    async def test_enforcement_precedes_origin(self):
+        await self.enable()
+        self.filter.blocked.return_value = True
+        req = b'GET / HTTP/1.1\r\nHost: app.example\r\n\r\n'
+        self.assertIn(b'403',await self.send(req))
+        self.filter.blocked.side_effect = live.Refused(503)
+        self.assertIn(b'503',await self.send(req))
+        self.assertFalse(self.received)
 
     async def test_relay(self):
         self.cfg['kind']='tls'
@@ -120,3 +137,80 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
             self.assertIn('error',await self.request('test',**dict(self.cfg,**change)))
         self.assertFalse(self.routes.items)
         self.assertFalse(self.received)
+
+    async def test_certificate_reload_keeps_socket_and_rejects_wrong_key(self):
+        await self.enable()
+        listener = self.routes.items['portal']
+        server = listener.server
+        self.routes.renewed = self.routes.folder/'renewed'
+        self.routes.renewed.mkdir()
+        path = self.routes.renewed/'portal.pem'
+        original = listener.status()['fingerprint']
+        new = dict(host='app.example')
+        live.generate(new)
+        path.write_text(new['cert']+new['key'])
+        self.routes.refresh_certificate(listener,True)
+        changed = listener.status()['fingerprint']
+        self.assertNotEqual(original,changed)
+        self.assertIs(server,listener.server)
+        self.trust = ssl.create_default_context(cadata=new['cert'])
+        request = b'GET / HTTP/1.1\r\nHost: app.example\r\n\r\n'
+        self.assertIn(b'200 OK',await self.send(request))
+        wrong = dict(host='wrong.example')
+        live.generate(wrong)
+        for bad in [wrong['cert']+wrong['key'],new['cert']+wrong['key'],'broken']:
+            path.write_text(bad)
+            self.routes.refresh_certificate(listener,True)
+            self.assertIn('rejected',listener.renewal)
+            self.assertEqual(listener.status()['fingerprint'],changed)
+            self.assertIn(b'200 OK',await self.send(request))
+
+    async def test_tcp_private_stream(self):
+        async def reply(reader,writer):
+            writer.write(b'connected')
+            await writer.drain()
+            try:
+                writer.write(await reader.read(32))
+                await writer.drain()
+            except ConnectionResetError:
+                pass
+            writer.close()
+        server = await asyncio.start_server(reply,'127.0.0.2',0)
+        self.addCleanup(server.close)
+        self.cfg.update(kind='tcp',upstream=server.sockets[0].getsockname()[1],ca='')
+        self.assertIn('error',await self.request('test',**dict(self.cfg,allow='0.0.0.0/0')))
+        review = await self.request('test',**self.cfg)
+        await self.request('enable',ticket=review['ticket'])
+        reader,writer = await asyncio.open_connection('127.0.0.1',self.cfg['port'])
+        self.assertEqual(await reader.readexactly(9),b'connected')
+        writer.write(b'hello')
+        self.assertEqual(await reader.readexactly(5),b'hello')
+        writer.close()
+        self.assertIsNone(self.routes.snapshot()['services'][0]['fingerprint'])
+
+    async def test_udp_dns_allowed_and_invalid(self):
+        class Resolver(asyncio.DatagramProtocol):
+            def connection_made(self,transport):
+                self.transport = transport
+
+            def datagram_received(self,data,peer):
+                self.transport.sendto(data[:2]+b'\x81\x83'+data[4:],peer)
+        loop = asyncio.get_running_loop()
+        server,_ = await loop.create_datagram_endpoint(Resolver,local_addr=('127.0.0.2',0))
+        self.addCleanup(server.close)
+        port = server.get_extra_info('sockname')[1]
+        self.cfg.update(kind='dns',upstream=53,ca='')
+        item = live.Listener(self.cfg,'127.0.0.1')
+        item.c['upstream'] = port
+        self.assertIn('DNS reply',await item.probe())
+        await item.start()
+        self.addAsyncCleanup(item.stop)
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as cli:
+            cli.setblocking(False)
+            dest = ('127.0.0.1',item.c['port'])
+            await loop.sock_sendto(cli,b'bad',dest)
+            data = bytes.fromhex('123401000001000000000000')+b'\x03www\x07example\x00\x00\x01\x00\x01'
+            await loop.sock_sendto(cli,data,dest)
+            answer = await asyncio.wait_for(loop.sock_recv(cli,1024),3)
+            self.assertEqual(answer[:4],bytes.fromhex('12348183'))
+            self.assertEqual(item.counts,dict(forwarded=1,blocked=1,waf=0,errors=0))

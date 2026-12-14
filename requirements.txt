@@ -5,3 +5,4 @@ h2==4.3.0
 hpack==4.1.0
 hyperframe==6.1.0
 qrcode==8.2
+# Managed gateway host dependencies: libmodsecurity3, modsecurity-crs, certbot.

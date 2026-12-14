@@ -7,6 +7,7 @@ import secrets
 import signal
 
 from .live import Routes
+from .waf import Firewall
 from .management import configure
 from .response import LocalHTTP
 from .software import installed
@@ -31,8 +32,10 @@ class GatewayAdmin(LocalHTTP):
         super().__init__()
         self.token = secrets.token_urlsafe(32)
         configure(self,config)
-        self.listeners = Routes(self.address,storage)
+        self.firewall = Firewall()
+        self.listeners = Routes(self.address,storage,self.firewall)
         self.software = installed()
+        self.gateway_revision = self.software.current['revision'] if self.software else 'source'
 
     def state(self):
         return dict(managed=True,protection=self.listeners.snapshot(),
@@ -74,15 +77,26 @@ async def run(port):
     for sig in (signal.SIGINT,signal.SIGTERM):
         loop.add_signal_handler(sig,stop.set)
     try:
+        await app.firewall.start()
+        await app.listeners.restore()
         url = await app.start(port)
         try:
-            await app.listeners.restore()
             print(f'pr0tect service ready at {url}',flush=True)
-            await stop.wait()
+            renew = asyncio.create_task(app.listeners.renew_loop())
+            try:
+                await stop.wait()
+            finally:
+                renew.cancel()
+                await asyncio.gather(renew,return_exceptions=True)
         finally:
             await app.close()
     finally:
         await app.listeners.close()
+        await app.firewall.close()
         for sig in (signal.SIGINT,signal.SIGTERM):
             loop.remove_signal_handler(sig)
     return {'gateway':'stopped'}
+
+
+if __name__ == '__main__':
+    asyncio.run(run(8787))

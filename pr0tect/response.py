@@ -93,6 +93,8 @@ class LocalHTTP:
                 status, content_type, data = 400, 'text/plain', b'Invalid lab request.'
             except Exception:
                 status, content_type, data = 503, 'text/plain', b'Local control unavailable.'
+            if hasattr(self, 'gateway_revision'):
+                extra += f'X-Pr0tect-Gateway: {self.gateway_revision}\r\n'
             writer.write((f'HTTP/1.1 {status} Response\r\nContent-Length: {len(data)}\r\n'
                           f'{extra}Content-Type: {content_type}\r\nCache-Control: no-store\r\n'
                           'X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n'

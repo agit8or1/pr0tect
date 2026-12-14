@@ -2,6 +2,7 @@
 import asyncio
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+import hashlib
 import ipaddress
 import json
 import os
@@ -18,6 +19,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from .admin_security import networks
+from .dns_gateway import DNS, lookup
 from .management import PRIVATE
 from .profile import Invalid, _shape, _unique, identifier
 from .transport import Message, Refused, forward, read_request, send_response, values
@@ -37,7 +39,7 @@ def validate(c, bind):
     identifier(c['name'])
     for k in FIELDS:
         check(type(c[k]) is (int if k in ('rate','port','upstream') else str), 'Check the field types.')
-    check(c['kind'] in ('https','tls'), 'Choose HTTPS or TLS.')
+    check(c['kind'] in ('https','tls','tcp','dns'), 'Choose HTTPS, TLS, TCP or DNS.')
     check(1024 <= c['port'] <= 65535 and c['port'] != 8787, 'Choose an unused port from 1024 to 65535 except 8787.')
     check(1 <= c['upstream'] <= 65535 and 1 <= c['rate'] <= 5000, 'Invalid origin port or connection limit.')
     try:
@@ -45,6 +47,11 @@ def validate(c, bind):
     except ValueError:
         raise Invalid('Enter a private origin IPv4 address.') from None
     check(any(ip in net for net in PRIVATE) and str(ip) != bind, 'Use a separate private origin server.')
+    if c['kind'] in ('tcp','dns'):
+        check(not any(c[k] for k in ('cert','key','ca')), 'Pass-through services do not use certificate files.')
+        check(all(any(n.subnet_of(p) for p in PRIVATE) for n in networks(c['allow'])),
+              'TCP and DNS require private client networks. Use a VPN for remote access.')
+        check(c['kind']!='dns' or c['upstream']==53,'DNS requires origin UDP port 53.')
     for k in ('host','identity'):
         check(0 < len(c[k]) <= 253 and '.' in c[k] and all(
             re.fullmatch('[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', s) for s in c[k].split('.'))
@@ -115,27 +122,41 @@ def permitted(req, methods):
 
 
 class Listener:
-    def __init__(self, c, bind, restoring=False):
+    def __init__(self, c, bind, restoring=False, firewall=None):
+        self.firewall = firewall
         validate(c, bind)
         self.c, self.bind = c, bind
         self.allow, self.deny = networks(c['allow']), networks(c['deny'])
-        self.front, self.trust, self.leaf = contexts(c, restoring)
+        self.front = self.trust = self.leaf = None
+        self.renewal = ''
+        self.bundle_digest = None
+        if c['kind'] in ('https','tls'):
+            self.front,self.trust,self.leaf = contexts(c,restoring)
+            self.active_context = self.front
+            self.front.sni_callback = self.sni
         self.origin = urlsplit(f"https://{c['identity']}:{c['upstream']}")
         self.server = None
         self.tasks = set()
-        self.counts = Counter()
+        self.counts = Counter(forwarded=0,blocked=0,errors=0,waf=0)
         self.clients = {}
         self.error = ''
+
+    def sni(self,connection,name,context):
+        if name!=self.c['host'] or not self.leaf.not_valid_before_utc <= datetime.now(timezone.utc) < self.leaf.not_valid_after_utc:
+            return ssl.ALERT_DESCRIPTION_UNRECOGNIZED_NAME
+        connection.context = self.active_context
 
     def status(self):
         c = self.c
         public = {k:c[k] for k in FIELDS - {'key','cert','ca'}}
-        return dict(public, running=bool(self.server and self.server.is_serving()), error=self.error,
-                    fingerprint=self.leaf.fingerprint(hashes.SHA256()).hex(),
-                    expires=self.leaf.not_valid_after_utc.date().isoformat(),
+        return dict(public, running=bool(self.server), error=self.error,renewal=self.renewal,
+                    fingerprint=self.leaf.fingerprint(hashes.SHA256()).hex() if self.leaf else None,
+                    expires=self.leaf.not_valid_after_utc.date().isoformat() if self.leaf else None,
                     counts=dict(self.counts), active=len(self.tasks))
 
     async def connect(self):
+        if self.c['kind']=='tcp':
+            return await asyncio.open_connection(self.c['address'],self.c['upstream'])
         return await asyncio.open_connection(self.c['address'], self.c['upstream'], ssl=self.trust,
                                              server_hostname=self.c['identity'])
 
@@ -143,10 +164,16 @@ class Listener:
         return await forward(req, self.origin, self.trust, address=self.c['address'], public_host=self.c['host'], client_ip=peer)
 
     async def probe(self):
-        if self.c['kind'] == 'tls':
+        if self.c['kind']=='dns':
+            question = b''.join(bytes([len(label)])+label.encode() for label in self.c['host'].split('.'))
+            query = secrets.token_bytes(2)+bytes.fromhex('01000001000000000000')+question+bytes.fromhex('0000010001')
+            answer = await lookup(self.c,query)
+            check(answer[3]&15 in (0,3),'DNS server refused the test query or returned an error.')
+            return 'DNS reply verified for the configured test name'
+        if self.c['kind'] in ('tls','tcp'):
             _, writer = await self.connect()
             writer.close()
-            return 'Origin TLS identity verified'
+            return 'TCP port reachable · Protocol unverified' if self.c['kind']=='tcp' else 'Origin TLS identity verified'
         req = Message(h11.Request(method='GET', target=self.c['path'], headers=[('Host', self.c['host'])]), b'')
         response = await self.web(req)
         code = response.head.status_code
@@ -188,7 +215,13 @@ class Listener:
         conn, req = await read_request(reader, writer, self.c['host'], self.c['port'])
         if not permitted(req,self.c['methods'].split()):
             raise Refused(403)
-        response = await self.web(req,writer.get_extra_info('peername')[0])
+        peer = writer.get_extra_info('peername')[0]
+        if not self.firewall:
+            raise Refused(503)
+        if await self.firewall.blocked(req,peer,self.bind,self.c['port']):
+            self.counts['waf'] += 1
+            raise Refused(403)
+        response = await self.web(req,peer)
         send_response(writer,conn,response)
         self.counts['forwarded'] += 1
         await writer.drain()
@@ -221,8 +254,15 @@ class Listener:
             writer.close()
 
     async def start(self):
+        if self.c['kind']=='https':
+            check(self.firewall and self.firewall.available,'WAF unavailable. Repair ModSecurity and the OWASP rules first.')
+        if self.c['kind']=='dns':
+            self.server,_ = await asyncio.get_running_loop().create_datagram_endpoint(
+                lambda:DNS(self),local_addr=(self.bind,self.c['port']))
+            self.error = ''
+            return
         self.server = await asyncio.start_server(self.handle,self.bind,self.c['port'],ssl=self.front,
-                                                 ssl_handshake_timeout=5,limit=16384)
+                                                 ssl_handshake_timeout=5 if self.front else None,limit=16384)
         self.error = ''
 
     async def stop(self):
@@ -232,13 +272,14 @@ class Listener:
             task.cancel()
         if self.tasks:
             await asyncio.gather(*list(self.tasks),return_exceptions=True)
-        if self.server:
+        if self.server and self.c['kind']!='dns':
             await self.server.wait_closed()
         self.server = None
 
 
 class Routes:
-    def __init__(self, bind, folder):
+    def __init__(self, bind, folder, firewall=None):
+        self.firewall = firewall
         self.bind = bind
         self.folder = folder
         folder.mkdir(mode=0o700, exist_ok=True)
@@ -246,9 +287,10 @@ class Routes:
         self.lock = asyncio.Lock()
         self.pending = {}
         self.failed = []
+        self.renewed = Path('/etc/pr0tect/renewed')
 
     def snapshot(self):
-        return dict(bind=self.bind, services=[s.status() for s in self.items.values()], failed=self.failed)
+        return dict(bind=self.bind, waf=bool(self.firewall and self.firewall.available), services=[s.status() for s in self.items.values()], failed=self.failed)
 
     def save(self, item, enabled):
         dest = self.folder / (item.c['name']+'.json')
@@ -261,15 +303,62 @@ class Routes:
                 os.fsync(f.fileno())
             os.replace(path,dest)
 
+    def refresh_certificate(self, item, enabled, preview=False):
+        if not item.leaf:
+            return
+        path = self.renewed / (item.c['name']+'.pem')
+        try:
+            if not path.exists():
+                item.bundle_digest = None
+                item.renewal = 'Manual · no Certbot deployment'
+                return
+            check(not path.is_symlink() and path.stat().st_size <= 98304,'Invalid bundle')
+            raw = path.read_bytes()
+            digest = hashlib.sha256(raw).digest()
+            if digest==item.bundle_digest:
+                return
+            chain,marker,key = raw.partition(b'-----BEGIN PRIVATE KEY-----')
+            if not marker:
+                raise Invalid('Expected PKCS8 key')
+            candidate = dict(item.c,cert=chain.decode(),key=(marker+key).decode())
+            ctx,_,leaf = contexts(candidate)
+            if leaf.fingerprint(hashes.SHA256())!=item.leaf.fingerprint(hashes.SHA256()):
+                check(leaf.not_valid_after_utc > item.leaf.not_valid_after_utc or
+                      item.leaf.issuer==item.leaf.subject,'Refusing older certificate')
+                previous = item.c
+                item.c = candidate
+                try:
+                    if not preview:
+                        self.save(item,enabled)
+                except OSError:
+                    item.c = previous
+                    raise
+                item.active_context,item.leaf = ctx,leaf
+                item.error = ''
+                print('Listener certificate replaced',item.c['name'],flush=True)
+            item.bundle_digest = digest
+            item.renewal = 'Certbot bundle loaded'
+        except (ValueError,OSError,x509.ExtensionNotFound):
+            item.bundle_digest = None
+            item.renewal = 'Certificate rejected · check name, key and expiry'
+
+    async def renew_loop(self):
+        while True:
+            await asyncio.sleep(60)
+            async with self.lock:
+                for item in self.items.values():
+                    self.refresh_certificate(item,bool(item.server))
+
     async def restore(self):
         for path in sorted(self.folder.glob('*.json')):
             try:
                 check(not path.is_symlink() and path.stat().st_size < 512*1024, 'Invalid service file.')
                 doc = json.loads(path.read_bytes(), object_pairs_hook=_unique)
                 check(path.stem == doc['config']['name'], 'Service name mismatch.')
-                item = Listener(doc['config'],self.bind,restoring=True)
+                item = Listener(doc['config'],self.bind,restoring=True,firewall=self.firewall)
                 self.items[path.stem] = item
-                if not item.leaf.not_valid_before_utc <= datetime.now(timezone.utc) < item.leaf.not_valid_after_utc:
+                self.refresh_certificate(item,doc['enabled'] is True)
+                if item.leaf and not item.leaf.not_valid_before_utc <= datetime.now(timezone.utc) < item.leaf.not_valid_after_utc:
                     item.error = 'Certificate outside validity period. Edit and replace it.'
                 elif doc['enabled'] is True:
                     await item.start()
@@ -314,14 +403,19 @@ class Routes:
             prior = self.items.get(name)
             if action == 'revise':
                 check(prior and not prior.server, 'Stop the existing listener before editing it.')
+                check(data['kind']==prior.c['kind'],'Create a new service to change the transport protocol.')
                 if not data['cert'] and not data['key']:
                     data['cert'],data['key'] = prior.c['cert'],prior.c['key']
                 if not data['ca']:
                     data['ca'] = prior.c['ca']
             else:
                 check(len(self.items)<32 and not (self.folder / (name+'.json')).exists(), 'Choose a unique name. Maximum 32 services.')
-            item = Listener(data,self.bind)
+            item = Listener(data,self.bind,firewall=self.firewall)
             check(all(x is prior or x.c['port'] != data['port'] for x in self.items.values()), 'Port already assigned.')
+            if item.leaf and (self.renewed / (name+'.pem')).exists():
+                # Preview the actual deployed identity without persisting a draft.
+                self.refresh_certificate(item,False,preview=True)
+                check(item.bundle_digest,'Check the Certbot bundle for this service.')
             result = await asyncio.wait_for(item.probe(),8)
             ticket = secrets.token_urlsafe(32)
             self.pending[ticket] = time.monotonic()+180, item, prior
@@ -360,7 +454,7 @@ class Routes:
                 del self.items[name]
             elif action == 'start':
                 check(not item.server, 'Service already active.')
-                check(datetime.now(timezone.utc) < item.leaf.not_valid_after_utc,'Replace the expired certificate.')
+                check(not item.leaf or item.leaf.not_valid_before_utc <= datetime.now(timezone.utc) < item.leaf.not_valid_after_utc,'Replace the expired certificate.')
                 await asyncio.wait_for(item.probe(),8)
                 await item.start()
                 try:
@@ -371,6 +465,7 @@ class Routes:
             elif action == 'probe':
                 return dict(result=await asyncio.wait_for(item.probe(),8), **self.snapshot())
             elif action == 'certificate':
+                check(item.leaf,'No listener certificate for this protocol.')
                 return dict(pem=item.leaf.public_bytes(PEM).decode())
             else:
                 raise Invalid('Unknown service action.')
