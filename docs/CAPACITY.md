@@ -81,3 +81,16 @@ With inspection enabled, the p99 for the inspector itself was 0.515 ms on HTTP/1
 The gateway maintainer needs to repeat these measurements with isolated resources and correlate late responses with upstream, scheduler and disk timings. Both baseline and inspection times varied. A difference between two runs cannot establish which component caused it. Repeat the [target exercise](PILOT.md#initial-performance-and-recovery-targets) with a dedicated four-vCPU, 8 GiB gateway, separate client and origin, five minutes of warm-up and three 15-minute trials per configuration. The short run earns no target-lab or pilot approval.
 
 [Rollback through the next successful request](TRIAL.md#acceptance-record) took 23.50 ms in a separate unloaded exercise. The [isolated database restore](OPERATIONS.md#backup-and-recovery) took 4.95 ms on a second VM. Recovery during sustained load and the full host rebuild time still need measurement.
+
+## December 14 regression check
+
+The [current application](https://github.com/agit8or1/pr0tect/commit/eba0d4403997104763ee1684864139303c649c53) completed a [four-run smoke check](capacity-smoke-20261214.jsonl) on a shared Linux host. The gateway used four assigned CPUs, the upstream one and the client four. Each run warmed for two seconds and measured four seconds with 200 TLS connections. All four runs delivered 1,040 expected responses at 260 requests per second. Every request had an audit record. With inspection enabled, all 2,080 requests were checked without gaps.
+
+The table gives inspection-on minus inspection-off latency in milliseconds. Each row represents just one pair. These short samples cannot clear the earlier misses or replace the dedicated trials.
+
+| Protocol | Read p95 | JSON p95 | Read p99 | JSON p99 |
+| --- | ---: | ---: | ---: | ---: |
+| HTTP/1.1 | +0.230 | +0.907 | +0.364 | −2.341 |
+| HTTP/2 | −0.172 | +0.043 | −0.693 | −11.051 |
+
+Reproduce from the repository root with `PYTHONPATH=. python scripts/capacity_lab.py --profile smoke`.

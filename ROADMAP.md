@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (102 items)** | **71%** | **70%** | **0%** | **0%** |
+| **Full project (102 items)** | **74%** | **73%** | **0%** | **0%** |
 | **Web pilot (65 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,13 +22,13 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **22%** | **20%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **30%** | **29%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 0% | 0% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 0% | 0% | 0% | 0% |
-| [F3](ROADMAP.md#f3) · Other network services (4) | 0% | 0% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 25% | 25% | 0% | 0% |
-| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 40% | 30% | 0% | 0% |
-| [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 56% | 50% | 0% | 0% |
+| [F3](ROADMAP.md#f3) · Other network services (4) | 25% | 25% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 31% | 31% | 0% | 0% |
+| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 55% | 50% | 0% | 0% |
+| [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 75% | 75% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 66% | 66% | 0% | 0% |
 
@@ -452,12 +452,18 @@ Offer a clearly labeled network policy when a service has no application parser.
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| F3-01 | TCP and UDP | Test allowed peers, session limits, idle expiry and behavior after a gateway restart for both transports. | 0% / 0% / 0% / 0% |
+| F3-01 | TCP and UDP | Test allowed peers, session limits, idle expiry and behavior after a gateway restart for both transports. | 100% / 100% / 0% / 0% |
 | F3-02 | VPN and encrypted tunnels | Evaluate WireGuard, IPsec and OpenVPN compatibility. Report outer connection controls separately from tunnel contents. | 0% / 0% / 0% / 0% |
 | F3-03 | Database and file services | Evaluate restrictions for database, SFTP and SMB listeners on private networks. Document protocol-specific gaps. | 0% / 0% / 0% / 0% |
 | F3-04 | Infrastructure and IoT | Evaluate LDAP, SNMP and MQTT individually. Publish a tested visibility matrix before advertising any deep inspection. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · A coverage report distinguishes connection controls from verified application inspection.
+
+### Evidence for F3
+
+- **F3-01 (development)** [Loopback relays](pr0tect/relay.py) restrict peers, bound sessions and remove idle connections and associations.
+- **F3-01 (ci)** [Socket tests](scripts/test_relay.py) cover denial, capacity, idle expiry, restart and invalid settings.
+- **F3-01 (lab)** [Linux transport exercise](docs/TRANSPORT.md#verification) verified TCP and UDP listener restart with empty session state.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
@@ -471,7 +477,7 @@ Coordinate protection across sites with explicit tenant boundaries.
 | --- | --- | --- | --- |
 | F4-01 | Tenant isolation | Extend P1-07 across multiple sites. Test delegated technicians, service accounts, queued actions, secrets, exports and audits with two independently managed customers. | 0% / 0% / 0% / 0% |
 | F4-02 | Policy templates | Preview inherited settings, customer overrides and proposed changes before a staged fleet rollout. | 100% / 100% / 0% / 0% |
-| F4-03 | Agit8or Connect | Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector. | 0% / 0% / 0% / 0% |
+| F4-03 | Agit8or Connect | Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector. | 50% / 50% / 0% / 0% |
 | F4-04 | Clientst0r | Map an event to Customer 360, open one incident per condition and update the ticket on recovery. | 0% / 0% / 0% / 0% |
 | F4-05 | Rem0te | Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement. | 0% / 0% / 0% / 0% |
 | F4-06 | OPNManager | Preview IP reputation and geographic restrictions plus approved, expiring firewall actions. Test rejection, expiry and rollback separately on OPNsense and pfSense where supported. | 0% / 0% / 0% / 0% |
@@ -485,6 +491,8 @@ Coordinate protection across sites with explicit tenant boundaries.
 - **F4-02 (development)** [Template preview](pr0tect/templates.py) compares inherited settings and overrides across ordered service groups.
 - **F4-02 (ci)** [Preview tests](scripts/test_customer.py) cover precedence, invalid layers, stale revisions and no writes.
 - **F4-02 (lab)** [Two groups](docs/CUSTOMERS.md#lab-verification) retained both operating policies and showed the winning layer for each setting.
+- **F4-03 (development)** [Offline event receiver](docs/CONNECT.md) verifies manual grants and signed alerts. Interactive pairing and online exchange remain open.
+- **F4-03 (ci)** [Connect tests](scripts/test_connect.py) cover a reference vector, service and workspace scope, conflicts, revocation and persistent deduplication.
 - **F4-08 (development)** [Client report](pr0tect/client_report.py) produces scoped HTML and JSON summaries of exposure, updates, certificate review and temporary controls.
 - **F4-08 (ci)** [Workspace tests](scripts/test_customer.py) check permissions, redaction, stale data, expiration and tampered control records.
 - **F4-08 (lab)** [Two customers](docs/CUSTOMERS.md#lab-verification) shared a service ID with distinct findings. Both exports and the printed layout were checked locally.
@@ -500,7 +508,7 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
 | F5-01 | Virtual appliances | Validate fresh provisioning and restore on Proxmox, Hyper-V and VMware independently. | 0% / 0% / 0% / 0% |
-| F5-02 | Container deployment | Publish a least-privilege configuration for supported proxy modes and document networking limits. | 0% / 0% / 0% / 0% |
+| F5-02 | Container deployment | Publish a least-privilege configuration for supported proxy modes and document networking limits. | 75% / 100% / 0% / 0% |
 | F5-03 | High availability | Test failover, network partitions, policy consistency and service restoration across a redundant pair. | 0% / 0% / 0% / 0% |
 | F5-04 | Disconnected operation | Import signed updates offline, handle key rotation and warn about stale feeds without requiring cloud registration. | 100% / 100% / 0% / 0% |
 | F5-05 | Multi-process VM capacity | Test traffic distribution across isolated gateway processes on a 40+ vCPU VM. Compare scaling, latency, memory, audit durability and policy consistency during worker loss and recovery. | 100% / 50% / 0% / 0% |
@@ -509,6 +517,9 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 
 ### Evidence for F5
 
+- **F5-02 (development)** [Restricted container](docs/CONTAINER.md) for the isolated HTTPS monitor exercise. Persistent gateway deployment remains open.
+- **F5-02 (ci)** [Packaging tests](scripts/test_container.py) check the file inventory, runtime restrictions and Docker recipe.
+- **F5-02 (lab)** [Hosted Linux container](docs/CONTAINER.md#hosted-verification) built the checked archive and passed three gateway decisions with networking disabled.
 - **F5-04 (development)** [Offline verifier](pr0tect/offline.py) checks signed KEV, OSV and EPSS files against a pinned delegation, expiry and increasing sequence.
 - **F5-04 (ci)** [Disconnected checks](scripts/test_offline.py) cover key rotation, approval, blocked downgrades, expiry and interrupted writes.
 - **F5-04 (lab)** [Offline exercise](docs/OFFLINE.md#lab-verification) verified a disconnected trial suspended at expiry and checked the desktop and phone review.
@@ -525,8 +536,8 @@ Share useful signals without depending on a central service.
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| F6-01 | Opt-in sharing | Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded. | 100% / 50% / 0% / 0% |
-| F6-02 | Abuse resistance | Quarantine duplicate, conflicting or untrusted submissions. Require independent corroboration and local tests. | 25% / 50% / 0% / 0% |
+| F6-01 | Opt-in sharing | Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded. | 100% / 100% / 0% / 0% |
+| F6-02 | Abuse resistance | Quarantine duplicate, conflicting or untrusted submissions. Require independent corroboration and local tests. | 100% / 100% / 0% / 0% |
 | F6-03 | Distribution and recall | Extend P4-09 to shared updates. Recall a signed community artifact across installations and verify that local enforcement never accepts a recalled copy after reconnection. | 100% / 100% / 0% / 0% |
 | F6-04 | Hosted AI providers | Allow explicit provider selection and enforce per-customer data limits, spending ceilings and a local fallback. | 0% / 0% / 0% / 0% |
 
@@ -536,11 +547,13 @@ Share useful signals without depending on a central service.
 
 - **F6-01 (development)** [Independent reporting channels](docs/HONEYPOT.md#optional-reporting) require a separate preview, one-time approval and destination for each channel. Both default to off.
 - **F6-01 (ci)** [Consent tests](scripts/test_honeypot.py) and [local HTTPS receipt](scripts/test_collector.py) verify separation, exact fields and expiry. No hosted deployment.
-- **F6-02 (development)** [Collector boundary](docs/HONEYPOT.md#collector-boundary) isolates untrusted counts, rejects extra fields and deduplicates identical daily samples. Corroboration and abuse controls remain open.
-- **F6-02 (ci)** [Receiver contract tests](scripts/test_collector.py) cover invalid fields, count consistency, transport requirements and bounded intake.
+- **F6-01 (lab)** [Two HTTPS collectors](docs/HONEYPOT.md#independent-review-of-counts) received the exact approved bytes once per channel. Cancellation remained independent.
+- **F6-02 (development)** [Review desk](pr0tect/corroboration.py) requires independent groups, a matching local sample and no dispute. Reports stay separate from enforcement.
+- **F6-02 (ci)** [Exchange tests](scripts/test_exchange.py) cover conflicting votes, signatures, replay, evidence gaps, expiry and ambiguity.
+- **F6-02 (lab)** [Second workspace](docs/HONEYPOT.md#independent-review-of-counts) verified a matching pattern and a later signed dispute.
 - **F6-03 (development)** [Root-signed recalls](pr0tect/offline.py) exclude withdrawn advisory snapshots and [suspend dependent trials](pr0tect/rollout.py).
 - **F6-03 (ci)** [Recall checks](scripts/test_offline.py) cover two independent gateways, replay, reformatting, re-signing and reopening a workspace.
-- **F6-03 (lab)** [Two-site exercise](docs/OFFLINE.md#lab-verification) verified each site stopped enforcing after receiving the same signed notice and rejected the old trial on restart.
+- **F6-03 (lab)** [Two-site exercise](docs/OFFLINE.md#lab-verification) verified each site stopped enforcing after receiving the same signed notice and rejected the old trial on restart. [HTTPS recovery](docs/OFFLINE.md#optional-https-recall-checks) suspended an active trial after an outage.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 

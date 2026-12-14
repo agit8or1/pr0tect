@@ -38,8 +38,16 @@ Approval expires after five minutes. It is tied to the operator, tenant, service
 
 The optional [receiver](../pr0tect/collector.py) is a WSGI application with no automatically started listener. It accepts HTTPS submissions at a fixed path and checks body size, schema, expected field names, method labels and count consistency. The receiver stores only validated aggregate JSON, its digest and the UTC day. It keeps up to 10,000 pending samples, pruning older days upon receipt. Identical daily counts collapse into one entry, including coincidental duplicates. The counts cannot establish a unique contributor count or malicious activity.
 
-All submissions stay untrusted and separate from policy decisions. There is no automatic blocking, rule publication or reputation feed. Collector authentication, public-facing rate controls, independent corroboration and operational review remain open. External infrastructure logs have separate retention and privacy considerations.
+All submissions stay untrusted and separate from policy decisions. There is no automatic blocking, rule publication or reputation feed. Collector authentication, public-facing rate controls, public deployment and operational review remain open. External infrastructure logs have separate retention and privacy considerations.
 
 ## Evidence and limits
 
 The [automated checks](../scripts/test_honeypot.py) used an isolated HTTPS fixture and a simulated collector. They checked listener separation, redaction, retention, export permissions, integrity, service boundaries, consent, cancellation, changes after preview and refusal to follow redirects. They also verified that canceling or approving one destination leaves the other independent. The [collector tests](../scripts/test_collector.py) passed a synthetic report through a private loopback TLS connection with certificate validation and checked the exact stored fields. No external report was transmitted. Hosted interoperability, sustained traffic and independent lab validation remain open.
+
+## Independent review of counts
+
+The [local review desk](../pr0tect/corroboration.py) processes detached Ed25519 decisions separately from HTTP intake. The collector administrator pins each public key to an independent reviewer group. Two keys from the same group count once. The desk verifies the collector ID, UTC day, digest, decision and issuer. Identical daily samples collapse into one pending record. Repeated votes carry no extra weight. A signed dispute remains attached even if its signer later leaves the trusted set.
+
+A sample needs at least ten observations and a strict majority signal. Two confirming groups and matching authenticated local observations are required for review. Gaps, stale observations, full buffers, divergent patterns or a dispute prevent a positive result. A reviewable sample never changes policy. The desk cannot establish independence if an operator assigns related reviewers to different groups.
+
+On December 14, 2026 the [two-destination HTTPS exercise](../scripts/test_exchange.py) checked the exact outgoing bytes. Cancellation on the community channel preserved private approval. Each authorized destination received one aggregate. A separate site matched the counts after two independent confirmations. A subsequent signed dispute changed the result from reviewable to disputed. Synthetic loopback collectors were used throughout.

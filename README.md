@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=2ecb31315a2a">
-  <img src="docs/dev-status.svg?v=2ecb31315a2a" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=443d564805d8">
+  <img src="docs/dev-status.svg?v=443d564805d8" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
 </picture></a>
 
 <sub>[Progress by track](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -32,7 +32,9 @@ In the [HTTPS renewal and rollback exercise](docs/TLS_LAB.md#external-renewal-an
 
 [Phase 3](docs/ADVISORIES.md) links advisory revisions with earlier requests, build evidence and gaps. A [three-server review](docs/ADVISORIES.md#web-server-evidence) preserved the original findings across a backport and a withdrawal. The [final three-server checks](docs/ADVISORIES.md#phase-3-acceptance) verified refresh recovery, revision conflicts and listener coverage.
 
-[Signed offline updates](docs/OFFLINE.md) let an administrator review a local advisory file, rotate signing keys and withdraw a snapshot at multiple sites. Each gateway suspends dependent trials when it processes a recall or the signed evidence expires. Disconnected sites need a local copy of the notice.
+[Signed offline updates](docs/OFFLINE.md) let an administrator review a local advisory file, rotate signing keys and withdraw a snapshot at multiple sites. Each gateway suspends dependent trials when it processes a recall or the signed evidence expires. Disconnected sites need a local copy of the notice. Connected sites can [check for signed recalls](docs/OFFLINE.md#optional-https-recall-checks) every five minutes. [Community review](docs/HONEYPOT.md#independent-review-of-counts) requires two independent groups and a local match.
+
+The [TCP and UDP lab](docs/TRANSPORT.md) limits peers and expires idle sessions. [Agit8or Connect intake](docs/CONNECT.md) verifies signed alert files and tracks recovery locally. The [container exercise](docs/CONTAINER.md) runs the HTTPS demo without external networking.
 
 [Phase 4 and Phase 5](docs/TRIAL.md) now cover signed rule review, an isolated HTTPS trial, emergency restrictions, rollback and patch follow-up. Monitoring remains the default.
 
@@ -98,7 +100,7 @@ The first pilot focuses on a reverse proxy for HTTP and HTTPS. Later modules wil
 | IIS, Apache, Nginx and APIs | Inspect requests, apply service rules and measure false positives | First pilot |
 | Remote access | Restrict sources and correlate authentication events for SSH, RDP and RD Gateway | Later |
 | Mail, DNS and SIP | Validate supported protocol exchanges where the gateway has visibility | Later |
-| Other TCP and UDP services | Apply network policies and connection limits | Later |
+| Other TCP and UDP services | Apply peer and session limits | [Loopback lab](docs/TRANSPORT.md) |
 
 Encrypted sessions that pass through unchanged will have limited visibility. A forwarded port alone cannot provide application inspection. Volumetric DDoS mitigation is outside the project scope.
 
@@ -126,7 +128,7 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (102 items)** | **71%** | **70%** | **0%** | **0%** |
+| **Full project (102 items)** | **74%** | **73%** | **0%** | **0%** |
 | **Web pilot (65 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -134,13 +136,13 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **22%** | **20%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **30%** | **29%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 0% | 0% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 0% | 0% | 0% | 0% |
-| [F3](ROADMAP.md#f3) · Other network services (4) | 0% | 0% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 25% | 25% | 0% | 0% |
-| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 40% | 30% | 0% | 0% |
-| [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 56% | 50% | 0% | 0% |
+| [F3](ROADMAP.md#f3) · Other network services (4) | 25% | 25% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 31% | 31% | 0% | 0% |
+| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 55% | 50% | 0% | 0% |
+| [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 75% | 75% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 66% | 66% | 0% | 0% |
 

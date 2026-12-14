@@ -44,4 +44,18 @@ On December 14, 2026, two independent workspaces ran loopback HTTPS gateways wit
 
 A separate clock test kept a site disconnected and advanced past a five-minute feed expiry with time remaining on the trial. Its next request followed the baseline policy. Additional checks covered key rotation, replay, stale scores, viewer restrictions, interrupted writes, receipt changes and refusal of reformatted copies after reopening a workspace. The desktop and phone review exercised cancellation, import, recall and customer warnings.
 
-**Delivery limit.** A disconnected gateway cannot know a new recall until an administrator brings it the signed file. Reconnection alone does not fetch it. Expiry bounds how long a disconnected trial may continue. These checks cover shared advisory snapshots and local trials. Hosted distribution, automatic synchronization, whole-workspace rollback protection and independent release review remain open.
+## Optional HTTPS recall checks
+
+After pinning a source, an administrator can run a single check. Substitute an approved HTTPS publisher and a real source name.
+
+```sh
+python -m pr0tect --as atlas/operator feed-sync vendor --url https://publisher.example/recalls.json
+```
+
+Add `--watch` for a foreground check every five minutes. The command runs separately from the interactive session. On transport failure or rejection it retries after 30 seconds and doubles the delay to a maximum of five minutes. Each attempt has a ten-second deadline. A one-time check exits with a nonzero code when attention is required.
+
+The client sends a GET without credentials or workspace identifiers. The remote host can observe the address, time and file path. Use a shared file path without private identifiers. Redirects, compressed responses, credentials and query parameters are refused. Only a cumulative root-signed notice can withdraw data. A repeated identical list is harmless. A valid list at least 24 hours old still withdraws content but carries a freshness warning. Status indicates the last check, not whether a worker is running.
+
+The [loopback test](../scripts/test_recall_sync.py) stopped the publisher while a trial was active. During the outage the route still returned 403. When the publisher came back with a signed withdrawal, the next check suspended the trial and the route returned 200. The request contained no customer, service, source or content identifier.
+
+Disconnected sites still require manual delivery or a running watcher after reconnection. Expiry bounds the remaining trial lifetime. Hosted distribution, protection against full workspace rollback and independent review remain open.

@@ -10,8 +10,8 @@
   "project": {
     "items": 102,
     "percentages": [
-      71,
-      70,
+      74,
+      73,
       0,
       0
     ],
@@ -30,8 +30,8 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      22,
-      20,
+      30,
+      29,
       0,
       0
     ],
@@ -162,6 +162,17 @@
       ],
       "blocked": 0
     },
+    "F3-01": {
+      "name": "TCP and UDP",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "F4-02": {
       "name": "Policy templates",
       "items": 1,
@@ -173,11 +184,33 @@
       ],
       "blocked": 0
     },
+    "F4-03": {
+      "name": "Agit8or Connect",
+      "items": 1,
+      "percentages": [
+        50,
+        50,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "F4-08": {
       "name": "Client reporting",
       "items": 1,
       "percentages": [
         100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F5-02": {
+      "name": "Container deployment",
+      "items": 1,
+      "percentages": [
+        75,
         100,
         0,
         0
@@ -211,7 +244,7 @@
       "items": 1,
       "percentages": [
         100,
-        50,
+        100,
         0,
         0
       ],
@@ -221,8 +254,8 @@
       "name": "Abuse resistance",
       "items": 1,
       "percentages": [
-        25,
-        50,
+        100,
+        100,
         0,
         0
       ],
@@ -346,8 +379,8 @@
     "F3": {
       "items": 4,
       "percentages": [
-        0,
-        0,
+        25,
+        25,
         0,
         0
       ],
@@ -356,8 +389,8 @@
     "F4": {
       "items": 8,
       "percentages": [
-        25,
-        25,
+        31,
+        31,
         0,
         0
       ],
@@ -366,8 +399,8 @@
     "F5": {
       "items": 5,
       "percentages": [
-        40,
-        30,
+        55,
+        50,
         0,
         0
       ],
@@ -376,8 +409,8 @@
     "F6": {
       "items": 4,
       "percentages": [
-        56,
-        50,
+        75,
+        75,
         0,
         0
       ],

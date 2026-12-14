@@ -4,6 +4,10 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [TCP and UDP loopback listeners](docs/TRANSPORT.md) with peer restrictions, session caps and idle expiry. Added an [isolated container exercise](docs/CONTAINER.md) for the HTTPS monitor.
+- Added [signed alert imports](docs/CONNECT.md) with per-service bindings, durable duplicate checks, local recovery records and revocation. Interactive pairing and live integrations remain open.
+- Added [optional HTTPS recall checks](docs/OFFLINE.md#optional-https-recall-checks) and [independent review of anonymous reports](docs/HONEYPOT.md#independent-review-of-counts). A signed dispute prevents a positive review.
+
 - Added [offline advisory verification and shared recalls](docs/OFFLINE.md) for F5-04 and F6-03. Administrators can pin a source, rotate signing keys and withdraw a snapshot across independent sites. A dependent trial suspends on its next check after receipt of a recall or expiry of its evidence.
 
 - Added [per-customer exports and policy template previews](docs/CUSTOMERS.md) under F4-08 and F4-02. Administrators can review inherited settings and service overrides in ordered groups. Reports use authenticated control records and omit raw requests, operator notes and network addresses.

@@ -1232,13 +1232,17 @@
           "id": "F3-01",
           "name": "TCP and UDP",
           "acceptance": "Test allowed peers, session limits, idle expiry and behavior after a gateway restart for both transports.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Loopback relays](pr0tect/relay.py) restrict peers, bound sessions and remove idle connections and associations.",
+            "ci": "[Socket tests](scripts/test_relay.py) cover denial, capacity, idle expiry, restart and invalid settings.",
+            "lab": "[Linux transport exercise](docs/TRANSPORT.md#verification) verified TCP and UDP listener restart with empty session state."
+          }
         },
         {
           "id": "F3-02",
@@ -1317,13 +1321,16 @@
           "id": "F4-03",
           "name": "Agit8or Connect",
           "acceptance": "Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector.",
-          "development": 0,
-          "ci": false,
+          "development": 50,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Offline event receiver](docs/CONNECT.md) verifies manual grants and signed alerts. Interactive pairing and online exchange remain open.",
+            "ci": "[Connect tests](scripts/test_connect.py) cover a reference vector, service and workspace scope, conflicts, revocation and persistent deduplication."
+          }
         },
         {
           "id": "F4-04",
@@ -1414,13 +1421,17 @@
           "id": "F5-02",
           "name": "Container deployment",
           "acceptance": "Publish a least-privilege configuration for supported proxy modes and document networking limits.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 75,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Restricted container](docs/CONTAINER.md) for the isolated HTTPS monitor exercise. Persistent gateway deployment remains open.",
+            "ci": "[Packaging tests](scripts/test_container.py) check the file inventory, runtime restrictions and Docker recipe.",
+            "lab": "[Hosted Linux container](docs/CONTAINER.md#hosted-verification) built the checked archive and passed three gateway decisions with networking disabled."
+          }
         },
         {
           "id": "F5-03",
@@ -1480,28 +1491,30 @@
           "acceptance": "Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Independent reporting channels](docs/HONEYPOT.md#optional-reporting) require a separate preview, one-time approval and destination for each channel. Both default to off.",
-            "ci": "[Consent tests](scripts/test_honeypot.py) and [local HTTPS receipt](scripts/test_collector.py) verify separation, exact fields and expiry. No hosted deployment."
+            "ci": "[Consent tests](scripts/test_honeypot.py) and [local HTTPS receipt](scripts/test_collector.py) verify separation, exact fields and expiry. No hosted deployment.",
+            "lab": "[Two HTTPS collectors](docs/HONEYPOT.md#independent-review-of-counts) received the exact approved bytes once per channel. Cancellation remained independent."
           }
         },
         {
           "id": "F6-02",
           "name": "Abuse resistance",
           "acceptance": "Quarantine duplicate, conflicting or untrusted submissions. Require independent corroboration and local tests.",
-          "development": 25,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Collector boundary](docs/HONEYPOT.md#collector-boundary) isolates untrusted counts, rejects extra fields and deduplicates identical daily samples. Corroboration and abuse controls remain open.",
-            "ci": "[Receiver contract tests](scripts/test_collector.py) cover invalid fields, count consistency, transport requirements and bounded intake."
+            "development": "[Review desk](pr0tect/corroboration.py) requires independent groups, a matching local sample and no dispute. Reports stay separate from enforcement.",
+            "ci": "[Exchange tests](scripts/test_exchange.py) cover conflicting votes, signatures, replay, evidence gaps, expiry and ambiguity.",
+            "lab": "[Second workspace](docs/HONEYPOT.md#independent-review-of-counts) verified a matching pattern and a later signed dispute."
           }
         },
         {
@@ -1517,7 +1530,7 @@
           "evidence": {
             "development": "[Root-signed recalls](pr0tect/offline.py) exclude withdrawn advisory snapshots and [suspend dependent trials](pr0tect/rollout.py).",
             "ci": "[Recall checks](scripts/test_offline.py) cover two independent gateways, replay, reformatting, re-signing and reopening a workspace.",
-            "lab": "[Two-site exercise](docs/OFFLINE.md#lab-verification) verified each site stopped enforcing after receiving the same signed notice and rejected the old trial on restart."
+            "lab": "[Two-site exercise](docs/OFFLINE.md#lab-verification) verified each site stopped enforcing after receiving the same signed notice and rejected the old trial on restart. [HTTPS recovery](docs/OFFLINE.md#optional-https-recall-checks) suspended an active trial after an outage."
           }
         },
         {
