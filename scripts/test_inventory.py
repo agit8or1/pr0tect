@@ -227,6 +227,7 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             save_report(target, snapshot)
 
+    @patch('pr0tect.__main__.utcnow', new=lambda: NOW)
     def test_demo_without_network(self):
         with patch('socket.socket', side_effect=AssertionError('network access')):
             snapshot = demo()

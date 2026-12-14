@@ -46,6 +46,10 @@ function sizeGateway(input) {
            {name:'Standard test',cpu:4,ram:8,rate:250,connections:200};
  const byRate=Math.ceil(rps/reference.rate), byConnections=Math.ceil(connections/reference.connections);
  const count=Math.max(byRate,byConnections), cpu=count*reference.cpu, ram=count*reference.ram;
+ // Mirror pool.worker_count separately from the workload estimate.
+ const workers=Math.max(1,Math.min(128,Math.floor(values.cpu/4),Math.floor(values.ram/8)));
+ const pool={workers,defaultLimit:32*workers,maxLimit:200*workers,
+   perWorker:Math.ceil(connections/workers),workerShortfall:Math.max(0,count-workers)};
  const limits=[];
  if(values.cpu<cpu)limits.push('cpu');
  if(values.ram<ram)limits.push('ram');
@@ -58,7 +62,7 @@ function sizeGateway(input) {
  const logGiB=roundUp(dailyEvents*values.days*values.bytes/1073741824);
  return {schema:'pr0tect-vm-plan-v1',inputs:values,reference,
    demand:{peakRequestsPerMinute:peakPerMin,peakConnections,rps,connections,transferMbps,dailyEvents,logGiB},
-   estimate:{byRate,byConnections,count,cpu,ram,limits},approved:false,
+   estimate:{byRate,byConnections,count,cpu,ram,limits},pool,approved:false,
    scope:'Planning estimate only. A single process allows up to 200 connections, 32 by default. Parallel capacity is unverified.',
    assumptions:'One event per request. External storage is uncompressed before indexing or replication. Payload bandwidth is for one proxy leg. Retest the workload and latency on the intended VM.'};
 }
@@ -116,6 +120,8 @@ function sizingWizard(root, host) {
    ['Per-process test profile',fmt(t.cpu)+' vCPU · '+fmt(t.ram)+' GiB'],
    ['Per-process comparison',fmt(t.rate)+' req/s · '+fmt(t.connections)+' connections'],
    ['Processes by rate / connections',fmt(e.byRate)+' / '+fmt(e.byConnections)],
+   ['Workers with automatic sizing',fmt(plan.pool.workers)],
+   ['Connections needed per worker',fmt(plan.pool.perWorker)+' with even distribution'],
    ['Daily audit events',fmt(d.dailyEvents)],
    ['External storage',fmt(d.logGiB)+' GiB over '+fmt(v.days)+' days']
   ];
@@ -138,6 +144,12 @@ function sizingWizard(root, host) {
     <div class="sz-track"><span style="width:${Math.min(100,100*need/available)}%"></span></div>
     <small>${diff===0?'No spare allocation':fmt(Math.abs(diff))+' '+unit+(diff<0?' short':' spare')}</small></div>`;
   }
+  const pool=plan.pool;
+  const advice=e.count>128?'The estimate exceeds the 128-worker ceiling for one pool.':
+   pool.perWorker>200?'The automatic pool cannot admit this many connections.':
+   pool.workerShortfall?'The estimate calls for '+fmt(pool.workerShortfall)+' more workers than automatic sizing selects.':
+   pool.perWorker>32?'Test at least '+fmt(pool.perWorker)+' connections per worker with even distribution.':
+   'The default per-worker limit covers the planned connections.';
   const caveat=d.connections>200?`This exceeds the 200-connection limit per process. Additional cores alone cannot raise that limit.`:
    e.count>1?'The workload exceeds one test profile. Multiple processes need separate validation.':
    d.connections>32?'Above the default 32 connections. Test an explicit limit before using this workload.':'Within the default 32-connection limit. Verify response times on the intended VM.';
@@ -149,6 +161,8 @@ function sizingWizard(root, host) {
    <div class="sz-stats">${[['Target req/s',fmt(d.rps)],['Open TLS connections',fmt(d.connections)],['Payload per leg',network],[v.days+'-day external logs',fmt(d.logGiB)+' GiB']].map(([k,x])=>`<div><span>${k}</span><b>${x}</b></div>`).join('')}</div>
    <div class="sz-together"><h3>VM comparison</h3><span class="sz-tag ${missing?'sz-red':''}">${missing?'Shortfall':'Resources fit'}</span></div>
    ${meter('Compute','cpu','vCPU')}${meter('Memory','ram','GiB')}
+   <div class="sz-together"><h3>Automatic sizing</h3><span class="sz-tag ${pool.workerShortfall?'sz-red':''}">${fmt(pool.workers)} ${pool.workers===1?'worker':'workers'}</span></div>
+   <p class="sz-note">${fmt(pool.defaultLimit)} connections by default · ${fmt(pool.maxLimit)} maximum. ${advice}</p>
    <div class="sz-alert ${e.limits.length?'':'sz-neutral'}">${ico(e.limits.length?'warn':'info')}<span>${caveat}</span></div></div>`;
  }
 
@@ -176,6 +190,7 @@ function sizingWizard(root, host) {
    </div><div class="sz-box" id="sz-preview" aria-live="polite" aria-atomic="true">${forecast(result)}</div></div>
    <details class="sz-details" ${page===2?'open':''}><summary>How the estimate works</summary>
    <p>Peak requests per second = active users × requests per minute ÷ 60. Open connections = active users × connections per user. Measured traffic replaces both inputs. Growth is added once and each total rounds up.</p>
+   <p>The gateway defaults to one process. Optional automatic sizing selects one worker per four available vCPUs and eight GiB of RAM, rounded down to the tighter limit (1–128). The workload estimate is independent of that selection.</p>
    <p>Unless you provide a benchmark, we compare both totals with a small test (2 vCPU, 4 GiB, 50 req/s, 40 connections) or a standard test (4 vCPU, 8 GiB, 250 req/s, 200 connections). Divide by each test limit, round up and use the larger process count. The totals assume perfect distribution, exclude OS and failover reserves and do not promise throughput. The shared lab missed latency targets.</p>
    <p>Payload excludes protocol overhead. Storage is uncompressed, before indexes, backups or replication. Longer retention requires an external sink. Inputs stay in this tab unless you save or print the plan.</p></details>
    </div>`;

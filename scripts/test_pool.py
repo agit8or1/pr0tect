@@ -140,6 +140,32 @@ class PoolTests(Pilot, unittest.IsolatedAsyncioTestCase):
             await c.request('read')
         await self.wait(lambda: len(self.records())==5)
 
+    async def test_forced_drain_records_interrupted_sessions(self):
+        await self.start()
+        client = await self.connect()
+        await client.request('read')
+        await self.wait(lambda: self.pool.slots[0].committed == 1)
+        with patch('pr0tect.pool.DRAIN_SECONDS', .08):
+            await asyncio.wait_for(self.pool.close(), 5)
+        self.assertEqual([s.interrupted for s in self.pool.slots], [1, 0])
+        self.assertTrue(all(s.channel is None and not s.active for s in self.pool.slots))
+        exits = [e['metadata'] for e in self.inv.events('portal')['events'] if e['kind']=='worker_exit']
+        self.assertEqual(len(exits), 1)
+        self.assertEqual(exits[0]['interrupted'], 1)
+        self.assertTrue(exits[0]['audit_gap_possible'])
+
+    async def test_handshake_failure_returns_credit(self):
+        await self.start(connections=1)
+        ctx = ssl.create_default_context(cafile=self.ca)
+        with self.assertRaises(OSError):
+            await asyncio.wait_for(asyncio.open_connection(
+                '127.0.0.1', self.pool.port, ssl=ctx, server_hostname='unknown.test'), 5)
+        await self.wait(lambda: not any(s.active for s in self.pool.slots))
+        clients = [await self.connect() for _ in range(2)]
+        await asyncio.gather(*(c.request('read') for c in clients))
+        await self.wait(lambda: len(self.records()) == 2)
+        self.assertTrue(all(s.generation == 1 for s in self.pool.slots))
+
     async def test_repeated_failure_stops_pool_and_reaps_children(self):
         with patch('pr0tect.pool.RESTART_LIMIT',0):
             await self.start()

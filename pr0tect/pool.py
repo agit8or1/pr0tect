@@ -147,6 +147,13 @@ class Pool:
             await asyncio.sleep(0)
             client, _ = await loop.sock_accept(self.listener)
             with client:
+                # During certificate rotation there may briefly be no eligible
+                # workers. Keep at most this one socket outside the listen queue.
+                while not any(s.ready for s in self.slots):
+                    if self.closing:
+                        return
+                    self.changed.clear()
+                    await self.changed.wait()
                 # Rotate ties. A stalled handshake and a live TLS session each occupy a slot.
                 candidates = (s for s in self.order if s.ready and s.active < self.limit)
                 slot = min(candidates, key=lambda s: s.active, default=None)
@@ -305,8 +312,13 @@ class Pool:
                     slot.channel.send(b'drain')
         if self.tasks:
             _, pending = await asyncio.wait(self.tasks, timeout=DRAIN_SECONDS if self.started else 1)
-            for task in pending:
-                task.cancel()
+            if pending:
+                # Let the supervisors observe EOF, account for interrupted sessions
+                # and reap every child, including any already in the cleanup path.
+                for slot in self.slots:
+                    if slot.channel and slot.process.is_alive():
+                        with suppress(ProcessLookupError):
+                            slot.process.kill()
             await asyncio.gather(*self.tasks, return_exceptions=True)
         if self.gateway.journal:
             await self.gateway.journal.close()
