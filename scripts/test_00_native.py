@@ -60,3 +60,11 @@ class Native(unittest.TestCase):
     def test_rdp(self):
         native('rdp',{'scripts/desktop/Dockerfile':'Dockerfile','scripts/desktop/run.py':'run.py',
                       **{'pr0tect/'+f:'pr0tect/'+f for f in ('__init__.py','profile.py','relay.py')}})
+
+    @unittest.skipUnless(selected('wordpress'),'Opt-in WordPress lab')
+    def test_wordpress(self):
+        files = {'scripts/wordpress/'+f:f for f in ('Dockerfile','run.py','wp-config.php','install.php')}
+        files.update({'scripts/lab_support.py':'lab_support.py','requirements.txt':'requirements.txt'})
+        files.update({p:p for p in subprocess.check_output(['git','ls-files','-z','pr0tect','examples'],
+                      cwd=ROOT).decode().rstrip('\0').split('\0')})
+        native('wordpress',files,timeout=100)
