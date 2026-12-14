@@ -7,17 +7,29 @@ Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, cor
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this on the VM to replace the subnet-restricted build. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/5f9fe38820cc293db35e0ee8bee1ccc0c33c229b/scripts/install-service.sh -o "$f"; echo "34af677b8a0c504d98a711c8ebfbefe18b8b1dc67265ada72b8b45c0a2c4e6bf  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/6182ad49cef86f57bf67b470bbd7afaaaca7c0a1/scripts/install-service.sh -o "$f"; echo "06566f51500b61338867540aaac55dfd6e6b82b546e92d0990317730f197df48  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
+
+## No authenticator or forgotten username
+
+A successful repair confirms the server is reachable. Dashboard credentials are separate from the VM account. The original first-install command selects the username `admin`. A password alone cannot complete enrollment.
+
+If you never enrolled or lost access to the authenticator, create a separate administrator from the VM console. No reinstall is required.
+
+```bash
+sudo /usr/local/sbin/pr0tect-admin add administrator
+```
+
+Choose a unique password of at least 15 characters. In your authenticator, add an account by entering the displayed key manually. Select time-based codes, SHA1, six digits and a 30-second period. Enter the current code on the VM, then wait for the next code to sign in as `administrator`. If that account already exists, use another unused name. Verify the new login before disabling any lost account. Never paste the enrollment key or codes into a ticket or chat.
 
 ## Fresh install and enrollment
 
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/5f9fe38820cc293db35e0ee8bee1ccc0c33c229b/scripts/install-service.sh -o "$f"; echo "34af677b8a0c504d98a711c8ebfbefe18b8b1dc67265ada72b8b45c0a2c4e6bf  $f" | sha256sum -c -; sudo bash "$f"; sudo /usr/local/sbin/pr0tect-admin add admin)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/6182ad49cef86f57bf67b470bbd7afaaaca7c0a1/scripts/install-service.sh -o "$f"; echo "06566f51500b61338867540aaac55dfd6e6b82b546e92d0990317730f197df48  $f" | sha256sum -c -; sudo bash "$f"; sudo /usr/local/sbin/pr0tect-admin add admin)
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin → Security**.
