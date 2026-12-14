@@ -38,7 +38,7 @@ class ServiceInstall(unittest.TestCase):
             time.sleep(1)
         self.assertEqual(status.stdout, '401')
         page = output('sudo','-n','curl','-qfs','--noproxy','*','--cacert',
-                      '/etc/pr0tect/dashboard.crt',f'https://{ip}:8787/')
+                      '/etc/pr0tect/dashboard.crt',f'https://{ip}:8787/setup')
         self.assertIn('Set up pr0tect',page)
         self.assertNotIn('name="code"',page)
         self.assertNotEqual(before,output('systemctl','show','-p','MainPID','--value','pr0tect'))
