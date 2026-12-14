@@ -21,6 +21,8 @@ Run `python -m unittest discover -s scripts -p test_availability.py`. The [Decem
 
 Both ephemeral issuers have the same display name. The first test exposed an ambiguous chain. Lab certificates now carry subject and authority key identifiers so the client can select the correct trust anchor. Hostname and signature checks remain enabled.
 
+A follow-up check ran four bursts of eight requests, changing link availability between bursts. The primary handled 24 and the secondary handled eight. All responses matched. The test client and path probes exchange TLS close notifications before socket teardown. This corrected resets observed with abrupt client closure. All three relays finished with zero transport errors and zero expired sessions. This is a functional test and provides no capacity approval.
+
 ## Limits
 
 This tests a redundant monitor pair in one process with separate TCP listeners and simulated network partitions. The selector is a single point of failure. The test does not cover physical host loss, an independently replicated control plane, shared rate counters, stateful session migration, origin data replication or automatic enforcement failover. Custom rules, source policies, rate budgets, persistent sessions and active enforcement are excluded. Use a hostname without a port in the HTTP Host header for this fixture. No deployment approval follows from this exercise.
