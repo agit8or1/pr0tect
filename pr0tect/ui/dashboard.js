@@ -367,7 +367,7 @@ function softwarePage(){
  }else if(r?.state==='busy'){
   panel='<p role="status">Checking the selected build…</p>';
  }else{
-  panel=`<p role="status">${r?.state==='current'?'Installed files match the GitHub preview.':r?.state==='error'?'Update request failed. Reload to confirm the selected build. Check the connection, code and package compatibility.':''}</p>
+  panel=`<p role="status">${r?.state==='current'?'Installed files match the GitHub preview.':['error','limited'].includes(r?.state)?esc(r.message):''}</p>
    <div class="actions">${button('software:check','Check GitHub','primary')}${s.rollback?button('software:previous','Review rollback · '+s.rollback.slice(0,10)):''}</div>`;
  }
  return title+`<section class="surface softwarePanel"><h2>Running build · ${esc(s.current.slice(0,12))}</h2>
@@ -388,9 +388,13 @@ async function softwareAction(key){
  softwareResult={state:'busy'};render();
  try{
   const res=await fetch('/api/software/'+key,{method:'POST',headers,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(150000)});
-  if(!res.ok)throw Error();
-  softwareResult=await res.json();
- }catch{softwareResult={state:'error'};}
+  if(res.ok)softwareResult=await res.json();
+  else softwareResult={state:'error',message:({
+   401:'Session expired. Reload and sign in again.',
+   403:'Access denied. Reload the dashboard and check the admin security policy.',
+   429:'Too many requests. Wait one minute and retry.'
+  })[res.status]||'Update service returned HTTP '+res.status+'. Reload and check the running build.'};
+ }catch{softwareResult={state:'error',message:'Lost contact with the dashboard. Reload to confirm the running build.'};}
  if(page==='software')render();
 }
 function action(value){

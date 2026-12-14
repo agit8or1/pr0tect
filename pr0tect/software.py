@@ -13,7 +13,12 @@ import stat
 import subprocess
 import tempfile
 import time
+import urllib.parse
 import urllib.request
+import urllib.error
+import socket
+import ssl
+import http.client
 import zipfile
 
 from .profile import Invalid, _unique
@@ -37,13 +42,35 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise Invalid('Update redirects are disabled.')
 
 
+class UpdateError(Invalid):
+    """Only fixed, operator-safe messages may be returned to the UI."""
+
+
 def download(url, limit):
     opener = urllib.request.build_opener(NoRedirect())
-    with opener.open(url, timeout=20) as response:
-        require(response.status == 200)
-        value = response.read(limit + 1)
-        require(0 < len(value) <= limit)
-        return value
+    host = urllib.parse.urlsplit(url).hostname
+    for attempt in range(2):
+        try:
+            with opener.open(url, timeout=15) as response:
+                require(response.status == 200)
+                value = response.read(limit + 1)
+                require(0 < len(value) <= limit)
+                return value
+        except urllib.error.HTTPError as exc:
+            exc.close()
+            if exc.code == 429 or (exc.code == 403 and exc.headers.get('X-RateLimit-Remaining') == '0'):
+                raise UpdateError(f'{host} rate limit reached. Try again later.') from None
+            if exc.code not in (502, 503, 504) or attempt:
+                raise UpdateError(f'{host} returned HTTP {exc.code}. Check access to the GitHub preview.') from None
+        except (OSError, http.client.HTTPException) as exc:
+            cause = getattr(exc, 'reason', exc)
+            if isinstance(cause, ssl.SSLError):
+                raise UpdateError(f'TLS verification failed for {host}. Check VM time and trusted certificates.') from None
+            if attempt:
+                if isinstance(cause, socket.gaierror):
+                    raise UpdateError(f'Cannot resolve {host}. Check DNS on the VM.') from None
+                raise UpdateError(f'Cannot reach {host}. Check outbound HTTPS from the VM.') from None
+        time.sleep(0.5)
 
 
 def table(folder):
@@ -124,10 +151,24 @@ class Software:
 
     def check(self, action):
         self.review = None
-        require(table(self.release / 'app') == self.current['package_sha256'])
+        if table(self.release / 'app') != self.current['package_sha256']:
+            raise UpdateError('Installed files differ from the verified package. Inspect the VM and run the pinned repair installer.')
         if action == 'check':
             # Resolve the branch once and fetch an immutable manifest, never a cached branch file.
-            ref = json.loads(download(HEAD, 16384), object_pairs_hook=_unique)
+            try:
+                ref = json.loads(download(HEAD, 16384), object_pairs_hook=_unique)
+            except UpdateError as exc:
+                # Branch files may be cached. Never authorize an install from this fallback.
+                try:
+                    raw = download(MANIFEST.format('refs/heads/' + BRANCH), 256 * 1024)
+                    cached = json.loads(raw, object_pairs_hook=_unique)
+                    require(cached['project'] == PROJECT and cached['schema'] == 'pr0tect-reviewed-build-v1')
+                    matches = identity(cached) == self.current
+                except (OSError, ValueError, KeyError, TypeError, RecursionError):
+                    raise exc from None
+                note = ('The published manifest matches this installation.' if matches else
+                        'The published manifest differs. Retry before installing.')
+                return dict(state='limited', message=f'{exc} {note} Latest revision unconfirmed.')
             tip = ref['object']['sha']
             require(ref['ref'] == 'refs/heads/' + BRANCH and re.fullmatch('[a-f0-9]{40}', tip))
             doc = json.loads(download(MANIFEST.format(tip), 256 * 1024), object_pairs_hook=_unique)
@@ -138,7 +179,8 @@ class Software:
             current = self.current['revision']
             url = f"{API}/compare/{current}...{target['revision']}?per_page=1"
             comparison = json.loads(download(url, 8 * 1024 * 1024), object_pairs_hook=_unique)
-            require(comparison['status'] == 'ahead' and comparison['merge_base_commit']['sha'] == current)
+            if comparison['status'] != 'ahead' or comparison['merge_base_commit']['sha'] != current:
+                raise UpdateError('GitHub could not confirm a newer descendant of this build. No downgrade was selected.')
         else:
             require(action == 'previous' and self.previous)
             target = identity(metadata(self.previous))
@@ -151,8 +193,9 @@ class Software:
     def select(self, operation, code):
         import fcntl
         review, self.review = self.review, None
-        require(review and operation == review[0] and time.monotonic() < review[3]
-                and hmac.compare_digest(code, review[2].encode()))
+        if not (review and operation == review[0] and time.monotonic() < review[3]
+                and hmac.compare_digest(code, review[2].encode())):
+            raise UpdateError('Review expired or confirmation code incorrect. Start a new review and use its terminal code within three minutes.')
         target = review[1]
         fd = os.open(self.root, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
         try:
@@ -171,8 +214,8 @@ class Software:
                         for file in ('operators.py', 'management.py', 'service_state.py', 'ui/login.html'):
                             require((app / 'pr0tect' / file).is_file())
                     # Keep the verified runtime. Dependency changes need a fresh installer.
-                    require((app / 'requirements.txt').read_bytes() ==
-                            (self.release / 'app/requirements.txt').read_bytes())
+                    if (app / 'requirements.txt').read_bytes() != (self.release / 'app/requirements.txt').read_bytes():
+                        raise UpdateError('This build changes Python dependencies. Use the pinned repair installer on the VM.')
                     (dest / 'env').symlink_to((self.release / 'env').resolve())
                     shutil.copy2(self.release / 'run', dest / 'run')
                     (dest / 'build.json').write_text(json.dumps(dict(target, previous=self.release.name)))
@@ -195,9 +238,22 @@ class Software:
         return dict(state='restart', revision=target['revision'])
 
     async def request(self, action, code):
-        require(not self.lock.locked() and not self.status()['restart'])
-        async with self.lock:
-            if action in ('check', 'previous'):
-                return await asyncio.to_thread(self.check, action)
-            require(action in ('install', 'rollback'))
-            return await asyncio.to_thread(self.select, action, code)
+        if self.lock.locked():
+            return dict(state='error', message='Another update request is running. Try again shortly.')
+        try:
+            if self.status()['restart']:
+                return dict(state='restart')
+            async with self.lock:
+                if action in ('check', 'previous'):
+                    return await asyncio.to_thread(self.check, action)
+                require(action in ('install', 'rollback'))
+                return await asyncio.to_thread(self.select, action, code)
+        except UpdateError as exc:
+            message = str(exc)
+        except subprocess.SubprocessError:
+            message = 'The candidate gateway test failed or timed out. The running build is unchanged.'
+        except OSError:
+            message = 'Local update files are unavailable or locked. Check disk space, permissions and other installation tasks.'
+        except (ValueError, KeyError, TypeError, zipfile.BadZipFile, RecursionError):
+            message = 'Update metadata or package verification failed. Check the pinned build before retrying.'
+        return dict(state='error', message=message)

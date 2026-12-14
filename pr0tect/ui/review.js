@@ -137,7 +137,7 @@ function decoyPage(){
  return `<div class="crumb">${headerLink('dashboard','Dashboard')}Atlas · IIS portal</div>
  <div class="titlebar"><div class="headline"><h1>Honeypot</h1><span class="badge ${s.active?'teal':'muted'}"><span class="dot"></span>${s.active?'Listening':'Off'}</span></div>
  <div class="actions">${live?button('sensor:refresh','Refresh')+button(s.active?'sensor:stop':'sensor:start',s.active?'Stop sensor':'Start sensor','primary'):monitorLabel()}</div></div>
- <div class="notice">${icon('info')}<span>Isolated HTTPS decoy · No upstream connection. A recorded request is a lead for review.</span></div>
+ <div class="notice">${icon('info')}<span>This honeypot records test traffic separately and never forwards requests to your servers. A capture alone does not confirm an attack.</span></div>
  <div class="split"><div class="stack"><section class="surface">
  <div class="heading"><h2>Evidence timeline</h2>${live&&s.active?button('sensor:sample','Test capture','primary'):''}</div>
  <div class="sensorStats"><div><strong>${s.count}</strong>Retained</div><div><strong>${s.sources}</strong>Daily peer IDs</div><div><strong>${s.dropped}</strong>Pending drops</div></div>

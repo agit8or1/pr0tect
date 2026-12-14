@@ -112,3 +112,56 @@ class Updates(unittest.TestCase):
                 self.up.check('check')
             self.assertIsNone(self.up.review)
         self.run_test.assert_not_called()
+
+    def test_branch_fallback_never_authorizes_install(self):
+        for doc, result in [(self.doc,'differs'), (dict(self.doc, **self.up.current),'matches')]:
+            sw.download.side_effect = [sw.UpdateError('API unavailable.'), json.dumps(doc).encode()]
+            report = self.up.check('check')
+            self.assertEqual(report['state'],'limited')
+            self.assertIn(result,report['message'])
+            self.assertIsNone(self.up.review)
+            self.assertEqual(self.link.resolve(), self.base / 'run')
+
+    def test_request_reports_local_mismatch_without_network(self):
+        import asyncio
+        (self.base / 'app/extra').write_text('unexpected')
+        result = asyncio.run(self.up.request('check', b''))
+        self.assertIn('Installed files differ', result['message'])
+        sw.download.assert_not_called()
+
+    def test_review_errors_never_echo_codes_or_exceptions(self):
+        import asyncio
+        result = asyncio.run(self.up.request('install', b'private-input'))
+        self.assertIn('Review expired', result['message'])
+        self.assertNotIn('private-input', result['message'])
+        sw.download.side_effect = OSError('private-path')
+        result = asyncio.run(self.up.request('check', b''))
+        self.assertNotIn('private-path', str(result))
+        self.assertEqual(self.link.resolve(), self.base / 'run')
+
+
+class Network(unittest.TestCase):
+    def test_github_failures(self):
+        from unittest.mock import MagicMock
+        import socket
+        import ssl
+        from urllib.error import URLError, HTTPError
+        for error, expected, attempts in [
+            (URLError(socket.gaierror('hidden')), 'resolve', 2),
+            (URLError(ssl.SSLError('hidden')), 'TLS', 1),
+            (TimeoutError('hidden'), 'outbound HTTPS', 2),
+            (HTTPError(sw.HEAD, 403, 'hidden', {'X-RateLimit-Remaining':'0'}, None), 'rate limit', 1),
+            (HTTPError(sw.HEAD, 404, 'hidden', {}, None), 'HTTP 404', 1),
+        ]:
+            with patch.object(sw.urllib.request, 'build_opener') as opener, patch.object(sw.time, 'sleep'):
+                opener.return_value.open.side_effect = error
+                with self.assertRaisesRegex(sw.UpdateError, expected) as caught:
+                    sw.download(sw.HEAD, 100)
+                self.assertNotIn('hidden', str(caught.exception))
+                self.assertEqual(opener.return_value.open.call_count, attempts)
+        with patch.object(sw.urllib.request, 'build_opener') as opener, patch.object(sw.time, 'sleep'):
+            response = MagicMock()
+            response.__enter__.return_value.status = 200
+            response.__enter__.return_value.read.return_value = b'ok'
+            opener.return_value.open.side_effect = [TimeoutError(),response]
+            self.assertEqual(sw.download(sw.HEAD, 100), b'ok')
