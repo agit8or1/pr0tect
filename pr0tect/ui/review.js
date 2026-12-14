@@ -6,7 +6,7 @@ const settings=[
 ];
 const bit=(mask,i)=>Boolean(mask&(1<<i));
 const ruleValue=(mask,i)=>settings[i][bit(mask,i)?2:3];
-const currentPage=()=>page==='updates'?'intel':['service','workflows','traffic','history','addService'].includes(page)?'service':page;
+const currentPage=()=>['web','webAdd'].includes(page)?'web:home':page==='updates'?'intel':['service','workflows','traffic','history','addService'].includes(page)?'service':page;
 const timeLabel=value=>value.replace('T',' ').replace('Z',' UTC');
 const monitorLabel=()=>'<span class="badge monitor"><span class="dot"></span>Monitor only</span>';
 const headerLink=(action,label)=>`<button class="link" data-action="${action}">${esc(label)}${icon('right')}</button>`;

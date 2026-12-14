@@ -171,7 +171,7 @@ function serviceList(){
  const queue=data.services.filter(needsReview);
  const rows=attentionOnly?queue:[...queue,...data.services.filter(r=>!needsReview(r))];
  return `<section class="surface onboard" id="monitorList"><div class="heading monitorHeading"><h2>Service monitors</h2>
- <div class="wizActions">${button('wizard:mail','Test mail')}${button('wizard:dns','Test DNS')}${button('wizard:new','+ Add service','primary')}</div></div>
+ <div class="wizActions">${button('wizard:mail','Test mail')}${button('wizard:dns','Test DNS')}${button('wizard:new',data.web?'+ Add lab monitor':'+ Add service','primary')}</div></div>
  <p id="monitorMessage" role="status">Atlas · Local HTTPS lab · Additional monitors last until this demo closes.</p>
  ${data.services.length?`<div class="monitorTools">
  ${button('wizard:all','All · '+data.services.length,attentionOnly?'ghost':'primary')}
@@ -307,4 +307,101 @@ async function wizardAction(action,id,seconds){
   busy=false;if(w)w.waiting=false;
   if(page==='service'||page==='addService')render();
  }
+}
+
+// Installed HTTPS services have their own routes, counts and actions.
+let webTicket=null, webBusy=false;
+const webMethods=r=>r.profile==='forms'?'GET, HEAD and POST':'GET and HEAD';
+const webPolicy=r=>webMethods(r)+' · Up to 64 KiB per request body';
+function webHome(){
+ const {routes,failed,address}=data.web;
+ return `<div class="titlebar"><div><h1>HTTPS services</h1>
+ <p>Gateway ${esc(address)} · Counts since startup · Lab traffic excluded</p></div>
+ <div class="wizActions">${button('web:status','Refresh')}${button('web:new','+ Add service','primary')}</div></div>
+ <div role="status" id="webMessage"></div>
+ ${!routes.length&&!Object.keys(failed).length?`<section class="surface"><h2>No services connected</h2>
+ <p>Add a website to check its server, choose a policy and start a private HTTPS listener. You control when users start reaching it.</p>
+ <p>Have the website name, private server IP, certificate chain and private key ready.</p></section>`:''}
+ ${Object.entries(failed).map(([id,reason])=>`<section class="surface"><h2>Stopped · ${esc(id)}</h2><p>${esc(reason)}</p>${button('web:remove:'+id,'Remove')}</section>`).join('')}
+ ${routes.map(r=>`<section class="surface onboard"><div class="heading"><h2>${esc(r.host)}</h2>
+ <span class="badge ${r.running&&r.mode==='block'?'teal':'amber'}">${!r.running?'Stopped':r.mode==='block'?'Blocking':'Monitoring only'}</span></div>
+ <p>${esc(address)}:${esc(r.listen)} → ${esc(r.address)}:${esc(r.port)} · Gateway certificate expires ${esc(r.expires)}</p>
+ <p>${esc(webPolicy(r))}. ${r.mode==='block'?'Requests outside this policy are refused.':'Policy matches are recorded and forwarded.'}</p>
+ ${r.problem?'<strong role="alert">'+esc(r.problem)+'</strong>':''}
+ <p>${r.last?'Last request '+esc(timeLabel(r.last)):'No requests seen. Route this hostname to '+esc(address)+':'+esc(r.listen)+' and verify from a client.'}</p>
+ ${dl([['Forwarded',r.delivered],['Policy matches',r.matches+' · Method '+r.reasons.method+' · Size '+r.reasons.size],['Blocked by policy',r.blocked],['Other errors',r.errors]])}
+ <div class="wizActions">${button('web:check:'+r.id,'Check server')}${button('web:remove:'+r.id,'Remove')}${button('web:'+(r.mode==='block'?'monitor':'block')+':'+r.id,r.mode==='block'?'Switch to monitoring':'Enable blocking','primary')}</div></section>`).join('')}`;
+}
+function webForm(){
+ return `<div class="crumb">${headerLink('web:home','HTTPS services')}Add service</div>
+ <div class="titlebar"><div><h1>Add HTTPS service</h1><p>1. Connect your server &nbsp; → &nbsp; 2. Review and start</p></div></div>
+ <section class="surface onboard"><div id="webFields" class="customForm">
+ <h2>Where does your website run?</h2><p>The server must present a trusted HTTPS certificate for the public name.</p>
+ <div class="customPair"><label>Public DNS name<input id="wHost" placeholder="app.example.com" autocomplete="off"></label>
+ <label>Private server IP<input id="wAddress" placeholder="10.0.0.20" autocomplete="off"></label></div>
+ <h2>What should pr0tect do?</h2>
+ <div class="customPair"><label>Mode<select id="wMode"><option value="monitor">Monitor only (recommended first)</option><option value="block">Block violations</option></select></label>
+ <label>Allowed requests<select id="wProfile"><option value="read">Read only (GET, HEAD)</option><option value="forms">Forms (GET, HEAD, POST)</option></select></label></div>
+ <p>Monitoring counts violations. Blocking refuses other methods and bodies over 64 KiB. Both modes reject invalid requests, upgrades and requests over 1 MiB. Responses are limited to 4 MiB.</p>
+ <h2>Gateway certificate</h2><p>Use PEM files. The gateway saves the unencrypted key in private service storage. Only upload it over a trusted management connection.</p>
+ <div class="customPair"><label>Certificate chain<input type="file" id="wCert"></label><label>Matching private key<input type="file" id="wKey"></label></div>
+ <details><summary>Advanced · Ports and private certificate authority</summary>
+ <div class="customPair"><label>Server port<input id="wPort" value="443"></label><label>Gateway port<input id="wListen" value="8443"></label></div>
+ <label>Private CA for server verification (optional)<input type="file" id="wCA"></label></details>
+ <p>Check connection sends a single HEAD request to / on your server.</p>
+ <div class="wizActions">${button('web:home','Cancel')}${button('web:test','Check connection','primary')}</div></div>
+ <div id="webReview" hidden></div><p id="webMessage" role="status"></p></section>`;
+}
+async function webFile(id,optional=false){
+ const f=$(id).files[0];
+ if(!f&&optional)return '';
+ if(!f||f.size>20000)throw Error('Choose a PEM file under 20 KB for '+$(id).parentElement.textContent.trim()+'.');
+ return f.text();
+}
+async function webAction(command,id){
+ if(!data.web||webBusy)return;
+ if(command==='new'||command==='home'){webTicket=null;visit(command==='new'?'webAdd':'web');return;}
+ const notice=$('webMessage');
+ if(!notice)return;
+ if(command==='back'){$('webFields').hidden=false;$('webReview').hidden=true;notice.textContent='';webTicket=null;return;}
+ const r=data.web.routes.find(row=>row.id===id);
+ if(command==='remove'&&!confirm('Stop '+(r?.host||id)+' and delete its configuration and key? Clients using this listener will lose access.'))return;
+ if(command==='block'&&(!r||!confirm('Block requests outside this policy for '+r.host+'? '+webPolicy(r))))return;
+ if(command==='monitor'&&(!r||!confirm('Stop blocking policy violations for '+r.host+'? Requests will still be checked.')))return;
+ webBusy=true;
+ notice.textContent=command==='apply'?'Starting listener…':'Checking…';
+ try{
+  let body=id?{id}:{};
+  if(command==='test'){
+   body={host:$('wHost').value.trim().toLowerCase(),address:$('wAddress').value.trim(),
+    mode:$('wMode').value,profile:$('wProfile').value,listen:$('wListen').value.trim(),port:$('wPort').value.trim(),
+    cert:await webFile('wCert'),key:await webFile('wKey'),ca:await webFile('wCA',true)};
+  }
+  if(command==='apply')body={id:webTicket};
+  const result=await customerRequest('web/'+command,JSON.stringify(body));
+  if(result.error)throw Error(result.error);
+  if(command==='test'){
+   if(!notice.isConnected)return;
+   webTicket=result.ticket;
+   const row=result.review;
+   $('webFields').hidden=true;
+   $('webReview').hidden=false;
+   $('webReview').innerHTML=`<h2>Server reached · HTTP ${row.checked}</h2>
+    <p>Server TLS verified. Check that this status is expected. Starting opens a private listener and saves the route across restarts. DNS and firewall settings stay unchanged.</p>
+    ${dl([['Website',row.host],['Listen on',data.web.address+':'+row.listen],['Send to',row.address+':'+row.port],['Policy',webPolicy(row)],['Action',row.mode==='block'?'Block violations':'Record violations only']])}
+    <p>Only traffic routed through this listener is checked. This policy does not inspect attack signatures.</p>
+    <div class="wizActions">${button('web:back','Edit settings')}${button('web:apply',row.mode==='block'?'Start blocking':'Start monitoring','primary')}</div>`;
+   notice.textContent='Review expires in two minutes.';
+  }else{
+   data.web=result;webTicket=null;
+   if(!notice.isConnected)return;
+   visit('web');
+   $('webMessage').textContent=command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Verify client traffic below.':'Services refreshed.';
+  }
+ }catch(e){
+  if(command==='apply'&&notice.isConnected){$('webFields').hidden=false;$('webReview').hidden=true;webTicket=null;}
+  if(command==='test'&&/port|listen|CA/i.test(e.message))$('webFields')?.querySelector('details')?.setAttribute('open','');
+  notice.textContent=e.message==='Request refused'||e.name==='TimeoutError'||e.name==='TypeError'?'Could not confirm the result. Refresh services before retrying.':e.message;
+  notice.scrollIntoView({block:'nearest'});
+ }finally{webBusy=false;}
 }

@@ -1,0 +1,261 @@
+"""Explicit HTTPS routes for the authenticated installation. Independent of Atlas."""
+import asyncio
+import ipaddress
+import json
+import os
+import re
+import secrets
+import sqlite3
+import ssl
+import tempfile
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
+
+import h11
+from cryptography import x509
+
+from .management import PRIVATE
+from .profile import Invalid
+from .transport import MAX_HEADERS, Message, Refused, forward, read_request, send_response
+
+LABEL = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+FIELDS = {'host', 'address', 'port', 'listen', 'mode', 'profile', 'cert', 'key', 'ca'}
+
+
+def validate(cfg, local):
+    if (type(cfg) is not dict or set(cfg) != FIELDS or
+            any(type(v) is not str for v in cfg.values())):
+        raise Invalid('Complete all service fields.')
+    host = cfg['host']
+    if len(host) > 253 or not re.fullmatch(rf'(?:{LABEL}\.)+{LABEL}', host) or host.split('.')[-1].isdigit():
+        raise Invalid('Enter a DNS name such as app.example.com without https:// or a path.')
+    try:
+        ip = ipaddress.IPv4Address(cfg['address'])
+    except ValueError:
+        raise Invalid('Enter the private IPv4 address of your server.') from None
+    if not any(ip in net for net in PRIVATE) or str(ip) == local:
+        raise Invalid('Use a separate server on a private network, not this gateway.')
+    for field, lower in [('port', 1), ('listen', 1024)]:
+        if not re.fullmatch('[1-9][0-9]{0,4}', cfg[field]) or not lower <= int(cfg[field]) <= 65535:
+            raise Invalid(f'Check the {field} value. Use {lower} through 65535.')
+    if cfg['listen'] == '8787':
+        raise Invalid('Port 8787 is reserved for administration. Try 8443.')
+    if cfg['mode'] not in ('monitor', 'block') or cfg['profile'] not in ('read', 'forms'):
+        raise Invalid('Select a protection mode and a web policy.')
+
+
+def contexts(cfg):
+    try:
+        cert = x509.load_pem_x509_certificate(cfg['cert'].encode())
+        names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+        allowed = {cfg['host'], '*.' + cfg['host'].split('.', 1)[1]}
+        if not allowed.intersection(s.lower() for s in names.get_values_for_type(x509.DNSName)):
+            raise Invalid('Choose a certificate covering the public DNS name.')
+        now = datetime.now(timezone.utc)
+        if not cert.not_valid_before_utc <= now < cert.not_valid_after_utc:
+            raise Invalid('Choose a currently valid gateway certificate.')
+        front = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        front.minimum_version = ssl.TLSVersion.TLSv1_2
+        with tempfile.NamedTemporaryFile() as chain, tempfile.NamedTemporaryFile() as key:
+            for f, field in [(chain, 'cert'), (key, 'key')]:
+                f.write(cfg[field].encode())
+                f.flush()
+            front.load_cert_chain(chain.name, key.name, password=b'')
+    except (ValueError, OSError, x509.ExtensionNotFound) as exc:
+        if isinstance(exc, Invalid):
+            raise
+        raise Invalid('Check the PEM certificate chain and matching unencrypted private key.') from None
+    try:
+        trust = ssl.create_default_context(cadata=cfg['ca'] or None)
+        trust.set_alpn_protocols(['http/1.1'])
+    except (ValueError, OSError):
+        raise Invalid('Choose a PEM issuer certificate or leave the CA field empty.') from None
+    return front, trust, cert.not_valid_after_utc
+
+
+class WebService:
+    def __init__(self, cfg, local):
+        validate(cfg, local)
+        self.cfg, self.local = cfg, local
+        self.front, self.trust, self.expiry = contexts(cfg)
+        self.origin = urlsplit(f"https://{cfg['host']}:{cfg['port']}")
+        self.server = None
+        self.tasks = set()
+        self.matches = self.blocked = self.delivered = self.errors = 0
+        self.last = self.checked = None
+        self.problem = ''
+        self.reasons = dict(method=0, size=0)
+
+    async def upstream(self, request):
+        return await forward(request, self.origin, self.trust, address=self.cfg['address'],
+                             authority=self.cfg['host'])
+
+    async def check(self):
+        head = h11.Request(method=b'HEAD', target=b'/', headers=[(b'host', self.cfg['host'].encode())])
+        try:
+            response = await asyncio.wait_for(self.upstream(Message(head, b'')), 4)
+            if response.head.status_code >= 500:
+                raise Invalid(f'Server returned HTTP {response.head.status_code}. Check the application and retry.')
+        except ssl.SSLCertVerificationError:
+            raise Invalid('Server identity failed. Check the DNS name, expiry and issuing CA.') from None
+        except (OSError, asyncio.TimeoutError, Refused, h11.ProtocolError):
+            raise Invalid('Could not reach HTTPS. Check the private IP, port and firewall, then retry.') from None
+        self.checked = response.head.status_code
+        self.problem = ''
+
+    async def start(self):
+        try:
+            self.server = await asyncio.start_server(self.handle, self.local, int(self.cfg['listen']),
+                ssl=self.front, ssl_handshake_timeout=5, limit=MAX_HEADERS, start_serving=False)
+        except OSError:
+            raise Invalid('Listener unavailable. Choose another gateway port and check again.') from None
+
+    async def stop(self):
+        if self.server:
+            self.server.close()
+            for task in list(self.tasks):
+                task.cancel()
+            await asyncio.gather(*self.tasks, return_exceptions=True)
+            await self.server.wait_closed()
+            self.server = None
+
+    async def exchange(self, reader, writer):
+        cfg = self.cfg
+        conn, request = await read_request(reader, writer, cfg['host'], int(cfg['listen']))
+        self.last = datetime.now(timezone.utc).isoformat(timespec='seconds')
+        methods = (b'GET', b'HEAD', b'POST') if cfg['profile'] == 'forms' else (b'GET', b'HEAD')
+        method = request.head.method not in methods
+        size = len(request.body) > 65536
+        if method or size:
+            self.reasons['method'] += int(method)
+            self.reasons['size'] += int(size)
+            self.matches += 1
+            if cfg['mode'] == 'block':
+                self.blocked += 1
+                raise Refused(403)
+        response = await self.upstream(request)
+        send_response(writer, conn, response)
+        self.delivered += 1
+        self.problem = 'Server returned an error. Check the application.' if response.head.status_code >= 500 else ''
+
+    async def handle(self, reader, writer):
+        task = asyncio.current_task()
+        try:
+            if len(self.tasks) >= 16 or datetime.now(timezone.utc) >= self.expiry:
+                raise Refused(503)
+            self.tasks.add(task)
+            await asyncio.wait_for(self.exchange(reader, writer), 12)
+        except (Refused, h11.ProtocolError, OSError, asyncio.TimeoutError) as exc:
+            status = exc.status if isinstance(exc, Refused) else (400 if isinstance(exc, h11.RemoteProtocolError) else 502)
+            if status != 403:
+                self.errors += 1
+            if status >= 500:
+                self.problem = 'Request failed. Check server connectivity, limits and certificates.'
+            writer.write(f'HTTP/1.1 {status} Refused\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'.encode())
+        finally:
+            writer.close()
+            self.tasks.discard(task)
+
+    def status(self):
+        return dict({k: self.cfg[k] for k in FIELDS - {'cert', 'key', 'ca'}},
+                    running=bool(self.server and self.server.is_serving()), expires=self.expiry.date().isoformat(),
+                    delivered=self.delivered, matches=self.matches, blocked=self.blocked, errors=self.errors,
+                    last=self.last, checked=self.checked, reasons=self.reasons.copy(),
+                    problem='Gateway certificate expired. Replace this route.' if
+                    datetime.now(timezone.utc) >= self.expiry else self.problem)
+
+
+class WebServices:
+    def __init__(self, directory, address):
+        directory.mkdir(mode=0o700, exist_ok=True)
+        os.chmod(directory, 0o700)
+        self.db = sqlite3.connect(directory / 'routes.sqlite')
+        self.db.execute('PRAGMA secure_delete=ON')
+        self.db.execute('CREATE TABLE IF NOT EXISTS routes (id TEXT PRIMARY KEY, config TEXT NOT NULL)')
+        self.address = address
+        self.routes = {}
+        self.failed = {}
+        self.pending = {}
+        self.lock = asyncio.Lock()
+
+    async def restore(self):
+        for key, raw in self.db.execute('SELECT id,config FROM routes'):
+            try:
+                route = WebService(json.loads(raw), self.address)
+                await route.start()
+                await route.server.start_serving()
+                self.routes[key] = route
+            except (ValueError, Invalid, OSError, KeyError, TypeError):
+                self.failed[key] = 'Could not restart. Check the gateway certificate and port, then remove and re-add.'
+
+    def snapshot(self):
+        return dict(address=self.address, routes=[dict(id=k, **r.status()) for k, r in self.routes.items()],
+                    failed=self.failed.copy())
+
+    async def action(self, command, obj):
+        if type(obj) is not dict:
+            raise Invalid('Review the service settings.')
+        if command == 'status' and not obj:
+            return self.snapshot()
+        async with self.lock:
+            try:
+                return await self.change(command, obj)
+            except sqlite3.Error:
+                raise Invalid('Could not save the change. Check service storage, then refresh.') from None
+
+    async def change(self, command, obj):
+        key = obj.get('id')
+        if command == 'test':
+            if len(self.pending) >= 8 or len(self.routes) >= 16:
+                raise Invalid('Service or review limit reached. Close a service or wait two minutes.')
+            route = WebService(obj, self.address)
+            await route.check()
+            ticket = secrets.token_hex(24)
+            self.pending[ticket] = route
+            asyncio.get_running_loop().call_later(120, self.pending.pop, ticket, None)
+            return dict(ticket=ticket, review=route.status())
+        if type(key) is not str or set(obj) != {'id'}:
+            raise Invalid('Refresh services and try again.')
+        if command == 'apply':
+            route = self.pending.pop(key, None)
+            if not route or len(self.routes) >= 16:
+                raise Invalid('Review expired or service limit reached. Check the connection again.')
+            await route.check()
+            await route.start()
+            key = secrets.token_hex(12)
+            try:
+                with self.db:
+                    self.db.execute('INSERT INTO routes VALUES (?,?)', (key, json.dumps(route.cfg)))
+                    await route.server.start_serving()
+                self.routes[key] = route
+            except BaseException:
+                await route.stop()
+                raise
+        elif command == 'remove' and (key in self.routes or key in self.failed):
+            with self.db:
+                self.db.execute('DELETE FROM routes WHERE id=?', (key,))
+            if key in self.routes:
+                await self.routes.pop(key).stop()
+            self.failed.pop(key, None)
+        elif command == 'check' and key in self.routes:
+            try:
+                await self.routes[key].check()
+            except Invalid as exc:
+                self.routes[key].problem = str(exc)
+                self.routes[key].checked = None
+                raise
+        elif command in ('block', 'monitor') and key in self.routes:
+            route = self.routes[key]
+            updated = dict(route.cfg, mode=command)
+            with self.db:
+                self.db.execute('UPDATE routes SET config=? WHERE id=?', (json.dumps(updated), key))
+            route.cfg = updated
+        else:
+            raise Invalid('Service unavailable. Refresh and try again.')
+        return self.snapshot()
+
+    async def close(self):
+        for route in self.routes.values():
+            await route.stop()
+        self.pending.clear()
+        self.db.close()

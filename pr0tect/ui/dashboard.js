@@ -78,6 +78,14 @@ if(live){
  else nav[2].push(['software','Software updates','download']);
  nav[2].splice(1,0,['client','Client report','clip']);
 }
+if(data.web){
+ nav[0][0]='Demo lab';
+ nav[0][1][1]='Lab dashboard';
+ nav[0][2][1]='Lab services';
+ nav[1][0]='Lab protection';
+ nav[2][0]='Lab operations';
+ nav.unshift(['Live',['web:home','HTTPS services','shield']]);
+}
 const controlLabel = () => data.controls?.stopped?'Inbound stopped':data.controls?.paused?'Traffic paused':data.controls?.armed?'Response armed':'Monitor only';
 const respond = row => live&&row?.finding?button('response:'+row.finding,'Respond to alert','primary'):'';
 const groups = ['all','passed','matched','refused','latency'];
@@ -146,7 +154,14 @@ function render(){
  $('period').textContent=batches.length+(live?' test runs':' recorded runs');
  $('dashboard').hidden=page!=='dashboard';
  $('workspacePage').hidden=page==='dashboard';
- if(page==='dashboard')drawGraph();
+ if(data.web){
+   const managedPage=['web','webAdd','security','software'].includes(page);
+   document.querySelectorAll('.tenant,.search,.notify,.avatar,#trafficControl').forEach(el=>el.hidden=managedPage);
+   $('sessionKind').textContent=managedPage?'Private gateway':'Demo lab · Test traffic';
+ }
+ if(page==='web')$('workspacePage').innerHTML=webHome();
+ else if(page==='webAdd')$('workspacePage').innerHTML=webForm();
+ else if(page==='dashboard')drawGraph();
  else if(page==='sizing')planner.open();
  else if(page==='addService')$('workspacePage').innerHTML=wizardPage();
  else if(page==='security')$('workspacePage').innerHTML=securityPage();
@@ -407,6 +422,7 @@ function action(value){
   const form=document.createElement('form');form.method='post';form.action='/logout';document.body.append(form);form.submit();break;
  }
  case 'software':softwareAction(key);break;
+ case 'web':webAction(key,value.split(':')[2]);break;
  case 'wizard':wizardAction(key,...value.split(':').slice(2));break;
  case 'close':$('sheet').close();break;
  case 'client':loadClient();break;
@@ -497,10 +513,15 @@ $('sheet').addEventListener('click',event=>{
  if(event.target===$('sheet')&&event.clientX<$('sheet').getBoundingClientRect().left)$('sheet').close();
 });
 document.addEventListener('keydown',event=>{
- if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();search();}
+ if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'&&!['web','webAdd'].includes(page)){event.preventDefault();search();}
  if(event.key==='Escape')menu(false);
 });
 $('range').addEventListener('change',e=>{windowSize=Number(e.target.value);render();});
+if(data.web){
+ page='web';
+ $('dashboard').querySelector('h1').textContent='Demo lab';
+ $('navigation').setAttribute('aria-label','Navigation');
+}
 render();
 if(window.ResizeObserver)new ResizeObserver(drawGraph).observe($('graph'));
 else window.addEventListener('resize',drawGraph);
