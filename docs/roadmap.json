@@ -1299,13 +1299,17 @@
           "id": "F3-02",
           "name": "VPN and encrypted tunnels",
           "acceptance": "Evaluate WireGuard, IPsec and OpenVPN compatibility. Report outer connection controls separately from tunnel contents.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[VPN scope](docs/TRANSPORT.md#vpn-transport-scope) separates outer source decisions from endpoint verification and unsupported paths.",
+            "ci": "[Isolated tests](scripts/test_00_native.py) exercise OpenVPN, WireGuard and the established IPsec UDP data path independently.",
+            "lab": "[VPN compatibility results](docs/TRANSPORT.md#vpn-compatibility-results) record mutual TLS, a userspace tunnel and authenticated ESP-in-UDP. No IKE or native ESP support is claimed."
+          }
         },
         {
           "id": "F3-03",
@@ -1661,15 +1665,16 @@
           "id": "F7-02",
           "name": "Nextcloud",
           "acceptance": "Test browser sign-in, WebDAV, chunked transfers, sharing and sync clients. Report inspection limits for large uploads.",
-          "development": 25,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[WebDAV monitor](docs/APPLICATION_LABS.md#webdav-transport) recognizes methods and transfer gaps. Native Nextcloud workflows remain open.",
-            "ci": "[Segment tests](scripts/test_webdav.py) verify byte preservation, redaction and request limits against an echo origin."
+            "development": "[Nextcloud fixture](docs/APPLICATION_LABS.md#nextcloud) verifies browser identity, WebDAV uploads, sharing and client sync.",
+            "ci": "[HTTPS transfer tests](scripts/test_webdav.py) check the inspection boundary, redaction and size limit. [Native fixture](scripts/nextcloud/run.py) checks assembled bytes, share revocation and two-way sync.",
+            "lab": "[Nextcloud 31.0.14](https://github.com/agit8or1/pr0tect/actions/runs/49380445814) confirmed Chromium login and both directions of native Linux synchronization."
           }
         },
         {

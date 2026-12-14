@@ -53,6 +53,7 @@ def exercise():
         ['-m','pr0tect','mail-demo'],
         ['-m','pr0tect','identity-demo'],
         ['-m','pr0tect','infrastructure-demo'],
+        ['-m','pr0tect','rd-gateway-demo','--seconds','5','--udp'],
     ]
     for args in commands:
         print('Running',' '.join(args),file=sys.stderr,flush=True)

@@ -7,8 +7,8 @@
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
 | Web pilot | 64 of 66 | 2 |
-| Additional product tracks | 29 of 37 | 8 |
-| All functions | 93 of 103 | 10 |
+| Additional product tracks | 31 of 37 | 6 |
+| All functions | 95 of 103 | 8 |
 
 These counts require complete implementation, both types of test evidence and no open blocker. The [progress chart](../README.md#development-status) also awards partial credit. Neither measure grants deployment approval.
 
@@ -42,10 +42,24 @@ On an isolated Linux development runner with the project's test dependencies alr
 python scripts/readiness.py --exercise --json
 ```
 
-The exercise checks generated tracking files, verifies the local package inventory, runs the Python suite and exercises the signed trial, [rollback during traffic](CAPACITY.md#rollback-during-traffic), operations recovery, a timed HTTPS outage, DNS, mail and signed identity decisions. It uses synthetic fixtures and temporary state. Results go to standard output and test logs go to standard error. Review any skipped tests. The separate [verification workflow](../.github/workflows/verification.yml) covers server compatibility, container checks, browser checks, package reversal and a second restore runner. Neither command installs a service.
+The exercise checks generated tracking files, verifies the local package inventory, runs the Python suite and exercises the signed trial, [rollback during traffic](CAPACITY.md#rollback-during-traffic), operations recovery, a timed HTTPS outage, DNS, mail, signed identity decisions and a short remote-access transport rehearsal. It uses synthetic fixtures and temporary state. Results go to standard output and test logs go to standard error. Review any skipped tests. The separate [verification workflow](../.github/workflows/verification.yml) covers server compatibility, container checks, browser checks, package reversal and a second restore runner. Neither command installs a service.
 
 | Exit | Meaning |
 | --- | --- |
 | 2 | Hold. The report lists open criteria, even when local tests passed. |
 | 1 | A test, build check or validation failed. Investigate before proceeding. |
 | 0 | No open criteria found in the declared roadmap. Independent review of the actual evidence and explicit authorization are still required. |
+
+## Outstanding acceptance evidence
+
+| Item | Remaining evidence |
+| --- | --- |
+| P6-05 | [Dedicated capacity](CAPACITY.md) with separate client and origin, 15-minute paired trials and recovery measured under load |
+| P6-08 | [Independent assessment](RELEASE_REVIEW.md) of the pinned application, signed findings and durable trust anchors |
+| F1-03 and F7-04 | A disposable Windows RD Gateway and supported client. Verify actual HTTPS and optional UDP paths, interruption, client reconnection and long sessions separately. The [five-minute rehearsal](TRANSPORT.md#rd-gateway-transport-rehearsal) covers synthetic transports only. |
+| F4-06 | Separate OPNsense and pfSense test instances to compare real rejection, expiration and rollback with [local previews](FIREWALL_PREVIEW.md) |
+| F5-01 | Independent clean provisioning and restore on Proxmox, Hyper-V and VMware |
+| F5-05 | [Worker scaling and recovery](WORKERS.md) on a VM with at least 40 vCPUs |
+| F7-03 | An isolated Exchange environment for version-specific webmail, Autodiscover and synchronization checks |
+
+The December 14 standalone rehearsal ran both HTTP rollback exercises with 2,602 observations per protocol. Neither recorded lost requests or audit gaps. The health fixture recorded a failure after maintenance and a recovery 60 seconds later. These are shared-runner results and do not satisfy P6-05.

@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **94%** | **93%** | **0%** | **0%** |
+| **Full project (103 items)** | **95%** | **94%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,14 +22,14 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **84%** | **83%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **89%** | **87%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 90% | 90% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 100% | 100% | 0% | 0% |
-| [F3](ROADMAP.md#f3) · Other network services (4) | 75% | 75% | 0% | 0% |
+| [F3](ROADMAP.md#f3) · Other network services (4) | 100% | 100% | 0% | 0% |
 | [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 93% | 93% | 0% | 0% |
 | [F5](ROADMAP.md#f5) · Deployment and availability (5) | 80% | 70% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 100% | 100% | 0% | 0% |
-| [F7](ROADMAP.md#f7) · Application profiles (4) | 31% | 37% | 0% | 0% |
+| [F7](ROADMAP.md#f7) · Application profiles (4) | 50% | 50% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 100% | 100% | 0% | 0% |
 
 Updated 2026-12-14 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
@@ -489,7 +489,7 @@ Offer a clearly labeled network policy when a service has no application parser.
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
 | F3-01 | TCP and UDP | Test allowed peers, session limits, idle expiry and behavior after a gateway restart for both transports. | 100% / 100% / 0% / 0% |
-| F3-02 | VPN and encrypted tunnels | Evaluate WireGuard, IPsec and OpenVPN compatibility. Report outer connection controls separately from tunnel contents. | 0% / 0% / 0% / 0% |
+| F3-02 | VPN and encrypted tunnels | Evaluate WireGuard, IPsec and OpenVPN compatibility. Report outer connection controls separately from tunnel contents. | 100% / 100% / 0% / 0% |
 | F3-03 | Database and file services | Evaluate restrictions for database, SFTP and SMB listeners on private networks. Document protocol-specific gaps. | 100% / 100% / 0% / 0% |
 | F3-04 | Infrastructure and IoT | Evaluate LDAP, SNMP and MQTT individually. Publish a tested visibility matrix before advertising any deep inspection. | 100% / 100% / 0% / 0% |
 
@@ -500,6 +500,9 @@ Offer a clearly labeled network policy when a service has no application parser.
 - **F3-01 (development)** [Loopback relays](pr0tect/relay.py) restrict peers, bound sessions and remove idle connections and associations.
 - **F3-01 (ci)** [Socket tests](scripts/test_relay.py) cover denial, capacity, idle expiry, restart and invalid settings.
 - **F3-01 (lab)** [Linux transport exercise](docs/TRANSPORT.md#verification) verified TCP and UDP listener restart with empty session state.
+- **F3-02 (development)** [VPN scope](docs/TRANSPORT.md#vpn-transport-scope) separates outer source decisions from endpoint verification and unsupported paths.
+- **F3-02 (ci)** [Isolated tests](scripts/test_00_native.py) exercise OpenVPN, WireGuard and the established IPsec UDP data path independently.
+- **F3-02 (lab)** [VPN compatibility results](docs/TRANSPORT.md#vpn-compatibility-results) record mutual TLS, a userspace tunnel and authenticated ESP-in-UDP. No IKE or native ESP support is claimed.
 - **F3-03 (development)** [Private listener lab](scripts/private_services_lab.py) applies source and connection policies to Redis, SFTP and SMB.
 - **F3-03 (ci)** [Relay tests](scripts/test_relay.py) cover denial, limits, restart and expiry. The private listener script checks native clients.
 - **F3-03 (lab)** [Three Linux runs](docs/TRANSPORT.md#private-service-listeners) checked a database ping, read-only SFTP listing and synthetic SMB share.
@@ -629,7 +632,7 @@ Extend the IIS pilot profile with separate, versioned workflow tests for each ap
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
 | F7-01 | WordPress | Test sign-in, editing, media uploads and REST operations. Record tested plugins and identify untested extensions. | 100% / 100% / 0% / 0% |
-| F7-02 | Nextcloud | Test browser sign-in, WebDAV, chunked transfers, sharing and sync clients. Report inspection limits for large uploads. | 25% / 50% / 0% / 0% |
+| F7-02 | Nextcloud | Test browser sign-in, WebDAV, chunked transfers, sharing and sync clients. Report inspection limits for large uploads. | 100% / 100% / 0% / 0% |
 | F7-03 | Exchange | Verify supported webmail, Autodiscover and synchronization workflows per version. Keep SMTP and opaque transports outside the web coverage claim. | 0% / 0% / 0% / 0% |
 | F7-04 | RD Gateway | After F1-03, verify supported clients, reconnection and long sessions. Report HTTPS and optional UDP separately. Explicitly mark desktop contents outside inspection scope. | 0% / 0% / 0% / 0% |
 
@@ -640,8 +643,9 @@ Extend the IIS pilot profile with separate, versioned workflow tests for each ap
 - **F7-01 (development)** [WordPress lab](docs/APPLICATION_LABS.md#wordpress) uses a local database and monitor.
 - **F7-01 (ci)** [REST checks](scripts/wordpress/run.py) cover cookies, a nonce, draft edits and a file upload.
 - **F7-01 (lab)** [Core test](https://github.com/agit8or1/pr0tect/actions/runs/49367631462) verified the zero-plugin installation behind the monitor.
-- **F7-02 (development)** [WebDAV monitor](docs/APPLICATION_LABS.md#webdav-transport) recognizes methods and transfer gaps. Native Nextcloud workflows remain open.
-- **F7-02 (ci)** [Segment tests](scripts/test_webdav.py) verify byte preservation, redaction and request limits against an echo origin.
+- **F7-02 (development)** [Nextcloud fixture](docs/APPLICATION_LABS.md#nextcloud) verifies browser identity, WebDAV uploads, sharing and client sync.
+- **F7-02 (ci)** [HTTPS transfer tests](scripts/test_webdav.py) check the inspection boundary, redaction and size limit. [Native fixture](scripts/nextcloud/run.py) checks assembled bytes, share revocation and two-way sync.
+- **F7-02 (lab)** [Nextcloud 31.0.14](https://github.com/agit8or1/pr0tect/actions/runs/49380445814) confirmed Chromium login and both directions of native Linux synchronization.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 

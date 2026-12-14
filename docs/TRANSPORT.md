@@ -78,3 +78,31 @@ python -m pr0tect rd-gateway-demo --seconds 300 --udp
 The [HTTPS check](../pr0tect/rd_gateway_lab.py) refuses a source outside the list and opens two independently verified TLS streams. A third connection must be refused while both slots are in use. Each stream exchanges a fresh 16-byte value at least every five seconds. Both connections must survive the selected period with no idle expiry. The test then closes the relay, checks that the old sockets disconnect and verifies a fresh exchange after restart.
 
 The optional datagram check separately verifies source denial, round trips, idle expiry and readmission. Omitting `--udp` leaves UDP untested. This fixture cannot establish a Windows tunnel or confirm a remote logon. Both native RD Gateway paths remain uncovered, even when the transport checks pass. Desktop contents are outside inspection scope. Record the client and server versions, reconnect outcome and actual session duration separately in a native lab before granting either roadmap item.
+
+On December 14 the isolated Linux run measured 300,005 ms with 61 rounds on each HTTPS stream. A disallowed source and an over-capacity connection were refused. Both sessions ended when the relay stopped and a new TLS exchange succeeded after restart. The UDP fixture separately completed two round trips with one intervening expiry and one denied source. Both native RD Gateway coverage fields remained `uncovered`.
+
+## VPN transport scope
+
+Use the following checks on a disposable Docker worker. Build dependencies are fetched during image creation. The test containers have loopback networking only, no host volumes, no device access and no network administration privileges. The fixtures use disposable keys, never load a customer profile and never modify host routing. Only the test peers handle keys and inner messages.
+
+```sh
+PR0TECT_NATIVE_LAB=vpn python -m unittest discover -s scripts -p test_00_native.py
+PR0TECT_NATIVE_LAB=wireguard python -m unittest discover -s scripts -p test_00_native.py
+PR0TECT_NATIVE_LAB=ipsec python -m unittest discover -s scripts -p test_00_native.py
+```
+
+| Path | What the check measures | Outside the check |
+| --- | --- | --- |
+| [OpenVPN](../scripts/vpn/run.py) | A native server and client complete mutual TLS over UDP and TCP. The relay refuses a second source on each transport. | The null device carries no application traffic. No routes, DNS configuration or client deployment. |
+| [WireGuard](../scripts/wireguard/pair.go) | Two in-memory userspace peers exchange a synthetic message through one allowed UDP association. | No kernel interfaces, host routes, roaming, peer provisioning or site-to-site deployment. |
+| [IPsec](../scripts/ipsec/run.py) | A pair of temporary security associations exchanges authenticated ESP data inside UDP. Endpoints check bytes in both directions. | The relay supports TCP and UDP only. It cannot relay native ESP. IKE, key negotiation, NAT detection and vendor clients remain untested. |
+
+The outer source policy does not identify the user or enforce policy inside a tunnel. No desktop, file or application inspection is claimed. A successful fixture cannot authorize a production VPN rollout.
+
+### VPN compatibility results
+
+The December 14 isolated runs produced the following evidence.
+
+- [OpenVPN](https://github.com/agit8or1/pr0tect/actions/runs/49375602934) initialized mutual TLS separately over TCP and UDP. Each transport admitted one source and refused another. Both peers used null devices.
+- [WireGuard](https://github.com/agit8or1/pr0tect/actions/runs/49378415778) verified a synthetic round trip inside the encrypted tunnel and one refused source at the UDP relay. No host adapter was created.
+- [IPsec](https://github.com/agit8or1/pr0tect/actions/runs/49377203760) used synthetic, established AES-GCM security associations. The endpoints verified 32, 512 and 1,200 bytes in both directions through the UDP relay. Another source was refused. This evaluates the encapsulated data path only. Treat IKE and native ESP as uncovered.

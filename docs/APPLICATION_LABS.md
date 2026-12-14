@@ -28,3 +28,21 @@ The test confirmed byte preservation at 64 KiB, 64 KiB plus one byte and 1 MiB. 
 ## Recorded runs
 
 The [December 14 Linux checks](https://github.com/agit8or1/pr0tect/actions/runs/49367631462) passed both fixtures. WordPress used zero plugins. FreeRDP showed the two colors, refused one peer and admitted one. That initial client reported a certificate name mismatch with the container hostname. The follow-up uses that hostname for the TLS name check while the socket stays on loopback. No external trust or deployment is implied.
+
+## Nextcloud
+
+Run the isolated fixture with a disposable Docker worker. No real account, DNS entry, certificate or desktop sync configuration is required. The build uses Nextcloud 31, PHP, SQLite, Chromium and the native Linux command-line sync client. The tests use one temporary identity. Browser and sync client use the lab issuer only inside the container.
+
+```sh
+PR0TECT_NATIVE_LAB=nextcloud python -m unittest discover -s scripts -p test_00_native.py
+```
+
+The [application test](../scripts/nextcloud/run.py) asks Nextcloud to assemble a 70,000-byte segment and a 32,768-byte segment. It compares the downloaded file with the original 102,768 bytes. The larger segment exceeds the default inspection budget. The gateway cannot inspect the reconstructed file. Nextcloud receives the upload and performs assembly itself.
+
+The fixture requests a public link within the disconnected container, reads back the file association, removes the link and checks that its identifier returns HTTP 404. The server reported a permission mask of 17 for the request with mask 1. The test rejects write, create and delete bits. It does not certify public link access controls or test access from the Internet. The sync test verifies both a locally created file at the server and a server-created file on the client. Other desktop releases, mobile apps, third-party extensions and real file libraries remain unverified.
+
+### Nextcloud results
+
+The [December 14 Nextcloud 31.0.14 run](https://github.com/agit8or1/pr0tect/actions/runs/49380445814) verified file assembly, share creation and revocation, two-way sync and browser sign-in over HTTP/1.1. A fixture-only endpoint asks Nextcloud for the current session user and returns a boolean. It reported no signed-in user before Chromium submitted the form and confirmed the lab account after navigation to the dashboard. The endpoint cannot set an identity. It is excluded from the pr0tect application package.
+
+Reproduction requires a private writable PHP session directory, compressed browser JavaScript and the disposable lab root in both client trust stores. The root filesystem stays read-only. The temporary session directory, trust, database, share, sync files and keys disappear with the container. The checks do not require disabling certificate validation.
