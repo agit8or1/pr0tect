@@ -24,15 +24,17 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 
 </div>
 
-## Development preview
+## Live gateway evaluation
 
-[Try the standalone dashboard and service wizard in a disposable Linux VM](docs/TEST_INSTALL.md). The headless installation starts at boot and includes private HTTPS, individual MFA logins, saved wizard monitors and manual GitHub updates. Its monitored origins are fictional.
+[Install or upgrade the systemd gateway](docs/TEST_INSTALL.md), then [add a real HTTPS or TLS origin](docs/LIVE_SERVICES.md). The authenticated wizard checks the upstream certificate and connectivity before activation. Client allowlists, deny lists and rate limits apply to live listeners. HTTPS also enforces methods, request framing and size limits. The remaining Atlas exercises use simulated traffic. Production approval remains open.
+
+## Development preview
 
 A [rollback during traffic](docs/CAPACITY.md#rollback-during-traffic) restored a permitted request while 199 background TLS connections stayed open. [Matched request timings](docs/CAPACITY.md#timing-the-slowest-requests) separate client delay, inspection and origin time. Dedicated capacity testing remains open.
 
-**Installation on hold.** The [December 21 testing checkpoint](docs/TEST_READINESS.md) tracks missing functions and includes a repeatable isolated rehearsal. Use [service dependencies](docs/SERVICE_WIZARD.md#service-dependencies) to review upstream issues alongside each service’s own result.
+**Production release on hold.** The [December 21 testing checkpoint](docs/TEST_READINESS.md) tracks missing functions and includes a repeatable isolated rehearsal. Use [service dependencies](docs/SERVICE_WIZARD.md#service-dependencies) to review upstream issues alongside each service’s own result.
 
-Try **Services → + Add service** in the [service wizard](docs/SERVICE_WIZARD.md). Test the origin certificate, routing, audit trail and six application workflows before starting a separate local monitor. Schedule checks during review and open [Needs attention](docs/SERVICE_WIZARD.md#review-service-health) to investigate failures and upcoming certificate renewals. [Plan maintenance](docs/SERVICE_WIZARD.md#planned-maintenance) to pause checks for a single service during scheduled work. Use `add-service` to save a tested configuration in an enrolled workspace.
+In the separate synthetic lab try **+ Add service** in the [service wizard](docs/SERVICE_WIZARD.md). Test the origin certificate, routing, audit trail and six application workflows before starting a separate local monitor. Schedule checks during review and open [Needs attention](docs/SERVICE_WIZARD.md#review-service-health) to investigate failures and upcoming certificate renewals. [Plan maintenance](docs/SERVICE_WIZARD.md#planned-maintenance) to pause checks for a single service during scheduled work. Use `add-service` to save a tested configuration in an enrolled workspace.
 
 The [inventory](docs/INVENTORY.md#linux-acceptance) and [two-worker gateway](docs/GATEWAY.md#two-worker-acceptance) exercises verified workspace isolation, certificate renewal, routing, inspection limits and baseline reviews. The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#workflow-compatibility) on IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. The [certificate inventory](docs/TLS_LAB.md#certificate-inventory) also tracks public X.509 certificates for other services.
 

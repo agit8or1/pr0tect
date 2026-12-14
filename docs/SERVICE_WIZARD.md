@@ -1,4 +1,6 @@
-# Add a service and test the route
+# Synthetic service lab
+
+For the managed VM use [live service protection](LIVE_SERVICES.md). The steps below describe the separate synthetic lab.
 
 [Inventory](INVENTORY.md) · [Gateway](GATEWAY.md) · [Automated checks](../scripts/test_onboarding.py)
 
