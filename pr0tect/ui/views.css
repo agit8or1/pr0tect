@@ -145,3 +145,8 @@ pre.box { white-space:pre-wrap; overflow-wrap:anywhere }
 @media(max-width:620px){
  #monitorList .monitorTools button { flex:auto }
 }
+.windowAction { display:flex; flex-wrap:wrap; align-items:center; margin:.7rem 0; gap:.4rem }
+.windowForm, .windowForm label { display:grid; min-width:0; gap:.6rem }
+.windowForm { margin:1.2rem 0 }
+.windowForm input { min-width:0; width:100%; border:1px solid var(--edge); border-radius:.55rem; padding:.7rem; color:var(--text); background:var(--soft); font:inherit }
+#windowError { color:var(--coral) }

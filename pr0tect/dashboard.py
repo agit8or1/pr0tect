@@ -270,7 +270,7 @@ class Dashboard(LocalHTTP):
         custom = head.target in (b'/api/custom/preview', b'/api/custom/confirm')
         plan = head.target == b'/api/template-preview'
         wizard = self.services and head.target in (b'/api/service/test',b'/api/service/save',
-            b'/api/service/check',b'/api/service/status',b'/api/service/schedule',
+            b'/api/service/maintenance',b'/api/service/check',b'/api/service/status',b'/api/service/schedule',
             b'/api/service/cancel',b'/api/service/start',b'/api/service/stop',b'/api/service/retest')
         if message.body and not (custom or plan or wizard):
             raise Refused(400)

@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import h11
 
+from . import maintenance
 from .profile import Invalid, _utc
 from .store import digest, stamp, utcnow
 from .transport import Message, Refused, forward
@@ -102,14 +103,28 @@ def view(record):
     return result
 
 
+def with_window(result,inv,service):
+    window = maintenance.current(inv,service)
+    if window:
+        result['window'] = window
+        if window.get('invalid'):
+            result['attention'] = True
+            result['guidance'] = 'Window integrity check failed. Checks continue. Cancel the damaged window.'
+    return result
+
+
+def status(inv,service):
+    return with_window(view(latest(inv,service)),inv,service)
+
+
 def report(inv):
     """Summarize enrolled services without making requests or exposing configuration."""
     inv.require(admin=True)
     services = []
     for entry in inv.snapshot()['services']:
         service = entry['profile']['service']
-        item = view(latest(inv,service))
-        fields = ('state','checked','last_good','reason','failures','failure_since',
+        item = status(inv,service)
+        fields = ('state','window','checked','last_good','reason','failures','failure_since',
                   'last_recovery_seconds','recent','expires','certificate','guidance')
         services.append(dict(service=service,attention=item.get('attention',False),
                              **{key:item[key] for key in fields if key in item}))
@@ -133,6 +148,8 @@ async def probe(gateway, proof):
     async def authorize():
         if approved(gateway.inventory,gateway.service) != proof:
             raise Changed('configuration_changed')
+        if (maintenance.current(gateway.inventory,gateway.service) or {}).get('active'):
+            raise Changed('maintenance')
         if gateway.traffic.holds:
             raise Changed('paused')
 
@@ -195,8 +212,8 @@ class Watch:
         # Never join incidents across a stale scheduler, a clock jump or a gap in evidence.
         previous = view(prior)['state']
         continuous = previous in ('failing','down')
-        failures = 0 if reason in ('ok','stopped','paused') else (prior.get('failures',0)+1 if continuous else 1)
-        state = {'ok':'healthy','stopped':'stopped','paused':'paused'}.get(reason,
+        failures = 0 if reason in ('ok','stopped','paused','maintenance') else (prior.get('failures',0)+1 if continuous else 1)
+        state = {'ok':'healthy','stopped':'stopped','paused':'paused','maintenance':'maintenance'}.get(reason,
                  'failing' if failures == 1 else 'down')
         event = None
         if state != previous:
@@ -204,7 +221,7 @@ class Watch:
         now = stamp(utcnow())
         # Count only completed comparisons. Pauses and disabled checks are gaps.
         samples = deque(prior.get('samples',[]),maxlen=30)
-        if reason not in ('stopped','paused','configuration_changed'):
+        if reason not in ('stopped','paused','maintenance','configuration_changed'):
             samples.append(int(reason=='ok'))
         since = prior.get('failure_since') if continuous else None
         duration = prior.get('last_recovery_seconds')
@@ -237,6 +254,9 @@ class Watch:
         if event and self.emit:
             self.emit(dict(service=self.service,**history[0]))
 
+    def in_window(self):
+        return bool((maintenance.current(self.inv,self.service) or {}).get('active'))
+
     async def check(self):
         async with self.lock:
             start = time.monotonic()
@@ -248,6 +268,8 @@ class Watch:
             else:
                 if proof != self.proof:
                     reason = 'configuration_changed'
+                elif self.in_window():
+                    reason = 'maintenance'
                 elif self.gateway.traffic.holds:
                     reason = 'paused'
                 else:
@@ -255,16 +277,23 @@ class Watch:
                         reason = await asyncio.wait_for(probe(self.gateway,proof),DEADLINE)
                     except asyncio.TimeoutError:
                         reason = 'timeout'
-            self._store(reason,round((time.monotonic()-start)*1000))
+                    # A check already in progress when a window starts is not an outage.
+                    if self.in_window():
+                        reason = 'maintenance'
+            self._store(reason,None if reason=='maintenance' else round((time.monotonic()-start)*1000))
             return self.snapshot()
 
     def snapshot(self):
-        return view(self.record)
+        return with_window(view(self.record),self.inv,self.service)
 
     async def _run(self):
+        due = time.monotonic()+self.interval
         while True:
-            await asyncio.sleep(self.interval)
+            # Bound the delay for changes committed by a separate CLI process.
+            await asyncio.sleep(min(5,max(0,due-time.monotonic())))
             try:
+                if time.monotonic()<due and self.in_window()==(self.record['state']=='maintenance'):
+                    continue
                 await self.check()
             except (Invalid,sqlite3.Error,OSError,KeyError,ValueError) as error:
                 self.record = dict(self.record or {},state='unknown',reason='check_unavailable',
@@ -273,6 +302,7 @@ class Watch:
                     self.emit(dict(service=self.service,event='unknown',reason='check_unavailable'))
                 if isinstance(error,Invalid):
                     return
+            due = time.monotonic()+self.interval
 
     async def start(self):
         if self.task:

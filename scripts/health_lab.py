@@ -9,6 +9,9 @@ from pr0tect.gateway import Gateway
 from pr0tect.health_watch import Watch
 from pr0tect.lab import echo, rehearsal, request
 from pr0tect.onboarding import Wizard
+from pr0tect.maintenance import change
+from pr0tect.store import utcnow
+from pr0tect.profile import _utc
 
 
 async def exercise(state, inv, base):
@@ -20,8 +23,8 @@ async def exercise(state, inv, base):
 
     changes = asyncio.Queue()
 
-    async def expect(event):
-        msg = await asyncio.wait_for(changes.get(),40)
+    async def expect(event, timeout=40):
+        msg = await asyncio.wait_for(changes.get(),timeout)
         print(msg,flush=True)
         if msg['event'] != event:
             raise RuntimeError(f'Expected {event}')
@@ -43,9 +46,13 @@ async def exercise(state, inv, base):
             try:
                 await watch.start()
                 await expect('healthy')
+                window = change(inv,'billing',1)['window']
+                await expect('maintenance',10)
                 server.close()
                 await server.wait_closed()
-                await expect('failing')
+                await expect('failing',70)
+                if utcnow() < _utc(window['end']) or watch.snapshot()['recent']['total'] != 2:
+                    raise RuntimeError('A maintenance interval counted as downtime.')
                 await expect('down')
                 server = await listen(port)
                 await expect('recovered')

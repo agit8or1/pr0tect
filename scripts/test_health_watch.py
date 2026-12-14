@@ -208,3 +208,94 @@ class HealthTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('schedule_error',result['services'][0])
         self.assertTrue(self.gw.server.is_serving())
         self.assertFalse(demo.watches)
+
+    async def test_maintenance_timing_and_resume(self):
+        change = health.maintenance.change
+        start = health.utcnow().replace(microsecond=0)+timedelta(hours=1)
+        change(self.inv,'billing',10,health.stamp(start))
+        with patch.object(health,'probe',return_value='timeout') as probe:
+            for minutes,state in [(-1,'failing'),(0,'maintenance'),(9,'maintenance'),(10,'failing'),(11,'down')]:
+                with patch.object(health.maintenance,'utcnow',return_value=start+timedelta(minutes=minutes)), \
+                        patch.object(health,'utcnow',return_value=start+timedelta(minutes=minutes)):
+                    result = await self.watch.check()
+                    self.assertEqual(result['state'],state)
+                    if state=='maintenance':
+                        self.assertEqual(result['recent']['total'],1)
+                        self.assertFalse(result['attention'])
+                        self.assertTrue(result['window']['active'])
+            self.assertEqual(probe.await_count,3)
+        self.assertTrue(self.gw.server.is_serving())
+        self.assertNotIn('window',result)
+
+    async def test_maintenance_cli_and_scope(self):
+        def cli(*args):
+            return execute(arguments(['health-maintenance','billing',*args]),self.inv)
+        for minutes in ('-1','0','1441'):
+            with self.assertRaises(Invalid):
+                cli('--minutes',minutes)
+        for delta in (-1,31):
+            with self.assertRaises(Invalid):
+                cli('--minutes','60','--start',health.stamp(health.utcnow()+timedelta(days=delta)))
+        self.assertTrue(cli('--minutes','1')['window']['active'])
+        with self.assertRaises(Invalid):
+            cli('--minutes','2')
+        await self.watch.check()
+        report = health.report(self.inv)
+        self.assertEqual([r['service'] for r in report['services'] if 'window' in r],['billing'])
+        self.assertEqual(health.Watch(self.gw,30).snapshot()['state'],'maintenance')
+        self.assertIsNone(cli('--cancel')['window'])
+        audit = [r['metadata'] for r in self.inv.events('billing')['events'] if r['kind']=='health_window']
+        self.assertEqual([r['action'] for r in audit],['cancelled','scheduled'])
+        self.assertEqual(audit[0]['operator'],self.inv.user)
+        with self.inv._db:
+            self.inv._db.execute('UPDATE operators SET enabled=0')
+        with self.assertRaises(Invalid):
+            cli('--minutes','5')
+
+    async def test_damaged_window_cannot_suppress_checks(self):
+        health.maintenance.change(self.inv,'billing',15)
+        with self.inv._db:
+            self.inv._db.execute("UPDATE health_windows SET body='{}'")
+        result = await self.watch.check()
+        self.assertEqual(result['state'],'healthy')
+        self.assertTrue(result['attention'])
+        self.assertTrue(result['window']['invalid'])
+        health.maintenance.change(self.inv,'billing',0)
+        self.assertFalse(self.watch.snapshot()['attention'])
+
+    async def test_maintenance_during_probe(self):
+        async def interrupted(*args):
+            health.maintenance.change(self.inv,'billing',15)
+            return 'timeout'
+        with patch.object(health,'probe',side_effect=interrupted):
+            result = await self.watch.check()
+        self.assertEqual(result['state'],'maintenance')
+        self.assertEqual(result['recent']['total'],0)
+        self.assertFalse(result['attention'])
+
+    async def test_demo_maintenance_lifecycle(self):
+        demo = DemoServices(self.base)
+        demo.records['billing'] = dict(service='billing')
+        demo.active['billing'] = self.gw
+        self.addAsyncCleanup(demo.stop_watch,'billing')
+        key = dict(service='billing')
+        plan = dict(key,minutes=30)
+        with self.assertRaises(Invalid):
+            await demo.action('maintenance',plan)
+        await demo.action('schedule',dict(key,seconds=30))
+        for bad in (False,1.5,'0',None):
+            with self.assertRaises(Invalid):
+                await demo.action('maintenance',dict(key,minutes=bad))
+        with patch.object(health,'probe') as probe:
+            await demo.action('maintenance',plan)
+            await demo.action('check',key)
+            with self.assertRaises(Invalid):
+                await demo.action('retest',key)
+            result = await demo.action('schedule',dict(key,seconds=60))
+            self.assertEqual(result['services'][0]['health']['state'],'maintenance')
+            probe.assert_not_called()
+        result = await demo.action('maintenance',dict(key,minutes=0))
+        self.assertEqual(result['services'][0]['health']['state'],'healthy')
+        await demo.action('maintenance',plan)
+        await demo.action('schedule',dict(key,seconds=0))
+        self.assertIsNone(health.maintenance.current(self.inv,'billing'))

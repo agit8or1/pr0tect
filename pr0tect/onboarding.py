@@ -12,7 +12,7 @@ import tempfile
 import time
 from urllib.parse import urlsplit
 
-from . import access
+from . import access, maintenance
 from .certificates import lab_name
 from .compatibility import compare, PRODUCTS, WORKFLOWS
 from .gateway import Gateway
@@ -210,7 +210,7 @@ class DemoServices:
         return seconds
 
     async def schedule(self,key,seconds):
-        await self.stop_watch(key)
+        await self.stop_watch(key,clear_window=not seconds)
         self.records[key].pop('schedule_error',None)
         if seconds:
             try:
@@ -220,7 +220,9 @@ class DemoServices:
             except (Invalid,sqlite3.Error,OSError):
                 self.records[key]['schedule_error'] = 'Monitor running. Automatic checks could not start.'
 
-    async def stop_watch(self,key):
+    async def stop_watch(self,key,*,clear_window=True):
+        if clear_window and maintenance.current(self.base.inventory,key):
+            maintenance.change(self.base.inventory,key,0)
         watch = self.watches.pop(key,None)
         if watch:
             try:
@@ -230,7 +232,7 @@ class DemoServices:
 
     async def close(self):
         for key in list(self.watches):
-            await self.stop_watch(key)
+            await self.stop_watch(key,clear_window=False)
         for listener in list(self.active.values()):
             await listener.close()
         self.active.clear()
@@ -243,6 +245,17 @@ class DemoServices:
             inv.require(admin=True)
             if command == 'status':
                 _shape(obj,set())
+                return dict(services=self.snapshot())
+            if command == 'maintenance':
+                _shape(obj,{'service','minutes'},{'start'})
+                key = identifier(obj['service'])
+                if key not in self.watches:
+                    raise Invalid('Enable automatic checks first.')
+                watch = self.watches[key]
+                active = watch.in_window()
+                maintenance.change(inv,key,obj['minutes'],obj.get('start'))
+                if active != watch.in_window():
+                    await watch.check()
                 return dict(services=self.snapshot())
             if command in ('schedule','check'):
                 _shape(obj,{'service','seconds'} if command=='schedule' else {'service'})
@@ -287,6 +300,8 @@ class DemoServices:
                 if key in self.active:
                     await self.active.pop(key).close()
                 return dict(services=self.snapshot())
+            if command == 'retest' and key in self.watches and self.watches[key].in_window():
+                raise Invalid('End maintenance before retesting the service.')
             if command == 'retest' and key not in self.active:
                 raise Invalid('Start this monitor before testing it.')
             if command == 'start' and key in self.active:

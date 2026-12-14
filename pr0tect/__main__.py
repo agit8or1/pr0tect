@@ -192,6 +192,12 @@ def arguments(argv):
     serve = commands.add_parser('serve', help='start the loopback HTTPS lab with monitoring by default')
     serve.add_argument('service')
     serve.add_argument('--health-interval', type=int, help='check wizard route every 30 to 3600 seconds')
+    window = commands.add_parser('health-maintenance',help='schedule or cancel a health check pause')
+    window.add_argument('service')
+    window.add_argument('--start',help='UTC in YYYY-MM-DDTHH:MM:SSZ format, default now')
+    choice = window.add_mutually_exclusive_group(required=True)
+    choice.add_argument('--minutes',type=int)
+    choice.add_argument('--cancel',action='store_true')
     commands.add_parser('health-report',help='summarize saved health checks across the workspace')
     commands.add_parser('health-status',help='last saved automatic health check').add_argument('service')
     commands.add_parser('response-code', help='authorize a local response browser session').add_argument('service')
@@ -406,12 +412,17 @@ def execute(args, inventory):
         import asyncio
         from .relay import serve
         return asyncio.run(serve(inventory,args))
+    if args.command == 'health-maintenance':
+        from .maintenance import change
+        if not args.cancel and not args.minutes:
+            raise Invalid('Choose a positive duration or use --cancel.')
+        return change(inventory,args.service,0 if args.cancel else args.minutes,args.start)
     if args.command == 'health-report':
         from .health_watch import report
         return report(inventory)
     if args.command == 'health-status':
-        from .health_watch import latest, view
-        return view(latest(inventory,args.service))
+        from .health_watch import status
+        return status(inventory,args.service)
     if args.command == 'serve':
         import asyncio
         from .gateway import serve
