@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-@@NONCE@@'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Traffic controls · pr0tect</title>
+<style>
+:root{color-scheme:dark;--edge:#263851;--dim:#a4b7d1;--blue:#84baff;--warn:#ff9e9e}
+[hidden]{display:none!important}*{box-sizing:border-box}body{background:#08111e;color:#edf4ff;font:15px/1.5 system-ui,sans-serif;margin:0}
+header,main,#note{width:min(1120px,94%);margin:auto}header,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--edge);padding:16px 0}.brand{font-size:25px;letter-spacing:-1.1px;font-weight:750;color:white}.brand span,a,.blue{color:var(--blue)}
+a{font-weight:600;text-decoration:none}a:hover{text-decoration:underline}
+h1,h2,p{margin:0 0 10px}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-1px}h2{font-size:18px}
+p,small{color:var(--dim)}small{display:block;font-size:13px}.lead{padding:24px 0 18px}.lead h1{margin-bottom:3px}
+.grid{display:grid;grid-template-columns:minmax(285px,2fr) minmax(0,3fr);gap:18px}
+section{padding:21px;border:1px solid var(--edge);border-radius:15px;background:#101e31;margin-bottom:18px;overflow-wrap:anywhere}
+label{display:block;font-weight:600;margin:14px 0 6px}button,input{font:inherit;border:1px solid #395273;background:#172a44;color:inherit;padding:10px 14px;border-radius:9px;max-width:100%}
+button{font-weight:640;cursor:pointer;font-size:14px}button:hover{border-color:var(--blue)}button:disabled{opacity:.5;cursor:default}
+input{width:100%;background:#0b1726}input[type=checkbox],input[type=radio]{width:auto;margin:0 8px 0 0;accent-color:#428cff}
+fieldset{margin:15px 0 0;padding:0;border:0;min-width:0}legend{padding:0;font-weight:650}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+.choices label{background:#0c192b;font-size:14px;margin:0;padding:9px 11px;border:1px solid var(--edge);border-radius:9px;cursor:pointer}
+.choices label:has(:checked){border-color:#5da1ff;background:#12315a}.choices label:has(:focus-visible){outline:2px solid #97c8ff}
+.choices small{margin-left:21px}.length{display:flex;flex-wrap:wrap}.length label{flex:auto}
+@media(max-width:520px){.choices:not(.length){grid-template-columns:1fr}.length label{flex:1 1 40%}}
+.primary{background:#1762d4;border-color:#3c87f5}.danger{color:#ffb0b0;background:#361f2c;border-color:#974956}
+.warn,#note{color:var(--warn)}.good{color:#5fe2be}#note:not(:empty){padding:14px 0}
+.chip{display:inline-block;padding:4px 10px;border:1px solid;border-radius:20px;font-size:13px;font-weight:680}
+.pick{display:block;background:#0c192b;padding:12px;border:1px solid var(--edge);border-radius:9px;margin-top:8px;color:#dceaff}
+.pick.current{background:#12315a;border-color:#5da1ff}.list{max-height:332px;overflow:auto}.entry{border-top:1px solid var(--edge);padding:12px 0}
+.detail{margin:14px 0;background:#0b182a;border-radius:9px;padding:14px}
+.detail p{margin:7px 0 0}.wide{width:100%;margin-top:18px}.center{max-width:540px;margin:40px auto}
+dialog{width:min(490px,94%);background:#112138;color:inherit;border-radius:17px;border:1px solid #38577a;padding:24px;overflow-wrap:anywhere}
+dialog::backdrop{background:#020811da}dialog .line{margin-top:16px}:focus-visible{outline:3px solid #97c8ff;outline-offset:3px}
+@media(max-width:730px){.list{max-height:162px}section{padding:16px}.lead{padding:14px 0}.lead button{width:100%}.grid{display:flex;flex-direction:column;gap:0}.grid>div:last-child{order:-1}.line button{min-height:42px}}
+</style>
+</head>
+<body>
+<header><div class="brand">pr<span>0</span>tect</div><div class="line" id="tools"></div></header>
+<div id="note" role="status"></div><main id="app"></main>
+<dialog id="confirm" aria-labelledby="reviewTitle"><h2 id="reviewTitle">Confirm traffic change</h2>
+<div id="impact"></div><label for="host" id="challenge"></label><input id="host" autocomplete="off" spellcheck="false" autocapitalize="none">
+<div class="line"><button id="cancel">Go back</button><button class="danger" id="commit" disabled>Confirm</button></div></dialog>
+<script nonce="@@NONCE@@">
+'use strict';
+let session='@@DEMO@@';
+const demo=!!session, $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const time=v=>v?esc(v.replace('T',' ').replace('Z',' UTC')):'Manual release required';
+const duration=m=>m?m+' minutes':'until manually resumed';
+const chosen=name=>document.querySelector('input[name="'+name+'"]:checked').value;
+const verbs={resume:'Resume traffic',cancel:'Cancel trigger',pause:'Pause traffic',arm:'Arm trigger'};
+let state, selected, review, busy=false, full=false, logoutTimer;
+const note=msg=>$('note').textContent=msg;
+async function api(method,body={}){
+ const res=await fetch('/api/response/'+method,{method:'POST',headers:{'Content-Type':'application/json','X-Pr0tect-Session':session},
+  body:JSON.stringify(body),credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+ if(res.status===403){lock();throw Error('Access expired or code invalid. Sign in again.');}
+ if(res.status===409)throw Error('That action is unavailable. Refresh to check the alert, active pauses and permissions.');
+ if(!res.ok)throw Error('Could not verify traffic state. Refresh before trying again.');
+ return res.json();
+}
+function lock(){
+ clearTimeout(logoutTimer);session='';state=selected=review=null;full=false;$('confirm').close();$('tools').textContent='';
+ $('app').innerHTML=`<section class="center"><h1>Traffic controls</h1><p>Sign in with a one-time code from the local administrator terminal. A session lasts five minutes.</p>
+ <label for="code">Administrator code</label><input type="password" id="code" autocomplete="off">
+ <button class="primary wide" id="login">Sign in</button></section>`;
+}
+async function act(task){
+ if(busy)return;
+ busy=true;note('');
+ try{await task();}
+ catch(e){$('confirm').close();note(e instanceof TypeError?'Connection lost. Refresh to verify the current state.':e.message);window.scrollTo(0,0);}
+ finally{busy=false;}
+}
+function render(){
+ const s=state, key=location.hash.slice(1);
+ selected=full?null:key?s.alerts.find(a=>a.id===key):s.alerts[0];
+ const paused=s.holds.filter(h=>!h.armed), stopped=paused.some(h=>h.scope==='service');
+ $('tools').innerHTML=`${demo?'<a href="/">Dashboard</a>':'<button id="logout">Sign out</button>'}<button id="refresh">Refresh</button>`;
+ const choices=full?[{id:'service',target:'All clients',label:'Entire service'}]:selected?.choices;
+ const options=choices?.map((c,i)=>`<label><input type="radio" name="scope" value="${esc(c.id)}" ${i===0?'checked':''}>${esc(c.label)}<small>${esc(c.target)}</small></label>`).join('');
+ $('app').innerHTML=`<div class="lead line"><div><small>${esc(s.tenant)} / ${esc(s.service)} · ${esc(s.operator)} · Local HTTPS lab</small>
+ <h1>Traffic controls</h1><b>${esc(s.hostname)}</b> &nbsp; <span class="chip ${paused.length?'warn':'good'}">${stopped?'Inbound stopped':paused.length?paused.length+' paused':s.holds.length?'Triggers armed':'No pauses'}</span></div>
+ <button class="danger" id="stop">Emergency stop</button></div>
+ <div class="grid"><div><section><h2>Recent alerts</h2><p>Up to 128 detections from the last 15 minutes. Links open a review only.</p>
+ <div class="list">${s.alerts.map(a=>`<a class="pick ${a===selected?'current':''}" href="#${esc(a.id)}">
+ ${esc(a.choices.find(c=>c.id==='type')?.target||'Request')} · ${esc(a.choices.filter(c=>c.id.startsWith('signature-')).map(c=>c.target).join(', '))}
+ <small>${time(a.at)}</small></a>`).join('')||'<small>No recent detections.</small>'}</div></section>
+ <section><h2>Change history</h2>${s.history.map(h=>`<div class="entry"><b>${esc(h.action)} · ${esc(h.label)}</b><small>${time(h.at)} · ${esc(h.operator)}</small></div>`).join('')||'<p>No changes recorded.</p>'}</section></div>
+ <div><section><div class="line"><h2>Active pauses and triggers</h2><small>${s.holds.length} active</small></div>
+ ${s.holds.map(h=>`<div class="entry"><div class="line"><div><b class="${h.armed?'blue':'warn'}">${h.armed?'Armed':'Paused'} · ${esc(h.label)}</b>
+ <small>${esc(h.reason)} · ${esc(h.owner)}</small></div><button data-release="${esc(h.id)}">${h.armed?'Cancel trigger':'Resume'}</button></div>
+ <small>${h.armed?'Watching until ':h.expires?'Resumes ':''}${time(h.expires)}${h.armed?' · Pause for '+duration(h.minutes):''}</small></div>`).join('')||'<p>Traffic follows the configured gateway policy.</p>'}</section>
+ <section id="picker"><div class="line"><h2>${full?'Stop all inbound requests':'Respond to an alert'}</h2>
+ ${full?'<button id="back">Back to alerts</button>':selected?'<button id="copy">Copy review link</button>':''}</div>
+ ${choices?`<small>${selected?time(selected.at)+' · '+esc(selected.id):'One service only'}</small>
+ <fieldset><legend>Which requests should pause?</legend><div class="choices" id="scope">${options}</div></fieldset>
+ <div id="warning" class="detail"></div>
+ <fieldset><legend>Pause length</legend><div class="choices length">${s.minutes.map((m,i)=>`<label><input type="radio" name="minutes" value="${m}" ${i===0?'checked':''}>${m} min</label>`).join('')}<label hidden id="forever"><input type="radio" name="minutes" value="0">Until resumed</label></div></fieldset>
+ <fieldset><legend>Reason</legend><div class="choices">${s.reasons.map((r,i)=>`<label><input type="radio" name="reason" value="${esc(r)}" ${i===0?'checked':''}>${esc(r)}</label>`).join('')}</div></fieldset>
+ <div id="trigger"><label><input id="armed" type="checkbox">Wait for repeat detections</label>
+ <small>Watch for 15 minutes. Pause once on the third matching detection within 60 seconds. Clean requests do not count.</small></div>
+ <button class="primary wide" id="preview">Review pause</button>`:`<p>${key?'This alert expired or is unavailable. Choose a current alert.':'Choose an alert to pause matching traffic. The emergency stop is always available.'}</p>`}</section>
+ <small>Controls apply to new requests on this service, including existing connections. Work already sent to the origin may finish. The local admin app stays available.</small>
+ </div></div>`;
+ if(choices)scopeInfo();
+}
+function scopeInfo(){
+ const scope=chosen('scope'), all=scope==='service';
+ $('forever').hidden=!all;$('trigger').hidden=all;
+ if(all)$('armed').checked=false;
+ if(!all&&chosen('minutes')==='0')document.querySelector('input[name="minutes"]').checked=true;
+ $('warning').textContent=all?'All clients of this service will receive HTTP 503, including legitimate users and health checks.':
+ scope==='source'?'This affects every client sharing the observed address, including clients behind the same proxy or NAT.':
+ scope==='type'?'Pause this HTTP method on this exact route for all sources, including legitimate requests. Query values are ignored.':
+ 'Pause requests matching this monitor rule across all routes of this service. This rule checks request metadata only.';
+ $('warning').classList.toggle('warn',all);
+ $('preview').textContent=$('armed').checked?'Review trigger':all?'Review service stop':'Review pause';
+}
+async function reload(){
+ if(!session)return lock();
+ state=await api('state');render();
+}
+async function preview(payload){
+ review=await api('preview',{version:state.version,...payload});
+ const r=review, releasing=['resume','cancel'].includes(r.action);
+ $('impact').innerHTML=`<p>${esc(r.tenant)} / ${esc(r.service)}</p><b>${esc(verbs[r.action])} · ${esc(r.label)}</b>
+ <p>${esc(r.reason)}</p><div class="detail">${releasing?'Remove this control only. Other pauses and gateway policies still apply.':
+ (r.action==='arm'?'For 15 minutes, watch for three more matching detections within 60 seconds. On the third, pause for ':r.minutes?'Pause for ':'Pause ')+duration(r.minutes)}
+ ${releasing?'':`<p class="warn">${esc($('warning').textContent)}</p>`}</div><small>Confirmation expires in 60 seconds.</small>`;
+ $('challenge').textContent='Type '+r.hostname+' to confirm';$('host').value='';
+ $('commit').textContent=verbs[r.action];$('commit').disabled=true;$('confirm').showModal();$('host').focus();
+}
+$('host').oninput=()=>$('commit').disabled=$('host').value!==review.hostname;
+$('confirm').onclose=()=>{review=null;$('host').value='';};
+document.addEventListener('change',e=>{if(e.target.name==='scope'||e.target.id==='armed')scopeInfo();});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b)return;
+ act(async()=>{
+  if(b.dataset.release)return preview({resume:b.dataset.release});
+  switch(b.id){
+   case 'login':{
+    const code=$('code').value.trim();$('code').value='';
+    session=(await api('login',{code})).session;
+    logoutTimer=setTimeout(()=>{lock();note('Session ended. Sign in again.');},300000);
+    return reload();
+   }
+   case 'logout':try{await api('logout');}finally{lock();}break;
+   case 'refresh':return reload();
+   case 'stop':case 'back':full=b.id==='stop';render();$('picker').scrollIntoView({block:'nearest'});break;
+   case 'copy':await navigator.clipboard.writeText(location.origin+'/response#'+selected.id);note('Review link copied. It works on this host only.');break;
+   case 'preview':return preview({finding:selected?.id||null,choice:chosen('scope'),minutes:Number(chosen('minutes')),reason:chosen('reason'),armed:$('armed').checked});
+   case 'commit':state=await api('confirm',{ticket:review.ticket,hostname:$('host').value});
+    $('confirm').close();full=false;render();note('Change recorded. Check active pauses and triggers below.');window.scrollTo(0,0);break;
+   case 'cancel':$('confirm').close();break;
+  }
+ });
+});
+window.addEventListener('hashchange',()=>{full=false;$('confirm').close();act(reload);});
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+if(session)act(reload);else lock();
+</script>
+</body>
+</html>

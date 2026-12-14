@@ -146,8 +146,10 @@ def arguments(argv):
         feed.add_argument('--' + key, required=True)
     feed.add_argument('--approve-sha256')
     feed.add_argument('--reason')
-    serve = commands.add_parser('serve', help='start the monitor-only loopback HTTPS lab')
+    serve = commands.add_parser('serve', help='start the loopback HTTPS lab with monitoring by default')
     serve.add_argument('service')
+    commands.add_parser('response-code', help='authorize a local response browser session').add_argument('service')
+    serve.add_argument('--response-port', type=int, help='optional local administrator response app port')
     serve.add_argument('--ca', required=True, type=Path)
     serve.add_argument('--port', type=int, default=9443)
     serve.add_argument('--event-wal', action='store_true',
@@ -306,12 +308,17 @@ def execute(args, inventory):
             raw = stream.read(MAX_BYTES+1)
         return reputation_update(inventory, args.service, raw, args.source, args.terms,
                                  args.expires, approve=args.approve_sha256, reason=args.reason)
+    if args.command == 'response-code':
+        from .response import issue
+        if not sys.stdout.isatty():
+            raise Invalid('Response authorization requires an interactive terminal.')
+        return dict(code=issue(inventory, args.service), valid_seconds=120)
     if args.command == 'serve':
         import asyncio
         from .gateway import serve
         return asyncio.run(serve(args.state, inventory, args.service, args.ca, args.port, args.identity,
                                  connections=args.connections, session_requests=args.session_requests,
-                                 event_wal=args.event_wal, workers=args.workers))
+                                 event_wal=args.event_wal, workers=args.workers, response_port=args.response_port))
     if args.command == 'honeypot':
         import asyncio
         from .honeypot import serve

@@ -89,7 +89,7 @@ class Pool:
         self.rejected = self.write_errors = self.inspection_gaps = self.unexpected = 0
 
     def status(self):
-        return dict(pool_id=self.pool_id, workers=self.count, ready=sum(s.ready for s in self.slots),
+        return dict(pool_id=self.pool_id, workers=self.count, inbound_holds=len(self.gateway.traffic.holds), ready=sum(s.ready for s in self.slots),
                     tls_revision=self.tls_revision, tls_sha256=self.fingerprint,
                     connections_per_worker=self.limit, connection_limit=self.count*self.limit,
                     recoveries=sum(s.recoveries for s in self.slots),
@@ -135,7 +135,7 @@ class Pool:
             self.port = self.listener.getsockname()[1]
             if self.port == (gw.origin.port or 443):
                 raise Invalid('Origin port collision.')
-            gw.prepare()
+            gw.prepare(shared=True)
             gw.inventory._db.execute("""CREATE INDEX IF NOT EXISTS worker_history
                 ON events(tenant,service,id) WHERE kind IN ('worker_exit','worker_recovered')""")
             tls = gw.tls
@@ -143,7 +143,8 @@ class Pool:
             self.tls_revision = 1
             self.config = worker.Config(gw.host, self.port, gw.origin, self.ca, gw.revision,
                                         gw.inventory.show(gw.service, gw.monitor.revision, policy=True),
-                                        RULE_DIGEST, self.limit, gw.session_requests)
+                                        RULE_DIGEST, self.limit, gw.session_requests,
+                                        gw.generation, gw.source_key)
             gw.journal = RequestJournal(gw.directory, gw.inventory, gw.service, enable_wal=gw.event_wal)
             self.tasks = [self._task(self._supervise(s)) for s in self.slots]
             await self.ready()
@@ -280,6 +281,9 @@ class Pool:
                 if slot.active < 1:
                     raise Invalid('Worker credit mismatch.')
                 slot.active -= 1
+            elif kind == 'traffic':
+                number, request = args
+                await self._reply(slot, channel, number, self.gateway.traffic.decision(request))
             elif kind == 'rate':
                 number, route = args
                 checks = self.gateway.monitor.rate_checks(route.encode() if route else None)
@@ -373,6 +377,7 @@ class Pool:
                         with suppress(ProcessLookupError):
                             slot.process.kill()
             await asyncio.gather(*self.tasks, return_exceptions=True)
+        await self.gateway.stop_traffic_control()
         if self.gateway.tls.snapshot is not None:
             self.gateway.tls.snapshot.close()
             self.gateway.tls.snapshot = None
@@ -381,14 +386,15 @@ class Pool:
             self.gateway.journal = None
 
 
-async def serve_pool(directory, inventory, service, ca, port, count, **options):
+async def serve_pool(directory, inventory, service, ca, port, count, *, response_port=None, **options):
     pool = Pool(directory, inventory, service, ca, count, **options)
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
     loop.add_signal_handler(signal.SIGTERM, stop.set)
     loop.add_signal_handler(signal.SIGUSR1, lambda: print(json.dumps(pool.status()), flush=True))
     try:
-        print(json.dumps(await pool.start(port)), flush=True)
+        info = await pool.start(port)
+        print(json.dumps(await pool.gateway.response_app(info, response_port)), flush=True)
         waits = [asyncio.create_task(event.wait()) for event in (stop, pool.failed)]
         try:
             await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)

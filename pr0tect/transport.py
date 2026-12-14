@@ -132,7 +132,7 @@ class OriginSession:
             self.close()
 
 
-async def forward(message, origin, tls, *, verified=None, session=None):
+async def forward(message, origin, tls, *, verified=None, session=None, authorize=None):
     """Always dial loopback and authenticate the configured DNS name. Never follow redirects."""
     reused = session.acquire(origin, tls) if session else None
     if reused:
@@ -157,6 +157,10 @@ async def forward(message, origin, tls, *, verified=None, session=None):
             headers.append((b'connection', b'close'))
         if message.body or values(head.headers, b'content-length') or values(head.headers, b'transfer-encoding'):
             headers.append((b'content-length', str(len(message.body)).encode()))
+        # Revalidate after any await for a new origin connection, immediately
+        # before the first write, even for a previously admitted client.
+        if authorize:
+            await authorize()
         writer.write(conn.send(h11.Request(method=head.method, target=head.target, headers=headers)))
         if message.body:
             writer.write(conn.send(h11.Data(data=message.body)))

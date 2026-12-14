@@ -6,7 +6,7 @@ import signal
 import socket
 from contextlib import suppress
 import ssl
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import SplitResult
 
 from .gateway import SessionHandler
@@ -28,6 +28,8 @@ class Config:
     rules: str
     connections: int
     session_requests: int
+    generation: object = field(repr=False)
+    source_key: bytes = field(repr=False)
 
 
 def packet(*values):
@@ -68,6 +70,7 @@ class Worker(SessionHandler):
         self.trust.set_alpn_protocols(['http/1.1'])
         self.monitor = Monitor(cfg.policy)
         self.stage = None
+        self.generation, self.source_key = cfg.generation, cfg.source_key
         self.connections = cfg.connections
         self.session_requests = cfg.session_requests
         self.active, self.sessions = set(), set()

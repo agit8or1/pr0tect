@@ -12,8 +12,6 @@ import webbrowser
 from collections import deque
 from pathlib import Path
 
-import h11
-
 from . import sizing
 from .access import Login, totp
 from .advisories import refresh
@@ -28,10 +26,10 @@ from .review import CASES, DEFAULT, MAX_REVISIONS, MIX, candidate, options_for
 from .lab import HOST, ORIGIN, rehearsal, request
 from .profile import Invalid
 from .store import initialize, stamp, utcnow
-from .transport import MAX_HEADERS, Refused, read_request, values
+from .transport import Refused, values
+from .response import LocalHTTP, ResponseApp
 
 ASSETS = Path(__file__).with_name('ui')
-ADDRESS = '127.0.0.1'
 
 
 def document(snapshot, token=''):
@@ -49,14 +47,15 @@ def document(snapshot, token=''):
             .replace('@@DATA@@', data)).encode()
 
 
-class Dashboard:
-    def __init__(self, gateway):
+class Dashboard(LocalHTTP):
+    def __init__(self, gateway, *, disposable=False):
+        super().__init__()
         self.gateway = gateway
         self.token = secrets.token_urlsafe(32)
         self.runs = deque(maxlen=24)
         self.number = 0
         self.running = asyncio.Lock()
-        self.connections = set()
+        self.response = ResponseApp(gateway.traffic, demo=self.token if disposable else None)
         initial = gateway.inventory.show('portal', policy=True)
         self.base = initial['policy']
         self.options = options_for(self.base)
@@ -97,14 +96,14 @@ class Dashboard:
                     **self.decoy.evidence.summary())
 
     async def check_workflows(self):
-        if self.running.locked():
+        if self.running.locked() or self.gateway.traffic.holds:
             raise Refused(409)
         async with self.running:
             self.workflows = await compare(self.gateway, self.gateway.tls.public_root)
 
     def apply(self, revision, run_number, mask, fingerprint):
         # Synchronous through save + switch. No request batch may straddle revisions.
-        if (self.running.locked() or self.gateway.monitor.revision != revision
+        if (self.running.locked() or self.gateway.traffic.holds or self.gateway.monitor.revision != revision
                 or run_number != self.number or mask == self.mask
                 or len(self.history) >= MAX_REVISIONS):
             raise Refused(409)
@@ -134,12 +133,14 @@ class Dashboard:
                 elapsed = round((time.perf_counter() - before) * 1000, 1)
                 events = self.gateway.inventory.events('portal')['events']
                 decision = next((e['metadata'] for e in events if e['kind'] == 'request'), None)
-                if (not decision or decision['status'] != status or status != expected
-                        or decision['matches'] != matches or (body and returned != body)
+                paused = bool(decision and decision.get('pause_id') and expected == 200)
+                if (not decision or decision['status'] != status or status != (503 if paused else expected)
+                        or decision['matches'] != matches or (returned if paused else body and returned != body)
                         or decision['policy_revision'] != self.gateway.monitor.revision
                         or (status == 200 and decision['route'] != path)):
                     raise Invalid('Unexpected result in the fixed lab suite.')
-                results.append(dict(case=name, ms=elapsed, status=status, matches=decision['matches'],
+                results.append(dict(case=name, finding=decision.get('finding'), paused=paused,
+                                    ms=elapsed, status=status, matches=decision['matches'],
                                     revision=decision['policy_revision'], gaps=decision['gaps'],
                                     inspection=decision['inspection']))
             self.number += 1
@@ -177,17 +178,18 @@ class Dashboard:
         policy = self.gateway.inventory.show('portal', self.gateway.monitor.revision, policy=True)
         allowed = ['GET', 'HEAD', 'POST'] if self.mask & 1 else ['GET', 'HEAD']
         impact = compare_methods(self.gateway.inventory, policy, self.gateway.revision, '/preview', allowed)
-        return dict(runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
+        return dict(controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
                     revision=policy['revision'], routes=policy['policy']['routes'],
                     ruleset=self.gateway.monitor.rules['version'], expires=cert['expires'],
                     fingerprint=cert['sha256'], version=2, options=self.options, mask=self.mask,
                     history=self.history, workflows=self.workflows, maxRevisions=MAX_REVISIONS,
                     certificates=self.identities(), intel=self.intel, decoy=self.decoy_status())
 
-    async def respond(self, reader, writer):
-        _, message = await asyncio.wait_for(read_request(reader, writer, ADDRESS, self.port), 4)
+    async def route(self, message):
         head = message.head
-        if message.body or values(head.headers, b'host') != [f'{ADDRESS}:{self.port}'.encode()]:
+        if head.target == b'/response' or head.target.startswith(b'/api/response/'):
+            return await self.response.route(message)
+        if message.body:
             raise Refused(400)
         if head.method == b'GET' and head.target == b'/':
             return 'text/html; charset=utf-8', document(self.snapshot(), self.token)
@@ -217,58 +219,15 @@ class Dashboard:
             raise Refused(404)
         return 'application/json', json.dumps(self.snapshot()).encode()
 
-    async def handle(self, reader, writer):
-        if len(self.connections) >= 16:
-            writer.close()
-            return
-        task = asyncio.current_task()
-        self.connections.add(task)
-        try:
-            try:
-                content_type, data = await self.respond(reader, writer)
-                status = 200
-            except Refused as error:
-                status, content_type, data = error.status, 'text/plain', b'Request refused.'
-            except (h11.ProtocolError, asyncio.TimeoutError, ValueError):
-                status, content_type, data = 400, 'text/plain', b'Invalid lab request.'
-            except Exception:
-                status, content_type, data = 503, 'text/plain', b'Lab unavailable. Restart the demo.'
-            writer.write((f'HTTP/1.1 {status} Response\r\nContent-Length: {len(data)}\r\n'
-                          f'Content-Type: {content_type}\r\nCache-Control: no-store\r\n'
-                          'X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n'
-                          'Referrer-Policy: no-referrer\r\nConnection: close\r\n\r\n').encode() + data)
-            await asyncio.wait_for(writer.drain(), 4)
-        except (OSError, asyncio.TimeoutError):
-            pass
-        finally:
-            self.connections.discard(task)
-            writer.close()
-
-    async def start(self, port):
-        if not 0 <= port <= 65535:
-            raise Invalid('Choose a port between 0 and 65535.')
-        try:
-            self.server = await asyncio.start_server(self.handle, ADDRESS, port, limit=MAX_HEADERS)
-        except OSError:
-            raise Invalid('Dashboard port unavailable. Try --port 0 for a free local port.') from None
-        self.port = self.server.sockets[0].getsockname()[1]
-        self.url = f'http://{ADDRESS}:{self.port}'
-        return self.url
-
     async def close(self):
-        self.server.close()
-        tasks = list(self.connections)
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await super().close()
         await self.decoy.stop()
-        await self.server.wait_closed()
 
 
 async def launch(state, inventory, args):
     async with rehearsal(state, inventory) as gateway:
         track(inventory, 'portal', 'lab-ca', 'tls', 'issuer', gateway.tls.public_root)
-        dashboard = Dashboard(gateway)
+        dashboard = Dashboard(gateway, disposable=True)
         print('Checking the local HTTPS gateway with synthetic traffic…', flush=True)
         await dashboard.check_workflows()
         await dashboard.warmup()

@@ -35,6 +35,7 @@
     <button class="tenant subtle" data-action="service"><i data-icon="building"></i>Atlas<span class="tenantSuffix"> · Lab</span><i data-icon="chevron"></i></button>
     <button class="search" data-action="search" aria-label="Search requests, services and rules"><i data-icon="search"></i><span>Search requests, services, rules</span><kbd>Ctrl K</kbd></button>
     <div class="tools">
+      <button hidden class="iconBtn" id="trafficControl" data-action="response" aria-label="Emergency traffic controls" title="Emergency traffic controls"><i data-icon="ban"></i></button>
       <button class="iconBtn notify" data-action="alerts" aria-label="Review findings" title="Review findings"><i data-icon="bell"></i></button>
       <button class="iconBtn" id="theme" data-action="theme" aria-label="Switch color theme" title="Switch color theme"><i data-icon="sun"></i></button>
       <button class="avatar" title="Atlas lab details" aria-label="Atlas lab details" data-action="about">AL</button>
@@ -42,7 +43,7 @@
   </header>
   <main id="dashboard">
     <div class="titlebar">
-      <div class="headline"><h1>Dashboard</h1><span class="badge monitor"><span class="dot"></span>Monitor only</span></div>
+      <div class="headline"><h1>Dashboard</h1><span class="badge monitor"><span class="dot"></span><span id="modeLabel">Monitor only</span></span></div>
       <div class="actions">
         <label class="range"><i data-icon="clock"></i>
           <select id="range" aria-label="Display recent test runs">

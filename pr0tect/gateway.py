@@ -10,6 +10,7 @@ import h11
 
 from .certificates import LabTLS, lab_name
 from .monitor import Monitor
+from .traffic import Traffic, selection, source_tag
 from .journal import RequestJournal, retain
 from .http2 import H2Error, Stream
 from .profile import Invalid
@@ -36,6 +37,37 @@ class SessionHandler:
         return self.monitor.inspect(head.method, head.target, head.headers,
                                     len(request.body), peer, body=request.body)
 
+    async def inbound(self, request, peer, metadata):
+        version = self.generation.value
+        tag = None
+        if version or metadata['matches']:
+            tag = source_tag(self.source_key, self.monitor.sources, peer, request.head.headers)
+        if metadata['matches']:
+            # Only the parent handles alerts. Remove the temporary tag before audit.
+            metadata['_source_tag'] = tag
+        async def check(item):
+            if hasattr(self, 'traffic'):
+                denied = self.traffic.decision(item)
+            else:
+                denied = await self.request('traffic', item)
+            if denied:
+                metadata.update(pause_id=denied, mode='paused', denied=True)
+                raise Refused(503)
+
+        if version:
+            await check(selection(metadata, tag))
+
+        async def authorize():
+            # Re-evaluate only active pauses after a control change during TLS
+            # setup. Do not count the same detection a second time.
+            seen = version
+            while self.generation.value != seen:
+                seen = self.generation.value
+                if seen:
+                    current = source_tag(self.source_key, self.monitor.sources, peer, request.head.headers)
+                    await check(dict(selection(metadata, current), recheck=True))
+        return authorize
+
     async def exchange(self, reader, writer, metadata, stream, session, reuse, idle):
         try:
             if stream:
@@ -49,6 +81,7 @@ class SessionHandler:
             raise Refused(400) from None
         peer = writer.get_extra_info('peername')
         metadata.update(await self.inspect_request(request, peer[0] if peer else None))
+        authorize = await self.inbound(request, peer[0] if peer else None, metadata)
         if self.stage is not None:
             try:
                 denied = self.stage.decide(metadata, peer[0] if peer else None, self.revision)
@@ -57,7 +90,8 @@ class SessionHandler:
             if denied:
                 raise Refused(403)
         try:
-            response = await forward(request, self.origin, self.trust, verified=self.remember_origin, session=session)
+            response = await forward(request, self.origin, self.trust, verified=self.remember_origin,
+                                     session=session, authorize=authorize)
             if stream:
                 again = await stream.respond(response, reuse=reuse)
             else:
@@ -180,6 +214,9 @@ class Gateway(SessionHandler):
         self.maintenance = None
         self.active = set()
         self.lost_events = 0
+        self.traffic = Traffic(self)
+        self.responder = None
+        self.traffic_task = None
 
     def attach(self, stage):
         if stage.inv is not self.inventory or stage.service != self.service:
@@ -204,13 +241,49 @@ class Gateway(SessionHandler):
         if port and port == (self.origin.port or 443):
             raise Invalid('The origin and listener cannot share a port.')
         self.prepare()
-        return await self._listen(port)
+        try:
+            return await self._listen(port)
+        except BaseException:
+            await self.stop_traffic_control()
+            raise
 
-    def prepare(self):
+    def prepare(self, *, shared=False):
         # A covering index keeps bounded retention off the full event table.
         self.inventory._db.execute("""CREATE INDEX IF NOT EXISTS request_window
             ON events(tenant,service,id) WHERE kind='request'""")
         self.tls.refresh()
+        self.traffic.start(shared)
+        self.generation, self.source_key = self.traffic.generation, self.traffic.key
+        self.traffic_task = asyncio.create_task(self.expire_holds())
+
+    async def expire_holds(self):
+        while True:
+            await asyncio.sleep(1)
+            if self.traffic.holds:
+                try:
+                    self.traffic.tick()
+                except (sqlite3.Error, Invalid):
+                    # Each request independently checks expiry, even during audit outages.
+                    self.lost_events += 1
+
+    async def stop_traffic_control(self):
+        if self.responder:
+            await self.responder.close()
+            self.responder = None
+        if self.traffic_task:
+            self.traffic_task.cancel()
+            await asyncio.gather(self.traffic_task, return_exceptions=True)
+            self.traffic_task = None
+        self.traffic.close()
+
+    async def response_app(self, info, port):
+        if port is not None:
+            from .response import ResponseApp
+            app = ResponseApp(self.traffic)
+            info['response'] = await app.start(port) + '/response'
+            self.responder = app
+        info['inbound_holds'] = len(self.traffic.holds)
+        return info
 
     async def _listen(self, port):
         self.server = await asyncio.start_server(
@@ -257,6 +330,7 @@ class Gateway(SessionHandler):
             task.cancel()
         await asyncio.gather(*list(self.active), return_exceptions=True)
         await self.server.wait_closed()
+        await self.stop_traffic_control()
         if self.journal:
             await self.journal.close()
             self.lost_events += self.journal.lost
@@ -277,6 +351,7 @@ class Gateway(SessionHandler):
             self.lost_events += 1
 
     async def record_request(self, metadata):
+        self.traffic.observe(metadata, metadata.pop('_source_tag', None))
         if not self.journal:
             self.record('request', metadata)
             return not self.lost_events
@@ -285,19 +360,19 @@ class Gateway(SessionHandler):
 
 
 async def serve(directory, inventory, service, ca, port, identity=None, *, connections=None, session_requests=1, event_wal=False,
-                workers=1):
+                workers=1, response_port=None):
     if workers != 1:
         from .pool import serve_pool, worker_count
         count = worker_count(workers)
         if count > 1:
-            return await serve_pool(directory, inventory, service, ca, port, count, identity=identity,
+            return await serve_pool(directory, inventory, service, ca, port, count, response_port=response_port, identity=identity,
                                     connections=connections, session_requests=session_requests,
                                     event_wal=event_wal)
     gateway = Gateway(directory, inventory, service, ca, identity=identity,
                       connections=connections, session_requests=session_requests, event_wal=event_wal)
     result = await gateway.start(port)
-    print(json.dumps(result), flush=True)
     try:
+        print(json.dumps(await gateway.response_app(result, response_port)), flush=True)
         await gateway.server.serve_forever()
     finally:
         await gateway.close()

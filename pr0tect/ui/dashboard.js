@@ -60,6 +60,9 @@ const nav = [
  ['Protection',['intel','Threat intel','globe'],['alerts','Findings','alert'],['rules','Rule review','clip'],['policy','Policies','shield']],
  ['Operations',['honeypot','Honeypot','safe'],['requests','Request log','logs'],['test','Test traffic','flow'],['export','Export report','download']]
 ];
+if(live)nav[1].push(['response','Traffic controls','ban']);
+const controlLabel = () => data.controls?.stopped?'Inbound stopped':data.controls?.paused?'Traffic paused':data.controls?.armed?'Response armed':'Monitor only';
+const respond = row => live&&row?.finding?button('response:'+row.finding,'Respond to alert','primary'):'';
 const groups = ['all','passed','matched','refused','latency'];
 const labels = ['Requests','No match','Rule matches','Refused','Median latency'];
 const colors = ['blue','teal','amber','coral','violet'];
@@ -67,7 +70,7 @@ const symbols = ['flow','ok','shield','ban','clock'];
 const hiddenSeries = new Set();
 const selected = () => runs.slice(-windowSize);
 const rows = () => selected().flatMap(batch=>batch.items.map((entry,n)=>({...entry,run:batch.id,at:batch.at,key:batch.id+'-'+(n+1)})));
-const kind = row => row.status===421?'refused':row.matches.length?'matched':row.gaps.length?'gap':'passed';
+const kind = row => row.paused||row.status===421?'refused':row.matches.length?'matched':row.gaps.length?'gap':'passed';
 const median = items => {
  const numbers=items.map(x=>x.ms).sort((a,b)=>a-b), n=numbers.length;
  return n?Number(((numbers[Math.floor(n/2)]+numbers[Math.floor((n-1)/2)])/2).toFixed(1)):0;
@@ -81,7 +84,7 @@ const match = (row,filter) => filter.startsWith('finding-')?findingMatch(row,fil
  (filter==='alerts'&&kind(row)!=='passed')||filter==='batch-'+row.run;
 const nameFilter = f => f.startsWith('revision-')?'Policy revision '+f.slice(9):
  f.startsWith('finding-')?findings.find(entry=>entry[0]===f.slice(8))[1]:f==='gap'?'Inspection gaps': scenarios[f]?.[0]||labels[groups.indexOf(f)]||(f==='alerts'?'Findings':'Run '+f.slice(6));
-const outcomeText = row=>kind(row)==='gap'?'Inspection gap':kind(row)==='refused'?'Host refused':kind(row)==='matched'?'Matched · forwarded':'Forwarded';
+const outcomeText = row=>row.paused?'Paused · not forwarded':kind(row)==='gap'?'Inspection gap':kind(row)==='refused'?'Host refused':kind(row)==='matched'?'Matched · forwarded':'Forwarded';
 const pill = row=>`<span class="badge ${colors[groups.indexOf(kind(row))]||'violet'}">${row.status}</span>`;
 function toast(message){
  clearTimeout(toastTimer); $('toast').textContent=message; $('toast').hidden=false;
@@ -99,6 +102,11 @@ function findingRows(list){
  }).join('')||'<div class="empty">No findings in these runs.</div>';
 }
 function render(){
+ if(live){
+   $('trafficControl').hidden=false;
+   $('modeLabel').textContent=controlLabel();
+   $('modeLabel').parentElement.classList.toggle('coral',Boolean(data.controls?.paused));
+ }
  const all=rows(), batches=selected(), counts=groups.map((_,i)=>groupCount(all,i));
  const active=findings.filter(([key])=>all.some(row=>findingMatch(row,key))).length;
  $('navigation').innerHTML=nav.map(([heading,...links])=>`<h3>${heading}</h3>`+links.map(([action,title,sym])=>`<button title="${title}" aria-label="${title}" class="navItem ${action===currentPage()?'active':''}" data-action="${action}">${icon(sym)}<span>${title}</span>${action==='alerts'&&active?'<'+'small>'+active+'</small>':''}</button>`).join('')).join('');
@@ -180,27 +188,27 @@ function rowItem(row){
 function log(filter='all'){
  const list=rows().reverse().filter(r=>match(r,filter));
  if(filter==='latency')list.sort((a,b)=>b.ms-a.ms);
- show(filter==='all'?'Request log':nameFilter(filter),`<p>${list.length} requests across the selected runs. ${filter==='latency'?'Slowest first. Latency includes the local TLS handshake and upstream round trip.':'Select a request to view its decision.'}</p>${filter!=='all'?button('requests','View all requests'):''}${list.map(rowItem).join('')||'<div class="empty">No requests in this selection.</div>'}`);
+ show(filter==='all'?'Request log':nameFilter(filter),`<p>${list.length} requests across the selected runs. ${filter==='latency'?'Slowest first. Latency includes the local TLS handshake and upstream round trip.':'Select a request to view its decision.'}</p>${filter!=='all'?button('requests','View all requests'):''}${respond(list.find(r=>r.finding))}${list.map(rowItem).join('')||'<div class="empty">No requests in this selection.</div>'}`);
 }
 function rowDetail(key){
  const row=rows().find(r=>r.key===key);
  if(!row)return log();
  const gap = row.gaps.includes('inspection_budget')?'Body over 64 KiB. Metadata checks only.':
              row.gaps.length?'Stopped at the routing boundary.':'HTTP metadata only';
- const verdict=row.status===421?'The requested host is outside this gateway’s configuration. The request never reached the origin.':
+ const verdict=row.paused?'An administrator pause stopped this request before forwarding.':row.status===421?'The requested host is outside this gateway’s configuration. The request never reached the origin.':
   kind(row)==='gap'?'Inspection was incomplete. The origin received the request.':
   row.matches.length?'The request matched a monitor rule. The origin still received it and returned HTTP 200.':
    'The configured metadata checks did not match. The origin received this request.';
  show('Request details',`<button class="link" data-action="requests">${icon('back')}Request log</button><h3>${esc(scenarios[row.case][1])}</h3><div class="box">${pill(row)} <b>${outcomeText(row)}</b></div><p>${verdict}</p>`+
  dl([['Test',scenarios[row.case][0]],['Run','#'+row.run],['Captured UTC',row.at.replace('T',' ').replace('Z','')],['Service','Atlas · IIS portal'],['HTTP host',row.case==='host'?'unknown.example':data.host],['Round trip',row.ms+' ms'],['Inspection',gap],['Policy','Revision '+row.revision],['Ruleset',data.ruleset]])+
  row.matches.map(id=>lineItem('rule:'+id,icon('shield'),id,rules.find(r=>r[0]===id)?.[1]||'Monitor match')).join('')+
- button('run:'+row.case,live?'Run again':'Replay request','primary'));
+ respond(row)+button('run:'+row.case,live?'Run again':'Replay request','primary'));
 }
 function ruleView(id){
  const [key,title,description,scenario]=rules.find(r=>r[0]===id);
  const affected=rows().filter(r=>r.matches.includes(key));
  show('Rule review',`<button class="link" data-action="rules">${icon('back')}All route rules</button><h3>${key} · ${title}</h3><p>${description}</p>`+
- dl([['Mode','Monitor only'],['Matched requests',affected.length],['Origin responses',affected.filter(r=>r.status===200).length+' × HTTP 200'],['Enforced blocks','0'],['Service',data.host],['Ruleset',data.ruleset]])+
+ dl([['Mode','Monitor only'],['Matched requests',affected.length],['Origin responses',affected.filter(r=>r.status===200).length+' × HTTP 200'],['Paused requests',affected.filter(r=>r.paused).length],['Service',data.host],['Ruleset',data.ruleset]])+
  button('run:'+scenario,live?'Test this rule':'Replay match','primary')+button('policy','View policy')+
  '<h3>Matching requests</h3>'+affected.reverse().map(rowItem).join(''));
 }
@@ -293,7 +301,8 @@ function action(value){
  case 'sensor':sensorAction(key);break;
  case 'report':reportPreview(key);break;
  case 'evidence':evidenceDetail(key);break;
- case 'alerts':show('Needs attention','<p>Grouped by test scenario for the selected runs. Rules are in monitor mode. Unconfigured hosts are refused at the routing boundary.</p>'+findingRows(rows())+button('log:alerts','View individual requests'));break;
+ case 'response':if(live)location.assign('/response'+(key?'#'+key:''));break;
+ case 'alerts':show('Needs attention','<p>Grouped by test scenario for the selected runs. Rules are in monitor mode. Unconfigured hosts are refused at the routing boundary.</p>'+respond(rows().reverse().find(r=>r.finding))+findingRows(rows())+button('log:alerts','View individual requests'));break;
  case 'requests':log();break;
  case 'log':log(key);break;
  case 'row':rowDetail(key);break;
@@ -317,12 +326,12 @@ function action(value){
     data.routes.map(route=>`<h3>${esc(route.path)}</h3>`+dl([['Methods',route.methods.join(', ')],['Body limit',route.max_bytes+' bytes'],['Media type',route.content_types.join(', ')||'No body expected']])).join('')+
     button('rules','Review rules','primary'));break;
  case 'gateway':
-   show('Gateway health',dl([['Environment',live?'Local lab':'Offline replay'],['TLS verification','Passed during test'],['Origin',data.origin],['Mode','Monitor only'],['Median round trip',median(rows())+' ms'],['Certificate expires',data.expires.slice(0,10)],['Ruleset',data.ruleset]])+
+   show('Gateway health',dl([['Environment',live?'Local lab':'Offline replay'],['TLS verification','Passed during test'],['Origin',data.origin],['Mode',controlLabel()],['Median round trip',median(rows())+' ms'],['Certificate expires',data.expires.slice(0,10)],['Ruleset',data.ruleset]])+
    '<h3>Test certificate · SHA-256</h3><div class="box"><code>'+esc(data.fingerprint)+'</code></div><p>These readings describe the recorded test runs. A median round trip includes both TLS connections.</p>'+button('sizing','Sizing wizard')+' '+button('test',live?'Run test':'Replay test','primary'));break;
  case 'rule':ruleView(key);break;
  case 'outcomes':
-   show('Request outcomes','<p>Each request contributes to exactly one category. A rule match does not block traffic in this lab.</p>'+
-     ['No route rule matched. The origin received the request.','One or more rules matched. The request was forwarded.','The HTTP host was outside the configured service.'].map((desc,i)=>lineItem('log:'+groups[i+1],icon(symbols[i+1]),labels[i+1]+' · '+groupCount(rows(),i+1),desc)).join('')+
+   show('Request outcomes','<p>Each request contributes to exactly one category. Monitor rules record matches. An administrator can pause forwarding separately.</p>'+
+     ['No route rule matched. The origin received the request.','One or more rules matched. The request was forwarded.','The host was outside the service or an administrator paused the request.'].map((desc,i)=>lineItem('log:'+groups[i+1],icon(symbols[i+1]),labels[i+1]+' · '+groupCount(rows(),i+1),desc)).join('')+
      (rows().some(r=>kind(r)==='gap')?button('log:gap','Inspection gaps'):''));break;
  case 'about':
    show('About this demo',`<p>${live?'This local demo sends fixed HTTPS requests through pr0tect to a private test origin. Stop it with Ctrl+C in your terminal.':'This self-contained preview uses recorded results from the pr0tect loopback lab. Replaying a scenario reuses its captured result and timing. Reload the file to reset.'}</p><p>Atlas is a fictional customer. The charts show requests per test run. Each card opens the underlying records, and the activity legend toggles individual series.</p><p>Only HTTP metadata is evaluated. A successful request does not establish protection against a vulnerability.</p>`+button('test',live?'Run test':'Replay test','primary'));break;
