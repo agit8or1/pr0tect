@@ -12,7 +12,7 @@ import webbrowser
 from collections import deque
 from pathlib import Path
 
-from . import sizing
+from . import client_report, sizing, templates
 from .custom import MAX_RULES, rule_id
 from .access import Login, totp
 from .advisories import refresh
@@ -43,9 +43,11 @@ def document(snapshot, token=''):
             .replace('@@SIZING_CSS@@', sizing.asset('sizing.css'))
             .replace('@@JS@@', (ASSETS / 'dashboard.js').read_text(encoding='utf-8'))
             .replace('/*@@SIZING@@*/', sizing.asset('sizing.js'))
+            .replace('/*@@CUSTOMER@@*/', (ASSETS / 'customer.js').read_text(encoding='utf-8'))
             .replace('/*@@CUSTOM@@*/', (ASSETS / 'custom.js').read_text(encoding='utf-8'))
             .replace('/*@@REVIEW@@*/', (ASSETS / 'review.js').read_text(encoding='utf-8'))
-            .replace('@@VIEWS@@', (ASSETS / 'views.css').read_text(encoding='utf-8'))
+            .replace('@@VIEWS@@', (ASSETS / 'views.css').read_text(encoding='utf-8')
+                     + (ASSETS.parent / 'client_report.css').read_text(encoding='utf-8'))
             .replace('@@NONCE@@', nonce).replace('@@CONNECT@@', "'self'" if token else "'none'")
             .replace('@@DATA@@', data)).encode()
 
@@ -239,7 +241,7 @@ class Dashboard(LocalHTTP):
         allowed = ['GET', 'HEAD', 'POST'] if self.mask & 1 else ['GET', 'HEAD']
         impact = compare_methods(self.gateway.inventory, policy, self.gateway.revision, '/preview', allowed)
         custom = [dict(id=rule_id(r), rule=r) for r in self.base.get('custom_rules', [])]
-        return dict(custom=custom, customLimit=MAX_RULES, controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
+        return dict(profileRevision=self.gateway.revision, custom=custom, customLimit=MAX_RULES, controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
                     revision=policy['revision'], routes=policy['policy']['routes'],
                     ruleset=self.gateway.monitor.rules['version'], expires=cert['expires'],
                     fingerprint=cert['sha256'], version=2, options=self.options, mask=self.mask,
@@ -251,7 +253,8 @@ class Dashboard(LocalHTTP):
         if head.target == b'/response' or head.target.startswith(b'/api/response/'):
             return await self.response.route(message)
         custom = head.target in (b'/api/custom/preview', b'/api/custom/confirm')
-        if message.body and not custom:
+        plan = head.target == b'/api/template-preview'
+        if message.body and not (custom or plan):
             raise Refused(400)
         if head.method == b'GET' and head.target == b'/':
             return 'text/html; charset=utf-8', document(self.snapshot(), self.token)
@@ -263,9 +266,15 @@ class Dashboard(LocalHTTP):
         if (values(head.headers, b'origin') != [self.url.encode()] or len(auth) != 1
                 or not hmac.compare_digest(auth[0], self.token.encode())):
             raise Refused(403)
+        if head.target == b'/api/client-report':
+            report = dict(client_report.snapshot(self.gateway.inventory), lab=True)
+            return 'application/json', json.dumps(dict(report=report, fragment=client_report.fragment(report),
+                                                        html=client_report.document(report))).encode()
+        if (custom or plan) and values(head.headers, b'content-type') != [b'application/json']:
+            raise Refused(400)
+        if plan:
+            return 'application/json', json.dumps(templates.preview(self.gateway.inventory, message.body)).encode()
         if custom:
-            if values(head.headers, b'content-type') != [b'application/json']:
-                raise Refused(400)
             result = self.custom_rule(head.target.rsplit(b'/', 1)[1].decode(), message.body)
             return 'application/json', json.dumps(result).encode()
         if head.target.startswith(b'/api/decoy/'):

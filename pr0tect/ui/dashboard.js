@@ -63,7 +63,10 @@ const nav = [
  ['Protection',['intel','Threat intel','globe'],['alerts','Findings','alert'],['rules','Rule review','clip'],['custom','Custom rules','code'],['policy','Policies','shield']],
  ['Operations',['honeypot','Honeypot','safe'],['requests','Request log','logs'],['test','Test traffic','flow'],['export','Export report','download']]
 ];
-if(live)nav[1].push(['response','Traffic controls','ban']);
+if(live){
+ nav[1].push(['templates','Policy templates','layers'],['response','Traffic controls','ban']);
+ nav[2].splice(1,0,['client','Client report','clip']);
+}
 const controlLabel = () => data.controls?.stopped?'Inbound stopped':data.controls?.paused?'Traffic paused':data.controls?.armed?'Response armed':'Monitor only';
 const respond = row => live&&row?.finding?button('response:'+row.finding,'Respond to alert','primary'):'';
 const groups = ['all','passed','matched','refused','latency'];
@@ -134,6 +137,8 @@ function render(){
  $('workspacePage').hidden=page==='dashboard';
  if(page==='dashboard')drawGraph();
  else if(page==='sizing')planner.open();
+ else if(page==='client')$('workspacePage').innerHTML=clientPage();
+ else if(page==='templates')$('workspacePage').innerHTML=templatePage();
  else $('workspacePage').innerHTML=page==='custom'?customPage():page==='intel'?intelPage():page==='certificates'?certificatePage():page==='rules'?reviewPage():page==='honeypot'?decoyPage():servicePage();
 }
 function drawGraph(){
@@ -255,7 +260,7 @@ function search(){
  const input=$('query');
  function update(){
    const text=input.value.toLowerCase().trim();
-   const options=[['custom','Custom rules','JSON contracts · method · size · media type'],['sizing','Sizing wizard','VM capacity · CPU, RAM, storage and bandwidth'],['intel','Threat intel',data.intel?.id||'Advisories'],['certificates','Certificates','Expiry and TLS identities'],
+   const options=[...(live?[['client','Client report','Customer summary · HTML and JSON'],['templates','Policy templates','Inherited settings and overrides']]:[]),['custom','Custom rules','JSON contracts · method · size · media type'],['sizing','Sizing wizard','VM capacity · CPU, RAM, storage and bandwidth'],['intel','Threat intel',data.intel?.id||'Advisories'],['certificates','Certificates','Expiry and TLS identities'],
     ['honeypot','Honeypot','Evidence and reporting'],['service','Atlas · IIS portal',data.host],['gateway','Gateway health',data.origin],
     ['policy','Service policy','Monitor only'],['test','Test traffic',live?'Local HTTPS lab':'Offline replay'],
     ...rules.map(([id,title,desc])=>['rule:'+id,id+' · '+title,desc])];
@@ -286,6 +291,12 @@ function action(value){
  menu(false);
  switch(cmd){
  case 'close':$('sheet').close();break;
+ case 'client':loadClient();break;
+ case 'clientSave':if(clientCopy)downloadLocal('client-report',key,clientCopy[key==='html'?'html':'report']);break;
+ case 'templates':if(live)visit('templates');break;
+ case 'planReview':previewTemplate();break;
+ case 'planFileSave':if(templateReview&&reviewedPlan)downloadLocal('template-plan','json',reviewedPlan);break;
+ case 'planSave':if(templateReview)downloadLocal('template-review','json',templateReview);break;
  case 'custom':case 'resetCustom':editor=null;visit('custom');break;
  case 'editCustom':editor=key;visit('custom');break;
  case 'previewCustom':customChange('preview');break;
@@ -353,6 +364,7 @@ function action(value){
 const planner=sizingWizard($('workspacePage'),data.machine);
 /*@@REVIEW@@*/
 /*@@CUSTOM@@*/
+/*@@CUSTOMER@@*/
 document.addEventListener('click',event=>{
  const element=event.target.closest('[data-action]');
  if(element?.dataset.action==='dropField'){element.closest('.customField').remove();return;}

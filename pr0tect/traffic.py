@@ -66,6 +66,25 @@ def matches(hold, request):
     return target in request['matches'] and hold['ruleset'] == RULE_DIGEST
 
 
+def _history_mac(inv, service, record):
+    return inv._mac(service, 'inbound-v1', json.dumps(record, sort_keys=True))
+
+
+def read_history(inv, service, limit=10):
+    """Read authenticated snapshots without starting a controller or expiring holds."""
+    inv.require(admin=True)
+    rows = inv._db.execute("""SELECT metadata FROM events WHERE tenant=? AND service=?
+        AND kind='traffic_change' ORDER BY id DESC LIMIT ?""", (inv.tenant, service, limit))
+    result = []
+    for row in rows:
+        record = json.loads(row[0])
+        mac = record.pop('mac', '')
+        if not isinstance(mac, str) or not hmac.compare_digest(mac, _history_mac(inv, service, record)):
+            raise Invalid('Invalid traffic history.')
+        result.append(record)
+    return result
+
+
 class Traffic:
     """One writer per service. Workers see a generation and ask the parent about active holds."""
     def __init__(self, gateway, clock=utcnow):
@@ -117,21 +136,11 @@ class Traffic:
         self.hits.clear()
 
     def history(self, limit=10):
-        self.inv.require(admin=True)
-        rows = self.inv._db.execute("""SELECT metadata FROM events WHERE tenant=? AND service=?
-            AND kind='traffic_change' ORDER BY id DESC LIMIT ?""", (self.inv.tenant, self.service, limit))
-        result = []
-        for row in rows:
-            record = json.loads(row[0])
-            mac = record.pop('mac', '')
-            if not isinstance(mac, str) or not hmac.compare_digest(mac, self._seal(record)):
-                raise Invalid('Invalid traffic history.')
-            result.append(record)
-        return result
+        return read_history(self.inv, self.service, limit)
 
     def _seal(self, record):
         # Inventory events serialize nested keys in alphabetical order.
-        return self.inv._mac(self.service, 'inbound-v1', json.dumps(record, sort_keys=True))
+        return _history_mac(self.inv, self.service, record)
 
     def _change(self, action, hold, active):
         if self.owner is None:

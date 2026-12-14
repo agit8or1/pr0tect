@@ -196,6 +196,11 @@ def arguments(argv):
     cert = commands.add_parser('certificate', help='issue or refresh a private lab certificate')
     cert.add_argument('service')
     cert.add_argument('--rotate', action='store_true')
+    plan = commands.add_parser('template-preview', help='preview inherited monitor settings by rollout group')
+    plan.add_argument('file', type=Path)
+    client = commands.add_parser('client-report', help='export one customer summary with minimized fields')
+    client.add_argument('output', type=Path)
+    client.add_argument('--format', choices=('html', 'json'), default='html')
     report = commands.add_parser('report', help='write an offline HTML snapshot')
     report.add_argument('output', type=Path)
     sizing = commands.add_parser('sizing', help='export an offline VM sizing wizard')
@@ -389,6 +394,14 @@ def execute(args, inventory):
         return inventory.events(args.service, workers_only=args.workers_only)
     if args.command == 'list':
         return inventory.snapshot()
+    if args.command == 'client-report':
+        from .client_report import export
+        return export(inventory, args.output, args.format)
+    if args.command == 'template-preview':
+        from .templates import preview
+        inventory.require(admin=True)
+        with args.file.open('rb') as stream:
+            return preview(inventory, stream.read(MAX_BYTES + 1))
     if args.command == 'report':
         from .registry import assets
         save_report(args.output, dict(inventory.snapshot(), certificates=assets(inventory)))

@@ -104,3 +104,11 @@ pre.box { white-space:pre-wrap; overflow-wrap:anywhere }
  .customField{grid-template-columns:1fr 1fr}.customField button{justify-self:end; height:2rem; width:2rem}
  .customActions{gap:.4rem}.customLayout .ghost{padding-inline:.5rem!important}
 }
+
+#planFields label,#planFields .notice,.planService,.dropPlan { margin:1em 0 }
+.dropPlan input { padding:.65em!important; height:auto!important }
+.planService { border-top:1px solid var(--line); padding-top:.6em; overflow-wrap:anywhere }
+.planField { display:flex; align-items:center; justify-content:space-between; gap:.65em; flex-wrap:wrap; padding:.6em 0 }
+#planResult { color:var(--muted); overflow-wrap:anywhere }
+#planResult :is(h3,b,dd){ color:var(--text) }
+#planResult .wide { margin-top:.75em }

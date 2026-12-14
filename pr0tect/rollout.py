@@ -36,23 +36,31 @@ def health(baseline, current):
     return issues
 
 
+def read_stage(inv, service):
+    """Return the authenticated record only. Leave live trust and expiry to the gateway."""
+    inv.require(admin=True)
+    if not inv._db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stages'").fetchone():
+        return 0, {}
+    row = inv._db.execute('SELECT revision,payload,mac FROM stages WHERE tenant=? AND service=?',
+                          (inv.tenant, service)).fetchone()
+    if not row:
+        return 0, {}
+    if not hmac.compare_digest(inv._mac(service, 'stage:' + str(row[0]), row[1]), row[2]):
+        raise Invalid('Invalid stage state.')
+    return row[0], json.loads(row[1])
+
+
 class Stage:
     """One local writer per service. A separate ledger survives service restore."""
     def __init__(self, inv, service, trust, *, clock=utcnow):
         inv.require(admin=True)
         self.inv, self.service, self.trust = inv, service, trust
         self.scope, self.clock = (inv.tenant, service), clock
-        self.state, self.version = {}, 0
         with inv._write():
             inv._db.execute("""CREATE TABLE IF NOT EXISTS stages(
                 tenant TEXT, service TEXT, revision INTEGER, payload TEXT, mac TEXT,
                 PRIMARY KEY(tenant,service))""")
-        row = inv._db.execute('SELECT revision,payload,mac FROM stages WHERE tenant=? AND service=?',
-                              self.scope).fetchone()
-        if row:
-            if not hmac.compare_digest(inv._mac(service, 'stage:' + str(row[0]), row[1]), row[2]):
-                raise Invalid('Invalid stage state.')
-            self.version, self.state = row[0], json.loads(row[1])
+        self.version, self.state = read_stage(inv, service)
         self.tick()
 
     def _commit(self, action, state, **detail):
