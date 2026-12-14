@@ -21,3 +21,5 @@ firewall-review portal opnsense REF rollback
 Use `reject` instead of `approve` to end a pending preview. The only approval effect is a local transition to `simulated`. The time window starts at preview creation and lasts 1–60 minutes. A status check records expiry, clock reversal or a changed revision. An invalid transition fails without committing any change. A terminal decision cannot be reused. Simulation records remain in the local workspace.
 
 The [tests](../scripts/test_firewall.py) run the lifecycle separately under the `opnsense` and `pfsense` labels. These labels partition local records. They do not demonstrate support on either appliance. Native rejection, expiration and rollback evidence remain open.
+
+Use `firewall-reconcile portal opnsense` or `firewall-reconcile portal pfsense` to recheck up to 100 stored decisions together. Repeat with `--after REF` if a cursor is returned. Tampering aborts the entire page. A successful check records expired and invalidated decisions and returns references, states and expiration times. No appliance is contacted.

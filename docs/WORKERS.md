@@ -93,3 +93,7 @@ The first three rows of A and B share 200 connections and 5,200 requests per tri
 ## Target VM validation
 
 Run the same workload on a dedicated 40+ vCPU VM with sufficient client and origin capacity outside the gateway allocation. Compare automatic sizing, smaller pools and one worker per vCPU. Raise demand in steps, tracking the highest sustained rate that meets the latency and evidence requirements. Include connection churn, certificate rotation, worker loss and recovery while checking rate budgets and policy revisions. The 40-worker exercise on six logical CPUs leaves this gate open.
+
+### Policy continuity during worker replacement
+
+On December 14 the [40-process policy exercise](../scripts/worker_contract_lab.py) interrupted one active worker while a signature pause was in effect. The replacement took a new connection and honored the same restriction. Across 203 HTTP/2 requests, 41 returned the expected pause response. Valid exchanges passed and the affected traffic resumed after release. The shared runner does not qualify as a dedicated 40-vCPU VM.

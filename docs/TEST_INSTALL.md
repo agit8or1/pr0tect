@@ -1,4 +1,54 @@
-# Test pr0tect in a disposable Linux VM
+# Headless VM installation
+
+Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, correct time and outbound HTTPS. The service runs the **test dashboard**. The gateway and sample origins remain on loopback and use synthetic data. The management page is available from your private network. Do not expose it to the internet. [Full acceptance status](TEST_READINESS.md)
+
+## Existing installation · Request refused before sign-in
+
+If HTTPS answers but the login page is refused, the browser may be outside the permitted management subnet. On the VM, run this command. It installs the corrected application under the existing service account and asks for the private IPv4 address of the **workstation running your browser**. On Windows find it with `ipconfig`. Use the source address as seen by the VM if a VPN or local gateway translates addresses. Keep network details on your own systems.
+
+```bash
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/3393f51946a27e00bc31865ce952a0f4f745a86c/scripts/install-service.sh -o "$f"; echo "215eaedcde06792020608017b814d94f8e6bb9e42e35c54ad6408fba9146835c  $f" | sha256sum -c -; sudo bash "$f" --repair)
+```
+
+The repair retains existing client networks and adds only the specified workstation if needed. It preserves the service certificate, accounts and saved monitors. It restarts the service and checks for the sign-in page and an unauthenticated API denial. Use the HTTPS URL printed in the terminal, not an alias. A failed startup check attempts to restore the prior launcher and allowlist. To see the local status, run `sudo systemctl status pr0tect --no-pager`.
+
+## Fresh install and enrollment
+
+Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
+
+```bash
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/3393f51946a27e00bc31865ce952a0f4f745a86c/scripts/install-service.sh -o "$f"; echo "215eaedcde06792020608017b814d94f8e6bb9e42e35c54ad6408fba9146835c  $f" | sha256sum -c -; sudo bash "$f"; sudo /usr/local/sbin/pr0tect-admin add admin)
+```
+
+The installer checks for a private address assigned to the VM. It uses that interface's subnet for management clients. To restrict access to one workstation or choose a separate private management network, pass the VM address and the approved client CIDR as two arguments. It does not reconfigure the VM network, firewall or router. Use a narrow source rule if an existing firewall blocks the management workstation.
+
+Choose a unique password of 15–256 characters. Add the terminal's secret key to an authenticator app using time-based codes, SHA1, six digits and 30 seconds. Confirm enrollment with the current code. Keep the key private. Wait for the **next** code before signing in. If enrollment fails after installation, repeat just the admin command.
+
+From your workstation open the HTTPS URL printed by the installer. The one-year certificate is self-signed. Compare its SHA-256 fingerprint to the one printed on the VM before entering credentials. For a mismatch, stop. The service requires HTTPS. A browser on the VM and an SSH tunnel are unnecessary.
+
+## Operations
+
+```bash
+sudo systemctl is-enabled pr0tect
+sudo systemctl status pr0tect --no-pager
+sudo journalctl -u pr0tect -n 40 --no-pager
+sudo openssl x509 -in /etc/pr0tect/dashboard.crt -noout -fingerprint -sha256
+```
+
+Each operator has administrator rights in the preview. Use `sudo /usr/local/sbin/pr0tect-admin add NAME` for another operator and `sudo /usr/local/sbin/pr0tect-admin disable NAME` to revoke access. Use a new name for recovery. Sign-in requires MFA and locks the account for one minute after five failures. Sessions expire after 15 idle minutes or eight hours. A restart requires a fresh login.
+
+The service starts at boot and restarts after unexpected termination. The dedicated account stores operators and saved wizard services in `/var/lib/pr0tect`. It restores selected monitors, intervals and dependencies after fresh tests. Ports may change. Demo request history, certificates for synthetic services, maintenance windows and temporary rule changes reset. Protect backups of this directory and `/etc/pr0tect`, which contain MFA and TLS secrets. Use `sudo systemctl disable --now pr0tect` to stop automatic startup without deleting data.
+
+## GitHub software updates
+
+Choose **Operations → Software updates → Check GitHub**. Review the revision and package SHA-256. Compare with the local journal, enter its one-time code within three minutes and select **Install update**. The next launch changes only after the file and gateway checks succeed. Run `sudo systemctl restart pr0tect` on the VM and reload. Use **Review rollback** to switch back to the preceding application version following the same confirmation process. Rollback does not restore data. Never share journal codes.
+
+Only the pr0tect development branch is queried, on demand. The installer pins a fixed build. Subsequent updates trust the GitHub repository and its file table. They lack independent release signatures. Dependency changes require a new compatible installation. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
+
+---
+
+
+## Alternative foreground demo
 
 Use this optional preview to try the dashboard and service wizard. The [full installation hold](TEST_READINESS.md) remains in effect. The demo runs on loopback with fictional data. It cannot protect a live service. Leave DNS, inbound ports and production credentials alone.
 

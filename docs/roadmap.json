@@ -1700,13 +1700,14 @@
           "name": "RD Gateway",
           "acceptance": "After F1-03, verify supported clients, reconnection and long sessions. Report HTTPS and optional UDP separately. Explicitly mark desktop contents outside inspection scope.",
           "development": 25,
-          "ci": false,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[FreeRDP client fixture](scripts/desktop/run.py) exercises repeated frame changes, interruption and a fresh connection. Windows RD Gateway remains unverified."
+            "development": "[FreeRDP client fixture](scripts/desktop/run.py) exercises repeated frame changes, interruption and a fresh connection. Windows RD Gateway remains unverified.",
+            "ci": "[Native FreeRDP client test](https://github.com/agit8or1/pr0tect/actions/runs/49395192487) verified 12 changes over 61 seconds and a fresh client connection. No Microsoft RD Gateway or UDP claim."
           }
         }
       ]
