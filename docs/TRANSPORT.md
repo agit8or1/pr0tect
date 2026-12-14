@@ -66,3 +66,15 @@ This is a single fixed call path. It does not establish support for external tru
 PYTHONPATH=. python scripts/sip_lab.py /path/to/pjsua
 python -m unittest discover -s scripts -p test_sip_lab.py
 ```
+
+## RD Gateway transport rehearsal
+
+Run the following command in a disposable Linux workspace. It creates a temporary certificate issuer, a synthetic HTTPS endpoint and a separate UDP echo service. All addresses are loopback. The command accepts no external destination, identity or private key.
+
+```sh
+python -m pr0tect rd-gateway-demo --seconds 300 --udp
+```
+
+The [HTTPS check](../pr0tect/rd_gateway_lab.py) refuses a source outside the list and opens two independently verified TLS streams. A third connection must be refused while both slots are in use. Each stream exchanges a fresh 16-byte value at least every five seconds. Both connections must survive the selected period with no idle expiry. The test then closes the relay, checks that the old sockets disconnect and verifies a fresh exchange after restart.
+
+The optional datagram check separately verifies source denial, round trips, idle expiry and readmission. Omitting `--udp` leaves UDP untested. This fixture cannot establish a Windows tunnel or confirm a remote logon. Both native RD Gateway paths remain uncovered, even when the transport checks pass. Desktop contents are outside inspection scope. Record the client and server versions, reconnect outcome and actual session duration separately in a native lab before granting either roadmap item.

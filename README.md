@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=facdb7beef8c">
-  <img src="docs/dev-status.svg?v=facdb7beef8c" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=8604b7139b62">
+  <img src="docs/dev-status.svg?v=8604b7139b62" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
 </picture></a>
 
 <sub>[Progress by track](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -109,7 +109,7 @@ The first pilot focuses on a reverse proxy for HTTP and HTTPS. Later modules wil
 | Signed authentication | Check MFA and temporary per-account restrictions on a TCP relay | [Local identity lab](docs/IDENTITY_GATE.md) |
 | SSH | Match trusted server outcomes to admitted sessions | [OpenSSH lab](docs/SSH.md) |
 | RDP | [Native display and source checks](docs/APPLICATION_LABS.md#rdp). Authentication outcomes remain unknown | Isolated TCP lab |
-| RD Gateway | Verify HTTPS and UDP separately | Later |
+| RD Gateway | [Separate HTTPS and UDP transport checks](docs/TRANSPORT.md#rd-gateway-transport-rehearsal) | Native paths unverified |
 | DNS | Check exact name and record type permissions and TCP retry | [Loopback lab](docs/DNS.md) |
 | SMTP, IMAP and POP3 | Test STARTTLS, queue health and encrypted mailbox sync | [Local mail lab](docs/MAIL.md) |
 | SIP | [Two local clients registered and completed calls](docs/TRANSPORT.md#sip-signaling). UDP metadata only | Lab |
@@ -144,7 +144,7 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **93%** | **92%** | **0%** | **0%** |
+| **Full project (103 items)** | **94%** | **93%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -152,8 +152,8 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **83%** | **82%** | **0%** | **0%** |
-| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 80% | 80% | 0% | 0% |
+| **Beyond the web pilot (37 items)** | **84%** | **83%** | **0%** | **0%** |
+| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 90% | 90% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 100% | 100% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 75% | 75% | 0% | 0% |
 | [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 93% | 93% | 0% | 0% |

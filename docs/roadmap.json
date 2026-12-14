@@ -1154,13 +1154,16 @@
           "id": "F1-03",
           "name": "RD Gateway",
           "acceptance": "Validate HTTPS transport, long-lived sessions and optional UDP paths separately. Mark unverified paths as uncovered.",
-          "development": 0,
-          "ci": false,
+          "development": 50,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Transport rehearsal](docs/TRANSPORT.md#rd-gateway-transport-rehearsal) separates stream continuity from optional datagrams. Native paths remain uncovered.",
+            "ci": "[Loopback checks](scripts/test_rd_gateway.py) cover capacity, reconnect, datagram expiry, disabled UDP and failure reporting."
+          }
         },
         {
           "id": "F1-04",

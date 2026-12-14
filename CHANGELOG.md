@@ -4,6 +4,7 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added a [remote access transport rehearsal](docs/TRANSPORT.md#rd-gateway-transport-rehearsal) with separate HTTPS and UDP results and an isolated Nextcloud compatibility fixture.
 - Added [offline firewall previews](docs/FIREWALL_PREVIEW.md), [native application checks](docs/APPLICATION_LABS.md) and explicit WebDAV monitoring with transfer boundary tests.
 - Added [standalone dashboard verification](scripts/test_standalone.py) and a [two-extension SIP lab](docs/TRANSPORT.md#sip-signaling).
 - Verified [private service listeners](docs/TRANSPORT.md#private-service-listeners), [Clientst0r ticket updates](docs/CONNECT.md#native-psa-lab) and [Rem0te evidence](docs/REM0TE.md#native-state-verification) in isolated labs.

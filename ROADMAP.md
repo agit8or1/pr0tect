@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **93%** | **92%** | **0%** | **0%** |
+| **Full project (103 items)** | **94%** | **93%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,8 +22,8 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **83%** | **82%** | **0%** | **0%** |
-| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 80% | 80% | 0% | 0% |
+| **Beyond the web pilot (37 items)** | **84%** | **83%** | **0%** | **0%** |
+| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 90% | 90% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 100% | 100% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 75% | 75% | 0% | 0% |
 | [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 93% | 93% | 0% | 0% |
@@ -423,7 +423,7 @@ Extend the policy model to remote access after the web pilot.
 | --- | --- | --- | --- |
 | F1-01 | SSH | Validate source restrictions, connection limits and authentication event correlation without collecting credentials. | 100% / 100% / 0% / 0% |
 | F1-02 | RDP | Test native client compatibility, source policies and session metadata. Show when the gateway cannot see authentication outcomes. | 100% / 100% / 0% / 0% |
-| F1-03 | RD Gateway | Validate HTTPS transport, long-lived sessions and optional UDP paths separately. Mark unverified paths as uncovered. | 0% / 0% / 0% / 0% |
+| F1-03 | RD Gateway | Validate HTTPS transport, long-lived sessions and optional UDP paths separately. Mark unverified paths as uncovered. | 50% / 50% / 0% / 0% |
 | F1-04 | Authentication signals | Correlate trusted failure events, detect repeated failures and apply time-limited restrictions with shared-IP safeguards. | 100% / 100% / 0% / 0% |
 | F1-05 | Identity integration | Verify MFA at supported identity boundaries. Preview restricted access, test timed recovery and identify unsupported clients. | 100% / 100% / 0% / 0% |
 
@@ -437,6 +437,8 @@ Extend the policy model to remote access after the web pilot.
 - **F1-02 (development)** [Desktop lab](docs/APPLICATION_LABS.md#rdp) pairs a native client and relay with a private display.
 - **F1-02 (ci)** [Session test](scripts/test_00_native.py) reports unknown authentication even for an admitted connection.
 - **F1-02 (lab)** [FreeRDP](https://github.com/agit8or1/pr0tect/actions/runs/49367631462) verified source refusal, two display colors and disconnect.
+- **F1-03 (development)** [Transport rehearsal](docs/TRANSPORT.md#rd-gateway-transport-rehearsal) separates stream continuity from optional datagrams. Native paths remain uncovered.
+- **F1-03 (ci)** [Loopback checks](scripts/test_rd_gateway.py) cover capacity, reconnect, datagram expiry, disabled UDP and failure reporting.
 - **F1-04 (development)** [Signed failure correlation](pr0tect/identity_gate.py) uses one-use challenges and subject-scoped timers.
 - **F1-04 (ci)** [Identity tests](scripts/test_identity_gate.py) reject replay and mismatched scope and check expiry.
 - **F1-04 (lab)** [TCP relay](docs/IDENTITY_GATE.md#linux-acceptance) preserved access for a second identity on the same address.

@@ -31,10 +31,11 @@ $CONFIG = ['skeletondirectory'=>'/tmp/empty','appstoreenabled'=>false,
     'overwritehost'=>'portal.atlas.example:18443','overwriteprotocol'=>'https',
     'trusted_domains'=>['portal.atlas.example:18443','localhost']];
 """)
-    proc = subprocess.run(['php','-d','memory_limit=512M','occ','maintenance:install',
-              '--database=sqlite','--data-dir=/tmp/data','--admin-user=lab',
-              '--admin-pass-from-env','--no-interaction'],cwd=ROOT,
-              env=dict(os.environ,OC_PASS=password),timeout=80,capture_output=True)
+    installer = '''$argv = ["occ","maintenance:install","--database=sqlite","--data-dir=/tmp/data",
+        "--admin-user=lab","--admin-pass=".trim(stream_get_contents(STDIN)),"--no-interaction"];
+        $_SERVER["argv"]=$argv; $_SERVER["argc"]=$argc=count($argv); require "occ";'''
+    proc = subprocess.run(['php','-d','memory_limit=512M','-r',installer],cwd=ROOT,
+                          input=password.encode(),timeout=80,capture_output=True)
     if proc.returncode:
         print('Nextcloud setup:',proc.stdout.decode(errors='replace').replace(password,'***')[:480],
               proc.stderr.decode(errors='replace').replace(password,'***')[:320])
@@ -76,7 +77,7 @@ def browser(password,trust):
                 break
             time.sleep(.15)
         else:
-            raise RuntimeError('Login form unavailable')
+            raise RuntimeError('Login form unavailable, title='+str(js("return document.title"))[:50])
         for selector,value in (('input[name=user]','lab'),('input[type=password]',password)):
             element = driver(path+'/element',dict(using='css selector',value=selector))
             eid = next(iter(element.values()))
@@ -97,7 +98,11 @@ def workflow(password,trust):
     def call(method,path,status,body=None,extra=None):
         headers = {'Authorization':'Basic '+cred,'OCS-APIRequest':'true',**(extra or {})}
         code,_,data = request(PORT,trust,method,path,body,headers)
-        require(code in status,f'{method} expected {status} received {code}')
+        if code not in status:
+            import re
+            fault = re.search(rb'<[^<>:]*:exception>([^<>]+)<',data)
+            reason = fault[1].decode('ascii','ignore')[:80] if fault else 'unexpected status'
+            raise RuntimeError(f'{method} expected {status} received {code}, {reason}')
         return data
     call('PROPFIND',FILES,[207],extra={'Depth':'0'})
     call('MKCOL',FILES+'sync',[201])
@@ -128,7 +133,11 @@ def workflow(password,trust):
     netrc.write_text('machine '+HOST+' login lab password '+password+'\n')
     result = subprocess.run(['nextcloudcmd','-n','--path','/sync',str(folder),URL],
             cwd='/tmp',env=dict(os.environ,SSL_CERT_FILE=str(trust)),capture_output=True,timeout=60)
-    require(result.returncode==0,'Native sync failed '+str(result.returncode))
+    if result.returncode:
+        output = (result.stdout+result.stderr).lower()
+        markers = [s for s in ('certificate','ssl','401','403','404','unable','not found','unknown option',
+                   'invalid option','untrusted','permission','refused','credentials','error') if s.encode() in output]
+        raise RuntimeError(f'Native sync failed {result.returncode} {markers}')
     require((folder/'report.txt').read_bytes()==payload,'Download mismatch')
     require(call('GET',FILES+'sync/client.txt',[200])==b'fixture','Upload mismatch')
     print('Nextcloud native sync verified in both directions')
@@ -174,6 +183,14 @@ async def main():
             except Exception as exc:
                 print('Nextcloud',test.__name__,type(exc).__name__,str(exc)[:125] if type(exc)==RuntimeError else '')
                 errors.append(test.__name__)
+        if errors and Path('/tmp/nc.log').exists():
+            for line in Path('/tmp/nc.log').read_text().splitlines()[-5:]:
+                try:
+                    evt = json.loads(line)
+                    print('Nextcloud diagnostic',evt.get('app'),evt.get('level'),
+                          evt.get('exception',{}).get('Exception'))
+                except (ValueError,AttributeError):
+                    pass
         require(not errors,'Failed checks '+str(errors))
 
 

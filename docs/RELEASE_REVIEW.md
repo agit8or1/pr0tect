@@ -1,15 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/505cd33ee210fd6947d673fea997777dd37bce04) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/71c6508646a057464d7588b0e7a07fc756b624a3) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `900a81451b0a7df030723450bfccbd5622f97d21fdecd61e786cf41b25b8d86a` |
-| Canonical review subject | `15dddfa5c0837c16fe4e9957e6f44594a653c996f46c7df4f145565200d59dc6` |
+| Package file table | `1d8228346a7ed3b4a54b77c2329e73f0d15f01569f2e2c479b70cfc686b567e8` |
+| Canonical review subject | `93865805baee656600200d37ef820c641a1d3d15781662f1a210838edfb41cdb` |
 
 ## Review scope
+
+Review the [remote transport rehearsal](TRANSPORT.md#rd-gateway-transport-rehearsal) for verified TLS, transport separation, cleanup and explicit native coverage gaps.
 
 Review [offline firewall previews](FIREWALL_PREVIEW.md) for scope, authentication of records, expiry and rollback. Check [PHP paths and WebDAV](APPLICATION_LABS.md#webdav-transport) for strict literal matching, metadata exposure and body limits.
 
