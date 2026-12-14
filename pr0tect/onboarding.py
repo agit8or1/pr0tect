@@ -12,7 +12,7 @@ import tempfile
 import time
 from urllib.parse import urlsplit
 
-from . import access, maintenance
+from . import access, dependencies, maintenance
 from .certificates import lab_name
 from .compatibility import compare, PRODUCTS, WORKFLOWS
 from .gateway import Gateway
@@ -199,9 +199,10 @@ class DemoServices:
         self.lock = asyncio.Lock()
 
     def snapshot(self):
-        return [dict(report,health=self.watches[key].snapshot() if key in self.watches else None,
+        rows = [dict(report,health=self.watches[key].snapshot() if key in self.watches else None,
                      port=self.active[key].port if key in self.active else None)
                 for key,report in self.records.items()]
+        return dependencies.annotate(self.base.inventory,rows)
 
     @staticmethod
     def interval(seconds):
@@ -245,6 +246,15 @@ class DemoServices:
             inv.require(admin=True)
             if command == 'status':
                 _shape(obj,set())
+                return dict(services=self.snapshot())
+            if command == 'dependencies':
+                _shape(obj,{'service','requires'})
+                key = identifier(obj['service'])
+                targets = obj['requires']
+                if (key not in self.records or not isinstance(targets,list)
+                        or any(identifier(item) not in self.records for item in targets)):
+                    raise Invalid('Choose services in this demo workspace.')
+                dependencies.update(inv,key,targets)
                 return dict(services=self.snapshot())
             if command == 'maintenance':
                 _shape(obj,{'service','minutes'},{'start'})

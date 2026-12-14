@@ -1,6 +1,6 @@
 // Only a live disposable workspace can offer test listeners.
 let onboarding=null,attentionOnly=false;
-function needsReview(r){return Boolean(r.error||r.schedule_error||r.health?.attention);}
+function needsReview(r){return Boolean(r.error||r.schedule_error||r.health?.attention||r.upstream_issues?.some(i=>i.state!=='maintenance'));}
 function certNotice(h){
  if(!h?.certificate||h.certificate==='current')return '';
  const expired=h.certificate==='expired';
@@ -16,6 +16,7 @@ async function saveHealthReport(){
    const h=r.health;
    const row={service:r.service,listener:r.port?'running':'stopped',attention:needsReview(r),
     state:r.error?'manual_check_failed':r.schedule_error?'schedule_failed':h?.state||'unchecked'};
+   for(const field of ['requires','required_by','upstream_issues'])row[field]=r[field];
    if(h)for(const key of ['window','checked','last_good','reason','failures','failure_since','last_recovery_seconds','recent','expires','certificate','guidance'])row[key]=h[key];
    return row;
   });
@@ -25,7 +26,7 @@ async function saveHealthReport(){
  }catch{toast('Could not refresh health results. No report saved.');}
  finally{busy=false;}
 }
-const healthLabels={maintenance:'Maintenance',healthy:'Healthy',failing:'First failure',down:'Down',paused:'Paused',unknown:'Unknown',stale:'Stale',stopped:'Checks off',recovered:'Recovered'};
+const healthLabels={unchecked:'Unchecked',maintenance:'Maintenance',healthy:'Healthy',failing:'First failure',down:'Down',paused:'Paused',unknown:'Unknown',stale:'Stale',stopped:'Checks off',recovered:'Recovered'};
 const healthReasons={maintenance:'Checks suspended for maintenance',origin_tls:'Origin TLS failed',origin_unavailable:'Origin unavailable',certificate_changed:'Origin certificate changed',origin_status:'Origin status changed',gateway_tls:'Gateway TLS failed',gateway_unavailable:'Gateway unavailable',response_changed:'Gateway response differs',policy_mismatch:'Monitor decision changed',paused:'Traffic controls active',configuration_changed:'Configuration changed',timeout:'Check timed out',check_unavailable:'Check unavailable',ok:'Responses match',stopped:'Schedule stopped'};
 function healthBadge(h){
  if(!h)return '';
@@ -107,6 +108,24 @@ async function refreshMonitors(){
  }finally{serviceRefresh=false;}
 }
 if(live&&data.services)window.setInterval(refreshMonitors,5000);
+function upstreamNotes(row){
+ return (row.upstream_issues||[]).map(i=>`<small class="depNote">${i.direct?'Dependency':'Indirect dependency'} · ${esc(i.service)} · ${esc(healthLabels[i.state]||'Unknown')}</small>`).join('');
+}
+function editDependencies(id){
+ const row=data.services.find(r=>r.service===id);
+ if(!row)return;
+ const choices=data.services.filter(r=>r.service!==id).map(r=>{
+  const state=r.error||r.schedule_error?'unknown':r.health?.state||'unchecked';
+  return `<label class="depOption"><input type="checkbox" name="dependency" value="${esc(r.service)}" ${row.requires.includes(r.service)?'checked':''}>
+  <span class="grow"><b>${esc(r.service)}</b><small>${esc(r.hostname)}</small></span><small>${esc(healthLabels[state]||'Unknown')}</small></label>`;
+ }).join('');
+ show('Service dependencies',`<h2>${esc(row.service)}</h2>
+ <p>Select services that ${esc(row.service)} needs. A problem upstream may explain an outage. Each monitor keeps its own result and alerts.</p>
+ <div id="depChoices">${choices}</div>
+ ${row.required_by.length?'<h3>Required by</h3><p>'+esc(row.required_by.join(', '))+'</p>':''}
+ ${upstreamNotes(row)}
+ <p role="alert" id="depError"></p>${button('wizard:dependencies:'+id,'Save dependencies','primary wide')}`);
+}
 function serviceList(){
  const queue=data.services.filter(needsReview);
  const rows=attentionOnly?queue:[...queue,...data.services.filter(r=>!needsReview(r))];
@@ -121,8 +140,8 @@ function serviceList(){
  ${rows.map(r=>`<div class="setting"><span class="tile">${icon('server')}</span>
  <div class="grow"><b>${esc(r.hostname)}</b> <span class="badge ${r.port?'teal':'muted'}">${r.port?'Monitoring':'Stopped'}</span>
  <small>${esc(r.service)} · GET ${esc(r.path)} · ${r.port?'127.0.0.1:'+r.port:'No listener'}</small>
- <div data-health>${healthBadge(r.health)}<small>${healthLine(r)}</small><small>${esc(windowText(r.health))}</small>${certNotice(r.health)}</div></div>
- <div class="wizActions">${r.port?button('wizard:health:'+r.service,r.health?'Health history':'Auto checks')+(r.health?.window?.active?'':button('wizard:retest:'+r.service,'Test again'))+button('wizard:stop:'+r.service,'Stop'):button('wizard:start:'+r.service,'Start & test')}</div></div>`).join('')}</section>`;
+ <div data-health>${healthBadge(r.health)}<small>${healthLine(r)}</small><small>${esc(windowText(r.health))}</small>${certNotice(r.health)}</div>${upstreamNotes(r)}</div>
+ <div class="wizActions">${data.services.length>1?button('wizard:links:'+r.service,'Dependencies'+(r.requires?.length?' · '+r.requires.length:'')):''}${r.port?button('wizard:health:'+r.service,r.health?'Health history':'Auto checks')+(r.health?.window?.active?'':button('wizard:retest:'+r.service,'Test again'))+button('wizard:stop:'+r.service,'Stop'):button('wizard:start:'+r.service,'Start & test')}</div></div>`).join('')}</section>`;
 }
 function wizardPage(){
  const w=onboarding;
@@ -168,6 +187,7 @@ async function wizardAction(action,id,seconds){
  if(!live||!data.services||busy)return;
  if(action==='report'){serviceVersion++;await saveHealthReport();return;}
  if(action==='all'||action==='attention'){attentionOnly=action==='attention';render();return;}
+ if(action==='links'){editDependencies(id);return;}
  if(action==='plan'){planWindow(id);return;}
  if(action==='health'){serviceHealth(id);return;}
  serviceVersion++;
@@ -188,6 +208,7 @@ async function wizardAction(action,id,seconds){
  if(action==='cancel'){onboarding=null;visit('service');return;}
  if(action==='back'){w.step=0;w.result=null;w.error='';render();return;}
  let payload={service:id};
+ if(action==='dependencies')payload.requires=Array.from(document.querySelectorAll('#depChoices input:checked'),el=>el.value);
  if(action==='maintenance'){
   payload.minutes=0;
   if(seconds==='save'){
@@ -216,7 +237,8 @@ async function wizardAction(action,id,seconds){
   if(!response.ok)throw Error();
   const result=await response.json();
   if(result.error){
-   if(action==='maintenance'&&$('windowError'))$('windowError').textContent=result.error;
+   if(action==='dependencies'&&$('depError'))$('depError').textContent=result.error;
+   else if(action==='maintenance'&&$('windowError'))$('windowError').textContent=result.error;
    else if(w&&page==='addService'){w.error=result.error;w.step=1;w.result=null;}else toast(result.error);
   }else if(action==='test'){
    w.result=result;w.step=2;
@@ -224,7 +246,10 @@ async function wizardAction(action,id,seconds){
    data.services=result.services;
    if(action==='save'){attentionOnly=false;onboarding=null;if(page==='addService')visit('service');}
    const item=data.services.find(r=>r.service===(id||w?.fields.service));
-   if(['maintenance','schedule','check'].includes(action)){
+   if(action==='dependencies'){
+    if($('sheet').open&&$('depChoices'))$('sheet').close();
+    toast('Dependencies saved.');
+   }else if(['maintenance','schedule','check'].includes(action)){
     if($('sheet').open)$('sheet').close();
     if(page==='service')serviceHealth(id);
     if(action==='maintenance'&&item?.health?.window)toast(windowText(item.health));

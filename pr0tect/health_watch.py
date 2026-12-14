@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 import h11
 
-from . import maintenance
+from . import dependencies, maintenance
 from .profile import Invalid, _utc
 from .store import digest, stamp, utcnow
 from .transport import Message, Refused, forward
@@ -128,6 +128,7 @@ def report(inv):
                   'last_recovery_seconds','recent','expires','certificate','guidance')
         services.append(dict(service=service,attention=item.get('attention',False),
                              **{key:item[key] for key in fields if key in item}))
+    dependencies.annotate(inv,services)
     services.sort(key=lambda row:(not row['attention'],row['service']))
     return dict(as_of=stamp(utcnow()),total=len(services),
                 attention=sum(s['attention'] for s in services),services=services)

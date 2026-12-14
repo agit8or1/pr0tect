@@ -150,3 +150,9 @@ pre.box { white-space:pre-wrap; overflow-wrap:anywhere }
 .windowForm { margin:1.2rem 0 }
 .windowForm input { min-width:0; width:100%; border:1px solid var(--edge); border-radius:.55rem; padding:.7rem; color:var(--text); background:var(--soft); font:inherit }
 #windowError { color:var(--coral) }
+.depOption { display:flex; align-items:center; gap:.8rem; padding:1rem 0; border-bottom:1px solid var(--edge); cursor:pointer }
+.depOption span { flex:1; min-width:0; overflow-wrap:anywhere }
+.depOption small, .depNote { display:block; color:var(--muted); margin-top:.3rem }
+#sheetBody .depOption input { padding:0; margin:0; accent-color:var(--blue); width:1.1rem; height:1.1rem; flex-shrink:0 }
+#depError { color:var(--coral) }
+.depNote { border-left:2px solid var(--amber); padding-left:.5rem; overflow-wrap:anywhere }
