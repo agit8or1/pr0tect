@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=683efbc6c886">
-  <img src="docs/dev-status.svg?v=683efbc6c886" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=f03a8a42ecca">
+  <img src="docs/dev-status.svg?v=f03a8a42ecca" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
 </picture></a>
 
 <sub>[Progress by track](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -39,6 +39,8 @@ In the [HTTPS renewal and rollback exercise](docs/TLS_LAB.md#external-renewal-an
 [Phase 3](docs/ADVISORIES.md) links advisory revisions with earlier requests, build evidence and gaps. A [three-server review](docs/ADVISORIES.md#web-server-evidence) preserved the original findings across a backport and a withdrawal. The [final three-server checks](docs/ADVISORIES.md#phase-3-acceptance) verified refresh recovery, revision conflicts and listener coverage.
 
 [Signed offline updates](docs/OFFLINE.md) let an administrator review a local advisory file, rotate signing keys and withdraw a snapshot at multiple sites. Each gateway suspends dependent trials when it processes a recall or the signed evidence expires. Disconnected sites need a local copy of the notice. Connected sites can [check for signed recalls](docs/OFFLINE.md#optional-https-recall-checks) every five minutes. [Community review](docs/HONEYPOT.md#independent-review-of-counts) requires two independent groups and a local match.
+
+The [gateway pair](docs/AVAILABILITY.md) checks failover between two isolated monitors. [Delegated reviews](docs/CUSTOMERS.md#delegated-site-reviews) separate technician and service account permissions by site.
 
 The [TCP and UDP lab](docs/TRANSPORT.md) limits peers and expires idle sessions. [Agit8or Connect intake](docs/CONNECT.md) verifies signed alert files and tracks recovery locally. The [container exercise](docs/CONTAINER.md) supports disposable and [persistent HTTPS monitors](docs/CONTAINER.md#persistent-monitor) without external networking.
 
@@ -109,6 +111,7 @@ The first pilot focuses on a reverse proxy for HTTP and HTTPS. Later modules wil
 | DNS | Check exact name and record type permissions and TCP retry | [Loopback lab](docs/DNS.md) |
 | SMTP, IMAP and POP3 | Test STARTTLS, queue health and encrypted mailbox sync | [Local mail lab](docs/MAIL.md) |
 | SIP | Validate supported protocol exchanges where the gateway has visibility | Later |
+| LDAP, SNMP and MQTT | Check peer admission with fixed protocol exchanges | [Visibility matrix](docs/TRANSPORT.md#infrastructure-visibility-matrix) |
 | Other TCP and UDP services | Apply peer and session limits | [Loopback lab](docs/TRANSPORT.md) |
 
 Encrypted sessions that pass through unchanged will have limited visibility. A forwarded port alone cannot provide application inspection. Volumetric DDoS mitigation is outside the project scope.
@@ -124,7 +127,7 @@ A technician should be able to start with one advisory, find the customers who m
 | [Clientst0r](https://github.com/agit8or1/clientst0r) | Match customer inventory, update exposure records and keep related alerts in one ticket. |
 | [Rem0te](https://github.com/agit8or1/rem0te) | Coordinate authorized patch deployment and verify versions and restart state before retiring a temporary rule. |
 | [OPNManager](https://github.com/agit8or1/OPNMGR) | Request time-limited firewall actions with approval, expiration and reversal. |
-| [m0nitor](https://github.com/agit8or1/m0nitor) | Correlate gateway decisions with observed network changes. |
+| [m0nitor](https://github.com/agit8or1/m0nitor) | [Compare service transitions with offline probe results](docs/NETWORK_REPORT.md). |
 | [Agit8or Connect](https://github.com/agit8or1/agit8or-connect) | Pair installations with explicit permissions for each customer and action. |
 
 The first pilot will test these exchanges with [local simulations](docs/PILOT.md#integration-checks-without-live-access). Live connections follow in [F4](ROADMAP.md#f4). The gateway must work independently.
@@ -137,7 +140,7 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **80%** | **79%** | **0%** | **0%** |
+| **Full project (103 items)** | **84%** | **83%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -145,12 +148,12 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **46%** | **44%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **57%** | **55%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 40% | 40% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 75% | 75% | 0% | 0% |
-| [F3](ROADMAP.md#f3) · Other network services (4) | 25% | 25% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 40% | 37% | 0% | 0% |
-| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 60% | 50% | 0% | 0% |
+| [F3](ROADMAP.md#f3) · Other network services (4) | 50% | 50% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 65% | 62% | 0% | 0% |
+| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 80% | 70% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 75% | 75% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 66% | 66% | 0% | 0% |

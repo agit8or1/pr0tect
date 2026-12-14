@@ -61,3 +61,15 @@ On December 14, 2026, the [automated workspace checks](../scripts/test_customer.
 | Dashboard and local files | Desktop and 390-pixel layouts passed. The operator saved and reopened a plan, downloaded its review, exported HTML and JSON, and checked the printable report in Chromium. |
 
 Delegated multi-site access, automated rollout and external integrations remain open.
+
+## Delegated site reviews
+
+The [local broker](../pr0tect/site_access.py) accepts an authenticated administrator's workspace. A service belongs to a single site in that workspace. The first grant establishes the mapping. Verify the site before creating it. The broker is an in-process API for trusted operators. Delegates must never receive the administrator's database connection, filesystem access or access to the broker object itself.
+
+A technician grant can queue a review and export only its own completed result. A distinct service account with a reviewer grant can finish a queued review for the same site and service. The broker rechecks both grants, issuer status and profile revision. Grants expire after five minutes by default and can be revoked by ID. The random bearer secret is returned once and omitted from display, exports and audit events. Keep it private. The workspace stores a keyed verifier. Site reviews have no deployment or configuration privileges.
+
+The exported summary contains only scope, revision, job ID, review time, counts and bypass status. Its stored signature binds the result to the requester, service, site and workspace. The local administrator can inspect grant, queue, completion, export and revocation events.
+
+### Two-customer acceptance
+
+On December 14 the [isolation tests](../scripts/test_site_access.py) used independent Atlas and Harbor databases with matching East and West sites, service names, technician names, reviewer names and intentionally colliding job IDs. Each site produced its own review and audit sequence. Cross-customer access, wrong-site requests, role substitution, stale revision, expired and revoked grants, altered secrets, duplicate completion, another technician's export and tampered results were rejected. Tests inspected summaries and audits for secret leakage. No shared management endpoint or remote agent was enabled.

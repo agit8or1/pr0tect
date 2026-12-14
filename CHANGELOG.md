@@ -4,6 +4,7 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Verified [monitor failover](docs/AVAILABILITY.md), [delegated site reviews](docs/CUSTOMERS.md#delegated-site-reviews), [m0nitor correlation](docs/NETWORK_REPORT.md) and [infrastructure protocols](docs/TRANSPORT.md#infrastructure-visibility-matrix). Added key identifiers to lab certificates.
 - Added [Test mail](docs/MAIL.md), [signed identity checks](docs/IDENTITY_GATE.md) and [offline Rem0te evidence review](docs/REM0TE.md).
 - Added [Test DNS](docs/DNS.md) in Services with a disposable resolver, policy checks and large reply verification over TCP.
 - Added a [signed rollback rehearsal under load](docs/CAPACITY.md#rollback-during-traffic) to the readiness exercise. The isolated profiler now matches the slowest requests with inspection, upstream, event loop and prior audit timing.

@@ -10,8 +10,8 @@
   "project": {
     "items": 103,
     "percentages": [
-      80,
-      79,
+      84,
+      83,
       0,
       0
     ],
@@ -30,8 +30,8 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      46,
-      44,
+      57,
+      55,
       0,
       0
     ],
@@ -239,6 +239,28 @@
       ],
       "blocked": 0
     },
+    "F3-04": {
+      "name": "Infrastructure and IoT",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F4-01": {
+      "name": "Tenant isolation",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "F4-02": {
       "name": "Policy templates",
       "items": 1,
@@ -272,6 +294,17 @@
       ],
       "blocked": 0
     },
+    "F4-07": {
+      "name": "m0nitor",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "F4-08": {
       "name": "Client reporting",
       "items": 1,
@@ -285,6 +318,17 @@
     },
     "F5-02": {
       "name": "Container deployment",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F5-03": {
+      "name": "High availability",
       "items": 1,
       "percentages": [
         100,
@@ -456,8 +500,8 @@
     "F3": {
       "items": 4,
       "percentages": [
-        25,
-        25,
+        50,
+        50,
         0,
         0
       ],
@@ -466,8 +510,8 @@
     "F4": {
       "items": 8,
       "percentages": [
-        40,
-        37,
+        65,
+        62,
         0,
         0
       ],
@@ -476,8 +520,8 @@
     "F5": {
       "items": 5,
       "percentages": [
-        60,
-        50,
+        80,
+        70,
         0,
         0
       ],

@@ -90,6 +90,7 @@ Connection controls can restrict who connects and how often. Application control
 | [SMTP, IMAP and POP3](docs/MAIL.md) | Check STARTTLS, queue delay, login and metadata sync | The relay sees connection metadata only. |
 | [DNS](docs/DNS.md) | Test UDP and TCP replies in Services | Only synthetic .test names and a limited record set. |
 | [SIP](ROADMAP.md#f2) | Check call signaling | Voice media need separate treatment. |
+| [LDAP, SNMP and MQTT](docs/TRANSPORT.md#infrastructure-visibility-matrix) | Verify peer admission and protocol exchanges | The relay sees transport metadata only. |
 | [Other TCP and UDP](ROADMAP.md#f3) | [Loopback peer restrictions, idle expiry and session limits](docs/TRANSPORT.md) | No claim of application inspection until a module passes compatibility tests. |
 
 The first [application profile](ROADMAP.md#p2) covers IIS. [Later profiles](ROADMAP.md#f7) cover WordPress, Nextcloud, Exchange and RD Gateway. Each publishes its tested versions, expected workflows, unsupported paths and fallback instructions. Enabling a profile starts a review in monitor mode.

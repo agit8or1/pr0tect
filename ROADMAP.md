@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **80%** | **79%** | **0%** | **0%** |
+| **Full project (103 items)** | **84%** | **83%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,12 +22,12 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **46%** | **44%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **57%** | **55%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 40% | 40% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 75% | 75% | 0% | 0% |
-| [F3](ROADMAP.md#f3) · Other network services (4) | 25% | 25% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 40% | 37% | 0% | 0% |
-| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 60% | 50% | 0% | 0% |
+| [F3](ROADMAP.md#f3) · Other network services (4) | 50% | 50% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 65% | 62% | 0% | 0% |
+| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 80% | 70% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 75% | 75% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 66% | 66% | 0% | 0% |
@@ -480,7 +480,7 @@ Offer a clearly labeled network policy when a service has no application parser.
 | F3-01 | TCP and UDP | Test allowed peers, session limits, idle expiry and behavior after a gateway restart for both transports. | 100% / 100% / 0% / 0% |
 | F3-02 | VPN and encrypted tunnels | Evaluate WireGuard, IPsec and OpenVPN compatibility. Report outer connection controls separately from tunnel contents. | 0% / 0% / 0% / 0% |
 | F3-03 | Database and file services | Evaluate restrictions for database, SFTP and SMB listeners on private networks. Document protocol-specific gaps. | 0% / 0% / 0% / 0% |
-| F3-04 | Infrastructure and IoT | Evaluate LDAP, SNMP and MQTT individually. Publish a tested visibility matrix before advertising any deep inspection. | 0% / 0% / 0% / 0% |
+| F3-04 | Infrastructure and IoT | Evaluate LDAP, SNMP and MQTT individually. Publish a tested visibility matrix before advertising any deep inspection. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · A coverage report distinguishes connection controls from verified application inspection.
 
@@ -489,6 +489,9 @@ Offer a clearly labeled network policy when a service has no application parser.
 - **F3-01 (development)** [Loopback relays](pr0tect/relay.py) restrict peers, bound sessions and remove idle connections and associations.
 - **F3-01 (ci)** [Socket tests](scripts/test_relay.py) cover denial, capacity, idle expiry, restart and invalid settings.
 - **F3-01 (lab)** [Linux transport exercise](docs/TRANSPORT.md#verification) verified TCP and UDP listener restart with empty session state.
+- **F3-04 (development)** [Infrastructure fixtures](pr0tect/infrastructure_lab.py) run separate LDAP, SNMP and MQTT exchanges.
+- **F3-04 (ci)** [Wire tests](scripts/test_infrastructure_lab.py) check explicit admission, lengths and identifiers.
+- **F3-04 (lab)** [Visibility matrix](docs/TRANSPORT.md#infrastructure-visibility-matrix) documents transport metadata only.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
@@ -500,19 +503,22 @@ Coordinate protection across sites with explicit tenant boundaries.
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| F4-01 | Tenant isolation | Extend P1-07 across multiple sites. Test delegated technicians, service accounts, queued actions, secrets, exports and audits with two independently managed customers. | 0% / 0% / 0% / 0% |
+| F4-01 | Tenant isolation | Extend P1-07 across multiple sites. Test delegated technicians, service accounts, queued actions, secrets, exports and audits with two independently managed customers. | 100% / 100% / 0% / 0% |
 | F4-02 | Policy templates | Preview inherited settings, customer overrides and proposed changes before a staged fleet rollout. | 100% / 100% / 0% / 0% |
 | F4-03 | Agit8or Connect | Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector. | 50% / 50% / 0% / 0% |
 | F4-04 | Clientst0r | Map an event to Customer 360, open one incident per condition and update the ticket on recovery. | 0% / 0% / 0% / 0% |
 | F4-05 | Rem0te | Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement. | 75% / 50% / 0% / 0% |
 | F4-06 | OPNManager | Preview IP reputation and geographic restrictions plus approved, expiring firewall actions. Test rejection, expiry and rollback separately on OPNsense and pfSense where supported. | 0% / 0% / 0% / 0% |
-| F4-07 | m0nitor | Link gateway health changes to network observations without sharing raw request contents. | 0% / 0% / 0% / 0% |
+| F4-07 | m0nitor | Link gateway health changes to network observations without sharing raw request contents. | 100% / 100% / 0% / 0% |
 | F4-08 | Client reporting | Export a per-customer summary of exposed services, coverage gaps, temporary rules and outstanding updates. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · A two-customer test proves that actions, secrets, exports and alerts cannot cross customer boundaries.
 
 ### Evidence for F4
 
+- **F4-01 (development)** [Site review broker](pr0tect/site_access.py) scopes grants, jobs and exports by workspace and site.
+- **F4-01 (ci)** [Isolation tests](scripts/test_site_access.py) cover collisions, revocation, audit scope and secret redaction.
+- **F4-01 (lab)** [Two customers and four sites](docs/CUSTOMERS.md#two-customer-acceptance) completed separate review jobs.
 - **F4-02 (development)** [Template preview](pr0tect/templates.py) compares inherited settings and overrides across ordered service groups.
 - **F4-02 (ci)** [Preview tests](scripts/test_customer.py) cover precedence, invalid layers, stale revisions and no writes.
 - **F4-02 (lab)** [Two groups](docs/CUSTOMERS.md#lab-verification) retained both operating policies and showed the winning layer for each setting.
@@ -520,6 +526,9 @@ Coordinate protection across sites with explicit tenant boundaries.
 - **F4-03 (ci)** [Connect tests](scripts/test_connect.py) cover a reference vector, service and workspace scope, conflicts, revocation and persistent deduplication.
 - **F4-05 (development)** [Offline patch verification](docs/REM0TE.md) checks separate approval, inventory, restart and retest. Native signed export remains open.
 - **F4-05 (ci)** [Synthetic review](scripts/test_rem0te.py) rejects stale scans, mismatched signatures and missing restart evidence before retirement.
+- **F4-07 (development)** [Network report](pr0tect/network_report.py) correlates offline m0nitor observations and local transitions.
+- **F4-07 (ci)** [Export tests](scripts/test_network_report.py) and [transition tests](scripts/test_health_watch.py) check freshness and scope.
+- **F4-07 (lab)** [Native m0nitor functions](docs/NETWORK_REPORT.md#linux-acceptance) generated synthetic rows for four transitions.
 - **F4-08 (development)** [Client report](pr0tect/client_report.py) produces scoped HTML and JSON summaries of exposure, updates, certificate review and temporary controls.
 - **F4-08 (ci)** [Workspace tests](scripts/test_customer.py) check permissions, redaction, stale data, expiration and tampered control records.
 - **F4-08 (lab)** [Two customers](docs/CUSTOMERS.md#lab-verification) shared a service ID with distinct findings. Both exports and the printed layout were checked locally.
@@ -536,7 +545,7 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 | --- | --- | --- | --- |
 | F5-01 | Virtual appliances | Validate fresh provisioning and restore on Proxmox, Hyper-V and VMware independently. | 0% / 0% / 0% / 0% |
 | F5-02 | Container deployment | Publish a least-privilege configuration for supported proxy modes and document networking limits. | 100% / 100% / 0% / 0% |
-| F5-03 | High availability | Test failover, network partitions, policy consistency and service restoration across a redundant pair. | 0% / 0% / 0% / 0% |
+| F5-03 | High availability | Test failover, network partitions, policy consistency and service restoration across a redundant pair. | 100% / 100% / 0% / 0% |
 | F5-04 | Disconnected operation | Import signed updates offline, handle key rotation and warn about stale feeds without requiring cloud registration. | 100% / 100% / 0% / 0% |
 | F5-05 | Multi-process VM capacity | Test traffic distribution across isolated gateway processes on a 40+ vCPU VM. Compare scaling, latency, memory, audit durability and policy consistency during worker loss and recovery. | 100% / 50% / 0% / 0% |
 
@@ -547,6 +556,9 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 - **F5-02 (development)** [Container configuration](docs/CONTAINER.md#persistent-monitor) covers the disposable and persistent synthetic HTTPS monitors with no external network. Public ingress and production service deployment remain outside this lab.
 - **F5-02 (ci)** [Packaging tests](scripts/test_container.py) verify the build, volume limits, restart and cleanup. [Local tests](scripts/test_persistent_lab.py) verify authentication, policy checks, the resident listener and clean shutdown.
 - **F5-02 (lab)** [Hosted Linux restart](docs/CONTAINER.md#hosted-verification) verified the same identity, policy, service profile and audit history across two isolated containers.
+- **F5-03 (development)** [Monitor pair](pr0tect/availability.py) checks policy and HTTPS reachability before routing new connections.
+- **F5-03 (ci)** [Failover tests](scripts/test_availability.py) exercise node loss, partitions, trust and policy consistency.
+- **F5-03 (lab)** [Two local gateways](docs/AVAILABILITY.md#linux-acceptance) isolated both paths, restored service and verified audit decisions.
 - **F5-04 (development)** [Offline verifier](pr0tect/offline.py) checks signed KEV, OSV and EPSS files against a pinned delegation, expiry and increasing sequence.
 - **F5-04 (ci)** [Disconnected checks](scripts/test_offline.py) cover key rotation, approval, blocked downgrades, expiry and interrupted writes.
 - **F5-04 (lab)** [Offline exercise](docs/OFFLINE.md#lab-verification) verified a disconnected trial suspended at expiry and checked the desktop and phone review.

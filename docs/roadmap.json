@@ -1308,13 +1308,17 @@
           "id": "F3-04",
           "name": "Infrastructure and IoT",
           "acceptance": "Evaluate LDAP, SNMP and MQTT individually. Publish a tested visibility matrix before advertising any deep inspection.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Infrastructure fixtures](pr0tect/infrastructure_lab.py) run separate LDAP, SNMP and MQTT exchanges.",
+            "ci": "[Wire tests](scripts/test_infrastructure_lab.py) check explicit admission, lengths and identifiers.",
+            "lab": "[Visibility matrix](docs/TRANSPORT.md#infrastructure-visibility-matrix) documents transport metadata only."
+          }
         }
       ]
     },
@@ -1329,13 +1333,17 @@
           "id": "F4-01",
           "name": "Tenant isolation",
           "acceptance": "Extend P1-07 across multiple sites. Test delegated technicians, service accounts, queued actions, secrets, exports and audits with two independently managed customers.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Site review broker](pr0tect/site_access.py) scopes grants, jobs and exports by workspace and site.",
+            "ci": "[Isolation tests](scripts/test_site_access.py) cover collisions, revocation, audit scope and secret redaction.",
+            "lab": "[Two customers and four sites](docs/CUSTOMERS.md#two-customer-acceptance) completed separate review jobs."
+          }
         },
         {
           "id": "F4-02",
@@ -1411,13 +1419,17 @@
           "id": "F4-07",
           "name": "m0nitor",
           "acceptance": "Link gateway health changes to network observations without sharing raw request contents.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Network report](pr0tect/network_report.py) correlates offline m0nitor observations and local transitions.",
+            "ci": "[Export tests](scripts/test_network_report.py) and [transition tests](scripts/test_health_watch.py) check freshness and scope.",
+            "lab": "[Native m0nitor functions](docs/NETWORK_REPORT.md#linux-acceptance) generated synthetic rows for four transitions."
+          }
         },
         {
           "id": "F4-08",
@@ -1476,13 +1488,17 @@
           "id": "F5-03",
           "name": "High availability",
           "acceptance": "Test failover, network partitions, policy consistency and service restoration across a redundant pair.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Monitor pair](pr0tect/availability.py) checks policy and HTTPS reachability before routing new connections.",
+            "ci": "[Failover tests](scripts/test_availability.py) exercise node loss, partitions, trust and policy consistency.",
+            "lab": "[Two local gateways](docs/AVAILABILITY.md#linux-acceptance) isolated both paths, restored service and verified audit decisions."
+          }
         },
         {
           "id": "F5-04",
