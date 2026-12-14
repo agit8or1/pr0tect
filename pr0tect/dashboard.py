@@ -75,6 +75,7 @@ class Dashboard(LocalHTTP):
         self.intel = None
         self.updates = None
         self.software = None
+        self.service_plan = None
         self.community = None
         # A different ALPN context keeps the decoy HTTP/1.1-only.
         decoy_tls = LabTLS(gateway.tls.folder.parent, gateway.inventory, 'portal')
@@ -255,7 +256,7 @@ class Dashboard(LocalHTTP):
         allowed = ['GET', 'HEAD', 'POST'] if self.mask & 1 else ['GET', 'HEAD']
         impact = compare_methods(self.gateway.inventory, policy, self.gateway.revision, '/preview', allowed)
         custom = [dict(id=rule_id(r), rule=r) for r in self.base.get('custom_rules', [])]
-        return dict(software=self.software.status() if self.software else None,
+        return dict(managed=bool(self.service_plan), software=self.software.status() if self.software else None,
                     services=self.services.snapshot() if self.services else None,
                     signedFeeds=offline.status(self.gateway.inventory),
                     profileRevision=self.gateway.revision, custom=custom, customLimit=MAX_RULES, controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
@@ -314,7 +315,14 @@ class Dashboard(LocalHTTP):
                 raise Refused(413)
             try:
                 obj = json.loads(message.body.decode(),object_pairs_hook=_unique)
-                result = await self.services.action(head.target.split(b'/')[-1].decode(),obj)
+                command = head.target.split(b'/')[-1].decode()
+                result = await self.services.action(command,obj)
+                if self.service_plan and command in ('save','start','stop','schedule','dependencies','retest'):
+                    from .service_state import save
+                    try:
+                        save(self.services, self.service_plan)
+                    except OSError:
+                        raise Invalid('Runtime changed but saving failed. Check service storage.') from None
             except Invalid as error:
                 result = dict(error=str(error))
             except (ValueError,RecursionError):
@@ -381,6 +389,10 @@ async def launch(state, inventory, args):
             return {'report': str(args.export.absolute())}
         from .software import installed
         dashboard.software = installed()
+        if os.environ.get('PR0TECT_SYSTEMD') == '1':
+            from .service_state import restore
+            dashboard.service_plan = Path.home() / 'services.json'
+            await restore(dashboard.services, dashboard.service_plan)
         url = await dashboard.start(args.port)
         print(f'\n  pr0tect demo   {url}\n  Local session only. Press Ctrl+C to stop.\n', flush=True)
         stop = asyncio.Event()

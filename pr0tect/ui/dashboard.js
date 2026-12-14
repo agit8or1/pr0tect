@@ -117,7 +117,7 @@ function render(){
  const all=rows(), batches=selected(), counts=groups.map((_,i)=>groupCount(all,i));
  const active=findings.filter(([key])=>all.some(row=>findingMatch(row,key))).length;
  $('navigation').innerHTML=nav.map(([heading,...links])=>`<h3>${heading}</h3>`+links.map(([action,title,sym])=>`<button title="${title}" aria-label="${title}" class="navItem ${action===currentPage()?'active':''}" data-action="${action}">${icon(sym)}<span>${title}</span>${action==='alerts'&&active?'<'+'small>'+active+'</small>':''}</button>`).join('')).join('');
- $('sessionKind').textContent=live?'Local HTTPS lab':'Offline replay';
+ $('sessionKind').textContent=data.managed?'Service · Local lab':live?'Local HTTPS lab':'Offline replay';
  $('testBtn').querySelector('span').textContent=live?'Run test':'Replay test';
  document.querySelector('.notify').classList.toggle('lit',active>0);
  $('metrics').innerHTML=groups.map((key,i)=>`<button class="metric ${colors[i]}" data-action="log:${key}"><span class="metricLabel">${icon(symbols[i])}<span>${labels[i]}</span></span><span class="metricValue"><b>${counts[i]}${i===4?'<small>ms</small>':''}</b>${spark(batches.map(b=>groupCount(b.items,i)),i)}</span></button>`).join('');
@@ -266,7 +266,7 @@ function search(){
    const text=input.value.toLowerCase().trim();
    const options=[...(live?[['client','Client report','Customer summary · HTML and JSON'],['templates','Policy templates','Inherited settings and overrides']]:[]),['custom','Custom rules','JSON contracts · method · size · media type'],['sizing','Sizing wizard','VM capacity · CPU, RAM, storage and bandwidth'],['intel','Threat intel',data.intel?.id||'Advisories'],['certificates','Certificates','Expiry and TLS identities'],
     ['honeypot','Honeypot','Evidence and reporting'],['service','Atlas · IIS portal',data.host],['gateway','Gateway health',data.origin],
-    ['policy','Service policy','Monitor only'],['test','Test traffic',live?'Local HTTPS lab':'Offline replay'],
+    ['policy','Service policy','Monitor only'],['test','Test traffic',data.managed?'Service · Local lab':live?'Local HTTPS lab':'Offline replay'],
     ...rules.map(([id,title,desc])=>['rule:'+id,id+' · '+title,desc])];
    const links=options.filter(([,a,b])=>(a+' '+b).toLowerCase().includes(text));
    const logs=rows().reverse().filter(r=>(scenarios[r.case].join(' ')+' '+r.status+' '+r.matches.join(' ')+' #'+r.run).toLowerCase().includes(text));
@@ -296,11 +296,12 @@ function softwarePage(){
  if(!s)return title+'<section class="surface"><h2>Installer required</h2><p>Run the installed preview as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
  let panel='';
  if(s.restart||r?.state==='restart'){
-  panel='<h2>Restart to switch builds</h2><p>Stop the preview with Ctrl+C, then run <code>~/.local/share/pr0tect-demo/start</code>. This discards the temporary session.</p>';
+  panel=data.managed?'<h2>Restart to switch builds</h2><p>Run <code>sudo systemctl restart pr0tect</code> and reload. Wizard settings are restored after fresh checks.</p>':'<h2>Restart to switch builds</h2><p>Stop the preview with Ctrl+C, then run <code>~/.local/share/pr0tect-demo/start</code>. This discards the temporary session.</p>';
  }else if(r?.state==='review'){
   panel=`<h2>${r.operation==='install'?'Review GitHub build':'Review rollback'}</h2>
    <p>Revision <code>${esc(r.revision)}</code></p><p>Package SHA-256 <code>${esc(r.package_sha256)}</code></p>
    <p>Confirm the revision against the one in your terminal. This runs the selected build’s gateway test and changes the next launch.</p>
+   ${data.managed?'<p>Read the code with <code>sudo journalctl -u pr0tect -n 10 --no-pager</code></p>':''}
    <label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>
    <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;
  }else if(r?.state==='busy'){

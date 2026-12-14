@@ -222,7 +222,7 @@ function wizardPage(){
  <div class="wizActions">${w.waiting?'<span class="badge blue">Checking the gateway…</span>':button('wizard:cancel','Cancel')+(index?button('wizard:back',index===2?'Edit details':'Back'):'')+button('wizard:next',['Continue','Run tests','Save & start monitor'][index],'primary')}</div>
  </section><div class="stack"><section class="surface"><h2>${index?'Configuration':'What will change'}</h2>
  ${index?summary:'<p>A separate listener will monitor GET and HEAD on the selected path. Existing services keep their own settings.</p>'}
- </section><section class="surface"><h2>Local test only</h2><p>All three server profiles use the same synthetic HTTPS origin. These results do not verify a public route or enable blocking. The demo discards changes when it closes.</p></section></div></div>`;
+ </section><section class="surface"><h2>Local test only</h2><p>All three server profiles use the same synthetic HTTPS origin. These results do not verify a public route or enable blocking. ${data.managed?'Service settings, schedules and dependencies survive restarts. Maintenance windows and history reset.':'The demo discards changes when it closes.'}</p></section></div></div>`;
 }
 async function wizardAction(action,id,seconds){
  if(!live||!data.services||busy)return;

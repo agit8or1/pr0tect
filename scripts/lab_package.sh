@@ -149,6 +149,9 @@ try:
 except (OSError, subprocess.SubprocessError) as error:
     raise SystemExit('Installation stopped: ' + str(error)) from None
 PY
+    if [[ "${PR0TECT_INSTALL_ONLY:-}" == 1 ]]; then
+        exit 0
+    fi
     local args=()
     if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" && -z "${SSH_CONNECTION:-}" ]]; then
         args+=(--open)
