@@ -136,11 +136,12 @@ REF = 'refs/heads/' + BRANCH
 def git(folder, *args):
     """Read public history without inheriting user remotes, credentials or hooks."""
     try:
+        proxy = {k:os.environ[k] for k in ('https_proxy','HTTPS_PROXY','no_proxy','NO_PROXY') if k in os.environ}
         result = subprocess.run(['/usr/bin/git', '-c', 'http.followRedirects=false',
                                  '-c', 'core.hooksPath=/dev/null', *args],
                                 cwd=folder, env=dict(PATH='/usr/bin:/bin', HOME=folder,
                                 GIT_TERMINAL_PROMPT='0', GIT_CONFIG_NOSYSTEM='1',
-                                GIT_CONFIG_GLOBAL='/dev/null', GIT_ALLOW_PROTOCOL='https'),
+                                GIT_CONFIG_GLOBAL='/dev/null', GIT_ALLOW_PROTOCOL='https', **proxy),
                                 timeout=25, check=True, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         return result.stdout.decode('ascii').strip()
