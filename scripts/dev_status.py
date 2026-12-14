@@ -65,7 +65,7 @@ def report(plan):
     pilot = [i for p in phases if p['scope'] == 'pilot' for i in p['items']]
     other = [i for p in phases if p['scope'] == 'future' for i in p['items']]
     details = {i['id']: dict(name=i['name'], **summarize([i])) for i in pilot
-               if i['blocked'] or i['id'] in ('P6-13', 'P6-14')}
+               if i['blocked'] or i['id'] in ('P5-11', 'P6-13', 'P6-14')}
     details.update({i['id']: dict(name=i['name'], **summarize([i])) for i in other
                     if i['development'] or i['ci'] or i['lab'] or i['blocked']})
     return dict(schemaVersion=2, asOf=plan['asOf'], labels=LABELS,

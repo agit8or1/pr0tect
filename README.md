@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=9d162881e359">
-  <img src="docs/dev-status.svg?v=9d162881e359" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=e6cc1492222d">
+  <img src="docs/dev-status.svg?v=e6cc1492222d" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
 </picture></a>
 
 <sub>[Progress by track](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -32,7 +32,9 @@ In the [HTTPS renewal and rollback exercise](docs/TLS_LAB.md#external-renewal-an
 
 [Phase 3](docs/ADVISORIES.md) links advisory revisions with earlier requests, build evidence and gaps. A [three-server review](docs/ADVISORIES.md#web-server-evidence) preserved the original findings across a backport and a withdrawal. The [final three-server checks](docs/ADVISORIES.md#phase-3-acceptance) verified refresh recovery, revision conflicts and listener coverage.
 
-[Phase 4 and Phase 5](docs/TRIAL.md) now cover signed rule review, an isolated HTTPS trial, emergency restrictions, rollback and patch follow-up. The public gateway command stays in monitor mode.
+[Phase 4 and Phase 5](docs/TRIAL.md) now cover signed rule review, an isolated HTTPS trial, emergency restrictions, rollback and patch follow-up. Monitoring remains the default.
+
+[Emergency traffic controls](docs/TRAFFIC.md) let a local administrator stop inbound forwarding for one HTTPS service or pause only requests matching an alert. Choose a source, an HTTP method and route, or a metadata rule. Timed pauses expire automatically. Opening a review link leaves traffic unchanged.
 
 [Phase 6 operations](docs/OPERATIONS.md) cover incident evidence, isolated restore, private package reversal and separate honeypot opt-ins. The [200-connection test](docs/CAPACITY.md) verified 93,600 responses across HTTP/1.1 and HTTP/2. Every short run sustained at least 250 requests per second. Five of six comparisons exceeded a latency limit. Dedicated testing and [independent review](docs/RELEASE_REVIEW.md) remain open. No public beta has been approved.
 
@@ -118,13 +120,13 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (99 items)** | **66%** | **65%** | **0%** | **0%** |
-| **Web pilot (62 items)** | **99%** | **98%** | **0%** | **0%** |
+| **Full project (100 items)** | **67%** | **65%** | **0%** | **0%** |
+| **Web pilot (63 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 100% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
-| [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 100% | 100% | 0% | 0% |
+| [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
 | **Beyond the web pilot (37 items)** | **11%** | **9%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 0% | 0% | 0% | 0% |

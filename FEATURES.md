@@ -50,6 +50,7 @@ All three modes belong to the pilot. New services start in monitor mode.
 | --- | --- |
 | Monitor | Count potential blocks and show the matching rule. Forward otherwise valid requests. |
 | Enforce | Apply only approved rules for the selected service. Keep proposed changes in monitor mode. |
+| [Emergency traffic pause](docs/TRAFFIC.md) | The local HTTPS lab can stop one service or pause matching requests for 5, 15, 30 or 60 minutes. A confirmed trigger can pause one scope after repeated detections. |
 | Emergency lockdown | Activate a preapproved restriction for verified source addresses, VPN networks or administrators at a supported identity boundary. Preview access and recovery before activation. |
 
 An authorized operator can activate a prepared lockdown profile in one action after review. A reason, owner, deadline and tested local recovery path are required. Cancel locally or let the restriction expire automatically. A restart must preserve the deadline. Disabling a rule or ending an exception must preserve unrelated protections.

@@ -811,6 +811,22 @@
             "ci": "[Scoped gateway checks](scripts/test_rollout.py) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes.",
             "lab": "[TLS acceptance](docs/TRIAL.md#acceptance-record) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes."
           }
+        },
+        {
+          "id": "P5-11",
+          "name": "Emergency traffic pause",
+          "acceptance": "Stop forwarding for one HTTPS service or pause traffic by observed source, method and route, or matched rule. Require local administrator review, support timed release and optional scoped repeat triggers, and verify enforcement across workers and restart.",
+          "development": 100,
+          "ci": true,
+          "lab": true,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {
+            "development": "[Inbound controls](pr0tect/traffic.py) and [operator app](pr0tect/response.py).",
+            "ci": "[Automated response tests](scripts/test_traffic.py) cover confirmation, scope, expiry, audit errors, restart and shared decisions.",
+            "lab": "[Local HTTPS acceptance](docs/TRAFFIC.md#lab-verification) used synthetic traffic with one and two workers and a desktop and mobile browser layout."
+          }
         }
       ]
     },

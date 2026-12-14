@@ -2,7 +2,11 @@
 
 [Progress](../README.md#development-status) · [Deployment roadmap](../ROADMAP.md#f5) · [VM sizing](SIZING.md) · [Integration checks](../scripts/test_pool.py)
 
-The optional [Linux supervisor](../pr0tect/pool.py) distributes new loopback TLS connections across independent [gateway workers](../pr0tect/worker.py). Each worker runs its own Python interpreter and event loop. The listener remains in monitor mode for one approved service. The default continues to run a single gateway with no supervisor.
+The optional [Linux supervisor](../pr0tect/pool.py) distributes new loopback TLS connections across independent [gateway workers](../pr0tect/worker.py). Each worker runs its own Python interpreter and event loop. The listener monitors one approved service by default. The default continues to run a single gateway with no supervisor.
+
+## Emergency response
+
+The supervisor owns the [per-service pauses and trigger counters](TRAFFIC.md). Workers check a shared version on every request and query the supervisor when controls are active. A change during origin setup prompts a second check before the first write. This recheck cannot count a detection twice. Idle connections see the current decision on the next request. Confirmed pauses apply to replacement workers without editing each process. Capacity measurements taken without active pauses do not establish throughput with these checks enabled.
 
 ## Allocation
 
@@ -12,7 +16,7 @@ The optional [Linux supervisor](../pr0tect/pool.py) distributes new loopback TLS
 | Automatic selection | Divide available CPUs by four and whole GiB of visible RAM by eight. Round down, take the smaller result and clamp it to 1–128. Missing readings select one. A 40-vCPU, 128 GiB VM selects ten workers. |
 | Connection budget | Each worker admits 32 connections by default, configurable from 1 through 200. Multiplying those limits gives an admission ceiling. A 10-worker pool at the default permits 320 connections. |
 | Session budget | Each connection uses one worker and one private origin session. Sequential HTTP/1.1 and HTTP/2 requests follow the [same limits](GATEWAY.md#sequential-sessions) as a single gateway. HTTP/2 still allows one active stream. |
-| Status | Startup reports the bound port, policy and profile revisions, certificate fingerprint, connection limits and worker counts. On Linux a running supervisor emits aggregate and per-worker JSON counters on SIGUSR1. No extra management port is exposed. |
+| Status | Startup reports the bound port, policy and profile revisions, certificate fingerprint, connection limits and worker counts. On Linux a running supervisor emits aggregate and per-worker JSON counters on SIGUSR1. The separate response listener is optional and restricted to loopback. |
 
 The automatic rule follows the [sizing reference](SIZING.md). It cannot see other applications' future demand, virtualization overhead or failover reserves. The explicit count can oversubscribe a VM. Validate the target load, CPU allocation, memory and disk latency before relying on a configuration.
 

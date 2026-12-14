@@ -8,9 +8,9 @@
     "Production use"
   ],
   "project": {
-    "items": 99,
+    "items": 100,
     "percentages": [
-      66,
+      67,
       65,
       0,
       0
@@ -18,7 +18,7 @@
     "blocked": 2
   },
   "pilot": {
-    "items": 62,
+    "items": 63,
     "percentages": [
       99,
       98,
@@ -85,6 +85,17 @@
     "F8": "Certificate management across services"
   },
   "features": {
+    "P5-11": {
+      "name": "Emergency traffic pause",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "P6-05": {
       "name": "Capacity testing",
       "items": 1,
@@ -227,7 +238,7 @@
       "blocked": 0
     },
     "P5": {
-      "items": 10,
+      "items": 11,
       "percentages": [
         100,
         100,

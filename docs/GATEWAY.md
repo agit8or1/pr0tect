@@ -4,6 +4,10 @@
 
 The P2 lab proxies a single fictional site to one approved HTTPS origin. Both network endpoints are fixed to IPv4 loopback. The proxy evaluates HTTP/1.1 and HTTP/2 request metadata in monitor mode. It does not evaluate exploit signatures, decrypt third-party traffic, change firewall rules or promote a policy.
 
+## Emergency response
+
+The [traffic controls](TRAFFIC.md) are separate from the monitor policy. A local administrator can stop a service or select a recent alert to pause a specific source, method and route pair, or matched metadata rule. Requests stopped by this control receive HTTP 503 before forwarding. The live dashboard distinguishes these responses from host refusals. Offline reports cannot operate the gateway.
+
 ## Interactive dashboard
 
 A local browser dashboard shows measured HTTPS results from a temporary gateway and synthetic origin. The initial 12 batches contain 134 requests. Of those, 113 matched no rule, 15 matched a rule and reached the origin, and six had an unknown hostname. Request details include the captured decision, policy revision and TLS round-trip time.
@@ -76,6 +80,8 @@ The preview includes only complete metadata observations with a 2xx or 3xx statu
 A window with fewer than 20 eligible records, reported event loss, a [possible worker audit gap](WORKERS.md#recovery-history) or possible clipping at the retention limit cannot replace the baseline. These thresholds are provisional. The gateway cannot prove complete capture across outages. Select windows only after checking availability independently. The [automated baseline tests](../scripts/test_baseline.py) cover changed, stale and incomplete windows, role restrictions and explicit replacement.
 
 ## Workflow compatibility
+
+The standalone workflow check starts its own gateway. Only one gateway or supervisor can control a service in a workspace at a time. A second listener is refused to keep response decisions consistent. Use a dedicated synthetic workspace for separate compatibility runs.
 
 The [versioned workflow checks](../pr0tect/compatibility.py) compare an approved, opt-in HTTPS fixture directly and through the local gateway. Each requires both the expected result and agreement between the two paths. A pair of identical error pages fails. The test ignores connection framing and the changing server clock. Only the outcome, profile, scope, status codes, timestamps and round-trip timings are retained. The configured product is an inventory declaration.
 

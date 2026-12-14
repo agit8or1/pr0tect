@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [emergency traffic controls](docs/TRAFFIC.md) to the loopback HTTPS lab. Administrators can stop one service, pause a source, route and method pair or matched rule, and opt into a one-time trigger. The worker pool shares decisions and restores confirmed pauses on restart.
+
 - Verified [external HTTPS renewal and rollback](docs/TLS_LAB.md#external-renewal-and-rollback) across two Linux workers. A replacement worker can recover the current validated identity while a file update is incomplete. Certificate inventory checks now cover five service and usage examples across two workspaces.
 
 - Added [two-worker acceptance](docs/GATEWAY.md#two-worker-acceptance) for gateway routing, protocols, rule decisions, limits and baseline reviews. Linux test discovery includes the inventory and gateway exercises.

@@ -1,15 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/3df549105e6988e0aa5c6251332e4568b72e8c29) · [Verification run](https://github.com/agit8or1/pr0tect/actions/runs/49198634559) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/bd23beac0e995a8f090630848bed504a1fcc28bf) · [Verification run](https://github.com/agit8or1/pr0tect/actions/runs/49204239110) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `d51c51199abb5477b9e90204de54645671d8f41f6a6bad075548168b497d26b0` |
-| Canonical review subject | `fbe03b23c2e090e08ca7d259850c8605d6db45103ea6f632572b73c2a68f89b7` |
+| Package file table | `349a58512ebc675898d5f06b55cd50b5f002ea24b7aeea94369b38f5db7ff0be` |
+| Canonical review subject | `c3fd078f573eb1c05e067d485a175a6857dc62b34276f4bcf1ba50fee0d0bf04` |
 
 ## Review scope
+
+Review [operator traffic controls](TRAFFIC.md) for administrator authorization, link handling, false positives on shared addresses, service isolation, restart behavior and recovery during an audit outage. The local synthetic checks do not provide independent approval.
 
 | Area | Evidence to inspect | Decision still needed |
 | --- | --- | --- |

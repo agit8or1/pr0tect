@@ -14,13 +14,13 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (99 items)** | **66%** | **65%** | **0%** | **0%** |
-| **Web pilot (62 items)** | **99%** | **98%** | **0%** | **0%** |
+| **Full project (100 items)** | **67%** | **65%** | **0%** | **0%** |
+| **Web pilot (63 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 100% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
-| [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 100% | 100% | 0% | 0% |
+| [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
 | **Beyond the web pilot (37 items)** | **11%** | **9%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 0% | 0% | 0% | 0% |
@@ -287,6 +287,7 @@ Move from observation to a narrowly approved block with a reliable way back.
 | P5-08 | Patch follow-up | Verify every affected instance against fresh post-update inventory and any required restart. Retest the service and review residual exposure before retiring a rule. Keep investigations open independently. | 100% / 100% / 0% / 0% |
 | P5-09 | Emergency lockdown | Activate a preapproved, time-limited profile for verified administrators, sources or VPN access. Preview impact, preserve recovery access and test local cancellation and automatic expiry through a restart. | 100% / 100% / 0% / 0% |
 | P5-10 | Continuous protection verification | Check each declared path and applied digest on a schedule and after changes. Use harmless test requests. Detect routing changes, lost inspection and stale checks. Alert and recompute coverage on recovery. | 100% / 100% / 0% / 0% |
+| P5-11 | Emergency traffic pause | Stop forwarding for one HTTPS service or pause traffic by observed source, method and route, or matched rule. Require local administrator review, support timed release and optional scoped repeat triggers, and verify enforcement across workers and restart. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · Demonstrate a false positive, recover locally during a controller outage, expire a temporary restriction and reconstruct each decision from the audit history.
 
@@ -322,6 +323,9 @@ Move from observation to a narrowly approved block with a reliable way back.
 - **P5-10 (development)** [Local recovery](docs/TRIAL.md#local-control) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes.
 - **P5-10 (ci)** [Scoped gateway checks](scripts/test_rollout.py) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes.
 - **P5-10 (lab)** [TLS acceptance](docs/TRIAL.md#acceptance-record) · Recheck declared paths on changes and five-minute intervals. Detect an incorrect digest and expire old observations after ten minutes.
+- **P5-11 (development)** [Inbound controls](pr0tect/traffic.py) and [operator app](pr0tect/response.py).
+- **P5-11 (ci)** [Automated response tests](scripts/test_traffic.py) cover confirmation, scope, expiry, audit errors, restart and shared decisions.
+- **P5-11 (lab)** [Local HTTPS acceptance](docs/TRAFFIC.md#lab-verification) used synthetic traffic with one and two workers and a desktop and mobile browser layout.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 

@@ -37,6 +37,8 @@ A December 13, 2026 Linux integration test used a verified source archive and lo
 
 ## Latest validation record
 
+[Emergency traffic controls](TRAFFIC.md#lab-verification) add P5-11 under the web pilot. [Nine automated tests](../scripts/test_traffic.py) cover the local operator and HTTPS paths, including scope, expiry, shared decisions and restart. The [verification run](https://github.com/agit8or1/pr0tect/actions/runs/49204239110) includes the application changes. No pilot or production approval has been granted.
+
 The [certificate checks](TLS_LAB.md#external-renewal-and-rollback) cover F8-01 public inventory and F8-02 external replacement on the loopback HTTPS service. F8-03 stays open for protocol-specific deployment. The same build repeated the [40-worker exercise](WORKERS.md#recovery-exercise) on a shared host. Of 400 sessions, 390 stayed open, 10 reconnected and 1,190 replies had matching audit commits. The worker exit retained a possible evidence gap.
 
 The [gateway acceptance exercise](GATEWAY.md#two-worker-acceptance) adds the eight remaining P2 lab results. P2-02 and P2-10 retain the separate server evidence below.
