@@ -11,7 +11,7 @@
     "items": 103,
     "percentages": [
       75,
-      73,
+      74,
       0,
       0
     ],
@@ -30,8 +30,8 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      31,
-      29,
+      33,
+      32,
       0,
       0
     ],
@@ -164,6 +164,17 @@
     },
     "P6-14": {
       "name": "VM sizing wizard",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F2-03": {
+      "name": "DNS",
       "items": 1,
       "percentages": [
         100,
@@ -380,8 +391,8 @@
     "F2": {
       "items": 4,
       "percentages": [
-        0,
-        0,
+        25,
+        25,
         0,
         0
       ],

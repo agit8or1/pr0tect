@@ -1215,13 +1215,17 @@
           "id": "F2-03",
           "name": "DNS",
           "acceptance": "Check request format, response handling and policy exceptions across UDP and TCP. Verify large valid responses.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Loopback DNS monitor](pr0tect/dns_lab.py) for exact .test name and type exceptions.",
+            "ci": "[DNS tests](scripts/test_dns_lab.py) cover wire format, matching, timeout and policy failures.",
+            "lab": "[Linux acceptance](docs/DNS.md#linux-acceptance) · 13 UDP and TCP exchanges including a complete 8,124-byte TCP retry."
+          }
         },
         {
           "id": "F2-04",

@@ -88,7 +88,8 @@ Connection controls can restrict who connects and how often. Application control
 | [RD Gateway](ROADMAP.md#f1) | Source policy and session health with trusted gateway events | HTTPS transport does not guarantee visibility into the desktop session or UDP path. |
 | [RDP and SSH](ROADMAP.md#f1) | Source and connection controls, authentication events where integrated | Encrypted sessions hide prompts, commands and outcomes from a generic proxy. |
 | [SMTP, IMAP and POP3](ROADMAP.md#f2) | Validate supported exchanges and correlate login events | Record where visibility stops after an encryption upgrade. |
-| [DNS and SIP](ROADMAP.md#f2) | Separate protocol checks for queries and signaling | Encrypted DNS and voice media need separate treatment. |
+| [DNS](docs/DNS.md) | Test UDP and TCP replies in Services | Only synthetic .test names and a limited record set. |
+| [SIP](ROADMAP.md#f2) | Check call signaling | Voice media need separate treatment. |
 | [Other TCP and UDP](ROADMAP.md#f3) | [Loopback peer restrictions, idle expiry and session limits](docs/TRANSPORT.md) | No claim of application inspection until a module passes compatibility tests. |
 
 The first [application profile](ROADMAP.md#p2) covers IIS. [Later profiles](ROADMAP.md#f7) cover WordPress, Nextcloud, Exchange and RD Gateway. Each publishes its tested versions, expected workflows, unsupported paths and fallback instructions. Enabling a profile starts a review in monitor mode.
