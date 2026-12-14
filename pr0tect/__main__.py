@@ -131,6 +131,17 @@ def arguments(argv):
     net.add_argument('site')
     net.add_argument('probe',type=int)
     net.add_argument('file',type=Path)
+    from .firewall import TARGETS,ACTIONS
+    for name in ('firewall-preview','firewall-review'):
+        fw = commands.add_parser(name,help='simulate a firewall decision offline without device changes')
+        fw.add_argument('service')
+        fw.add_argument('target',choices=TARGETS)
+        if name=='firewall-preview':
+            fw.add_argument('address')
+            fw.add_argument('--minutes',type=int,default=15)
+        else:
+            fw.add_argument('ref')
+            fw.add_argument('action',choices=ACTIONS)
     remote = commands.add_parser('rem0te-check',help='check a signed offline Windows patch report')
     remote.add_argument('service')
     remote.add_argument('file',type=Path)
@@ -369,6 +380,11 @@ def run(args):
 
 
 def execute(args, inventory):
+    if args.command in ('firewall-preview','firewall-review'):
+        from . import firewall
+        if args.command=='firewall-preview':
+            return firewall.preview(inventory,args.service,args.target,args.address,args.minutes)
+        return firewall.transition(inventory,args.service,args.target,args.ref,args.action)
     if args.command == 'm0nitor-report':
         from .network_report import report
         return report(inventory,args)
