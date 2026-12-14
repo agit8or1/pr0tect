@@ -122,3 +122,23 @@ Record the running installation revision separately. Move the backup and checksu
 | Failed cutover | Restore the previous approved safe network route or keep access closed. Do not expose a vulnerable origin to recover availability |
 
 Check recent events locally with `sudo journalctl -u pr0tect -n 40 --no-pager`. Do not publish this output because update codes may be present. Review [protocol and size limits](LIVE_SERVICES.md#operations-and-limits) before onboarding additional services. This gateway does not replace application patching, authentication, DDoS protection or a comprehensive application firewall.
+
+## Service operations
+
+For the managed gateway use [day-to-day administration](#day-to-day-administration). Roadmap references to signed operation evidence apply to the [isolated operations exercise](PILOT_OPERATIONS.md#service-operations).
+
+## Failure behavior
+
+If WAF initialization fails the managed process cannot start. Failed request inspection prevents forwarding. An unavailable origin does not cause a bypass. Keep an independent console available and follow [troubleshooting](#troubleshooting). [Lab failure cases](PILOT_OPERATIONS.md#failure-behavior) are separate.
+
+## Capacity preflight
+
+Test the intended client concurrency, body sizes and latency with the actual VM and rule packages. Verify memory, CPU, refusals and worker recovery before increasing exposure. [Isolated capacity evidence](PILOT_OPERATIONS.md#capacity-preflight) does not establish live throughput.
+
+## Backup and recovery
+
+Follow [managed backup and restore](#back-up-and-restore). Include Certbot credentials and renewal configuration in encrypted backups when enrolled. The [lab recovery exercise](PILOT_OPERATIONS.md#backup-and-recovery) covers the independent test workspace.
+
+## Build review
+
+Use the checksum-pinned installer and compare the live build identifier. The [independent review procedure](PILOT_OPERATIONS.md#build-review) still applies before a production release.
