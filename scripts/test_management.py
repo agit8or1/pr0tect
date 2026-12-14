@@ -63,6 +63,10 @@ class PrivateControl(unittest.IsolatedAsyncioTestCase):
         self.assertIn(b'Set up pr0tect', first)
         self.assertNotIn(b'name="code"', first)
         headers = {'Content-Type':'application/x-www-form-urlencoded','Origin':url}
+        self.assertIn(b'Set up pr0tect', (await asyncio.to_thread(call, '/setup'))[2])
+        stale = await asyncio.to_thread(call, '/login', headers, 'name=old')
+        self.assertIn(b'Set up pr0tect', stale[2])
+        self.assertNotIn(b'name="code"', stale[2])
         claim = secrets.token_urlsafe(32)
         body = urlencode(dict(claim=claim))
         with closing(operators.connect(app.authorization.db)) as db, db:
@@ -87,6 +91,7 @@ class PrivateControl(unittest.IsolatedAsyncioTestCase):
             self.assertIn(base64.b32encode(seed),(await finish('invalid'))[2])
             status,cookie,_ = await finish(code)
             self.assertEqual(status,303)
+            self.assertIn(b'Setup complete', (await asyncio.to_thread(call, '/setup'))[2])
             auth = dict(headers,Cookie=cookie.split(';')[0])
             self.assertEqual((await asyncio.to_thread(call, '/api/state',auth))[2],b'ok')
             self.assertEqual((await finish(code))[0],403)

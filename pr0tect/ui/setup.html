@@ -22,7 +22,7 @@ img{display:block;width:205px;max-width:100%;margin:10px auto}summary{cursor:poi
 function openSetup() {
 const match = location.hash.match(/^#setup=([A-Za-z0-9_-]{43})$/);
 if (match) {
-  history.replaceState(null, '', '/');
+  history.replaceState(null, '', '/setup');
   document.forms[0].elements.claim.value = match[1];
   document.forms[0].requestSubmit();
 }

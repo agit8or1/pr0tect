@@ -72,6 +72,12 @@ class Sessions:
         tokens = [part.strip().split(b'=',1)[1] for value in values(head.headers,b'cookie')
                   for part in value.split(b';') if part.strip().startswith(COOKIE.encode()+b'=')]
         key = hashlib.sha256(tokens[0]).digest() if len(tokens) == 1 else None
+        if head.target == b'/setup' and head.method == b'GET':
+            with closing(operators.connect(self.db)) as db:
+                if not enrollment.occupied(db):
+                    return enrollment.page()
+            return 'text/html; charset=utf-8', (b'<title>Setup complete</title><h1>Setup complete</h1>'
+                b'<p>An account already exists. This link cannot reset it.</p><a href="/">Open dashboard</a>')
         if head.target in (b'/login', b'/setup/start', b'/setup/finish') and head.method == b'POST':
             if (values(head.headers, b'content-type') != [b'application/x-www-form-urlencoded']
                     or len(message.body) > 8192):
@@ -86,6 +92,10 @@ class Sessions:
                     if not isinstance(user, str):
                         return user
                 else:
+                    # A login form left open across an upgrade must not trap a new user.
+                    with closing(operators.connect(self.db)) as db:
+                        if not enrollment.occupied(db):
+                            return enrollment.page()
                     try:
                         data = parse_qs(message.body.decode(), strict_parsing=True, max_num_fields=3)
                         login = access.Login(operators.TENANT, data['name'][0], data['password'][0], data['code'][0])
