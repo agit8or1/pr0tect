@@ -14,10 +14,10 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (100 items)** | **67%** | **65%** | **0%** | **0%** |
-| **Web pilot (63 items)** | **99%** | **98%** | **0%** | **0%** |
+| **Full project (102 items)** | **67%** | **66%** | **0%** | **0%** |
+| **Web pilot (65 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 100% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
@@ -123,6 +123,8 @@ Route one test site through the gateway with blocking disabled.
 | P2-08 | Request limits | Verify service and route limits with bursty legitimate traffic and clients sharing a public IP. | 100% / 100% / 0% / 0% |
 | P2-09 | Application baselines | Learn route, method, size and request rate distributions from an approved window per service. Flag low sample counts and behavior changes. Require review before replacing a baseline. | 100% / 100% / 0% / 0% |
 | P2-10 | IIS application profile | Version an IIS profile with declared authentication, redirect, upload and API workflows. Test supported versions and publish the exclusions. Track RD Gateway separately. | 100% / 100% / 0% / 0% |
+| P2-11 | Custom monitor rules | Preview and save endpoint rules for method, media type or size. Compare synthetic results without forwarding, trace a saved revision offline and reject stale approvals. | 100% / 100% / 0% / 0% |
+| P2-12 | JSON request validation | Validate flat JSON fields on an exact method and route, record unavailable inspection and show a signature pause that leaves valid requests unaffected across two workers. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · A representative web workload runs without unexpected changes to response codes, headers or bodies.
 
@@ -158,6 +160,12 @@ Route one test site through the gateway with blocking disabled.
 - **P2-10 (development)** [IIS portal v1](docs/GATEWAY.md#workflow-compatibility) covers six declared workflows and documents exclusions.
 - **P2-10 (ci)** [Synthetic HTTPS checks](scripts/test_compatibility.py) verify the opt-in marker, response contract, discrepancy detection and redacted evidence.
 - **P2-10 (lab)** [IIS 10.0 on Windows Server 2022](https://github.com/agit8or1/pr0tect/actions/runs/49161575107/job/151231479557) passed all six checks against a private ASP.NET handler.
+- **P2-11 (development)** [Rule editor](pr0tect/ui/custom.js) and [offline evaluator](pr0tect/trace.py) reuse the gateway monitor.
+- **P2-11 (ci)** [Policy review tests](scripts/test_custom.py) check exact matches, one-use reviews, revision changes and read-only tracing.
+- **P2-11 (lab)** [Local review](docs/CUSTOM_RULES.md#lab-verification) covered create, change, removal, revision selection and a scoped pause.
+- **P2-12 (development)** [JSON contract checks](pr0tect/custom.py) validate required keys and types with a 64 KiB ceiling.
+- **P2-12 (ci)** [Contract and worker tests](scripts/test_custom.py) exercise type boundaries, duplicate names, gaps and shared triggers.
+- **P2-12 (lab)** [HTTP/1.1 and HTTP/2](docs/CUSTOM_RULES.md#lab-verification) returned 503 on the third repeat and 200 on valid requests.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 

@@ -8,17 +8,17 @@
     "Production use"
   ],
   "project": {
-    "items": 100,
+    "items": 102,
     "percentages": [
       67,
-      65,
+      66,
       0,
       0
     ],
     "blocked": 2
   },
   "pilot": {
-    "items": 63,
+    "items": 65,
     "percentages": [
       99,
       98,
@@ -85,6 +85,28 @@
     "F8": "Certificate management across services"
   },
   "features": {
+    "P2-11": {
+      "name": "Custom monitor rules",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "P2-12": {
+      "name": "JSON request validation",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "P5-11": {
       "name": "Emergency traffic pause",
       "items": 1,
@@ -208,7 +230,7 @@
       "blocked": 0
     },
     "P2": {
-      "items": 10,
+      "items": 12,
       "percentages": [
         100,
         100,

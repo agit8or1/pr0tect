@@ -2,7 +2,7 @@
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md)
 
-**The [local inventory](docs/INVENTORY.md) and [HTTPS lab](docs/GATEWAY.md) support a single local service in monitor mode. Enforcement is planned.** The first pilot will ask whether an operator can protect a web service temporarily, measure the impact and remove the protection safely after patching.
+**The [local inventory](docs/INVENTORY.md) and [HTTPS lab](docs/GATEWAY.md) support one local service with monitoring by default. The lab also supports separately approved traffic pauses and isolated enforcement trials.** The first pilot will ask whether an operator can protect a web service temporarily, measure the impact and remove the protection safely after patching.
 
 ## VM sizing
 
@@ -44,7 +44,7 @@ See the [illustrative exposure report](docs/PILOT.md#an-advisory-arrives-on-frid
 
 ## Protection modes
 
-All three modes belong to the pilot. New services start in monitor mode.
+New services start in monitor mode. The pilot plan covers the following behaviors.
 
 | Mode | Expected behavior |
 | --- | --- |
@@ -54,6 +54,10 @@ All three modes belong to the pilot. New services start in monitor mode.
 | Emergency lockdown | Activate a preapproved restriction for verified source addresses, VPN networks or administrators at a supported identity boundary. Preview access and recovery before activation. |
 
 An authorized operator can activate a prepared lockdown profile in one action after review. A reason, owner, deadline and tested local recovery path are required. Cancel locally or let the restriction expire automatically. A restart must preserve the deadline. Disabling a rule or ending an exception must preserve unrelated protections.
+
+## Custom rules and API requests
+
+The [custom rule editor](docs/CUSTOM_RULES.md) supports up to 64 rules per service. Match a method and route, content type or size threshold, or flag JSON objects with missing, extra or incorrectly typed fields. The editor previews synthetic examples and shows how existing cases change before committing a revision. The offline request trace checks a local sample against one selected revision. A separate administrator action can pause a matching signature or arm a timed trigger.
 
 ## Policy simulation and coverage
 

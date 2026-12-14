@@ -1,15 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/bd23beac0e995a8f090630848bed504a1fcc28bf) · [Verification run](https://github.com/agit8or1/pr0tect/actions/runs/49204239110) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/c131cfed70dd9e6e61927e54e51b0dcbeb52a388) · [Verification run](https://github.com/agit8or1/pr0tect/actions/runs/49207433413) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `349a58512ebc675898d5f06b55cd50b5f002ea24b7aeea94369b38f5db7ff0be` |
-| Canonical review subject | `c3fd078f573eb1c05e067d485a175a6857dc62b34276f4bcf1ba50fee0d0bf04` |
+| Package file table | `e1db2c6686d9db442b95f4f8d9fd6b2bc8228815a7c542727227a9e706dd0ae8` |
+| Canonical review subject | `a211e7c50d5a5ee2f904fe6d0454deca2974a850a3a9f9a495ce043406876829` |
 
 ## Review scope
+
+Review [custom rules](CUSTOM_RULES.md) for transaction scope, signature stability, parser limits, skipped checks, preview accuracy and privacy. Confirm that an administrator can distinguish a single JSON rule from a method-and-route pause.
 
 Review [operator traffic controls](TRAFFIC.md) for administrator authorization, link handling, false positives on shared addresses, service isolation, restart behavior and recovery during an audit outage. The local synthetic checks do not provide independent approval.
 

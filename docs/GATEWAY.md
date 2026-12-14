@@ -2,11 +2,11 @@
 
 [Overview](../README.md) · [P2 acceptance criteria](../ROADMAP.md#p2) · [TLS lab](TLS_LAB.md)
 
-The P2 lab proxies a single fictional site to one approved HTTPS origin. Both network endpoints are fixed to IPv4 loopback. The proxy evaluates HTTP/1.1 and HTTP/2 request metadata in monitor mode. It does not evaluate exploit signatures, decrypt third-party traffic, change firewall rules or promote a policy.
+The P2 lab proxies a single fictional site to one approved HTTPS origin. Both network endpoints are fixed to IPv4 loopback. The proxy evaluates HTTP/1.1 and HTTP/2 request metadata and optional [JSON field contracts](CUSTOM_RULES.md) in monitor mode. It does not evaluate exploit signatures, decrypt third-party traffic, change firewall rules or promote a policy.
 
 ## Emergency response
 
-The [traffic controls](TRAFFIC.md) are separate from the monitor policy. A local administrator can stop a service or select a recent alert to pause a specific source, method and route pair, or matched metadata rule. Requests stopped by this control receive HTTP 503 before forwarding. The live dashboard distinguishes these responses from host refusals. Offline reports cannot operate the gateway.
+The [traffic controls](TRAFFIC.md) are separate from the monitor policy. A local administrator can stop a service or select a recent alert to pause a specific source, method and route pair, or matched built-in or custom rule. Requests stopped by this control receive HTTP 503 before forwarding. The live dashboard distinguishes these responses from host refusals. Offline reports cannot operate the gateway.
 
 ## Interactive dashboard
 
@@ -19,6 +19,8 @@ The dashboard retains at most 24 batches. Redacted reports exclude session crede
 The [sizing wizard](SIZING.md) works in the live dashboard and in disconnected views. Only the live view offers available CPU and memory readings where supported. Sizing inputs stay separate from dashboard history and replay traffic. Exporting a plan includes the selected numerical resource values.
 
 ## Policy review
+
+[Custom rules](CUSTOM_RULES.md) can add endpoint-specific observations and a bounded JSON contract. A one-use preview covers the same synthetic cases before and after the change. The editor saves one change per revision. Restoring the built-in settings leaves custom rules unchanged.
 
 The service view separates active settings from the current draft. Three settings control the method list on the preview route and the size and media type checks on the publishing route. A [restricted candidate builder](../pr0tect/review.py) evaluates all eight combinations with separate monitor instances. No external destination or free-form rule can be submitted.
 

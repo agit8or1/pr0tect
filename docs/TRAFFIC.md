@@ -10,7 +10,7 @@ The local HTTPS lab starts with monitoring and no new pauses. A previously confi
 | --- | --- | --- |
 | Traffic type | The observed HTTP method on the exact configured route, across clients. Query values are ignored. | 5, 15, 30 or 60 minutes |
 | Observed source | The same client address on any route in this service. Shared NAT and proxy addresses may represent several users. | 5, 15, 30 or 60 minutes |
-| Signature | Requests matching the same metadata rule ID in the pinned ruleset, across routes. This does not inspect exploit payloads. | 5, 15, 30 or 60 minutes |
+| Signature | Requests matching the same built-in rule across routes or the same [custom rule](CUSTOM_RULES.md) on its configured method and route. A skipped JSON check cannot trigger that signature. | 5, 15, 30 or 60 minutes |
 | Entire service | Every otherwise eligible inbound request to that service, including health checks and legitimate clients. No alert is required. | Same choices or until manually resumed |
 
 A source is derived from the connected peer. Only configured trusted proxies can supply the forwarding chain. If the client cannot be resolved, the source option is omitted and an address-specific pause cannot match it. The controller compares keyed service-specific tags. It displays only a short tag and stores no raw client address in the pause record.
