@@ -28,6 +28,8 @@ The importer rejects unknown fields, duplicate keys, invalid values, future date
 
 ## Operating limits
 
+Use the separate [client report](CUSTOMERS.md#client-report) for a summary with fewer identifying fields. It still includes customer and service identifiers. The technical report below retains more detailed operating information.
+
 - The OS owner of the private workspace is trusted. Role checks apply to CLI operations. Do not give viewers shell or file access as that owner. For mutually untrusted operators use separate OS accounts and supervised lab sessions. There is no remote management endpoint.
 - SQLite contains password verifiers, authenticator seeds, the review key and service data. Protect the entire directory, backups and terminal. There is no automated MFA recovery. Use separate factors for each workspace.
 - Reports include service details, author and reason. Omit secrets from free text. Keep exports private. Existing output files are never overwritten.

@@ -1,15 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/c131cfed70dd9e6e61927e54e51b0dcbeb52a388) · [Verification run](https://github.com/agit8or1/pr0tect/actions/runs/49207433413) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/12f7fa491291f22a7db092605dcce8ca257bda35) · [Verification run](https://github.com/agit8or1/pr0tect/actions/runs/49275067037) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `e1db2c6686d9db442b95f4f8d9fd6b2bc8228815a7c542727227a9e706dd0ae8` |
-| Canonical review subject | `a211e7c50d5a5ee2f904fe6d0454deca2974a850a3a9f9a495ce043406876829` |
+| Package file table | `4f0f20b1820bf3950ec3130019a8077b77d7290e3c548e7a794f93f2ab482e2a` |
+| Canonical review subject | `4a69ffb6efa16abbc99e41b11fca027bf013744120f013c95217d1bd8ae4caec` |
 
 ## Review scope
+
+Review [customer exports and template previews](CUSTOMERS.md) for authorization, redaction, freshness and separation across tenants. Confirm stale plans and damaged control evidence fail safely. The review must cover both saved files and dashboard responses.
 
 Review [custom rules](CUSTOM_RULES.md) for transaction scope, signature stability, parser limits, skipped checks, preview accuracy and privacy. Confirm that an administrator can distinguish a single JSON rule from a method-and-route pause.
 

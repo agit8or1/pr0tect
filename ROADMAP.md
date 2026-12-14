@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (102 items)** | **67%** | **66%** | **0%** | **0%** |
+| **Full project (102 items)** | **69%** | **68%** | **0%** | **0%** |
 | **Web pilot (65 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,17 +22,17 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **11%** | **9%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **16%** | **14%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 0% | 0% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 0% | 0% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 0% | 0% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 0% | 0% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 25% | 25% | 0% | 0% |
 | [F5](ROADMAP.md#f5) · Deployment and availability (5) | 20% | 10% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 31% | 25% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 66% | 66% | 0% | 0% |
 
-Updated 2026-12-13 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
+Updated 2026-12-14 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
 <a name="later-work"></a>
 
@@ -470,15 +470,24 @@ Coordinate protection across sites with explicit tenant boundaries.
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
 | F4-01 | Tenant isolation | Extend P1-07 across multiple sites. Test delegated technicians, service accounts, queued actions, secrets, exports and audits with two independently managed customers. | 0% / 0% / 0% / 0% |
-| F4-02 | Policy templates | Preview inherited settings, customer overrides and proposed changes before a staged fleet rollout. | 0% / 0% / 0% / 0% |
+| F4-02 | Policy templates | Preview inherited settings, customer overrides and proposed changes before a staged fleet rollout. | 100% / 100% / 0% / 0% |
 | F4-03 | Agit8or Connect | Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector. | 0% / 0% / 0% / 0% |
 | F4-04 | Clientst0r | Map an event to Customer 360, open one incident per condition and update the ticket on recovery. | 0% / 0% / 0% / 0% |
 | F4-05 | Rem0te | Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement. | 0% / 0% / 0% / 0% |
 | F4-06 | OPNManager | Preview IP reputation and geographic restrictions plus approved, expiring firewall actions. Test rejection, expiry and rollback separately on OPNsense and pfSense where supported. | 0% / 0% / 0% / 0% |
 | F4-07 | m0nitor | Link gateway health changes to network observations without sharing raw request contents. | 0% / 0% / 0% / 0% |
-| F4-08 | Client reporting | Export a per-customer summary of exposed services, coverage gaps, temporary rules and outstanding updates. | 0% / 0% / 0% / 0% |
+| F4-08 | Client reporting | Export a per-customer summary of exposed services, coverage gaps, temporary rules and outstanding updates. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · A two-customer test proves that actions, secrets, exports and alerts cannot cross customer boundaries.
+
+### Evidence for F4
+
+- **F4-02 (development)** [Template preview](pr0tect/templates.py) compares inherited settings and overrides across ordered service groups.
+- **F4-02 (ci)** [Preview tests](scripts/test_customer.py) cover precedence, invalid layers, stale revisions and no writes.
+- **F4-02 (lab)** [Two groups](docs/CUSTOMERS.md#lab-verification) retained both operating policies and showed the winning layer for each setting.
+- **F4-08 (development)** [Client report](pr0tect/client_report.py) produces scoped HTML and JSON summaries of exposure, updates, certificate review and temporary controls.
+- **F4-08 (ci)** [Workspace tests](scripts/test_customer.py) check permissions, redaction, stale data, expiration and tampered control records.
+- **F4-08 (lab)** [Two customers](docs/CUSTOMERS.md#lab-verification) shared a service ID with distinct findings. Both exports and the printed layout were checked locally.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 

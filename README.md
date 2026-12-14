@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=f914f8a16d08">
-  <img src="docs/dev-status.svg?v=f914f8a16d08" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=aafc7e200482">
+  <img src="docs/dev-status.svg?v=aafc7e200482" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
 </picture></a>
 
 <sub>[Progress by track](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -102,6 +102,8 @@ Encrypted sessions that pass through unchanged will have limited visibility. A f
 
 ## For MSPs
 
+[Client reports and policy templates](docs/CUSTOMERS.md) now work in an individual customer workspace. See public services, direct paths, temporary controls, certificate renewal counts and outstanding update findings in a printable HTML or JSON report. Preview inherited settings and overrides by service before a proposed rollout. The preview leaves every active policy unchanged.
+
 A technician should be able to start with one advisory, find the customers who might be affected and see which services still need attention. A rule approved for one customer must stay within that customer's scope.
 
 | Planned integration | Purpose |
@@ -122,7 +124,7 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (102 items)** | **67%** | **66%** | **0%** | **0%** |
+| **Full project (102 items)** | **69%** | **68%** | **0%** | **0%** |
 | **Web pilot (65 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -130,17 +132,17 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **11%** | **9%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **16%** | **14%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 0% | 0% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 0% | 0% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 0% | 0% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 0% | 0% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 25% | 25% | 0% | 0% |
 | [F5](ROADMAP.md#f5) · Deployment and availability (5) | 20% | 10% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 31% | 25% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 66% | 66% | 0% | 0% |
 
-Updated 2026-12-13 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
+Updated 2026-12-14 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
 <!-- generated:progress:end -->
 

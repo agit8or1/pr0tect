@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-13",
+  "asOf": "2026-12-14",
   "phases": [
     {
       "id": "P1",
@@ -1301,13 +1301,17 @@
           "id": "F4-02",
           "name": "Policy templates",
           "acceptance": "Preview inherited settings, customer overrides and proposed changes before a staged fleet rollout.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Template preview](pr0tect/templates.py) compares inherited settings and overrides across ordered service groups.",
+            "ci": "[Preview tests](scripts/test_customer.py) cover precedence, invalid layers, stale revisions and no writes.",
+            "lab": "[Two groups](docs/CUSTOMERS.md#lab-verification) retained both operating policies and showed the winning layer for each setting."
+          }
         },
         {
           "id": "F4-03",
@@ -1373,13 +1377,17 @@
           "id": "F4-08",
           "name": "Client reporting",
           "acceptance": "Export a per-customer summary of exposed services, coverage gaps, temporary rules and outstanding updates.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Client report](pr0tect/client_report.py) produces scoped HTML and JSON summaries of exposure, updates, certificate review and temporary controls.",
+            "ci": "[Workspace tests](scripts/test_customer.py) check permissions, redaction, stale data, expiration and tampered control records.",
+            "lab": "[Two customers](docs/CUSTOMERS.md#lab-verification) shared a service ID with distinct findings. Both exports and the printed layout were checked locally."
+          }
         }
       ]
     },

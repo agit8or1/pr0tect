@@ -61,6 +61,8 @@ The [custom rule editor](docs/CUSTOM_RULES.md) supports up to 64 rules per servi
 
 ## Policy simulation and coverage
 
+The [template preview](docs/CUSTOMERS.md#policy-template-preview) shows which settings come from the template, customer or service. Up to 64 services can be grouped for review within one customer workspace. Plans cannot deploy changes. The [client report](docs/CUSTOMERS.md#client-report) exports a separate summary of exposure, gaps, controls, updates and certificate renewal needs.
+
 The first [offline method reviewer](docs/GATEWAY.md#method-replay) compares one proposed route change on synthetic examples and retained metadata. Show newly denied, newly allowed, unchanged and unevaluable requests. Break changes down by route and critical workflow. Include sample size, observation dates and exclusions. Historical simulation supplements live monitor mode, especially when past events lack fields needed for replay.
 
 Check routing, the active revision and inspection health after changes and at regular intervals. Report coverage for a specific advisory, service and declared set of paths.

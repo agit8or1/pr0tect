@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [per-customer exports and policy template previews](docs/CUSTOMERS.md) under F4-08 and F4-02. Administrators can review inherited settings and service overrides in ordered groups. Reports use authenticated control records and omit raw requests, operator notes and network addresses.
+
 - Added two [web gateway criteria](docs/CUSTOM_RULES.md). P2-11 covers custom monitor rules, review and offline tracing. P2-12 covers bounded JSON validation. Both support the existing alert response controls. The project now tracks 102 criteria, including 65 in the web pilot.
 
 - Added [emergency traffic controls](docs/TRAFFIC.md) to the loopback HTTPS lab. Administrators can stop one service, pause a source, route and method pair or matched rule, and opt into a one-time trigger. The worker pool shares decisions and restores confirmed pauses on restart.
