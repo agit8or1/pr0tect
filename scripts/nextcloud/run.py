@@ -1,0 +1,181 @@
+"""Single-use Nextcloud over verified loopback HTTPS. No external domains or accounts."""
+import asyncio
+import base64
+from contextlib import AsyncExitStack
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import time
+from urllib.parse import urlencode
+from urllib.request import Request,urlopen
+
+from lab_support import Account
+from pr0tect.lab import HOST,ORIGIN,profile,request,LabTLS,Gateway,digest
+from web_lab import LOCAL,backend,require,stop
+
+PORT = 18443
+URL = f'https://{HOST}:{PORT}'
+FILES = '/remote.php/dav/files/lab/'
+OCS = '/ocs/v2.php/apps/files_sharing/api/v1/shares'
+ROOT = Path('/srv/nc')
+
+
+def install(password):
+    Path('/tmp/config').mkdir()
+    Path('/tmp/empty').mkdir()
+    Path('/tmp/config/local.config.php').write_text("""<?php
+$CONFIG = ['skeletondirectory'=>'/tmp/empty','appstoreenabled'=>false,
+    'updatechecker'=>false,'knowledgebaseenabled'=>false,'logfile'=>'/tmp/nc.log',
+    'overwritehost'=>'portal.atlas.example:18443','overwriteprotocol'=>'https',
+    'trusted_domains'=>['portal.atlas.example:18443','localhost']];
+""")
+    proc = subprocess.run(['php','-d','memory_limit=512M','occ','maintenance:install',
+              '--database=sqlite','--data-dir=/tmp/data','--admin-user=lab',
+              '--admin-pass-from-env','--no-interaction'],cwd=ROOT,
+              env=dict(os.environ,OC_PASS=password),timeout=80,capture_output=True)
+    if proc.returncode:
+        print('Nextcloud setup:',proc.stdout.decode(errors='replace').replace(password,'***')[:480],
+              proc.stderr.decode(errors='replace').replace(password,'***')[:320])
+        raise RuntimeError('Nextcloud setup failed')
+    subprocess.run(['php','occ','-V'],cwd=ROOT,check=True)
+
+
+def browser(password,trust):
+    # Drive only the fixture's own Chromium and trust only its temporary issuer.
+    db = Path('/tmp/.pki/nssdb')
+    db.mkdir(parents=True,exist_ok=True)
+    for options in (['-N','--empty-password'],['-A','-n','fixture','-t','C,,','-i',str(trust)]):
+        subprocess.run(['certutil','-d','sql:'+str(db),*options],check=True)
+    def driver(path,body=None,method=None):
+        req = Request('http://127.0.0.1:19515'+path,
+                      None if body is None else json.dumps(body).encode(),
+                      headers={'Content-Type':'application/json'},method=method)
+        with urlopen(req,timeout=35) as response:
+            return json.load(response)['value']
+    for _ in range(50):
+        try:
+            if driver('/status')['ready']:
+                break
+        except OSError:
+            pass
+        time.sleep(.1)
+    flags = ['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-http2',
+             '--disable-background-networking','--no-first-run','--disable-gpu']
+    props = {'browserName':'chrome','goog:chromeOptions':{'args':flags,'binary':'/usr/bin/chromium'},
+             'pageLoadStrategy':'eager'}
+    sid = driver('/session',{'capabilities':{'alwaysMatch':props}})['sessionId']
+    path = '/session/'+sid
+    def js(code,*args):
+        return driver(path+'/execute/sync',dict(script=code,args=args))
+    try:
+        driver(path+'/url',dict(url=URL+'/index.php/login'))
+        for _ in range(100):
+            if js("return !!(document.querySelector('input[name=user]') && document.querySelector('input[type=password]'))"):
+                break
+            time.sleep(.15)
+        else:
+            raise RuntimeError('Login form unavailable')
+        for selector,value in (('input[name=user]','lab'),('input[type=password]',password)):
+            element = driver(path+'/element',dict(using='css selector',value=selector))
+            eid = next(iter(element.values()))
+            driver(path+'/element/'+eid+'/value',dict(text=value))
+        js("document.querySelector('input[type=password]').form.requestSubmit()")
+        for _ in range(100):
+            if js("return document.head.dataset.user === 'lab'"):
+                print('Nextcloud browser signed in')
+                return
+            time.sleep(.2)
+        raise RuntimeError('Browser session missing')
+    finally:
+        driver(path,method='DELETE')
+
+
+def workflow(password,trust):
+    cred = base64.b64encode(('lab:'+password).encode()).decode()
+    def call(method,path,status,body=None,extra=None):
+        headers = {'Authorization':'Basic '+cred,'OCS-APIRequest':'true',**(extra or {})}
+        code,_,data = request(PORT,trust,method,path,body,headers)
+        require(code in status,f'{method} expected {status} received {code}')
+        return data
+    call('PROPFIND',FILES,[207],extra={'Depth':'0'})
+    call('MKCOL',FILES+'sync',[201])
+    upload = '/remote.php/dav/uploads/lab/'+secrets.token_hex(8)
+    final = FILES+'sync/report.txt'
+    dest = {'Destination':URL+final}
+    call('MKCOL',upload,[201],extra=dest)
+    parts = [b'A'*70000,b'B'*32768]
+    for i,part in enumerate(parts,1):
+        call('PUT',upload+'/'+str(i),[201,204],part,dest)
+    payload = b''.join(parts)
+    call('MOVE',upload+'/.file',[201,204],extra={**dest,'OC-Total-Length':str(len(payload))})
+    require(call('GET',final,[200])==payload,'Assembly mismatch')
+    print('Nextcloud WebDAV assembly verified',len(payload))
+    fields = urlencode(dict(path='/sync/report.txt',shareType=3,permissions=1)).encode()
+    doc = json.loads(call('POST',OCS+'?format=json',[200,201],fields,
+                    {'Content-Type':'application/x-www-form-urlencoded'}))['ocs']
+    require(doc['meta']['status']=='ok' and int(doc['data']['permissions'])==1,'Share creation failed')
+    ref = str(int(doc['data']['id']))
+    call('DELETE',OCS+'/'+ref+'?format=json',[200])
+    call('GET',OCS+'/'+ref+'?format=json',[404])
+    print('Nextcloud read-only share created and revoked')
+    folder = Path('/tmp/sync')
+    folder.mkdir()
+    (folder/'client.txt').write_bytes(b'fixture')
+    netrc = Path('/tmp/.netrc')
+    netrc.touch(mode=0o600)
+    netrc.write_text('machine '+HOST+' login lab password '+password+'\n')
+    result = subprocess.run(['nextcloudcmd','-n','--path','/sync',str(folder),URL],
+            cwd='/tmp',env=dict(os.environ,SSL_CERT_FILE=str(trust)),capture_output=True,timeout=60)
+    require(result.returncode==0,'Native sync failed '+str(result.returncode))
+    require((folder/'report.txt').read_bytes()==payload,'Download mismatch')
+    require(call('GET',FILES+'sync/client.txt',[200])==b'fixture','Upload mismatch')
+    print('Nextcloud native sync verified in both directions')
+
+
+async def main():
+    require(set(os.listdir('/sys/class/net'))=={'lo'} and os.geteuid()!=0 and
+            Path('/.dockerenv').exists(),'Requires isolated fixture')
+    password = secrets.token_hex(20)
+    install(password)
+    async with AsyncExitStack() as stack:
+        async def spawn(*cmd):
+            proc = await asyncio.create_subprocess_exec(*cmd,cwd=ROOT,stdout=subprocess.DEVNULL,
+                                                        stderr=subprocess.DEVNULL)
+            stack.push_async_callback(stop,proc)
+        await spawn('php','-d','memory_limit=512M','-d','display_errors=0','-S',LOCAL+':18080','/lab/router.php')
+        state = Path('/tmp/state')
+        inv = stack.enter_context(Account(state).open())
+        def register(host,port):
+            doc = json.loads(profile(host,port))
+            doc['product'] = doc['observations'][0]['product'] = 'Nextcloud'
+            data = json.dumps(doc).encode()
+            inv.apply(data,0,'Isolated Nextcloud',approved=digest(data))
+        register(ORIGIN,8443)
+        tls = LabTLS(state,inv,'origin')
+        tls.refresh()
+        server = await asyncio.start_server(backend,LOCAL,0,ssl=tls.context)
+        await stack.enter_async_context(server)
+        register(HOST,server.sockets[0].getsockname()[1])
+        routes = [dict(path=path,methods=['GET','POST','PROPFIND'],max_bytes=65536,content_types=[])
+                  for path in ('/index.php/login','/remote.php/dav/','/status.php')]
+        inv.save_policy(json.dumps(dict(tenant='atlas',service='portal',mode='monitor',
+                                        version=1,routes=routes)).encode(),0,'Monitor')
+        gateway = Gateway(state,inv,'portal',tls.public_root)
+        await gateway.start(PORT)
+        stack.push_async_callback(gateway.close)
+        trust = gateway.tls.public_root
+        await spawn('chromedriver','--port=19515')
+        errors = []
+        for test in (workflow,browser):
+            try:
+                await asyncio.to_thread(test,password,trust)
+            except Exception as exc:
+                print('Nextcloud',test.__name__,type(exc).__name__,str(exc)[:125] if type(exc)==RuntimeError else '')
+                errors.append(test.__name__)
+        require(not errors,'Failed checks '+str(errors))
+
+
+if __name__=='__main__':
+    asyncio.run(main())

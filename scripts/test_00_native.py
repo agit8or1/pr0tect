@@ -43,8 +43,9 @@ def native(name,files,*,timeout=70):
     if not re.fullmatch('sha256:[0-9a-f]{64}',image):
         raise RuntimeError('Unexpected build output')
     tag = 'pr0tect-'+name+'-'+secrets.token_hex(8)
+    network = ['--add-host=portal.atlas.example:127.0.0.1'] if name=='nextcloud' else []
     try:
-        subprocess.run(['docker','run','--rm','--name',tag,'--network=none','--read-only',
+        subprocess.run(['docker','run',*network,'--rm','--name',tag,'--network=none','--read-only',
             '--user=65532:65532','--cap-drop=ALL','--security-opt=no-new-privileges=true',
             '--pids-limit=192','--memory=1g','--cpus=2',
             '--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=256m,mode=1777',image],timeout=timeout,check=True)
@@ -72,6 +73,15 @@ class Native(unittest.TestCase):
         files.update({p:p for p in subprocess.check_output(['git','ls-files','-z','pr0tect','examples'],
                       cwd=ROOT).decode().rstrip('\0').split('\0')})
         native('wordpress',files,timeout=100)
+
+    @unittest.skipUnless(selected('nextcloud'),'Opt-in Nextcloud lab')
+    def test_nextcloud(self):
+        files = {'scripts/nextcloud/'+f:f for f in ('Dockerfile','run.py','router.php')}
+        files.update({'scripts/lab_support.py':'lab_support.py','requirements.txt':'requirements.txt',
+                      'scripts/wordpress/run.py':'web_lab.py'})
+        files.update({p:p for p in subprocess.check_output(['git','ls-files','-z','pr0tect','examples'],
+                      cwd=ROOT).decode().rstrip('\0').split('\0')})
+        native('nextcloud',files,timeout=210)
 
     def test_docker_input_is_a_compressed_file_archive(self):
         from unittest.mock import patch

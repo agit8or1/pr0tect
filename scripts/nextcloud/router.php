@@ -1,0 +1,19 @@
+<?php
+// Fixed lab origin. Never choose a script from user input.
+$_SERVER['HTTPS'] = 'on';
+$_SERVER['HTTP_HOST'] = 'portal.atlas.example:18443';
+$_SERVER['SERVER_PORT'] = '18443';
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+foreach (['/index.php','/remote.php','/ocs/v2.php','/ocs/v1.php','/status.php','/public.php'] as $script) {
+    if ($path === $script || str_starts_with($path, $script.'/')) {
+        $_SERVER['SCRIPT_NAME'] = $script;
+        $_SERVER['SCRIPT_FILENAME'] = '/srv/nc'.$script;
+        $_SERVER['PHP_SELF'] = $path;
+        $_SERVER['PATH_INFO'] = substr($path, strlen($script));
+        require $_SERVER['SCRIPT_FILENAME'];
+        return;
+    }
+}
+if (preg_match('#^/(apps|core|dist|themes)/[a-zA-Z0-9_/.@-]+\.(js|mjs|css|svg|png|woff2|ico)$#D', $path)
+    && !str_contains($path,'..')) return false;
+http_response_code(404);
