@@ -1,10 +1,12 @@
 """Protocol-independent X.509 asset records and externally managed server identities."""
+import hashlib
 import os
 import ssl
+import sqlite3
 import stat
 
 from cryptography import x509
-from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
 
 from .certificates import LabTLS, _staged
@@ -93,11 +95,28 @@ def verify_server(ctx, name, roots):
     raise Invalid('The candidate TLS identity did not complete verification.')
 
 
+def _server_chain(chain):
+    """Require an ordered, duplicate-free PEM chain, leaf first."""
+    certificates = x509.load_pem_x509_certificates(chain)
+    if not 1 <= len(certificates) <= 16 or len(set(certificates)) != len(certificates):
+        raise Invalid('Invalid server chain length or duplicate certificate.')
+    now = utcnow()
+    for cert in certificates:
+        if not cert.not_valid_before_utc <= now < cert.not_valid_after_utc:
+            raise Invalid('Certificate outside its validity window.')
+    for child, issuer in zip(certificates, certificates[1:]):
+        child.verify_directly_issued_by(issuer)
+        if not issuer.extensions.get_extension_for_class(x509.BasicConstraints).value.ca:
+            raise Invalid('Expected a certificate authority in the chain.')
+    return certificates
+
+
 class ManagedTLS(LabTLS):
     """Watch a separate PEM chain, its key and the explicit issuer trust file."""
     def __init__(self, directory, inventory, service, chain, key, roots):
         super().__init__(directory, inventory, service)
         self.chain, self.key, self.public_root = chain, key, roots
+        self.version = self.previous_version = None
         self.warning = None
         self.failed = False
 
@@ -109,30 +128,56 @@ class ManagedTLS(LabTLS):
             chain = read_file(self.chain)
             raw_key = read_file(self.key, secret=True)
             roots = read_file(self.public_root)
-            cert = x509.load_pem_x509_certificate(chain)
+            certs = _server_chain(chain)
+            cert = certs[0]
             key = serialization.load_pem_private_key(raw_key, password=None)
             if cert.public_key() != key.public_key():
                 raise Invalid('Key mismatch.')
+            # Re-encode only the selected certificates and matching key. Ignore
+            # unrelated PEM data in the private key file.
+            public = b''.join(c.public_bytes(serialization.Encoding.PEM) for c in certs)
+            bundle = public + key.private_bytes(serialization.Encoding.PEM,
+                                                serialization.PrivateFormat.PKCS8,
+                                                serialization.NoEncryption())
+            fingerprint = cert.fingerprint(hashes.SHA256()).hex()
+            version = hashlib.sha256(public + b'\0' + roots).hexdigest()
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             ctx.minimum_version = ssl.TLSVersion.TLSv1_2
             ctx.set_alpn_protocols(self.protocols)
-            with _staged(self.folder, chain + b'\n' + raw_key) as temp:
+            with _staged(self.folder, bundle) as temp:
                 ctx.load_cert_chain(temp, password=lambda: b'')
             verify_server(ctx, self.hostname, roots)
-            if not self.active or cert != self.active[0]:
-                self._event('managed_certificate_loaded')
-            if self.failed:
-                self._event('managed_certificate_recovered')
-            self.failed = False
-            self.active = cert, ctx
-        except (OSError, ValueError, TypeError, UnsupportedAlgorithm, x509.DuplicateExtension):
+            valid_until = min(c.not_valid_after_utc for c in certs)
+            # Publish a new snapshot only after the audit transaction succeeds.
+            with self._share(bundle, roots, fingerprint, version):
+                changed = version != self.version
+                warning = valid_until - utcnow() <= ROTATE_BEFORE and self.warning != version
+                if changed or self.failed or warning:
+                    with self.inventory._write():
+                        if changed:
+                            previous = self.status()['sha256'] if self.active else None
+                            self.inventory._event(self.service, 'managed_certificate_loaded', dict(
+                                sha256=fingerprint, previous=previous, certificates=len(certs),
+                                restored_previous=version == self.previous_version,
+                                expires=stamp(cert.not_valid_after_utc), chain_expires=stamp(valid_until)))
+                        if self.failed:
+                            self.inventory._event(self.service, 'managed_certificate_recovered', {})
+                        if warning:
+                            self.inventory._event(self.service, 'certificate_expiring', {})
+                if changed:
+                    self.previous_version, self.version = self.version, version
+                if warning:
+                    self.warning = version
+                self.valid_until = valid_until
+                self.failed = False
+                self.active = cert, ctx
+        except (OSError, ValueError, TypeError, InvalidSignature, UnsupportedAlgorithm, sqlite3.Error,
+                x509.DuplicateExtension, x509.ExtensionNotFound):
             if not self.failed:
-                self._event('managed_certificate_rejected')
+                try:
+                    self._event('managed_certificate_rejected')
+                except (sqlite3.Error, Invalid):
+                    pass
             self.failed = True
-            raise Invalid('Certificate reload failed. Check the chain, DNS name, key and issuer.') from None
-        finally:
-            if self.active and self.active[0].not_valid_after_utc - utcnow() <= ROTATE_BEFORE:
-                if self.warning != self.active[0].serial_number:
-                    self._event('certificate_expiring')
-                    self.warning = self.active[0].serial_number
+            raise Invalid('Certificate reload failed. Check the chain, DNS name, key, issuer and audit store.') from None
         return self.status()

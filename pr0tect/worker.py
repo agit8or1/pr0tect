@@ -1,6 +1,5 @@
 """Spawned Linux gateway worker. Only the supervisor owns the listener and audit store."""
 import asyncio
-import hashlib
 import json
 import os
 import signal
@@ -8,13 +7,10 @@ import socket
 from contextlib import suppress
 import ssl
 from dataclasses import dataclass
-from pathlib import Path
 from urllib.parse import SplitResult
 
-from cryptography import x509
-
 from .gateway import SessionHandler
-from .identity import read_file, verify_server
+from . import tls_snapshot
 from .monitor import Monitor, RULE_DIGEST
 from .profile import Invalid
 from .store import utcnow
@@ -32,9 +28,6 @@ class Config:
     rules: str
     connections: int
     session_requests: int
-    chain: Path
-    key: Path | None
-    roots: Path
 
 
 def packet(*values):
@@ -46,24 +39,16 @@ class WorkerTLS:
         self.config = config
         self.active = None
 
-    def load(self, fingerprint):
+    def load(self, fds, fingerprint, chain_expiry):
         cfg = self.config
-        # The parent is the only issuer. Re-verify the actual context, including
-        # the key used in a handshake, before acknowledging this generation.
-        read_file(cfg.key or cfg.chain, secret=True)
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-        ctx.set_alpn_protocols(['h2', 'http/1.1'])
-        ctx.load_cert_chain(cfg.chain, cfg.key, password=lambda: b'')
-        der = verify_server(ctx, cfg.host, read_file(cfg.roots))
-        if hashlib.sha256(der).hexdigest() != fingerprint:
-            raise Invalid('Worker identity does not match the supervisor.')
-        cert = x509.load_der_x509_certificate(der)
+        cert, ctx = tls_snapshot.load(fds, cfg.host, fingerprint)
 
         def select(connection, name, initial):
             if not name or name.lower() != cfg.host:
                 return ssl.ALERT_DESCRIPTION_UNRECOGNIZED_NAME
-            if not cert.not_valid_before_utc <= utcnow() < cert.not_valid_after_utc:
+            now = utcnow()
+            if (not cert.not_valid_before_utc <= now < cert.not_valid_after_utc
+                    or (chain_expiry is not None and now.timestamp() >= chain_expiry)):
                 return ssl.ALERT_DESCRIPTION_HANDSHAKE_FAILURE
             return None
 
@@ -155,13 +140,15 @@ class Worker(SessionHandler):
 
     def receive(self):
         try:
-            raw, fds, flags, _ = socket.recv_fds(self.channel, 1024, 1, socket.MSG_CMSG_CLOEXEC)
+            raw, fds, flags, _ = socket.recv_fds(self.channel, 1024, 2, socket.MSG_CMSG_CLOEXEC)
         except BlockingIOError:
             return
         except OSError:
             self.stop()
             return
         try:
+            if flags & (socket.MSG_TRUNC | socket.MSG_CTRUNC):
+                raise Invalid('Truncated supervisor message.')
             if not raw:
                 self.stop()
             elif raw == b'client' and not self.draining and len(fds) == 1 and len(self.sessions) < self.connections:
@@ -181,8 +168,9 @@ class Worker(SessionHandler):
                     if waiter and not waiter.done():
                         waiter.set_result(value)
                 elif kind == 'tls':
-                    self.tls.load(value)
-                    self.channel.send(packet('ready', value))
+                    fingerprint, chain_expiry = value
+                    self.tls.load(fds, fingerprint, chain_expiry)
+                    self.channel.send(packet('ready', key, fingerprint))
                 else:
                     raise Invalid('Unexpected supervisor command.')
         except Exception as error:
@@ -201,12 +189,10 @@ class Worker(SessionHandler):
             await asyncio.sleep(2)
             await self.send('alive')
 
-    async def run(self, fingerprint):
-        self.tls.load(fingerprint)
+    async def run(self):
         self.loop.add_reader(self.channel, self.receive)
         pulse = self.loop.create_task(self.heartbeat())
         try:
-            await self.send('ready', fingerprint)
             await self.finished
         finally:
             self.loop.remove_reader(self.channel)
@@ -217,12 +203,12 @@ class Worker(SessionHandler):
             await asyncio.gather(pulse, *tasks, return_exceptions=True)
 
 
-def main(channel, config, fingerprint):
+def main(channel, config):
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     channel.setblocking(False)
 
     async def run():
-        await Worker(channel, config).run(fingerprint)
+        await Worker(channel, config).run()
 
     with channel:
         try:

@@ -109,15 +109,34 @@ class LabTLS:
         self.live = self.folder / ('leaf-' + self.service + '.pem')
         self.public_root = self.folder / 'trust.pem'
         self.active = None
+        self.shared = False
+        self.snapshot = None
+        self.valid_until = None
         self.protocols = ['http/1.1']
         self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         self.context.minimum_version = ssl.TLSVersion.TLSv1_2
         self.context.sni_callback = self._select
 
+    @contextmanager
+    def _share(self, bundle, roots, fingerprint, version):
+        from .tls_snapshot import Snapshot
+        if not self.shared or (self.snapshot is not None and self.snapshot.version == version):
+            yield
+            return
+        replacement = Snapshot(bundle, roots, self.hostname, fingerprint, version)
+        try:
+            yield
+        except BaseException:
+            replacement.close()
+            raise
+        if self.snapshot is not None:
+            self.snapshot.close()
+        self.snapshot = replacement
+
     def _select(self, connection, server_name, initial):
         if not server_name or server_name.lower() != self.hostname:
             return ssl.ALERT_DESCRIPTION_UNRECOGNIZED_NAME
-        if not self.active or self.active[0].not_valid_after_utc <= utcnow():
+        if not self.active or (self.valid_until or self.active[0].not_valid_after_utc) <= utcnow():
             return ssl.ALERT_DESCRIPTION_HANDSHAKE_FAILURE
         connection.context = self.active[1]
         return None
@@ -174,7 +193,13 @@ class LabTLS:
                     self.active = replacement
                 self._event('certificate_issued')
             self.active[1].set_alpn_protocols(self.protocols)
-            return self.status()
+            status = self.status()
+            if self.shared:
+                from .identity import read_file
+                with self._share(read_file(self.live, secret=True), issuer[0].public_bytes(PEM),
+                                 status['sha256'], status['sha256']):
+                    pass
+            return status
         except Exception:
             self._event('certificate_renewal_failed')
             raise Invalid('Certificate refresh failed. Check the private lab issuer and events.') from None

@@ -5,6 +5,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 import json
 import multiprocessing
+import os
 import secrets
 import signal
 import socket
@@ -43,6 +44,7 @@ class Slot:
     channel: socket.socket | None = None
     process: object = None
     ready: bool = False
+    tls_revision: int = 0
     generation: int = 0
     active: int = 0
     accepted: int = 0
@@ -57,6 +59,7 @@ class Slot:
 
     def status(self):
         return dict(worker=self.number, generation=self.generation, ready=self.ready, active=self.active,
+                    tls_revision=self.tls_revision,
                     accepted=self.accepted, committed=self.committed, interrupted=self.interrupted,
                     recoveries=self.recoveries, last_recovery_ms=self.last_recovery_ms)
 
@@ -66,9 +69,13 @@ class Pool:
     def __init__(self, directory, inventory, service, ca, workers, **options):
         self.count = worker_count(workers)
         self.pool_id = secrets.token_hex(12)
-        if not sys.platform.startswith('linux') or not hasattr(socket, 'send_fds'):
-            raise Invalid('Multi-process mode requires Linux descriptor passing.')
+        if (not sys.platform.startswith('linux') or not hasattr(socket, 'send_fds')
+                or not hasattr(os, 'memfd_create')):
+            raise Invalid('Multi-process mode requires Linux descriptor passing and sealed memory files.')
         self.gateway = Gateway(directory, inventory, service, ca, **options)
+        self.gateway.tls.shared = True
+        self.tls_revision = 0
+        self.fingerprint = None
         self.ca = read_file(ca)
         self.slots = [Slot(i+1) for i in range(self.count)]
         self.order = deque(self.slots)
@@ -83,6 +90,7 @@ class Pool:
 
     def status(self):
         return dict(pool_id=self.pool_id, workers=self.count, ready=sum(s.ready for s in self.slots),
+                    tls_revision=self.tls_revision, tls_sha256=self.fingerprint,
                     connections_per_worker=self.limit, connection_limit=self.count*self.limit,
                     recoveries=sum(s.recoveries for s in self.slots),
                     interrupted=sum(s.interrupted for s in self.slots),
@@ -132,10 +140,10 @@ class Pool:
                 ON events(tenant,service,id) WHERE kind IN ('worker_exit','worker_recovered')""")
             tls = gw.tls
             self.fingerprint = tls.status()['sha256']
+            self.tls_revision = 1
             self.config = worker.Config(gw.host, self.port, gw.origin, self.ca, gw.revision,
                                         gw.inventory.show(gw.service, gw.monitor.revision, policy=True),
-                                        RULE_DIGEST, self.limit, gw.session_requests,
-                                        getattr(tls, 'chain', tls.live), getattr(tls, 'key', None), tls.public_root)
+                                        RULE_DIGEST, self.limit, gw.session_requests)
             gw.journal = RequestJournal(gw.directory, gw.inventory, gw.service, enable_wal=gw.event_wal)
             self.tasks = [self._task(self._supervise(s)) for s in self.slots]
             await self.ready()
@@ -180,15 +188,28 @@ class Pool:
                 slot.active += 1
                 slot.accepted += 1
 
+    def _send_identity(self, slot):
+        # A private seqpacket message transfers references to sealed files.
+        # No secret is serialized in the spawn config, status or event log.
+        until = self.gateway.tls.valid_until
+        payload = worker.packet('tls', self.tls_revision, [self.fingerprint,
+                                                          until.timestamp() if until else None])
+        socket.send_fds(slot.channel, [payload], self.gateway.tls.snapshot.fds)
+
     def refresh_identity(self, *, rotate=False):
-        status = self.gateway.tls.refresh(rotate=rotate)
-        if status['sha256'] != self.fingerprint:
+        if not self.started or self.closing:
+            raise Invalid('The worker pool is not running.')
+        tls = self.gateway.tls
+        previous = tls.snapshot
+        status = tls.refresh(rotate=rotate)
+        if tls.snapshot is not previous:
             self.fingerprint = status['sha256']
+            self.tls_revision += 1
             for slot in self.slots:
                 slot.ready = False
                 if slot.channel:
                     try:
-                        slot.channel.send(worker.packet('tls', 0, self.fingerprint))
+                        self._send_identity(slot)
                     except OSError:
                         slot.process.terminate()
         return status
@@ -242,7 +263,11 @@ class Pool:
                 return
             kind, *args = json.loads(raw)
             if kind == 'ready':
-                slot.ready = not self.closing and args[0] == self.fingerprint
+                revision, fingerprint = args
+                slot.ready = (not self.closing and revision == self.tls_revision
+                              and fingerprint == self.fingerprint)
+                if slot.ready:
+                    slot.tls_revision = revision
                 if slot.ready and slot.outage_start is not None:
                     # Include cleanup and retries. Ordinary identity refreshes do
                     # not mark a worker recovery or reset the measured interval.
@@ -277,12 +302,14 @@ class Pool:
             parent.setblocking(False)
             slot.generation += 1
             process = ctx.Process(target=worker.main, name='gateway-'+str(slot.number),
-                                  args=(child, self.config, self.fingerprint), daemon=True)
+                                  args=(child, self.config), daemon=True)
             with parent:
                 with child:
                     process.start()
                 slot.process, slot.channel = process, parent
                 try:
+                    slot.tls_revision = 0
+                    self._send_identity(slot)
                     await self._read(slot)
                 except (asyncio.TimeoutError, OSError, Invalid, ValueError):
                     pass
@@ -346,6 +373,9 @@ class Pool:
                         with suppress(ProcessLookupError):
                             slot.process.kill()
             await asyncio.gather(*self.tasks, return_exceptions=True)
+        if self.gateway.tls.snapshot is not None:
+            self.gateway.tls.snapshot.close()
+            self.gateway.tls.snapshot = None
         if self.gateway.journal:
             await self.gateway.journal.close()
             self.gateway.journal = None
