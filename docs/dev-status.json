@@ -10,8 +10,8 @@
   "project": {
     "items": 103,
     "percentages": [
-      90,
-      88,
+      91,
+      89,
       0,
       0
     ],
@@ -30,8 +30,8 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      72,
-      71,
+      75,
+      74,
       0,
       0
     ],
@@ -230,6 +230,17 @@
     },
     "F2-03": {
       "name": "DNS",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F2-04": {
+      "name": "SIP",
       "items": 1,
       "percentages": [
         100,
@@ -545,8 +556,8 @@
     "F2": {
       "items": 4,
       "percentages": [
-        75,
-        75,
+        100,
+        100,
         0,
         0
       ],

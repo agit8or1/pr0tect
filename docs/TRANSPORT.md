@@ -55,3 +55,14 @@ smb=$(bash scripts/smb_fixture.sh ../smb-ref)
 PYTHONPATH=. python scripts/private_services_lab.py ../redis-ref/src "$smb"
 PYTHONPATH=. python scripts/ssh_lab.py
 ```
+
+## SIP signaling
+
+Four consecutive Linux runs on December 14 registered two native PJSUA clients on a disposable [two-extension lab PBX](../scripts/sip_lab.py) through the UDP relay. Each call completed INVITE, 200, ACK, BYE and 200. The switch routes only between the two known local sockets. Clients use null audio and loopback media sockets. The gateway sees UDP counters only. The fixture keeps dialog state in memory and prints only method outcomes and counts. [Tests](../scripts/test_sip_lab.py) cover mismatched registrations, an unknown destination, premature hangup, premature ACK and a body marker absent from retained state.
+
+This is a single fixed call path. It does not establish support for external trunks, SIP authentication, retransmission, NAT traversal, TLS, audio quality or media inspection. To reproduce with a disposable Linux build of PJSUA 2.15.1 (revision 7de6e686fee1642f5443a3f39f0e5ad5e478a117), run the following as an unprivileged user. The binary is only needed for this interoperability check.
+
+```sh
+PYTHONPATH=. python scripts/sip_lab.py /path/to/pjsua
+python -m unittest discover -s scripts -p test_sip_lab.py
+```

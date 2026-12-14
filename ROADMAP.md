@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **90%** | **88%** | **0%** | **0%** |
+| **Full project (103 items)** | **91%** | **89%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,9 +22,9 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **72%** | **71%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **75%** | **74%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 60% | 60% | 0% | 0% |
-| [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 75% | 75% | 0% | 0% |
+| [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 100% | 100% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 75% | 75% | 0% | 0% |
 | [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 87% | 87% | 0% | 0% |
 | [F5](ROADMAP.md#f5) · Deployment and availability (5) | 80% | 70% | 0% | 0% |
@@ -454,7 +454,7 @@ Introduce one protocol parser at a time with its own compatibility tests.
 | F2-01 | SMTP | Test relay compatibility, command sequencing, STARTTLS transitions and mail queue health without storing message bodies. | 100% / 100% / 0% / 0% |
 | F2-02 | IMAP and POP3 | Measure login and synchronization behavior over supported TLS modes. Document where only connection metadata is visible. | 100% / 100% / 0% / 0% |
 | F2-03 | DNS | Check request format, response handling and policy exceptions across UDP and TCP. Verify large valid responses. | 100% / 100% / 0% / 0% |
-| F2-04 | SIP | Validate registration and call signaling with a lab PBX. Keep media payloads out of inspection logs. | 0% / 0% / 0% / 0% |
+| F2-04 | SIP | Validate registration and call signaling with a lab PBX. Keep media payloads out of inspection logs. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · Each published profile states exactly what it parses before and after encryption.
 
@@ -469,6 +469,9 @@ Introduce one protocol parser at a time with its own compatibility tests.
 - **F2-03 (development)** [Loopback DNS monitor](pr0tect/dns_lab.py) for exact .test name and type exceptions.
 - **F2-03 (ci)** [DNS tests](scripts/test_dns_lab.py) cover wire format, matching, timeout and policy failures.
 - **F2-03 (lab)** [Linux acceptance](docs/DNS.md#linux-acceptance) · 13 UDP and TCP exchanges including a complete 8,124-byte TCP retry.
+- **F2-04 (development)** [Local SIP switch](scripts/sip_lab.py) routes one call between two registered extensions through the UDP relay.
+- **F2-04 (ci)** [SIP tests](scripts/test_sip_lab.py) reject incorrect peers, destinations, lengths and call order and check body exclusion.
+- **F2-04 (lab)** [Native client exercise](docs/TRANSPORT.md#sip-signaling) completed four registration pairs and calls on loopback.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 

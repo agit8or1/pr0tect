@@ -1251,13 +1251,17 @@
           "id": "F2-04",
           "name": "SIP",
           "acceptance": "Validate registration and call signaling with a lab PBX. Keep media payloads out of inspection logs.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Local SIP switch](scripts/sip_lab.py) routes one call between two registered extensions through the UDP relay.",
+            "ci": "[SIP tests](scripts/test_sip_lab.py) reject incorrect peers, destinations, lengths and call order and check body exclusion.",
+            "lab": "[Native client exercise](docs/TRANSPORT.md#sip-signaling) completed four registration pairs and calls on loopback."
+          }
         }
       ]
     },

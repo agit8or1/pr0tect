@@ -4,6 +4,7 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [standalone dashboard verification](scripts/test_standalone.py) and a [two-extension SIP lab](docs/TRANSPORT.md#sip-signaling).
 - Verified [private service listeners](docs/TRANSPORT.md#private-service-listeners), [Clientst0r ticket updates](docs/CONNECT.md#native-psa-lab) and [Rem0te evidence](docs/REM0TE.md#native-state-verification) in isolated labs.
 - Added a [native OpenSSH check](docs/SSH.md) with source and connection limits and per-session authentication outcomes.
 - Added [Connect SDK pairing and Customer 360 plans](docs/CONNECT.md), [budgeted second opinions](docs/AI_REVIEW.md) and [protocol certificate checks](docs/TLS_LAB.md#protocol-handoff).
