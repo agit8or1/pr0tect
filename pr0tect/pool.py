@@ -5,6 +5,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 import json
 import multiprocessing
+import secrets
 import signal
 import socket
 import sys
@@ -47,19 +48,24 @@ class Slot:
     accepted: int = 0
     committed: int = 0
     interrupted: int = 0
+    outage_start: float | None = None
+    last_recovery_ms: int | None = None
+    recoveries: int = 0
     crashes: deque = field(default_factory=deque)
     pending: set = field(default_factory=set)
     sending: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     def status(self):
         return dict(worker=self.number, generation=self.generation, ready=self.ready, active=self.active,
-                    accepted=self.accepted, committed=self.committed, interrupted=self.interrupted)
+                    accepted=self.accepted, committed=self.committed, interrupted=self.interrupted,
+                    recoveries=self.recoveries, last_recovery_ms=self.last_recovery_ms)
 
 
 class Pool:
     """One immutable route and policy snapshot, one rate authority, one audit writer."""
     def __init__(self, directory, inventory, service, ca, workers, **options):
         self.count = worker_count(workers)
+        self.pool_id = secrets.token_hex(12)
         if not sys.platform.startswith('linux') or not hasattr(socket, 'send_fds'):
             raise Invalid('Multi-process mode requires Linux descriptor passing.')
         self.gateway = Gateway(directory, inventory, service, ca, **options)
@@ -76,8 +82,10 @@ class Pool:
         self.rejected = self.write_errors = self.inspection_gaps = self.unexpected = 0
 
     def status(self):
-        return dict(workers=self.count, ready=sum(s.ready for s in self.slots),
+        return dict(pool_id=self.pool_id, workers=self.count, ready=sum(s.ready for s in self.slots),
                     connections_per_worker=self.limit, connection_limit=self.count*self.limit,
+                    recoveries=sum(s.recoveries for s in self.slots),
+                    interrupted=sum(s.interrupted for s in self.slots),
                     rejected=self.rejected, write_errors=self.write_errors, gaps=self.inspection_gaps,
                     findings=self.unexpected, slots=[s.status() for s in self.slots])
 
@@ -120,6 +128,8 @@ class Pool:
             if self.port == (gw.origin.port or 443):
                 raise Invalid('Origin port collision.')
             gw.prepare()
+            gw.inventory._db.execute("""CREATE INDEX IF NOT EXISTS worker_history
+                ON events(tenant,service,id) WHERE kind IN ('worker_exit','worker_recovered')""")
             tls = gw.tls
             self.fingerprint = tls.status()['sha256']
             self.config = worker.Config(gw.host, self.port, gw.origin, self.ca, gw.revision,
@@ -216,6 +226,13 @@ class Pool:
         finally:
             self.writes.release()
 
+    def _lifecycle(self, slot, kind, **fields):
+        self.gateway.record(kind, dict(pool_id=self.pool_id, worker=slot.number,
+                                       generation=slot.generation, policy_revision=self.gateway.monitor.revision,
+                                       **fields))
+        if self.gateway.lost_events:
+            self.write_errors += 1
+
     async def _read(self, slot):
         channel = slot.channel
         loop = asyncio.get_running_loop()
@@ -225,7 +242,14 @@ class Pool:
                 return
             kind, *args = json.loads(raw)
             if kind == 'ready':
-                slot.ready = args[0] == self.fingerprint
+                slot.ready = not self.closing and args[0] == self.fingerprint
+                if slot.ready and slot.outage_start is not None:
+                    # Include cleanup and retries. Ordinary identity refreshes do
+                    # not mark a worker recovery or reset the measured interval.
+                    slot.last_recovery_ms = round((time.monotonic() - slot.outage_start) * 1000)
+                    slot.outage_start = None
+                    slot.recoveries += 1
+                    self._lifecycle(slot, 'worker_recovered', recovery_ms=slot.last_recovery_ms)
                 self.changed.set()
             elif kind == 'released':
                 if slot.active < 1:
@@ -263,6 +287,8 @@ class Pool:
                 except (asyncio.TimeoutError, OSError, Invalid, ValueError):
                     pass
                 finally:
+                    if not self.closing and slot.outage_start is None:
+                        slot.outage_start = time.monotonic()
                     slot.ready = False
                     slot.channel = None
                     self.changed.set()
@@ -275,8 +301,8 @@ class Pool:
             slot.active = 0
             if self.closing and not interrupted:
                 return
-            self.gateway.record('worker_exit', dict(worker=slot.number, generation=slot.generation,
-                                                    interrupted=interrupted, audit_gap_possible=bool(interrupted)))
+            self._lifecycle(slot, 'worker_exit', interrupted=interrupted,
+                            audit_gap_possible=bool(interrupted))
             if self.closing:
                 return
             now = time.monotonic()

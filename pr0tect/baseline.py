@@ -37,6 +37,17 @@ def _sample(inventory, service, start, end):
     selected = []
     excluded = Counter()
     clipped = len(rows) == 1000 and rows[-1]['at'] >= start
+    # A worker can disappear between replying and submitting its audit event.
+    # Consult lifecycle history independently of the bounded request window.
+    exits = inventory._db.execute("""
+        SELECT metadata FROM events WHERE tenant=? AND service=? AND at>=? AND at<?
+          AND kind IN ('worker_exit','worker_recovered')""",
+        (inventory.tenant, service, start, end))
+    for event in exits:
+        data = json.loads(event['metadata'])
+        if data.get('lost_events') or data.get('audit_gap_possible'):
+            clipped = True
+            break
     for row in rows:
         if not start <= row['at'] < end:
             continue

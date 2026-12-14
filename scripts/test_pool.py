@@ -106,6 +106,36 @@ class PoolTests(Pilot, unittest.IsolatedAsyncioTestCase):
         events = [e for e in self.inv.events('portal')['events'] if e['kind']=='worker_exit']
         self.assertTrue(events[0]['metadata']['audit_gap_possible'])
 
+    async def test_worker_history_survives_a_busy_service(self):
+        from pr0tect.__main__ import arguments, execute
+        info = await self.start()
+        failed = self.pool.slots[0]
+        await self.connect()
+        failed.process.kill()
+        await self.wait(lambda: failed.ready and failed.generation == 2)
+        self.pool.refresh_identity(rotate=True)
+        await self.pool.ready(5)
+        with self.inv._write():
+            self.inv._event('other', 'worker_exit', {})
+            for _ in range(120):
+                self.inv._event('portal', 'request', {})
+        all_events = execute(arguments(['events', 'portal']), self.inv)['events']
+        self.assertEqual(len(all_events), 100)
+        self.assertEqual({e['kind'] for e in all_events}, {'request'})
+        events = execute(arguments(['events', 'portal', '--workers-only']), self.inv)['events']
+        self.assertEqual([e['kind'] for e in events], ['worker_recovered','worker_exit'])
+        for event in events:
+            self.assertEqual(event['metadata']['pool_id'], info['pool_id'])
+            self.assertEqual(event['metadata']['worker'], 1)
+            self.assertEqual(event['metadata']['policy_revision'], info['policy_revision'])
+        self.assertEqual(events[0]['metadata']['generation'], 2)
+        self.assertEqual(events[0]['metadata']['recovery_ms'], failed.last_recovery_ms)
+        self.assertGreaterEqual(failed.last_recovery_ms, 100)
+        self.assertEqual(self.pool.status()['recoveries'], 1)
+        self.assertEqual(self.pool.status()['interrupted'], 1)
+        with self.assertRaises(Invalid):
+            self.inv.events('portal', workers_only='yes')
+
     async def test_budget_is_global_across_workers_and_restart(self):
         policy = self.inv.show('portal',policy=True)['policy']
         policy['rate'] = policy['routes'][1]['rate'] = {'burst':1,'per_minute':1}
@@ -158,6 +188,7 @@ class PoolTests(Pilot, unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(s.channel is None and not s.active for s in self.pool.slots))
         exits = [e['metadata'] for e in self.inv.events('portal')['events'] if e['kind']=='worker_exit']
         self.assertEqual(len(exits), 1)
+        self.assertEqual(self.pool.status()['recoveries'], 0)
         self.assertEqual(exits[0]['interrupted'], 1)
         self.assertTrue(exits[0]['audit_gap_possible'])
 

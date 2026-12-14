@@ -272,10 +272,15 @@ class Inventory:
                          (self.tenant, identifier(service), at or stamp(utcnow()), identifier(kind),
                           json.dumps(metadata, sort_keys=True)))
 
-    def events(self, service):
+    def events(self, service, *, workers_only=False):
         self.require()
-        rows = self._db.execute("""SELECT at,kind,metadata FROM events WHERE tenant=? AND service=?
-                                   ORDER BY id DESC LIMIT 100""", (self.tenant, identifier(service)))
+        if type(workers_only) is not bool:
+            raise Invalid('Choose an explicit event filter.')
+        query = 'SELECT at,kind,metadata FROM events WHERE tenant=? AND service=?'
+        if workers_only:
+            query += " AND kind IN ('worker_exit','worker_recovered')"
+        rows = self._db.execute(query + ' ORDER BY id DESC LIMIT 100',
+                                (self.tenant, identifier(service)))
         return dict(tenant=self.tenant, service=service, events=[
             dict(at=r['at'], kind=r['kind'], metadata=json.loads(r['metadata'])) for r in rows])
 

@@ -85,6 +85,9 @@ def arguments(argv):
         command.add_argument('service')
         if name in ('show', 'policy'):
             command.add_argument('--revision', type=int)
+        if name == 'events':
+            command.add_argument('--workers-only', action='store_true',
+                                 help='show the last 100 worker exits and recoveries')
         if name in ('run', 'result'):
             command.add_argument('job')
     for name in ('baseline', 'baseline-preview', 'baseline-approve'):
@@ -367,7 +370,7 @@ def execute(args, inventory):
     if args.command == 'result':
         return inventory.review_result(args.service, args.job)
     if args.command == 'events':
-        return inventory.events(args.service)
+        return inventory.events(args.service, workers_only=args.workers_only)
     if args.command == 'list':
         return inventory.snapshot()
     if args.command == 'report':

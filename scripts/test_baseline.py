@@ -41,6 +41,24 @@ class BaselineTests(unittest.TestCase):
             for _ in range(count):
                 self.store._event('portal', 'request', event)
 
+    def test_worker_gap_invalidates_an_already_previewed_window(self):
+        self.sample(0, 24)
+        def exit_event(service, at, gap):
+            with self.store._write():
+                self.store._event(service, 'worker_exit', {'audit_gap_possible':gap}, at=at)
+        exit_event('other', FIRST[0], True)
+        exit_event('portal', FIRST[1], True)
+        exit_event('portal', FIRST[0], False)
+        plan = baseline.preview(self.store, 'portal', *FIRST)
+        self.assertFalse(plan['sample']['incomplete_history'])
+        exit_event('portal', FIRST[0], True)
+        updated = baseline.preview(self.store, 'portal', *FIRST)
+        self.assertTrue(updated['sample']['incomplete_history'])
+        for snapshot in (plan, updated):
+            with self.assertRaises(Invalid):
+                baseline.approve(self.store, 'portal', *FIRST, 0, snapshot['sha256'], 'Review')
+        self.assertIsNone(baseline.current(self.store,'portal'))
+
     def test_review_required_and_distribution_changes(self):
         self.sample(0, 12)
         self.sample(1, 12)
