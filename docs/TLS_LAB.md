@@ -33,3 +33,19 @@ A separate December 13, 2026 Linux check used OpenSSL 3.5.10 to issue an RSA-204
 The loopback gateway can present an operator-managed PEM chain and private key instead of a leaf issued by the private test CA. New candidates undergo a key match and an in-memory TLS handshake against the configured DNS name and issuer bundle. Upstream TLS uses an independent trust configuration. The listener checks for replacements once a minute. Failure retains the active context until expiry. Established connections keep their original context. Private key files require restrictive owner access and are never placed in the registry.
 
 The external issuer is responsible for renewing and replacing the source files. Public ACME automation, revocation checks, client certificate deployment, non-HTTP service adapters and general-purpose TLS interception remain outside this build. A restart needs a valid external identity on disk.
+
+## External renewal and rollback
+
+On December 13, 2026 the [five external identity checks](../scripts/test_external_tls.py) passed on Linux with Python 3.12 and OpenSSL 3.5.10. An independent local OpenSSL process issued a disposable root, two versions of an intermediate and two server keys for a test name. The [gateway under test](https://github.com/agit8or1/pr0tect/commit/3df549105e6988e0aa5c6251332e4568b72e8c29) used two Linux workers and a separate loopback HTTPS origin.
+
+| Check | Observed result |
+| --- | --- |
+| Public inventory | SMTP submission, LDAPS, RDP, an IPsec client and a signing identity appeared only in the owning workspace. A DER replacement for a PEM record kept the prior fingerprint across repeat imports. Trust and deployment remained unknown. |
+| Live replacement | Both workers changed from leaf A to B, then accepted a reissued intermediate with the same leaf. Restoring the original valid files returned service to A. Four existing HTTP/1.1 and HTTP/2 sessions remained usable. New connections showed the expected leaf. |
+| Failure and recovery | A mismatched key left A active. A replacement worker served A from the supervisor while the source files were inconsistent. Both workers accepted the repaired B. The supervisor closed its sealed files on shutdown. |
+| Candidate rejection | Missing, reversed, duplicate and unrelated chain entries failed. A failed audit transaction also left the previous revision in service. A direct return to the preceding revision recorded the rollback. |
+| Trust and expiry | An invalid trust file failed. An updated trust bundle changed the revision even with an unchanged leaf. At the simulated expiry of the intermediate, both the single gateway and worker contexts refused new handshakes with a still-current leaf. |
+
+The gateway accepts one leaf followed by its issuers in order, with at most 16 supplied certificates. It checks signatures, validity, intermediate CA status and key correspondence before verifying a handshake against the separate trust bundle. Expiry warnings and the cutoff for new handshakes follow the earliest expiry in the supplied chain. Reload history includes the prior and current leaf fingerprints, certificate count and expiry dates. An immediate reversal of the last accepted chain and trust change is marked in that process's history.
+
+The [supervisor](WORKERS.md#connection-and-policy-ownership) keeps one verified revision available in sealed memory files. A rollback requires the operator to restore an earlier still-valid set of source files. The same checks apply again. No persistent backup of a key is created by this mechanism. A full supervisor restart requires valid source files. These checks exercised the HTTPS listener only. Protocol-specific key distribution, mutual TLS and STARTTLS still need independent tests.

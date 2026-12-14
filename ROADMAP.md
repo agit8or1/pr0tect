@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (99 items)** | **66%** | **64%** | **0%** | **0%** |
+| **Full project (99 items)** | **66%** | **65%** | **0%** | **0%** |
 | **Web pilot (62 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 100% | 0% | 0% |
@@ -22,7 +22,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **10%** | **6%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **11%** | **9%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 0% | 0% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 0% | 0% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 0% | 0% | 0% | 0% |
@@ -30,7 +30,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [F5](ROADMAP.md#f5) · Deployment and availability (5) | 20% | 10% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 31% | 25% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
-| [F8](ROADMAP.md#f8) · Certificate management across services (3) | 50% | 33% | 0% | 0% |
+| [F8](ROADMAP.md#f8) · Certificate management across services (3) | 66% | 66% | 0% | 0% |
 
 Updated 2026-12-13 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -542,8 +542,8 @@ Treat certificate ownership, renewal and trust as a shared capability across pro
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| F8-01 | Cross-protocol inventory | Track public X.509 identity, purpose, owner service, protocol, port, expiry, prior fingerprint and issuer across a tenant. Surface unknown deployment and verification status. | 100% / 50% / 0% / 0% |
-| F8-02 | External certificate lifecycle | Verify complete chains and key ownership, replace certificates without interruption and retain working identities after failure. Verify external renewal and rollback on the target service. | 50% / 50% / 0% / 0% |
+| F8-01 | Cross-protocol inventory | Track public X.509 identity, purpose, owner service, protocol, port, expiry, prior fingerprint and issuer across a tenant. Surface unknown deployment and verification status. | 100% / 100% / 0% / 0% |
+| F8-02 | External certificate lifecycle | Verify complete chains and key ownership, replace certificates without interruption and retain working identities after failure. Verify external renewal and rollback on the target service. | 100% / 100% / 0% / 0% |
 | F8-03 | Protocol-specific deployment | Verify authorized certificate distribution, trust and client identity for each service type. Test mutual TLS, STARTTLS and pass-through separately. Never infer traffic visibility from an inventory record. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · Each enabled service adapter demonstrates safe rotation and recovery on the target platform. Inventory-only assets are labeled separately.
@@ -551,8 +551,10 @@ Treat certificate ownership, renewal and trust as a shared capability across pro
 ### Evidence for F8
 
 - **F8-01 (development)** [Cross-protocol inventory](docs/TLS_LAB.md#certificate-inventory) separates inventory records with unknown deployment and trust from the active HTTPS leaf and verified upstream.
-- **F8-01 (ci)** [Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py).
-- **F8-02 (development)** [Protocol-independent inventory and PEM identities](docs/TLS_LAB.md#certificate-inventory).
-- **F8-02 (ci)** [Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py).
+- **F8-01 (ci)** [Inventory checks](scripts/test_external_tls.py) cover PEM and DER, two workspaces, five uses and the previous distinct fingerprint.
+- **F8-01 (lab)** [Linux inventory exercise](docs/TLS_LAB.md#external-renewal-and-rollback) · Supplied public certificates remained distinct from verified listener identities.
+- **F8-02 (development)** [Verified worker identities](pr0tect/tls_snapshot.py) · Validate the external chain and preserve one sealed revision for worker replacement.
+- **F8-02 (ci)** [External TLS tests](scripts/test_external_tls.py) cover live renewal, trust changes, invalid chains, audit failure, expiry and rollback.
+- **F8-02 (lab)** [Two-worker HTTPS exercise](docs/TLS_LAB.md#external-renewal-and-rollback) · Four established sessions survived replacement and operator rollback. A new worker recovered while the source key was inconsistent.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)

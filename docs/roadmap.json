@@ -1540,28 +1540,30 @@
           "acceptance": "Track public X.509 identity, purpose, owner service, protocol, port, expiry, prior fingerprint and issuer across a tenant. Surface unknown deployment and verification status.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Cross-protocol inventory](docs/TLS_LAB.md#certificate-inventory) separates inventory records with unknown deployment and trust from the active HTTPS leaf and verified upstream.",
-            "ci": "[Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py)."
+            "ci": "[Inventory checks](scripts/test_external_tls.py) cover PEM and DER, two workspaces, five uses and the previous distinct fingerprint.",
+            "lab": "[Linux inventory exercise](docs/TLS_LAB.md#external-renewal-and-rollback) · Supplied public certificates remained distinct from verified listener identities."
           }
         },
         {
           "id": "F8-02",
           "name": "External certificate lifecycle",
           "acceptance": "Verify complete chains and key ownership, replace certificates without interruption and retain working identities after failure. Verify external renewal and rollback on the target service.",
-          "development": 50,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Protocol-independent inventory and PEM identities](docs/TLS_LAB.md#certificate-inventory).",
-            "ci": "[Inventory, expiry, failed replacement and live TLS rotation](scripts/test_certificates.py)."
+            "development": "[Verified worker identities](pr0tect/tls_snapshot.py) · Validate the external chain and preserve one sealed revision for worker replacement.",
+            "ci": "[External TLS tests](scripts/test_external_tls.py) cover live renewal, trust changes, invalid chains, audit failure, expiry and rollback.",
+            "lab": "[Two-worker HTTPS exercise](docs/TLS_LAB.md#external-renewal-and-rollback) · Four established sessions survived replacement and operator rollback. A new worker recovered while the source key was inconsistent."
           }
         },
         {

@@ -24,7 +24,9 @@ The parent authenticates the administrator and freezes the approved route, origi
 
 The supervisor owns service and route token buckets. Workers send a configured route identifier only when a rate check is required. An unrecognized path contributes only to the global budget. A worker replacement cannot refill these buckets. Other source, request and response checks execute in the worker.
 
-The supervisor handles certificate renewal. Each process loads its local key, verifies the hostname and chain through an in-memory TLS handshake and checks the supervisor's approved leaf fingerprint. On rotation the supervisor removes each worker from admission until the new fingerprint is acknowledged. Established connections keep their TLS session. A rejected replacement leaves the prior valid certificate active.
+The supervisor validates each candidate HTTPS identity and gives workers references to [sealed memory files](../pr0tect/tls_snapshot.py) over a private Unix socket. Multi-process mode requires Linux descriptor passing, memory file sealing and access to the process's own file descriptors under `/proc/self/fd`. Workers can read the key. The seals prevent a worker from modifying the shared bytes. The spawn configuration contains neither the private key nor its path.
+
+Each worker performs an in-memory handshake, verifies the hostname, chain and expected leaf fingerprint, then acknowledges the current revision before accepting new connections. A change to the intermediate or issuer trust bundle also advances the revision. Existing sessions keep their original context. A rejected external update leaves the prior valid revision available even to a replacement worker. The [external renewal exercise](TLS_LAB.md#external-renewal-and-rollback) covers rollback and the limit of this recovery after supervisor shutdown.
 
 ## Failure and recovery
 

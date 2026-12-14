@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Verified [external HTTPS renewal and rollback](docs/TLS_LAB.md#external-renewal-and-rollback) across two Linux workers. A replacement worker can recover the current validated identity while a file update is incomplete. Certificate inventory checks now cover five service and usage examples across two workspaces.
+
 - Added [two-worker acceptance](docs/GATEWAY.md#two-worker-acceptance) for gateway routing, protocols, rule decisions, limits and baseline reviews. Linux test discovery includes the inventory and gateway exercises.
 
 - Added a [worker history filter and recovery timing](docs/WORKERS.md#recovery-history). A possible evidence gap prevents baseline approval. Recorded [inventory acceptance](docs/INVENTORY.md#linux-acceptance) and recovery after a single worker exited with 400 TLS connections open across the pool.

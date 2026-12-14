@@ -37,6 +37,8 @@ A December 13, 2026 Linux integration test used a verified source archive and lo
 
 ## Latest validation record
 
+The [certificate checks](TLS_LAB.md#external-renewal-and-rollback) cover F8-01 public inventory and F8-02 external replacement on the loopback HTTPS service. F8-03 stays open for protocol-specific deployment. The same build repeated the [40-worker exercise](WORKERS.md#recovery-exercise) on a shared host. Of 400 sessions, 390 stayed open, 10 reconnected and 1,190 replies had matching audit commits. The worker exit retained a possible evidence gap.
+
 The [gateway acceptance exercise](GATEWAY.md#two-worker-acceptance) adds the eight remaining P2 lab results. P2-02 and P2-10 retain the separate server evidence below.
 
 The [Linux inventory and certificate exercise](INVENTORY.md#linux-acceptance) covers the nine P1 criteria. The [40-worker recovery exercise](WORKERS.md#recovery-exercise) checked 400 open TLS sessions and retained recovery events. It used a shared host and earns no dedicated VM credit.
