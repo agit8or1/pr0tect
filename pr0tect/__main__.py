@@ -191,6 +191,8 @@ def arguments(argv):
     relay.add_argument('--idle', type=float, default=30)
     serve = commands.add_parser('serve', help='start the loopback HTTPS lab with monitoring by default')
     serve.add_argument('service')
+    serve.add_argument('--health-interval', type=int, help='check wizard route every 30 to 3600 seconds')
+    commands.add_parser('health-status',help='last saved automatic health check').add_argument('service')
     commands.add_parser('response-code', help='authorize a local response browser session').add_argument('service')
     serve.add_argument('--response-port', type=int, help='optional local administrator response app port')
     serve.add_argument('--ca', required=True, type=Path)
@@ -403,12 +405,16 @@ def execute(args, inventory):
         import asyncio
         from .relay import serve
         return asyncio.run(serve(inventory,args))
+    if args.command == 'health-status':
+        from .health_watch import latest, view
+        return view(latest(inventory,args.service))
     if args.command == 'serve':
         import asyncio
         from .gateway import serve
         return asyncio.run(serve(args.state, inventory, args.service, args.ca, args.port, args.identity,
                                  connections=args.connections, session_requests=args.session_requests,
-                                 event_wal=args.event_wal, workers=args.workers, response_port=args.response_port))
+                                 event_wal=args.event_wal, workers=args.workers, response_port=args.response_port,
+                                 health_interval=args.health_interval))
     if args.command == 'honeypot':
         import asyncio
         from .honeypot import serve

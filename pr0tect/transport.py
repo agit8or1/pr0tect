@@ -132,7 +132,7 @@ class OriginSession:
             self.close()
 
 
-async def forward(message, origin, tls, *, verified=None, session=None, authorize=None):
+async def forward(message, origin, tls, *, verified=None, session=None, authorize=None, connected=None):
     """Always dial loopback and authenticate the configured DNS name. Never follow redirects."""
     reused = session.acquire(origin, tls) if session else None
     if reused:
@@ -143,6 +143,8 @@ async def forward(message, origin, tls, *, verified=None, session=None, authoriz
         conn = h11.Connection(h11.CLIENT, MAX_HEADERS)
     kept = False
     try:
+        if connected:
+            connected(writer.get_extra_info('sockname'))
         connection = writer.get_extra_info('ssl_object')
         if session and not reused:
             session.valid_until = ssl.cert_time_to_seconds(connection.getpeercert()['notAfter'])

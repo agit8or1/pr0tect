@@ -1,14 +1,69 @@
 // Only a live disposable workspace can offer test listeners.
 let onboarding=null;
+const healthLabels={healthy:'Healthy',failing:'First failure',down:'Down',paused:'Paused',unknown:'Unknown',stale:'Stale',stopped:'Checks off',recovered:'Recovered'};
+const healthReasons={origin_tls:'Origin TLS failed',origin_unavailable:'Origin unavailable',certificate_changed:'Origin certificate changed',origin_status:'Origin status changed',gateway_tls:'Gateway TLS failed',gateway_unavailable:'Gateway unavailable',response_changed:'Gateway response differs',policy_mismatch:'Monitor decision changed',paused:'Traffic controls active',configuration_changed:'Configuration changed',timeout:'Check timed out',check_unavailable:'Check unavailable',ok:'Responses match',stopped:'Schedule stopped'};
+function healthBadge(h){
+ if(!h)return '';
+ const tone=h.state==='healthy'?'teal':h.state==='down'?'coral':'amber';
+ return `<span class="badge ${tone}">${esc(healthLabels[h.state]||'Unknown')}</span>`;
+}
+function healthLine(r){
+ const h=r.health;
+ if(r.error)return esc(r.error);
+ if(!h)return 'Last manual check '+esc(timeLabel(r.checked))+' · HTTP '+r.status;
+ return esc(healthReasons[h.reason]||'Check unavailable')+' · '+esc(timeLabel(h.checked))+' · every '+h.interval+'s';
+}
+function serviceHealth(id){
+ const r=data.services.find(x=>x.service===id);
+ if(!r?.port)return;
+ const h=r.health;
+ show('Automatic health checks',`<div class="heading"><b>${esc(r.hostname)}</b>${healthBadge(h)}</div>
+ <p>Compare GET ${esc(r.path)} directly and through the live gateway. A failed automatic check leaves the listener running. Stopping the monitor clears this schedule.</p>
+ <div class="healthChoices">${[[0,'Off'],[30,'30 sec'],[60,'1 min'],[300,'5 min']].map(([n,label])=>button('wizard:schedule:'+id+':'+n,label,(h?.interval||0)===n?'primary':'ghost')).join('')}</div>
+ ${h?dl([['Last check',timeLabel(h.checked)],['Last success',h.last_good?timeLabel(h.last_good):'None'],['Result',healthReasons[h.reason]||'Unavailable'],['Consecutive failures',h.failures??'Unknown'],['Time for both paths',h.ms==null?'Unknown':h.ms+' ms']])+button('wizard:check:'+id,'Check now','primary wide')+
+ '<h3>Recent changes</h3>'+(h.history||[]).map(e=>`<div class="setting"><div class="grow"><b>${esc(healthLabels[e.event]||'Unknown')}</b><small>${esc(healthReasons[e.reason])} · ${esc(timeLabel(e.at))}</small></div></div>`).join(''):'<p>Automatic checks are off. Choose an interval to run the first check now.</p>'}`);
+}
+let serviceRefresh=false,serviceVersion=0;
+async function refreshMonitors(){
+ if(!live||!data.services||page!=='service'||busy||serviceRefresh||document.hidden||$('sheet').open)return;
+ const version=serviceVersion;
+ serviceRefresh=true;
+ try{
+  const result=await customerRequest('service/status','{}');
+  if(version!==serviceVersion||page!=='service'||busy||!result.services)return;
+  const changed=JSON.stringify(data.services)!==JSON.stringify(result.services);
+  const prior=new Map(data.services.map(r=>[r.service,r.health?.state]));
+  data.services=result.services;
+  const panel=$('monitorList');
+  if(panel&&(changed||panel.dataset.error)){
+   const notices=[];
+   for(const r of data.services){
+    const previous=prior.get(r.service);
+    if(r.health?.state==='down'&&previous!=='down')notices.push(r.service+' is down');
+    if(r.health?.state==='healthy'&&['down','failing'].includes(previous))notices.push(r.service+' recovered');
+   }
+   panel.outerHTML=serviceList();
+   if(notices.length)toast(notices.join(' · '));
+  }
+ }catch{
+  const panel=$('monitorList');
+  if(panel&&version===serviceVersion){
+   panel.dataset.error='yes';
+   $('monitorMessage').textContent='Refresh failed. Showing last known results. Check the dashboard connection.';
+   panel.querySelectorAll('[data-health]').forEach(el=>el.textContent='Status unknown');
+  }
+ }finally{serviceRefresh=false;}
+}
+if(live&&data.services)window.setInterval(refreshMonitors,5000);
 function serviceList(){
- return `<section class="surface onboard"><div class="heading"><h2>Service monitors</h2>
+ return `<section class="surface onboard" id="monitorList"><div class="heading"><h2>Service monitors</h2>
  ${button('wizard:new','+ Add service','primary')}</div>
- <p>Atlas · Local HTTPS lab · Additional monitors last until this demo closes.</p>
+ <p id="monitorMessage" role="status">Atlas · Local HTTPS lab · Additional monitors last until this demo closes.</p>
  ${data.services.map(r=>`<div class="setting"><span class="tile">${icon('server')}</span>
  <div class="grow"><b>${esc(r.hostname)}</b> <span class="badge ${r.port?'teal':'muted'}">${r.port?'Monitoring':'Stopped'}</span>
  <small>${esc(r.service)} · GET ${esc(r.path)} · ${r.port?'127.0.0.1:'+r.port:'No listener'}</small>
- <small>${r.error?esc(r.error):'Last check '+esc(timeLabel(r.checked))+' · HTTP '+r.status}</small></div>
- <div class="wizActions">${r.port?button('wizard:retest:'+r.service,'Test again')+button('wizard:stop:'+r.service,'Stop'):button('wizard:start:'+r.service,'Start & test')}</div></div>`).join('')}</section>`;
+ <div data-health>${healthBadge(r.health)}<small>${healthLine(r)}</small></div></div>
+ <div class="wizActions">${r.port?button('wizard:health:'+r.service,r.health?'Health history':'Auto checks')+button('wizard:retest:'+r.service,'Test again')+button('wizard:stop:'+r.service,'Stop'):button('wizard:start:'+r.service,'Start & test')}</div></div>`).join('')}</section>`;
 }
 function wizardPage(){
  const w=onboarding;
@@ -46,8 +101,10 @@ function wizardPage(){
  ${index?summary:'<p>A separate listener will monitor GET and HEAD on the selected path. Existing services keep their own settings.</p>'}
  </section><section class="surface"><h2>Local test only</h2><p>All three server profiles use the same synthetic HTTPS origin. These results do not verify a public route or enable blocking. The demo discards changes when it closes.</p></section></div></div>`;
 }
-async function wizardAction(action,id){
+async function wizardAction(action,id,seconds){
  if(!live||!data.services||busy)return;
+ if(action==='health'){serviceHealth(id);return;}
+ serviceVersion++;
  if(action==='new'){
   const name='app-'+(data.services.length+1);
   onboarding={step:0,fields:{service:name,owner:'Web operations',hostname:name+'.atlas.example',product:'IIS',build:'demo-1',path:'/preview'}};
@@ -65,6 +122,7 @@ async function wizardAction(action,id){
  if(action==='cancel'){onboarding=null;visit('service');return;}
  if(action==='back'){w.step=0;w.result=null;w.error='';render();return;}
  let payload={service:id};
+ if(action==='schedule')payload.seconds=Number(seconds);
  if(action==='next'){
   if(!w.step){
    for(const k of Object.keys(w.fields)){
@@ -90,7 +148,11 @@ async function wizardAction(action,id){
    data.services=result.services;
    if(action==='save'){onboarding=null;if(page==='addService')visit('service');}
    const item=data.services.find(r=>r.service===(id||w?.fields.service));
-   toast(item?.error||(action==='stop'?'Monitor stopped.':action==='save'?'Service saved and monitoring.':'Health check passed.'));
+   if(action==='schedule'||action==='check'){
+    if($('sheet').open)$('sheet').close();
+    if(page==='service')serviceHealth(id);
+    toast(item?.health?healthLabels[item.health.state]:'Automatic checks off.');
+   }else toast(item?.error||(action==='stop'?'Monitor stopped.':action==='save'?'Service saved and monitoring.':'Health check passed.'));
   }
  }catch{
   const msg='Could not confirm the result. Reload Services to check the current state.';

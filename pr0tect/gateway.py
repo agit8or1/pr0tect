@@ -169,7 +169,14 @@ class SessionHandler:
             except (OSError, asyncio.TimeoutError):
                 writer.transport.abort()
                 status, again = 499, False
-        await self.record_request(dict(metadata, status=status))
+        # A scheduler registers the actual client socket after TLS and before sending.
+        # Ordinary clients cannot opt out of the audit log with a header.
+        peers = getattr(self,'health_peers',None)
+        receipt = peers.pop(writer.get_extra_info('peername'),None) if peers else None
+        if receipt is not None and not receipt.done():
+            receipt.set_result(dict(metadata,status=status))
+        else:
+            await self.record_request(dict(metadata, status=status))
         return again and not writer.is_closing()
 
 
@@ -186,6 +193,7 @@ class Gateway(SessionHandler):
         self.directory = directory
         self.journal = None
         self.event_wal = event_wal
+        self.health_peers = {}
         self.connections = connections
         self.session_requests = session_requests
         self.inventory = inventory
@@ -360,7 +368,12 @@ class Gateway(SessionHandler):
 
 
 async def serve(directory, inventory, service, ca, port, identity=None, *, connections=None, session_requests=1, event_wal=False,
-                workers=1, response_port=None):
+                workers=1, response_port=None, health_interval=None):
+    if health_interval is not None:
+        from .health_watch import Watch, interval_seconds
+        interval_seconds(health_interval)
+        if workers not in (1,'1'):
+            raise Invalid('Automatic health checks require a single worker.')
     if workers != 1:
         from .pool import serve_pool, worker_count
         count = worker_count(workers)
@@ -370,9 +383,17 @@ async def serve(directory, inventory, service, ca, port, identity=None, *, conne
                                     event_wal=event_wal)
     gateway = Gateway(directory, inventory, service, ca, identity=identity,
                       connections=connections, session_requests=session_requests, event_wal=event_wal)
+    watch = Watch(gateway,health_interval,emit=lambda event: print(json.dumps(event),flush=True)) if health_interval else None
     result = await gateway.start(port)
     try:
+        if watch:
+            await watch.start()
+            result['health'] = watch.snapshot()
         print(json.dumps(await gateway.response_app(result, response_port)), flush=True)
         await gateway.server.serve_forever()
     finally:
-        await gateway.close()
+        try:
+            if watch:
+                await watch.close()
+        finally:
+            await gateway.close()

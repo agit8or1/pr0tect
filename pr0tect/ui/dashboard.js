@@ -292,7 +292,7 @@ function action(value){
  if(cmd==='menu')return menu(!$('sidebar').classList.contains('open'));
  menu(false);
  switch(cmd){
- case 'wizard':wizardAction(key,value.split(':')[2]);break;
+ case 'wizard':wizardAction(key,...value.split(':').slice(2));break;
  case 'close':$('sheet').close();break;
  case 'client':loadClient();break;
  case 'clientSave':if(clientCopy)downloadLocal('client-report',key,clientCopy[key==='html'?'html':'report']);break;

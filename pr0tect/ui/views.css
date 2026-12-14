@@ -127,3 +127,12 @@ pre.box { white-space:pre-wrap; overflow-wrap:anywhere }
  .onboard .setting .wizActions { width:100% }
  .onboard .wizActions button { flex:auto }
 }
+.healthChoices { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.4rem; margin:1rem 0 }
+#sheetBody .healthChoices button { margin:0; padding:0 .25rem; min-width:0; width:100% }
+#monitorList [data-health] .badge { margin-top:.5rem }
+#monitorList[data-error] #monitorMessage { color:var(--amber) }
+#monitorList .wizActions { max-width:55% }
+@media(max-width:850px){
+ #monitorList .setting { flex-wrap:wrap }
+ #monitorList .wizActions { max-width:100%; width:100% }
+}
