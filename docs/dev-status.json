@@ -10,8 +10,8 @@
   "project": {
     "items": 103,
     "percentages": [
-      91,
-      89,
+      93,
+      92,
       0,
       0
     ],
@@ -30,8 +30,8 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      75,
-      74,
+      83,
+      82,
       0,
       0
     ],
@@ -175,6 +175,17 @@
     },
     "F1-01": {
       "name": "SSH",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F1-02": {
+      "name": "RDP",
       "items": 1,
       "percentages": [
         100,
@@ -338,6 +349,17 @@
       ],
       "blocked": 0
     },
+    "F4-06": {
+      "name": "OPNManager",
+      "items": 1,
+      "percentages": [
+        50,
+        50,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "F4-07": {
       "name": "m0nitor",
       "items": 1,
@@ -448,6 +470,28 @@
       ],
       "blocked": 0
     },
+    "F7-01": {
+      "name": "WordPress",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F7-02": {
+      "name": "Nextcloud",
+      "items": 1,
+      "percentages": [
+        25,
+        50,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "F8-01": {
       "name": "Cross-protocol inventory",
       "items": 1,
@@ -546,8 +590,8 @@
     "F1": {
       "items": 5,
       "percentages": [
-        60,
-        60,
+        80,
+        80,
         0,
         0
       ],
@@ -576,8 +620,8 @@
     "F4": {
       "items": 8,
       "percentages": [
-        87,
-        87,
+        93,
+        93,
         0,
         0
       ],
@@ -606,8 +650,8 @@
     "F7": {
       "items": 4,
       "percentages": [
-        0,
-        0,
+        31,
+        37,
         0,
         0
       ],

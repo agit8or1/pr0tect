@@ -1138,13 +1138,17 @@
           "id": "F1-02",
           "name": "RDP",
           "acceptance": "Test native client compatibility, source policies and session metadata. Show when the gateway cannot see authentication outcomes.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Desktop lab](docs/APPLICATION_LABS.md#rdp) pairs a native client and relay with a private display.",
+            "ci": "[Session test](scripts/test_00_native.py) reports unknown authentication even for an admitted connection.",
+            "lab": "[FreeRDP](https://github.com/agit8or1/pr0tect/actions/runs/49367631462) verified source refusal, two display colors and disconnect."
+          }
         },
         {
           "id": "F1-03",
@@ -1425,13 +1429,16 @@
           "id": "F4-06",
           "name": "OPNManager",
           "acceptance": "Preview IP reputation and geographic restrictions plus approved, expiring firewall actions. Test rejection, expiry and rollback separately on OPNsense and pfSense where supported.",
-          "development": 0,
-          "ci": false,
+          "development": 50,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Offline firewall previews](docs/FIREWALL_PREVIEW.md) simulate per-service decisions. Both appliance checks remain open.",
+            "ci": "[Simulation tests](scripts/test_firewall.py) cover both target labels, rejection, expiry, rollback, changed policies and tampering."
+          }
         },
         {
           "id": "F4-07",
@@ -1635,25 +1642,32 @@
           "id": "F7-01",
           "name": "WordPress",
           "acceptance": "Test sign-in, editing, media uploads and REST operations. Record tested plugins and identify untested extensions.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[WordPress lab](docs/APPLICATION_LABS.md#wordpress) uses a local database and monitor.",
+            "ci": "[REST checks](scripts/wordpress/run.py) cover cookies, a nonce, draft edits and a file upload.",
+            "lab": "[Core test](https://github.com/agit8or1/pr0tect/actions/runs/49367631462) verified the zero-plugin installation behind the monitor."
+          }
         },
         {
           "id": "F7-02",
           "name": "Nextcloud",
           "acceptance": "Test browser sign-in, WebDAV, chunked transfers, sharing and sync clients. Report inspection limits for large uploads.",
-          "development": 0,
-          "ci": false,
+          "development": 25,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[WebDAV monitor](docs/APPLICATION_LABS.md#webdav-transport) recognizes methods and transfer gaps. Native Nextcloud workflows remain open.",
+            "ci": "[Segment tests](scripts/test_webdav.py) verify byte preservation, redaction and request limits against an echo origin."
+          }
         },
         {
           "id": "F7-03",

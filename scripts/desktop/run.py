@@ -77,7 +77,7 @@ async def run():
             writer.close()
             await writer.wait_closed()
         start = time.monotonic()
-        client = await spawn(':42','xfreerdp',f'/v:{LOCAL}:{port}','/sec:tls','/cert:tofu',
+        client = await spawn(':42','xfreerdp',f'/v:{LOCAL}:{port}','/sec:tls',f'/cert:name:{os.uname().nodename},tofu',
                              '/u:fixture','/p:','/size:1024x768','-clipboard','/log-level:ERROR')
         await wait_for('first frame',lambda:seen(0),children)
         paint('#0000ff')
@@ -87,7 +87,7 @@ async def run():
             raise RuntimeError('Unexpected session counters')
         await stop(client)
         await wait_for('session cleanup',lambda:not relay.sessions,children[:-1])
-        print('RDP two frame changes verified',report)
+        print('RDP two colors and interrupted session cleanup verified',report)
 
 
 if __name__=='__main__':

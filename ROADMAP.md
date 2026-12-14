@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **91%** | **89%** | **0%** | **0%** |
+| **Full project (103 items)** | **93%** | **92%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,14 +22,14 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **75%** | **74%** | **0%** | **0%** |
-| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 60% | 60% | 0% | 0% |
+| **Beyond the web pilot (37 items)** | **83%** | **82%** | **0%** | **0%** |
+| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 80% | 80% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 100% | 100% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 75% | 75% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 87% | 87% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 93% | 93% | 0% | 0% |
 | [F5](ROADMAP.md#f5) · Deployment and availability (5) | 80% | 70% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 100% | 100% | 0% | 0% |
-| [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
+| [F7](ROADMAP.md#f7) · Application profiles (4) | 31% | 37% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 100% | 100% | 0% | 0% |
 
 Updated 2026-12-14 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
@@ -422,7 +422,7 @@ Extend the policy model to remote access after the web pilot.
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
 | F1-01 | SSH | Validate source restrictions, connection limits and authentication event correlation without collecting credentials. | 100% / 100% / 0% / 0% |
-| F1-02 | RDP | Test native client compatibility, source policies and session metadata. Show when the gateway cannot see authentication outcomes. | 0% / 0% / 0% / 0% |
+| F1-02 | RDP | Test native client compatibility, source policies and session metadata. Show when the gateway cannot see authentication outcomes. | 100% / 100% / 0% / 0% |
 | F1-03 | RD Gateway | Validate HTTPS transport, long-lived sessions and optional UDP paths separately. Mark unverified paths as uncovered. | 0% / 0% / 0% / 0% |
 | F1-04 | Authentication signals | Correlate trusted failure events, detect repeated failures and apply time-limited restrictions with shared-IP safeguards. | 100% / 100% / 0% / 0% |
 | F1-05 | Identity integration | Verify MFA at supported identity boundaries. Preview restricted access, test timed recovery and identify unsupported clients. | 100% / 100% / 0% / 0% |
@@ -434,6 +434,9 @@ Extend the policy model to remote access after the web pilot.
 - **F1-01 (development)** [SSH monitor](pr0tect/ssh_monitor.py) correlates an active stream with one trusted server outcome.
 - **F1-01 (ci)** [Session checks](scripts/test_ssh_monitor.py) reject swapped, expired and reused references.
 - **F1-01 (lab)** [Native OpenSSH exercise](docs/SSH.md#linux-acceptance) verified source and capacity limits and a public-key authentication event.
+- **F1-02 (development)** [Desktop lab](docs/APPLICATION_LABS.md#rdp) pairs a native client and relay with a private display.
+- **F1-02 (ci)** [Session test](scripts/test_00_native.py) reports unknown authentication even for an admitted connection.
+- **F1-02 (lab)** [FreeRDP](https://github.com/agit8or1/pr0tect/actions/runs/49367631462) verified source refusal, two display colors and disconnect.
 - **F1-04 (development)** [Signed failure correlation](pr0tect/identity_gate.py) uses one-use challenges and subject-scoped timers.
 - **F1-04 (ci)** [Identity tests](scripts/test_identity_gate.py) reject replay and mismatched scope and check expiry.
 - **F1-04 (lab)** [TCP relay](docs/IDENTITY_GATE.md#linux-acceptance) preserved access for a second identity on the same address.
@@ -517,7 +520,7 @@ Coordinate protection across sites with explicit tenant boundaries.
 | F4-03 | Agit8or Connect | Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector. | 100% / 100% / 0% / 0% |
 | F4-04 | Clientst0r | Map an event to Customer 360, open one incident per condition and update the ticket on recovery. | 100% / 100% / 0% / 0% |
 | F4-05 | Rem0te | Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement. | 100% / 100% / 0% / 0% |
-| F4-06 | OPNManager | Preview IP reputation and geographic restrictions plus approved, expiring firewall actions. Test rejection, expiry and rollback separately on OPNsense and pfSense where supported. | 0% / 0% / 0% / 0% |
+| F4-06 | OPNManager | Preview IP reputation and geographic restrictions plus approved, expiring firewall actions. Test rejection, expiry and rollback separately on OPNsense and pfSense where supported. | 50% / 50% / 0% / 0% |
 | F4-07 | m0nitor | Link gateway health changes to network observations without sharing raw request contents. | 100% / 100% / 0% / 0% |
 | F4-08 | Client reporting | Export a per-customer summary of exposed services, coverage gaps, temporary rules and outstanding updates. | 100% / 100% / 0% / 0% |
 
@@ -540,6 +543,8 @@ Coordinate protection across sites with explicit tenant boundaries.
 - **F4-05 (development)** [Signed offline export](scripts/adapters/rem0te.mjs) binds a separate approval to the target and patch scan.
 - **F4-05 (ci)** [Synthetic review](scripts/test_rem0te.py) rejects stale scans, mismatched signatures and missing restart evidence before retirement.
 - **F4-05 (lab)** [Rem0te state functions](docs/REM0TE.md#native-state-verification) produced signed evidence for five Windows patch outcomes.
+- **F4-06 (development)** [Offline firewall previews](docs/FIREWALL_PREVIEW.md) simulate per-service decisions. Both appliance checks remain open.
+- **F4-06 (ci)** [Simulation tests](scripts/test_firewall.py) cover both target labels, rejection, expiry, rollback, changed policies and tampering.
 - **F4-07 (development)** [Network report](pr0tect/network_report.py) correlates offline m0nitor observations and local transitions.
 - **F4-07 (ci)** [Export tests](scripts/test_network_report.py) and [transition tests](scripts/test_health_watch.py) check freshness and scope.
 - **F4-07 (lab)** [Native m0nitor functions](docs/NETWORK_REPORT.md#linux-acceptance) generated synthetic rows for four transitions.
@@ -621,12 +626,20 @@ Extend the IIS pilot profile with separate, versioned workflow tests for each ap
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| F7-01 | WordPress | Test sign-in, editing, media uploads and REST operations. Record tested plugins and identify untested extensions. | 0% / 0% / 0% / 0% |
-| F7-02 | Nextcloud | Test browser sign-in, WebDAV, chunked transfers, sharing and sync clients. Report inspection limits for large uploads. | 0% / 0% / 0% / 0% |
+| F7-01 | WordPress | Test sign-in, editing, media uploads and REST operations. Record tested plugins and identify untested extensions. | 100% / 100% / 0% / 0% |
+| F7-02 | Nextcloud | Test browser sign-in, WebDAV, chunked transfers, sharing and sync clients. Report inspection limits for large uploads. | 25% / 50% / 0% / 0% |
 | F7-03 | Exchange | Verify supported webmail, Autodiscover and synchronization workflows per version. Keep SMTP and opaque transports outside the web coverage claim. | 0% / 0% / 0% / 0% |
 | F7-04 | RD Gateway | After F1-03, verify supported clients, reconnection and long sessions. Report HTTPS and optional UDP separately. Explicitly mark desktop contents outside inspection scope. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · Publish the tested versions, protocols, inspection limits, compatible workflows and rollback procedure for each profile.
+
+### Evidence for F7
+
+- **F7-01 (development)** [WordPress lab](docs/APPLICATION_LABS.md#wordpress) uses a local database and monitor.
+- **F7-01 (ci)** [REST checks](scripts/wordpress/run.py) cover cookies, a nonce, draft edits and a file upload.
+- **F7-01 (lab)** [Core test](https://github.com/agit8or1/pr0tect/actions/runs/49367631462) verified the zero-plugin installation behind the monitor.
+- **F7-02 (development)** [WebDAV monitor](docs/APPLICATION_LABS.md#webdav-transport) recognizes methods and transfer gaps. Native Nextcloud workflows remain open.
+- **F7-02 (ci)** [Segment tests](scripts/test_webdav.py) verify byte preservation, redaction and request limits against an echo origin.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 

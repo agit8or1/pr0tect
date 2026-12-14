@@ -41,14 +41,14 @@
     "pr0tect/lab.py": "23ef80a11423e7f61eaf7f227c9a3731f5b300c931db950ba12e11ee0f5b4289",
     "pr0tect/mail_lab.py": "e67d0dfd179d82f359e7fd7fdf4ea177aac3cf1e80edfede5aaa9ff6d1a8aeed",
     "pr0tect/maintenance.py": "a5a76bf0ca3345b71d9604b05c574d7d62f311519d0f20d17a7bbee9634e2ace",
-    "pr0tect/monitor.py": "b9558f03c10efb1c360219b13dc220fbddb38c4174a395cc251f096daf5c0638",
+    "pr0tect/monitor.py": "df6e4a8f0857b9aec03f1a79b80f9a7e00571ce88aba056a2cca34e6161a4c01",
     "pr0tect/network_report.py": "cf56c45ce0a0f58f03e4a65d904932caf9cbb70edd8b180e0b00f6133422f0bf",
     "pr0tect/offline.py": "213d8c976fff8bd602a573f38e25069bad611fd0ca14a2085a150083725ea6cf",
     "pr0tect/onboarding.py": "e451df03cc38c16cb323d1db08f20d486888a2afc49a1a3b673677e55badcec9",
     "pr0tect/operations.py": "6b284728f6f1fa8906b315817263d1515d4bef3ed3b0e2499d388438cf8e010b",
     "pr0tect/paired.py": "871fdff9c22cc7e13b56bea310e72fd1ee8db4a0e33573307ffa02f1aa837f73",
     "pr0tect/persistent_lab.py": "cd6967677b229c7eaf03d8e1912a7b672af1f04bca7298066416f2adf39b97e9",
-    "pr0tect/policy.py": "b7fff8efbe46024d54ee91e7ba288d50eea20a255b89c8289d03b5c64cfc258a",
+    "pr0tect/policy.py": "c5196aa733de8108e8b3d554e4755f39425d5a907d17bd0b67e2c4d443c2d41b",
     "pr0tect/pool.py": "07e54b293174563e8db893f071e7db7c93ea7fe00d7d10f85f4babd4266019bc",
     "pr0tect/profile.py": "1bf5d6c787a4f5f7006b8b8fbc54c589466aeb4f1a2025d8a19f05151cf01359",
     "pr0tect/publisher.py": "bc0e3f4b8a876ec49d37e6b7eeffc4b4380f47bf15692ba351951a6856a611af",
@@ -97,7 +97,7 @@
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "149381f66f5aee9a5540034164c924f39c5f742c076a8320c69a285b97adcff3"
   },
-  "package_sha256": "329cb367c4fcbdfe58da00997d9791669ff4729bc50518cb8d4b30695d70560d",
+  "package_sha256": "900a81451b0a7df030723450bfccbd5622f97d21fdecd61e786cf41b25b8d86a",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -106,6 +106,6 @@
     "hpack": "4.1.0",
     "hyperframe": "6.1.0"
   },
-  "revision": "13bb1b20ed553a152e609b0d8d5d49d9b63a3964",
+  "revision": "505cd33ee210fd6947d673fea997777dd37bce04",
   "schema": "pr0tect-reviewed-build-v1"
 }

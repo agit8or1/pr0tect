@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="2101" viewBox="0 0 1000 2101" role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="2233" viewBox="0 0 1000 2233" role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">
 <title id="t">pr0tect · Project progress</title>
-<desc id="d">Project, 103 items. Development 91%, Testing and validation 89%, Pilot readiness 0%, Production use 0%. 2 open blockers. pilot Web pilot, development 99%, validation 98%. P1 Service inventory and access, development 100%, validation 100%. P1-10 Add service wizard, development 100%, validation 100%. P2 Web gateway and service policies, development 100%, validation 100%. P2-11 Custom monitor rules, development 100%, validation 100%. P2-12 JSON request validation, development 100%, validation 100%. P3 Threat intelligence and exposure history, development 100%, validation 100%. P4 Rule authoring and validation, development 100%, validation 100%. P5 Enforcement and recovery, development 100%, validation 100%. P5-11 Emergency traffic pause, development 100%, validation 100%. P6 Pilot operations and release review, development 98%, validation 92%. P6-05 Capacity testing, development 100%, validation 50%, blocked. P6-08 Release review, development 75%, validation 50%, blocked. P6-13 Passive honeypot, development 100%, validation 100%. P6-14 VM sizing wizard, development 100%, validation 100%. expansion Beyond the web pilot, development 75%, validation 74%. F1 Remote access and authentication, development 60%, validation 60%. F1-01 SSH, development 100%, validation 100%. F1-04 Authentication signals, development 100%, validation 100%. F1-05 Identity integration, development 100%, validation 100%. F2 Mail, DNS and voice, development 100%, validation 100%. F2-01 SMTP, development 100%, validation 100%. F2-02 IMAP and POP3, development 100%, validation 100%. F2-03 DNS, development 100%, validation 100%. F2-04 SIP, development 100%, validation 100%. F3 Other network services, development 75%, validation 75%. F3-01 TCP and UDP, development 100%, validation 100%. F3-03 Database and file services, development 100%, validation 100%. F3-04 Infrastructure and IoT, development 100%, validation 100%. F4 MSP management and integrations, development 87%, validation 87%. F4-01 Tenant isolation, development 100%, validation 100%. F4-02 Policy templates, development 100%, validation 100%. F4-03 Agit8or Connect, development 100%, validation 100%. F4-04 Clientst0r, development 100%, validation 100%. F4-05 Rem0te, development 100%, validation 100%. F4-07 m0nitor, development 100%, validation 100%. F4-08 Client reporting, development 100%, validation 100%. F5 Deployment and availability, development 80%, validation 70%. F5-02 Container deployment, development 100%, validation 100%. F5-03 High availability, development 100%, validation 100%. F5-04 Disconnected operation, development 100%, validation 100%. F5-05 Multi-process VM capacity, development 100%, validation 50%. F6 Optional intelligence exchange, development 100%, validation 100%. F6-01 Opt-in sharing, development 100%, validation 100%. F6-02 Abuse resistance, development 100%, validation 100%. F6-03 Distribution and recall, development 100%, validation 100%. F6-04 Hosted AI providers, development 100%, validation 100%. F7 Application profiles, development 0%, validation 0%. F8 Certificate management across services, development 100%, validation 100%. F8-01 Cross-protocol inventory, development 100%, validation 100%. F8-02 External certificate lifecycle, development 100%, validation 100%. F8-03 Protocol-specific deployment, development 100%, validation 100%</desc>
-<rect x="1" y="1" width="998" height="2099" rx="17" fill="#ffffff" stroke="#dce6f0"/>
+<desc id="d">Project, 103 items. Development 93%, Testing and validation 92%, Pilot readiness 0%, Production use 0%. 2 open blockers. pilot Web pilot, development 99%, validation 98%. P1 Service inventory and access, development 100%, validation 100%. P1-10 Add service wizard, development 100%, validation 100%. P2 Web gateway and service policies, development 100%, validation 100%. P2-11 Custom monitor rules, development 100%, validation 100%. P2-12 JSON request validation, development 100%, validation 100%. P3 Threat intelligence and exposure history, development 100%, validation 100%. P4 Rule authoring and validation, development 100%, validation 100%. P5 Enforcement and recovery, development 100%, validation 100%. P5-11 Emergency traffic pause, development 100%, validation 100%. P6 Pilot operations and release review, development 98%, validation 92%. P6-05 Capacity testing, development 100%, validation 50%, blocked. P6-08 Release review, development 75%, validation 50%, blocked. P6-13 Passive honeypot, development 100%, validation 100%. P6-14 VM sizing wizard, development 100%, validation 100%. expansion Beyond the web pilot, development 83%, validation 82%. F1 Remote access and authentication, development 80%, validation 80%. F1-01 SSH, development 100%, validation 100%. F1-02 RDP, development 100%, validation 100%. F1-04 Authentication signals, development 100%, validation 100%. F1-05 Identity integration, development 100%, validation 100%. F2 Mail, DNS and voice, development 100%, validation 100%. F2-01 SMTP, development 100%, validation 100%. F2-02 IMAP and POP3, development 100%, validation 100%. F2-03 DNS, development 100%, validation 100%. F2-04 SIP, development 100%, validation 100%. F3 Other network services, development 75%, validation 75%. F3-01 TCP and UDP, development 100%, validation 100%. F3-03 Database and file services, development 100%, validation 100%. F3-04 Infrastructure and IoT, development 100%, validation 100%. F4 MSP management and integrations, development 93%, validation 93%. F4-01 Tenant isolation, development 100%, validation 100%. F4-02 Policy templates, development 100%, validation 100%. F4-03 Agit8or Connect, development 100%, validation 100%. F4-04 Clientst0r, development 100%, validation 100%. F4-05 Rem0te, development 100%, validation 100%. F4-06 OPNManager, development 50%, validation 50%. F4-07 m0nitor, development 100%, validation 100%. F4-08 Client reporting, development 100%, validation 100%. F5 Deployment and availability, development 80%, validation 70%. F5-02 Container deployment, development 100%, validation 100%. F5-03 High availability, development 100%, validation 100%. F5-04 Disconnected operation, development 100%, validation 100%. F5-05 Multi-process VM capacity, development 100%, validation 50%. F6 Optional intelligence exchange, development 100%, validation 100%. F6-01 Opt-in sharing, development 100%, validation 100%. F6-02 Abuse resistance, development 100%, validation 100%. F6-03 Distribution and recall, development 100%, validation 100%. F6-04 Hosted AI providers, development 100%, validation 100%. F7 Application profiles, development 31%, validation 37%. F7-01 WordPress, development 100%, validation 100%. F7-02 Nextcloud, development 25%, validation 50%. F8 Certificate management across services, development 100%, validation 100%. F8-01 Cross-protocol inventory, development 100%, validation 100%. F8-02 External certificate lifecycle, development 100%, validation 100%. F8-03 Protocol-specific deployment, development 100%, validation 100%</desc>
+<rect x="1" y="1" width="998" height="2231" rx="17" fill="#ffffff" stroke="#dce6f0"/>
 <text x="28" y="44" text-anchor="start" font-size="28" font-weight="700" fill="#112740">Project progress</text>
 <text x="264" y="43" text-anchor="start" font-size="17" font-weight="400" fill="#506580">103 items across 14 tracks</text>
 <rect x="590" y="17" width="164" height="34" rx="9" fill="#fff3d9"/>
@@ -10,14 +10,14 @@
 <g id="overall">
 <rect x="18" y="68" width="232" height="111" rx="10" fill="#f4f8fc"/>
 <text x="34" y="97" text-anchor="start" font-size="17" font-weight="600" fill="#506580">Development</text>
-<text x="33" y="141" text-anchor="start" font-size="38" font-weight="700" fill="#155fc9">91%</text>
+<text x="33" y="141" text-anchor="start" font-size="38" font-weight="700" fill="#155fc9">93%</text>
 <rect x="34" y="157" width="200" height="7" rx="3" fill="#dce6f0"/>
-<rect x="34" y="157" width="182.0" height="7" rx="3" fill="#155fc9"/>
+<rect x="34" y="157" width="186.0" height="7" rx="3" fill="#155fc9"/>
 <rect x="262" y="68" width="232" height="111" rx="10" fill="#f4f8fc"/>
 <text x="278" y="97" text-anchor="start" font-size="17" font-weight="600" fill="#506580">Validation</text>
-<text x="277" y="141" text-anchor="start" font-size="38" font-weight="700" fill="#007a68">89%</text>
+<text x="277" y="141" text-anchor="start" font-size="38" font-weight="700" fill="#007a68">92%</text>
 <rect x="278" y="157" width="200" height="7" rx="3" fill="#dce6f0"/>
-<rect x="278" y="157" width="178.0" height="7" rx="3" fill="#007a68"/>
+<rect x="278" y="157" width="184.0" height="7" rx="3" fill="#007a68"/>
 <rect x="506" y="68" width="232" height="111" rx="10" fill="#f4f8fc"/>
 <text x="522" y="97" text-anchor="start" font-size="17" font-weight="600" fill="#506580">Pilot readiness</text>
 <text x="521" y="141" text-anchor="start" font-size="38" font-weight="700" fill="#112740">0%</text>
@@ -205,22 +205,22 @@
 <text x="28" y="798" text-anchor="start" font-size="19" font-weight="700" fill="#112740">Beyond the web pilot</text>
 <text x="399" y="798" text-anchor="middle" font-size="17" font-weight="700" fill="#112740">37</text>
 <rect x="458" y="787" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="787" width="138.0" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="798" text-anchor="end" font-size="19" font-weight="700" fill="#155fc9">75%</text>
+<rect x="458" y="787" width="152.72" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="798" text-anchor="end" font-size="19" font-weight="700" fill="#155fc9">83%</text>
 <rect x="727" y="787" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="727" y="787" width="136.16" height="10" rx="5" fill="#007a68"/>
-<text x="972" y="798" text-anchor="end" font-size="19" font-weight="700" fill="#007a68">74%</text>
+<rect x="727" y="787" width="150.88" height="10" rx="5" fill="#007a68"/>
+<text x="972" y="798" text-anchor="end" font-size="19" font-weight="700" fill="#007a68">82%</text>
 </g>
 <g id="F1">
 <text x="28" y="842" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F1</text>
 <text x="68" y="842" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Remote access and authentication</text>
 <text x="399" y="842" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">5</text>
 <rect x="458" y="831" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="831" width="110.4" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="842" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">60%</text>
+<rect x="458" y="831" width="147.2" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="842" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">80%</text>
 <rect x="727" y="831" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="727" y="831" width="110.4" height="10" rx="5" fill="#007a68"/>
-<text x="972" y="842" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">60%</text>
+<rect x="727" y="831" width="147.2" height="10" rx="5" fill="#007a68"/>
+<text x="972" y="842" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">80%</text>
 </g>
 <g id="F1-01">
 <path d="M44 858v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
@@ -233,10 +233,10 @@
 <rect x="727" y="868" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="877" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="F1-04">
+<g id="F1-02">
 <path d="M44 891v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="910" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F1-04</text>
-<text x="128" y="910" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Authentication signals</text>
+<text x="68" y="910" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F1-02</text>
+<text x="128" y="910" text-anchor="start" font-size="16" font-weight="400" fill="#506580">RDP</text>
 <rect x="458" y="901" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="901" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="910" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -244,10 +244,10 @@
 <rect x="727" y="901" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="910" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="F1-05">
+<g id="F1-04">
 <path d="M44 924v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="943" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F1-05</text>
-<text x="128" y="943" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Identity integration</text>
+<text x="68" y="943" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F1-04</text>
+<text x="128" y="943" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Authentication signals</text>
 <rect x="458" y="934" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="934" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="943" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -255,32 +255,32 @@
 <rect x="727" y="934" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="943" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
+<g id="F1-05">
+<path d="M44 957v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="976" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F1-05</text>
+<text x="128" y="976" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Identity integration</text>
+<rect x="458" y="967" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="967" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="976" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="967" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="967" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="976" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+</g>
 <g id="F2">
-<text x="28" y="979" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F2</text>
-<text x="68" y="979" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Mail, DNS and voice</text>
-<text x="399" y="979" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">4</text>
-<rect x="458" y="968" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="968" width="184.0" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="979" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="968" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="727" y="968" width="184.0" height="10" rx="5" fill="#007a68"/>
-<text x="972" y="979" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">100%</text>
+<text x="28" y="1012" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F2</text>
+<text x="68" y="1012" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Mail, DNS and voice</text>
+<text x="399" y="1012" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">4</text>
+<rect x="458" y="1001" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="458" y="1001" width="184.0" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="1012" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="1001" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="727" y="1001" width="184.0" height="10" rx="5" fill="#007a68"/>
+<text x="972" y="1012" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">100%</text>
 </g>
 <g id="F2-01">
-<path d="M44 995v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1014" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F2-01</text>
-<text x="128" y="1014" text-anchor="start" font-size="16" font-weight="400" fill="#506580">SMTP</text>
-<rect x="458" y="1005" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1005" width="184.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1014" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="1005" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="1005" width="184.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="1014" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
-</g>
-<g id="F2-02">
 <path d="M44 1028v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1047" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F2-02</text>
-<text x="128" y="1047" text-anchor="start" font-size="16" font-weight="400" fill="#506580">IMAP and POP3</text>
+<text x="68" y="1047" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F2-01</text>
+<text x="128" y="1047" text-anchor="start" font-size="16" font-weight="400" fill="#506580">SMTP</text>
 <rect x="458" y="1038" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1038" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1047" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -288,10 +288,10 @@
 <rect x="727" y="1038" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1047" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="F2-03">
+<g id="F2-02">
 <path d="M44 1061v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1080" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F2-03</text>
-<text x="128" y="1080" text-anchor="start" font-size="16" font-weight="400" fill="#506580">DNS</text>
+<text x="68" y="1080" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F2-02</text>
+<text x="128" y="1080" text-anchor="start" font-size="16" font-weight="400" fill="#506580">IMAP and POP3</text>
 <rect x="458" y="1071" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1071" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1080" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -299,10 +299,10 @@
 <rect x="727" y="1071" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1080" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="F2-04">
+<g id="F2-03">
 <path d="M44 1094v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1113" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F2-04</text>
-<text x="128" y="1113" text-anchor="start" font-size="16" font-weight="400" fill="#506580">SIP</text>
+<text x="68" y="1113" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F2-03</text>
+<text x="128" y="1113" text-anchor="start" font-size="16" font-weight="400" fill="#506580">DNS</text>
 <rect x="458" y="1104" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1104" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1113" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -310,32 +310,32 @@
 <rect x="727" y="1104" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1113" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
+<g id="F2-04">
+<path d="M44 1127v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="1146" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F2-04</text>
+<text x="128" y="1146" text-anchor="start" font-size="16" font-weight="400" fill="#506580">SIP</text>
+<rect x="458" y="1137" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="1137" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1146" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="1137" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="1137" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="1146" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+</g>
 <g id="F3">
-<text x="28" y="1149" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F3</text>
-<text x="68" y="1149" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Other network services</text>
-<text x="399" y="1149" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">4</text>
-<rect x="458" y="1138" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="1138" width="138.0" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="1149" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">75%</text>
-<rect x="727" y="1138" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="727" y="1138" width="138.0" height="10" rx="5" fill="#007a68"/>
-<text x="972" y="1149" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">75%</text>
+<text x="28" y="1182" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F3</text>
+<text x="68" y="1182" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Other network services</text>
+<text x="399" y="1182" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">4</text>
+<rect x="458" y="1171" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="458" y="1171" width="138.0" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="1182" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">75%</text>
+<rect x="727" y="1171" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="727" y="1171" width="138.0" height="10" rx="5" fill="#007a68"/>
+<text x="972" y="1182" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">75%</text>
 </g>
 <g id="F3-01">
-<path d="M44 1165v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1184" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F3-01</text>
-<text x="128" y="1184" text-anchor="start" font-size="16" font-weight="400" fill="#506580">TCP and UDP</text>
-<rect x="458" y="1175" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1175" width="184.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1184" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="1175" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="1175" width="184.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="1184" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
-</g>
-<g id="F3-03">
 <path d="M44 1198v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1217" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F3-03</text>
-<text x="128" y="1217" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Database and file services</text>
+<text x="68" y="1217" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F3-01</text>
+<text x="128" y="1217" text-anchor="start" font-size="16" font-weight="400" fill="#506580">TCP and UDP</text>
 <rect x="458" y="1208" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1208" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1217" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -343,10 +343,10 @@
 <rect x="727" y="1208" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1217" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="F3-04">
+<g id="F3-03">
 <path d="M44 1231v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1250" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F3-04</text>
-<text x="128" y="1250" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Infrastructure and IoT</text>
+<text x="68" y="1250" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F3-03</text>
+<text x="128" y="1250" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Database and file services</text>
 <rect x="458" y="1241" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1241" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1250" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -354,32 +354,32 @@
 <rect x="727" y="1241" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1250" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
+<g id="F3-04">
+<path d="M44 1264v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="1283" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F3-04</text>
+<text x="128" y="1283" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Infrastructure and IoT</text>
+<rect x="458" y="1274" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="1274" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1283" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="1274" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="1274" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="1283" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+</g>
 <g id="F4">
-<text x="28" y="1286" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F4</text>
-<text x="68" y="1286" text-anchor="start" font-size="17" font-weight="400" fill="#112740">MSP management and integrations</text>
-<text x="399" y="1286" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">8</text>
-<rect x="458" y="1275" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="1275" width="160.08" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="1286" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">87%</text>
-<rect x="727" y="1275" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="727" y="1275" width="160.08" height="10" rx="5" fill="#007a68"/>
-<text x="972" y="1286" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">87%</text>
+<text x="28" y="1319" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F4</text>
+<text x="68" y="1319" text-anchor="start" font-size="17" font-weight="400" fill="#112740">MSP management and integrations</text>
+<text x="399" y="1319" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">8</text>
+<rect x="458" y="1308" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="458" y="1308" width="171.12" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="1319" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">93%</text>
+<rect x="727" y="1308" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="727" y="1308" width="171.12" height="10" rx="5" fill="#007a68"/>
+<text x="972" y="1319" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">93%</text>
 </g>
 <g id="F4-01">
-<path d="M44 1302v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1321" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-01</text>
-<text x="128" y="1321" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Tenant isolation</text>
-<rect x="458" y="1312" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1312" width="184.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1321" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="1312" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="1312" width="184.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="1321" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
-</g>
-<g id="F4-02">
 <path d="M44 1335v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1354" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-02</text>
-<text x="128" y="1354" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Policy templates</text>
+<text x="68" y="1354" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-01</text>
+<text x="128" y="1354" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Tenant isolation</text>
 <rect x="458" y="1345" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1345" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1354" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -387,10 +387,10 @@
 <rect x="727" y="1345" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1354" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="F4-03">
+<g id="F4-02">
 <path d="M44 1368v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1387" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-03</text>
-<text x="128" y="1387" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Agit8or Connect</text>
+<text x="68" y="1387" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-02</text>
+<text x="128" y="1387" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Policy templates</text>
 <rect x="458" y="1378" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1378" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1387" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -398,10 +398,10 @@
 <rect x="727" y="1378" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1387" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="F4-04">
+<g id="F4-03">
 <path d="M44 1401v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1420" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-04</text>
-<text x="128" y="1420" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Clientst0r</text>
+<text x="68" y="1420" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-03</text>
+<text x="128" y="1420" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Agit8or Connect</text>
 <rect x="458" y="1411" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1411" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1420" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -409,10 +409,10 @@
 <rect x="727" y="1411" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1420" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="F4-05">
+<g id="F4-04">
 <path d="M44 1434v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1453" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-05</text>
-<text x="128" y="1453" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Rem0te</text>
+<text x="68" y="1453" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-04</text>
+<text x="128" y="1453" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Clientst0r</text>
 <rect x="458" y="1444" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1444" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1453" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -420,10 +420,10 @@
 <rect x="727" y="1444" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1453" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="F4-07">
+<g id="F4-05">
 <path d="M44 1467v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1486" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-07</text>
-<text x="128" y="1486" text-anchor="start" font-size="16" font-weight="400" fill="#506580">m0nitor</text>
+<text x="68" y="1486" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-05</text>
+<text x="128" y="1486" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Rem0te</text>
 <rect x="458" y="1477" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1477" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1486" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -431,54 +431,54 @@
 <rect x="727" y="1477" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1486" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="F4-08">
+<g id="F4-06">
 <path d="M44 1500v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1519" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-08</text>
-<text x="128" y="1519" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Client reporting</text>
+<text x="68" y="1519" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-06</text>
+<text x="128" y="1519" text-anchor="start" font-size="16" font-weight="400" fill="#506580">OPNManager</text>
 <rect x="458" y="1510" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1510" width="184.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1519" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="458" y="1510" width="92.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1519" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">50%</text>
 <rect x="727" y="1510" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="1510" width="184.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="1519" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+<rect x="727" y="1510" width="92.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="1519" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">50%</text>
+</g>
+<g id="F4-07">
+<path d="M44 1533v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="1552" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-07</text>
+<text x="128" y="1552" text-anchor="start" font-size="16" font-weight="400" fill="#506580">m0nitor</text>
+<rect x="458" y="1543" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="1543" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1552" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="1543" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="1543" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="1552" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+</g>
+<g id="F4-08">
+<path d="M44 1566v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="1585" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-08</text>
+<text x="128" y="1585" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Client reporting</text>
+<rect x="458" y="1576" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="1576" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1585" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="1576" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="1576" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="1585" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
 <g id="F5">
-<text x="28" y="1555" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F5</text>
-<text x="68" y="1555" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Deployment and availability</text>
-<text x="399" y="1555" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">5</text>
-<rect x="458" y="1544" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="1544" width="147.2" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="1555" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">80%</text>
-<rect x="727" y="1544" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="727" y="1544" width="128.8" height="10" rx="5" fill="#007a68"/>
-<text x="972" y="1555" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">70%</text>
+<text x="28" y="1621" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F5</text>
+<text x="68" y="1621" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Deployment and availability</text>
+<text x="399" y="1621" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">5</text>
+<rect x="458" y="1610" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="458" y="1610" width="147.2" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="1621" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">80%</text>
+<rect x="727" y="1610" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="727" y="1610" width="128.8" height="10" rx="5" fill="#007a68"/>
+<text x="972" y="1621" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">70%</text>
 </g>
 <g id="F5-02">
-<path d="M44 1571v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1590" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F5-02</text>
-<text x="128" y="1590" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Container deployment</text>
-<rect x="458" y="1581" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1581" width="184.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1590" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="1581" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="1581" width="184.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="1590" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
-</g>
-<g id="F5-03">
-<path d="M44 1604v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1623" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F5-03</text>
-<text x="128" y="1623" text-anchor="start" font-size="16" font-weight="400" fill="#506580">High availability</text>
-<rect x="458" y="1614" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1614" width="184.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1623" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="1614" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="1614" width="184.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="1623" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
-</g>
-<g id="F5-04">
 <path d="M44 1637v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1656" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F5-04</text>
-<text x="128" y="1656" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Disconnected operation</text>
+<text x="68" y="1656" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F5-02</text>
+<text x="128" y="1656" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Container deployment</text>
 <rect x="458" y="1647" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1647" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1656" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -486,54 +486,54 @@
 <rect x="727" y="1647" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1656" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="worker-scaling">
+<g id="F5-03">
 <path d="M44 1670v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1689" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F5-05</text>
-<text x="128" y="1689" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Multi-process VM capacity</text>
+<text x="68" y="1689" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F5-03</text>
+<text x="128" y="1689" text-anchor="start" font-size="16" font-weight="400" fill="#506580">High availability</text>
 <rect x="458" y="1680" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1680" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1689" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
 <rect x="727" y="1680" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="1680" width="92.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="1689" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">50%</text>
+<rect x="727" y="1680" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="1689" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+</g>
+<g id="F5-04">
+<path d="M44 1703v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="1722" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F5-04</text>
+<text x="128" y="1722" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Disconnected operation</text>
+<rect x="458" y="1713" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="1713" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1722" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="1713" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="1713" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="1722" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+</g>
+<g id="worker-scaling">
+<path d="M44 1736v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="1755" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F5-05</text>
+<text x="128" y="1755" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Multi-process VM capacity</text>
+<rect x="458" y="1746" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="1746" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1755" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="1746" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="1746" width="92.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="1755" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">50%</text>
 </g>
 <g id="F6">
-<text x="28" y="1725" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F6</text>
-<text x="68" y="1725" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Optional intelligence exchange</text>
-<text x="399" y="1725" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">4</text>
-<rect x="458" y="1714" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="1714" width="184.0" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="1725" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="1714" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="727" y="1714" width="184.0" height="10" rx="5" fill="#007a68"/>
-<text x="972" y="1725" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">100%</text>
+<text x="28" y="1791" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F6</text>
+<text x="68" y="1791" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Optional intelligence exchange</text>
+<text x="399" y="1791" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">4</text>
+<rect x="458" y="1780" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="458" y="1780" width="184.0" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="1791" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="1780" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="727" y="1780" width="184.0" height="10" rx="5" fill="#007a68"/>
+<text x="972" y="1791" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">100%</text>
 </g>
 <g id="F6-01">
-<path d="M44 1741v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1760" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F6-01</text>
-<text x="128" y="1760" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Opt-in sharing</text>
-<rect x="458" y="1751" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1751" width="184.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1760" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="1751" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="1751" width="184.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="1760" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
-</g>
-<g id="F6-02">
-<path d="M44 1774v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1793" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F6-02</text>
-<text x="128" y="1793" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Abuse resistance</text>
-<rect x="458" y="1784" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1784" width="184.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1793" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="1784" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="1784" width="184.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="1793" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
-</g>
-<g id="F6-03">
 <path d="M44 1807v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1826" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F6-03</text>
-<text x="128" y="1826" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Distribution and recall</text>
+<text x="68" y="1826" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F6-01</text>
+<text x="128" y="1826" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Opt-in sharing</text>
 <rect x="458" y="1817" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1817" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1826" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -541,10 +541,10 @@
 <rect x="727" y="1817" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1826" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<g id="F6-04">
+<g id="F6-02">
 <path d="M44 1840v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1859" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F6-04</text>
-<text x="128" y="1859" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Hosted AI providers</text>
+<text x="68" y="1859" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F6-02</text>
+<text x="128" y="1859" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Abuse resistance</text>
 <rect x="458" y="1850" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="458" y="1850" width="184.0" height="6" rx="3" fill="#155fc9"/>
 <text x="703" y="1859" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
@@ -552,59 +552,105 @@
 <rect x="727" y="1850" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1859" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
+<g id="F6-03">
+<path d="M44 1873v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="1892" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F6-03</text>
+<text x="128" y="1892" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Distribution and recall</text>
+<rect x="458" y="1883" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="1883" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1892" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="1883" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="1883" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="1892" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+</g>
+<g id="F6-04">
+<path d="M44 1906v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="1925" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F6-04</text>
+<text x="128" y="1925" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Hosted AI providers</text>
+<rect x="458" y="1916" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="1916" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1925" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="1916" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="1916" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="1925" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+</g>
 <g id="F7">
-<text x="28" y="1895" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F7</text>
-<text x="68" y="1895" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Application profiles</text>
-<text x="399" y="1895" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">4</text>
-<rect x="458" y="1884" width="184" height="10" rx="5" fill="#dce6f0"/>
-<text x="703" y="1895" text-anchor="end" font-size="17" font-weight="400" fill="#506580">0%</text>
-<rect x="727" y="1884" width="184" height="10" rx="5" fill="#dce6f0"/>
-<text x="972" y="1895" text-anchor="end" font-size="17" font-weight="400" fill="#506580">0%</text>
+<text x="28" y="1961" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F7</text>
+<text x="68" y="1961" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Application profiles</text>
+<text x="399" y="1961" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">4</text>
+<rect x="458" y="1950" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="458" y="1950" width="57.04" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="1961" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">31%</text>
+<rect x="727" y="1950" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="727" y="1950" width="68.08" height="10" rx="5" fill="#007a68"/>
+<text x="972" y="1961" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">37%</text>
+</g>
+<g id="F7-01">
+<path d="M44 1977v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="1996" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F7-01</text>
+<text x="128" y="1996" text-anchor="start" font-size="16" font-weight="400" fill="#506580">WordPress</text>
+<rect x="458" y="1987" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="1987" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1996" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="1987" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="1987" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="1996" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+</g>
+<g id="F7-02">
+<path d="M44 2010v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="2029" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F7-02</text>
+<text x="128" y="2029" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Nextcloud</text>
+<rect x="458" y="2020" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="2020" width="46.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="2029" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">25%</text>
+<rect x="727" y="2020" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="2020" width="92.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="2029" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">50%</text>
 </g>
 <g id="F8">
-<text x="28" y="1933" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F8</text>
-<text x="68" y="1933" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Certificate management</text>
-<text x="399" y="1933" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">3</text>
-<rect x="458" y="1922" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="1922" width="184.0" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="1933" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="1922" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="727" y="1922" width="184.0" height="10" rx="5" fill="#007a68"/>
-<text x="972" y="1933" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">100%</text>
+<text x="28" y="2065" text-anchor="start" font-size="16" font-weight="700" fill="#506580">F8</text>
+<text x="68" y="2065" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Certificate management</text>
+<text x="399" y="2065" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">3</text>
+<rect x="458" y="2054" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="458" y="2054" width="184.0" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="2065" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="2054" width="184" height="10" rx="5" fill="#dce6f0"/>
+<rect x="727" y="2054" width="184.0" height="10" rx="5" fill="#007a68"/>
+<text x="972" y="2065" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">100%</text>
 </g>
 <g id="F8-01">
-<path d="M44 1949v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="1968" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F8-01</text>
-<text x="128" y="1968" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Cross-protocol inventory</text>
-<rect x="458" y="1959" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1959" width="184.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1968" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="1959" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="1959" width="184.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="1968" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+<path d="M44 2081v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="2100" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F8-01</text>
+<text x="128" y="2100" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Cross-protocol inventory</text>
+<rect x="458" y="2091" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="2091" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="2100" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="2091" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="2091" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="2100" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
 <g id="F8-02">
-<path d="M44 1982v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="2001" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F8-02</text>
-<text x="128" y="2001" text-anchor="start" font-size="16" font-weight="400" fill="#506580">External certificate lifecycle</text>
-<rect x="458" y="1992" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1992" width="184.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="2001" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="1992" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="1992" width="184.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="2001" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+<path d="M44 2114v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="2133" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F8-02</text>
+<text x="128" y="2133" text-anchor="start" font-size="16" font-weight="400" fill="#506580">External certificate lifecycle</text>
+<rect x="458" y="2124" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="2124" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="2133" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="2124" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="2124" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="2133" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
 <g id="F8-03">
-<path d="M44 2015v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
-<text x="68" y="2034" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F8-03</text>
-<text x="128" y="2034" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Protocol-specific deployment</text>
-<rect x="458" y="2025" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="2025" width="184.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="2034" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
-<rect x="727" y="2025" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="727" y="2025" width="184.0" height="6" rx="3" fill="#007a68"/>
-<text x="972" y="2034" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
+<path d="M44 2147v13h13" fill="none" stroke="#506580" stroke-width="1.5"/>
+<text x="68" y="2166" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F8-03</text>
+<text x="128" y="2166" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Protocol-specific deployment</text>
+<rect x="458" y="2157" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="458" y="2157" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="2166" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
+<rect x="727" y="2157" width="184" height="6" rx="3" fill="#dce6f0"/>
+<rect x="727" y="2157" width="184.0" height="6" rx="3" fill="#007a68"/>
+<text x="972" y="2166" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>
 </g>
-<path d="M26 2052H974" stroke="#dce6f0"/>
-<text x="28" y="2082" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Each item counts once. Indented features are included in their track.</text>
+<path d="M26 2184H974" stroke="#dce6f0"/>
+<text x="28" y="2214" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Each item counts once. Indented features are included in their track.</text>
 </svg>

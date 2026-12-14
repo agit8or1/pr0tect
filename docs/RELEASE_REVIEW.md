@@ -1,15 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/13bb1b20ed553a152e609b0d8d5d49d9b63a3964) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/505cd33ee210fd6947d673fea997777dd37bce04) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `329cb367c4fcbdfe58da00997d9791669ff4729bc50518cb8d4b30695d70560d` |
-| Canonical review subject | `f3de1edd42dc6bc91e030d49863f79995dc16068d49c56fe6a37234e62f9f19e` |
+| Package file table | `900a81451b0a7df030723450bfccbd5622f97d21fdecd61e786cf41b25b8d86a` |
+| Canonical review subject | `15dddfa5c0837c16fe4e9957e6f44594a653c996f46c7df4f145565200d59dc6` |
 
 ## Review scope
+
+Review [offline firewall previews](FIREWALL_PREVIEW.md) for scope, authentication of records, expiry and rollback. Check [PHP paths and WebDAV](APPLICATION_LABS.md#webdav-transport) for strict literal matching, metadata exposure and body limits.
 
 Review the [SSH adapter](SSH.md) for source restrictions, session attribution, key isolation and disposal after disconnect.
 

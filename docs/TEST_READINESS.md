@@ -7,14 +7,14 @@
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
 | Web pilot | 64 of 66 | 2 |
-| Additional product tracks | 27 of 37 | 10 |
-| All functions | 91 of 103 | 12 |
+| Additional product tracks | 29 of 37 | 8 |
+| All functions | 93 of 103 | 10 |
 
 These counts require complete implementation, both types of test evidence and no open blocker. The [progress chart](../README.md#development-status) also awards partial credit. Neither measure grants deployment approval.
 
 The web pilot still needs [dedicated capacity trials](CAPACITY.md) and [independent release review](RELEASE_REVIEW.md). Five of six short-run pairs missed a latency target. The dedicated test requires a four-vCPU gateway with 8 GiB of memory, a separate client and a separate origin. Independent review requires an assessor and trusted release and reviewer keys.
 
-The [DNS lab](DNS.md) now covers exact name and type exceptions and large replies. See the [mail](MAIL.md) and [identity](IDENTITY_GATE.md) checks for the supported TLS and authentication boundaries. The [failover lab](AVAILABILITY.md) covers a local monitor pair. The [private listeners](TRANSPORT.md#private-service-listeners), [Clientst0r](CONNECT.md#native-psa-lab) and [Rem0te](REM0TE.md#native-state-verification) passed isolated checks. [SIP signaling](TRANSPORT.md#sip-signaling) passed four local calls. Of 10 open expansion criteria, nine have no implementation credit and one needs multi-process VM capacity evidence. The [container check](CONTAINER.md#hosted-verification) covers the supported isolated HTTPS monitor only. See the [roadmap](../ROADMAP.md) for the exact protocol, integration, application and deployment requirements.
+The [DNS lab](DNS.md) now covers exact name and type exceptions and large replies. See the [mail](MAIL.md) and [identity](IDENTITY_GATE.md) checks for the supported TLS and authentication boundaries. The [failover lab](AVAILABILITY.md) covers a local monitor pair. The [private listeners](TRANSPORT.md#private-service-listeners), [Clientst0r](CONNECT.md#native-psa-lab) and [Rem0te](REM0TE.md#native-state-verification) passed isolated checks. [SIP signaling](TRANSPORT.md#sip-signaling) passed four local calls. See the [native application checks](APPLICATION_LABS.md) and [offline firewall preview](FIREWALL_PREVIEW.md) for scope and limits. The [container check](CONTAINER.md#hosted-verification) covers the supported isolated HTTPS monitor only. See the [roadmap](../ROADMAP.md) for the exact protocol, integration, application and deployment requirements.
 
 ## Work sequence for the week
 

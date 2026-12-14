@@ -4,6 +4,7 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [offline firewall previews](docs/FIREWALL_PREVIEW.md), [native application checks](docs/APPLICATION_LABS.md) and explicit WebDAV monitoring with transfer boundary tests.
 - Added [standalone dashboard verification](scripts/test_standalone.py) and a [two-extension SIP lab](docs/TRANSPORT.md#sip-signaling).
 - Verified [private service listeners](docs/TRANSPORT.md#private-service-listeners), [Clientst0r ticket updates](docs/CONNECT.md#native-psa-lab) and [Rem0te evidence](docs/REM0TE.md#native-state-verification) in isolated labs.
 - Added a [native OpenSSH check](docs/SSH.md) with source and connection limits and per-session authentication outcomes.
