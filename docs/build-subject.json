@@ -6,7 +6,7 @@
     "examples/portal-policy.json": "0a9b3387d925c6c8f94adf97a9e87e185e7da1e5fab59154609100d34a76172f",
     "examples/source-policy.json": "c55bb6d15ec8374c4e733d6859a44c05a6e74e10437da55a997aeac3c11114ea",
     "pr0tect/__init__.py": "edb48ab2dface319b946f20a5a054c36b879d008f9c6620022dcd697d9fbee14",
-    "pr0tect/__main__.py": "67e7ff0b8f14718e5dc22326aef132f11ffe605a641a3b4bb77079434bb66ae5",
+    "pr0tect/__main__.py": "89cc473a770022fe8d3fc9194355d1240419c82b64695a0a424035d34c992c3d",
     "pr0tect/access.py": "d7f17b2eaa99f5bae7c70e5d0a2b243d9c0ad0b82ef2f124dc351f356aeb0bd4",
     "pr0tect/advisories.py": "0a999a68994bd12c92556d77492bf7d5303e09784800f20cf927429f61b49025",
     "pr0tect/advisory_ai.py": "ffbc6eb08fc46d801561690a764548e976ec2b4bfe04d6f04946ce64e70d5286",
@@ -28,6 +28,7 @@
     "pr0tect/dns_lab.py": "fe3aeab84a0c24c0877cf845d8522d217b4203e3463a047df0fbab7c090fb84f",
     "pr0tect/evidence.py": "5cbcbdc0d0662c923258c74f3a6ce0c0405df4be821b46e56f9e9917b8020957",
     "pr0tect/exposure.py": "7b4283ea63068137cf1502409c238daab338d2c7ad06785b54616dd690525490",
+    "pr0tect/firewall.py": "b9b0a2ec193f33fd11f66e595fa2f03fbd6a1a451d7cf9dd04d4fc47701eb6bd",
     "pr0tect/gateway.py": "6fb98ad4b903ed1590724e9257b9ea7cb4c6a83500702968203767d70a57cf87",
     "pr0tect/health_watch.py": "886013d223cc247310f19ca95de0d1706275d5338cdb0673508e39a558831ea5",
     "pr0tect/honeypot.py": "c679a18da717a146341ff3f62d9cd33b7fba635785f2425b44e3fbdccc05ce6e",
@@ -96,7 +97,7 @@
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "149381f66f5aee9a5540034164c924f39c5f742c076a8320c69a285b97adcff3"
   },
-  "package_sha256": "7a05276955bf07434dd7b86dd1f19f842a1f7c0771cc4b2d9394a7abe766ff12",
+  "package_sha256": "329cb367c4fcbdfe58da00997d9791669ff4729bc50518cb8d4b30695d70560d",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -105,6 +106,6 @@
     "hpack": "4.1.0",
     "hyperframe": "6.1.0"
   },
-  "revision": "456b763d3c3fceed8e185e0303bb94b8893ed912",
+  "revision": "13bb1b20ed553a152e609b0d8d5d49d9b63a3964",
   "schema": "pr0tect-reviewed-build-v1"
 }

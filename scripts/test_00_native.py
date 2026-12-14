@@ -29,12 +29,16 @@ def selected(name):
 
 def native(name,files,*,timeout=70):
     stream = io.BytesIO()
-    with tarfile.open(fileobj=stream,mode='w') as archive:
+    with tarfile.open(fileobj=stream,mode='w:gz',format=tarfile.USTAR_FORMAT) as archive:
         for source,dest in files.items():
             path = ROOT/source
             if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(ROOT):
                 raise ValueError('Invalid fixture input')
-            archive.add(path,arcname=dest,recursive=False)
+            content = path.read_bytes()
+            info = tarfile.TarInfo(dest)
+            info.size = len(content)
+            info.mode = 0o444
+            archive.addfile(info,io.BytesIO(content))
     image = subprocess.check_output(['docker','build','--quiet','-'],input=stream.getvalue(),timeout=210).decode().strip()
     if not re.fullmatch('sha256:[0-9a-f]{64}',image):
         raise RuntimeError('Unexpected build output')
@@ -68,3 +72,13 @@ class Native(unittest.TestCase):
         files.update({p:p for p in subprocess.check_output(['git','ls-files','-z','pr0tect','examples'],
                       cwd=ROOT).decode().rstrip('\0').split('\0')})
         native('wordpress',files,timeout=100)
+
+    def test_docker_input_is_a_compressed_file_archive(self):
+        from unittest.mock import patch
+        with patch('subprocess.check_output',return_value=b'sha256:'+b'a'*64) as build, \
+                patch('subprocess.run'):
+            native('rdp',{'scripts/desktop/Dockerfile':'Dockerfile'})
+        data = build.call_args.kwargs['input']
+        with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:
+            self.assertEqual(archive.getnames(),['Dockerfile'])
+            self.assertEqual(archive.extractfile('Dockerfile').read(),(ROOT/'scripts/desktop/Dockerfile').read_bytes())
