@@ -5,6 +5,9 @@ import json
 from pathlib import Path
 import secrets
 import signal
+import os
+
+from . import access, operators
 
 from .live import Routes
 from .waf import Firewall
@@ -22,8 +25,8 @@ def document(state):
     def bundle(names):
         return '\n'.join((ASSETS / name).read_text(encoding='utf-8') for name in names)
     return (bundle(['managed.html']).replace('@@NONCE@@',nonce)
-            .replace('@@CSS@@',bundle(['dashboard.css','views.css','managed.css']))
-            .replace('@@JS@@',bundle(['admin.js','listeners.js','managed.js']))
+            .replace('@@CSS@@',bundle(['dashboard.css','views.css','sizing.css','managed.css']))
+            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','managed.js']))
             .replace('@@DATA@@',json.dumps(state).replace('<',r'\u003c')).encode())
 
 
@@ -35,11 +38,14 @@ class GatewayAdmin(LocalHTTP):
         self.firewall = Firewall()
         self.listeners = Routes(self.address,storage,self.firewall)
         self.software = installed()
+        self.restart = None
+        if self.software:
+            self.software.browser = True
         self.gateway_revision = self.software.current['revision'] if self.software else 'source'
 
     def state(self):
         return dict(managed=True,protection=self.listeners.snapshot(),
-                    software=self.software.status() if self.software else None)
+                    software=dict(self.software.status(), browser=True, automatic=bool(self.restart)) if self.software else None)
 
     async def route(self,message):
         head = message.head
@@ -60,11 +66,37 @@ class GatewayAdmin(LocalHTTP):
             result = await self.listeners.request(action,message.body)
             if action in ('start','enable','stop','remove'):
                 print('Service operation',action,'failed' if 'error' in result else 'completed',flush=True)
-        elif self.software and head.target in UPDATES and not message.body:
-            code = values(head.headers,b'x-pr0tect-code')
-            if len(code)>1:
+        elif self.software and head.target in UPDATES:
+            action = head.target.split(b'/')[-1].decode()
+            ticket = b''
+            if action in ('install','rollback'):
+                if len(message.body)>4096 or values(head.headers,b'content-type') != [b'application/json']:
+                    raise Refused(400)
+                try:
+                    data = json.loads(message.body)
+                    if (not isinstance(data,dict) or set(data) != {'ticket','password','code'}
+                            or not all(isinstance(v,str) for v in data.values())):
+                        raise ValueError
+                    ticket = data['ticket'].encode('ascii')
+                    login = access.Login(operators.TENANT,message.operator,data['password'],data['code'])
+                except ValueError:
+                    raise Refused(400) from None
+            elif message.body:
                 raise Refused(400)
-            result = await self.software.request(head.target.split(b'/')[-1].decode(),code[0] if code else b'')
+
+            async def verify():
+                try:
+                    async with self.authorization.lock:
+                        user = await asyncio.to_thread(self.authorization.verify,login)
+                    return user == message.operator and message.session_key in self.authorization.sessions
+                except ValueError:
+                    return False
+
+            result = await self.software.request(action,ticket,session=message.session_key,verify=verify)
+            if (self.restart and action in ('install','rollback') and result.get('revision')
+                    and result['state']=='restart'):
+                result['automatic'] = True
+                asyncio.get_running_loop().call_later(1,self.restart)
         else:
             raise Refused(404)
         return 'application/json',json.dumps(result).encode()
@@ -73,6 +105,8 @@ class GatewayAdmin(LocalHTTP):
 async def run(port):
     app = GatewayAdmin(Path('/etc/pr0tect'),Path.home()/'listeners')
     stop = asyncio.Event()
+    if os.environ.get('PR0TECT_SYSTEMD') == '1' and os.environ.get('INVOCATION_ID'):
+        app.restart = stop.set
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT,signal.SIGTERM):
         loop.add_signal_handler(sig,stop.set)

@@ -25,7 +25,9 @@ class ManagedTests(unittest.IsolatedAsyncioTestCase):
         html = await self.call(b'/')
         for word in (b'Atlas',b'LAB-2099',b'Run test',b'@@DATA@@',b'@@NONCE@@'):
             self.assertNotIn(word,html)
-        self.assertIn(b'Protected services',html)
+        for element in (b'Protected services', b'id="sidebar"', b'Dashboard', b'Gateway health',
+                        b'WAF & policies', b'VM sizing', b'Install & restart'):
+            self.assertIn(element,html)
         self.assertIn(b'Firewall &amp; setup',html)
         snapshot = json.loads(await self.call(b'/api/state'))
         self.assertEqual(snapshot['protection']['services'],[])

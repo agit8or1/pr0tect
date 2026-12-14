@@ -7,18 +7,31 @@
 <title>pr0tect · Gateway administration</title>
 <style>@@CSS@@</style></head>
 <body>
-<header class="gatewayBar">
-<b>pr<em>0</em>tect</b><small id="gatewayBuild"></small>
-<nav aria-label="Gateway management">
-<button data-action="service">Services</button>
-<button data-action="firewall">Firewall &amp; setup</button>
-<button data-action="security">Admin security</button>
-<button data-action="software">Software updates</button>
-</nav>
-<button data-action="theme">Theme</button>
+<aside id="sidebar">
+  <div class="brand">
+    <svg width="38" height="42" viewBox="0 0 40 44" aria-hidden="true">
+      <defs><linearGradient id="shield" x2=".8" y2="1"><stop stop-color="#369fff"/><stop offset="1" stop-color="#0650ed"/></linearGradient></defs>
+      <path fill="url(#shield)" d="M2 5L20 1L38 5V21Q38 35 20 43Q2 35 2 21Z"/>
+      <path opacity=".17" fill="#033499" d="M20 1L38 5V21Q38 35 20 43Z"/>
+      <path stroke="white" stroke-width="3.4" stroke-linecap="round" d="M12 13H28M12 20H28M12 27H23"/>
+    </svg>
+    <span>pr<em>0</em>tect</span>
+  </div>
+  <nav id="navigation" aria-label="Gateway management"></nav>
+  <div class="asideFoot"><div class="labLabel"><span class="light"></span><span id="gatewayBuild"></span></div></div>
+</aside>
+<button id="shade" aria-label="Close navigation" data-action="menu" hidden></button>
+<div class="workspace">
+<header class="top">
+<button id="toggle" class="iconBtn mobile" data-action="menu" aria-label="Toggle navigation" aria-expanded="false"><i data-icon="menu"></i></button>
+<b>Live gateway</b><small id="freshness">Connected</small>
+<button class="search" data-action="search" aria-label="Search services and pages"><i data-icon="search"></i><span>Search services and pages</span><kbd>Ctrl K</kbd></button>
+<div class="tools">
+<button class="iconBtn" data-action="alerts" aria-label="Needs attention"><i data-icon="bell"></i></button>
+<button class="iconBtn" data-action="theme" aria-label="Switch theme"><i data-icon="sun"></i></button>
 <form action="/logout" method="post"><button data-action="logout" type="submit">Sign out</button></form>
-</header>
-<main id="gatewayView"></main>
+</div></header>
+<main id="gatewayView"></main></div>
 <div id="toast" role="status" hidden></div>
 <script type="application/json" id="initial">@@DATA@@</script>
 <script nonce="@@NONCE@@">'use strict';

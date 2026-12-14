@@ -1,4 +1,5 @@
 """Exercise update review and atomic switch without external network access."""
+import asyncio
 import io
 import json
 from pathlib import Path
@@ -95,6 +96,50 @@ class Updates(unittest.TestCase):
             self.up.select('install', self.review())
         self.assertFalse(list(self.root.glob('update-*')))
         self.assertEqual(self.link.resolve(), self.base / 'run')
+
+    def test_web_review_bound_to_admin_and_single_use(self):
+        self.up.browser = True
+        async def exercise():
+            calls = []
+            async def confirm():
+                calls.append(True)
+                return len(calls)>1
+            async def review():
+                state = await self.up.request('check',b'',session=b'one')
+                self.assertNotIn('ticket', self.up.status())
+                return state['ticket'].encode()
+            async def select(ticket, session=b'one'):
+                return (await self.up.request('install',ticket,session=session,verify=confirm))['state']
+            ticket = await review()
+            self.assertEqual(await select(ticket,b'two'),'error')
+            self.assertEqual(await select(b'wrong'),'error')
+            self.assertFalse(calls)
+            self.assertEqual(await select(ticket),'error')
+            self.assertEqual(await select(ticket),'error')
+            self.assertEqual(len(calls),1)
+            self.assertFalse(self.up.status()['restart'])
+            self.assertEqual(await select(await review()),'restart')
+            self.assertEqual(self.run_test.call_count,2)
+        asyncio.run(exercise())
+
+    def test_web_worker_failure_preserves_previous_launcher(self):
+        self.up.browser = True
+        self.up.check('check')
+        self.run_test.side_effect = [None,subprocess.TimeoutExpired('probe',45)]
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.up.select('install',self.up.review[2].encode())
+        self.assertEqual(self.link.resolve(),self.base/'run')
+
+    def test_changed_runtime_rejects_flags_and_uses_private_env(self):
+        path=self.app/'requirements.txt'
+        path.write_text('--extra-index-url https://example.invalid')
+        with self.assertRaises(sw.UpdateError):
+            sw.prepare_environment(self.app.parent,self.base)
+        self.run_test.assert_not_called()
+        path.write_text('h11==0.16.0')
+        sw.prepare_environment(self.app.parent,self.base)
+        self.assertEqual(self.run_test.call_count,3)
+        self.assertIn('--only-binary=:all:',self.run_test.call_args_list[1].args[0])
 
     def test_scope_and_path(self):
         for field, value in [('project', 'wrong'), ('revision', '../other'), ('package_sha256', '')]:

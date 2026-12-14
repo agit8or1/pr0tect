@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const data=JSON.parse($('initial').textContent), live=true;
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(action,label,cls='ghost')=>'<button class="'+cls+'" data-action="'+action+'">'+esc(label)+'</button>';
-let page='service',toastTimer;
+let page='dashboard',toastTimer;
 $('gatewayBuild').textContent='Live gateway · '+(data.software?.current.slice(0,10)||'source');
 const request=window.fetch.bind(window);
 window.fetch=async(...args)=>{
@@ -21,6 +21,102 @@ function totals(){
   ...['forwarded','blocked','errors'].map(k=>[k[0].toUpperCase()+k.slice(1),rows.reduce((n,s)=>n+(s.counts[k]||0),0)])];
  return '<div class="totals">'+items.map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')+'</div>';
 }
+const icons = {
+ cpu:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
+ grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+ server:'M3 4h18v6H3zM3 14h18v6H3zM6 7h.1M9 7h.1M6 17h.1M9 17h.1',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+ bell:'M18 9a6 6 0 0 0-12 0c0 7-3 6-3 8h18c0-2-3-1-3-8M10 20q2 3 4 0M12 2v1',
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+ moon:'M21 14A9 9 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z',
+ building:'M5 21V3h10v18m0-13h5v13M2 21h20M8 7h.5m3 0h.5M8 11h.5m3 0h.5M9 21v-5h2v5',
+ menu:'M3 6h18M3 12h18M3 18h18',chevron:'m6 9 6 6 6-6',right:'m9 6 6 6-6 6',
+ back:'M20 12H4m7-7-7 7 7 7',arrow:'M4 12h16m-7-7 7 7-7 7',close:'M6 6l12 12M6 18 18 6',
+ expand:'M14 4h6v6M4 14v6h6M13 11l7-7M11 13l-7 7',
+ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+ play:'M6 4v16l14-8z',flow:'M2 12h4l3-8 5 16 3-8h5',
+ check:'m5 12 4 4L19 6',ok:'M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10M8 12l3 3 5-6',
+ alert:'m12 3 10 17H2zM12 9v4m0 3v.1',ban:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12',
+ shield:'M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z',safe:'M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+ clip:'M8 5H5v16h14V5h-3M9 3h6v4H9ZM8 12h8M8 16h6',
+ info:'M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10M12 11v5M12 7.5v.2',
+ logs:'M4 5h16M4 10h16M4 15h16M4 20h10',
+ download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+ globe:'M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10M2 12h20M12 2q-9 10 0 20 9-10 0-20',
+ upload:'M4 16v5h16v-5M12 16V3M7 8l5-5 5 5',code:'m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
+ repeat:'M21 4v6h-6M3 20v-6h6M5 9a8 8 0 0 1 15-1M19 15a8 8 0 0 1-15 1',
+};
+const icon = name => `<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[name]}"/></svg></i>`;
+document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon));
+const navGroups=[
+ ['Overview',['dashboard','Dashboard','grid'],['alerts','Needs attention','bell'],['traffic','Traffic','flow']],
+ ['Protection',['service','Protected services','server'],['rules','WAF & policies','shield'],['certs','Certificates','lock']],
+ ['Administration',['security','Admin security','shield'],['firewall','Firewall & setup','globe'],['sizing','VM sizing','cpu'],['software','Software updates','download']]
+];
+$('navigation').innerHTML=navGroups.map(([title,...links])=>'<h3>'+title+'</h3>'+links.map(([id,label,sym])=>
+ '<button class="navItem" data-action="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(sym)+'<span>'+esc(label)+'</span></button>').join('')).join('');
+const planner=sizingWizard($('gatewayView'));
+function menu(open){
+ $('sidebar').classList.toggle('open',open);
+ $('shade').hidden=!open;
+ $('toggle').setAttribute('aria-expanded',String(open));
+}
+function row(label,value,target='service',tone=''){
+ return '<button class="gatewayRow" data-action="'+target+'"><span>'+esc(label)+'</span><b class="'+tone+'">'+esc(value)+'</b></button>';
+}
+function searchResults(){
+ const value=$('query').value.toLowerCase().trim();
+ const pages=navGroups.flatMap(([group,...links])=>links.filter(([,label])=>label.toLowerCase().includes(value)).map(([id,label])=>row(label,group,id)));
+ const services=data.protection.services.filter(s=>[s.name,s.host,s.kind,String(s.port)].some(v=>v.toLowerCase().includes(value)));
+ $('results').innerHTML=services.map(s=>row(s.name,s.host+' · '+s.port,'find:'+s.name)).join('')+pages.join('')||'<p>No matches</p>';
+}
+function overview(){
+ const p=data.protection, rows=p.services, listening=rows.filter(s=>s.running).length;
+ const count=k=>rows.reduce((n,s)=>n+(s.counts[k]||0),0);
+ const alerts=p.failed.map(name=>row(name,'Restore failed','service','coral'));
+ if(!p.waf)alerts.push(row('HTTPS inspection','Unavailable','rules','coral'));
+ for(const s of rows){
+  if(!s.running||s.error)alerts.push(row(s.name,s.error||'Stopped','service','amber'));
+  if(s.expires&&Date.parse(s.expires)-Date.now()<=30*86400000)alerts.push(row(s.name,'Certificate expiry · '+s.expires,'certs','amber'));
+  if(s.counts.errors)alerts.push(row(s.name,s.counts.errors+' errors','traffic','coral'));
+ }
+ const panel=(title,link,label,body)=>'<section class="panel"><div class="panelTitle"><h2>'+title+'</h2><button class="link" data-action="'+link+'">'+label+icon('arrow')+'</button></div>'+body+'</section>';
+ const title=name=>'<div class="titlebar"><div class="headline"><h1>'+name+'</h1></div><div class="actions">'+button('refresh','Refresh')+button('protect:new','+ Add service','primary')+'</div></div>';
+ const issues=alerts.join('')||'<p>'+(rows.length?'No current service warnings.':'No services configured. Add a service and test its origin to begin.')+'</p>';
+ const traffic=rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),(s.counts.forwarded||0)+' forwarded · '+(s.counts.blocked||0)+' blocked · '+(s.counts.errors||0)+' errors')).join('')||'<p>No listener traffic recorded.</p>';
+ const counters=[['Listening',listening,'server','blue','service'],['Forwarded',count('forwarded'),'flow','teal','traffic'],['Blocked',count('blocked'),'ban','coral','traffic'],['WAF blocks',count('waf'),'shield','violet','rules'],['Errors',count('errors'),'alert','amber','alerts']];
+ const metrics='<section class="metrics">'+counters.map(([label,value,sym,color,link])=>'<button class="metric '+color+'" data-action="'+link+'"><span class="metricLabel">'+icon(sym)+'<span>'+label+'</span></span><span class="metricValue"><b>'+value+'</b></span></button>').join('')+'</section>';
+ const note='<small class="muted">Listener totals since start · WAF blocks are included in blocked traffic. Admin visits and origin tests are excluded.</small>';
+ if(page==='alerts')return title('Needs attention')+panel('Service warnings','service','Services',issues);
+ if(page==='traffic')return title('Traffic')+metrics+note+panel('By service','service','Services',traffic);
+ if(page==='certs')return title('Certificates')+panel('Listener certificates','service','Manage services',rows.filter(s=>s.fingerprint).map(s=>row(s.name+' · '+s.host,'Expires '+s.expires+' · '+(s.renewal||'Manual'))).join('')||'<p>No TLS certificates configured.</p>');
+ if(page==='rules')return title('WAF & policies')+panel('HTTPS inspection','service','Manage services',
+ '<p>'+(p.waf?'ModSecurity and OWASP CRS loaded.':'Inspection unavailable.')+' Only HTTPS listeners inspect HTTP content. Stop a service to edit its policy.</p>'+rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),(s.kind==='https'?s.methods+' · '+(s.counts.waf||0)+' WAF blocks':'No HTTP inspection')+' · '+s.rate+'/min per IP')).join(''));
+ return title('Dashboard')+metrics+note+'<div class="gatewayGrid">'+
+ panel('Needs attention','alerts','View all',issues)+
+ panel('Gateway health','software','Build',row('HTTPS inspection',p.waf?'CRS loaded':'Unavailable','rules',p.waf?'teal':'coral')+row('Listeners',listening+' of '+rows.length+' running')+row('Active connections',rows.reduce((n,s)=>n+s.active,0),'traffic'))+
+ panel('Service activity','traffic','Traffic',traffic)+
+ panel('Protected services','service','Manage',rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),s.running?'Listening':'Stopped','service',s.running?'teal':'amber')).join('')||'<p>Start with a website, TLS relay, private TCP or DNS service.</p>'+button('firewall','View firewall instructions','link'))+'</div>';
+}
+async function refresh(){
+ const before=page;
+ try{
+  const res=await fetch('/api/state',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+  if(!res.ok)throw Error();
+  const state=await res.json();
+  if(page!==before)return;
+  data.protection=state.protection;
+  $('freshness').textContent='Updated '+new Date().toLocaleTimeString();
+  render();
+ }catch{$('freshness').textContent='Offline · showing last snapshot';}
+}
+setInterval(()=>{if(!document.hidden&&['dashboard','traffic','alerts','certs','rules'].includes(page))refresh();},10000);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false);
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!['liveWizard','security','software','sizing'].includes(page)){
+  e.preventDefault();menu(false);visit('search');
+ }});
 function firewall(){
  const bind=esc(data.protection.bind);
  return '<div class="titlebar"><h1>Firewall &amp; setup</h1>'+button('protect:new','+ Add service','primary')+'</div>'+
@@ -35,14 +131,32 @@ function firewall(){
 }
 function render(){
  for(const link of document.querySelectorAll('nav button'))link.setAttribute('aria-current',link.dataset.action===(page==='liveWizard'?'service':page)?'page':'false');
+ for(const link of document.querySelectorAll('nav button'))link.classList.toggle('active',link.getAttribute('aria-current')==='page');
+ if(page==='sizing')return planner.open();
+ if(page==='search'){
+  $('gatewayView').innerHTML='<h1>Search</h1><section class="surface customForm"><label>Service, hostname, port or page<input id="query" type="search" autocomplete="off"></label><div id="results"></div></section>';
+  $('query').addEventListener('input',searchResults);
+  $('query').focus();searchResults();return;
+ }
  $('gatewayView').innerHTML=page==='service'?totals()+liveServices():page==='liveWizard'?liveWizard():
-  page==='security'?securityPage():page==='software'?softwarePage():firewall();
+  page==='security'?securityPage():page==='software'?softwarePage():page==='firewall'?firewall():overview();
 }
 function visit(name){page=name;render();window.scrollTo(0,0);}
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');
  if(!el)return;
  const [cmd,key,name]=el.dataset.action.split(':');
+ if(cmd==='menu')return menu($('shade').hidden);
+ menu(false);
+ if(cmd==='search')return visit('search');
+ if(cmd==='find'){
+  visit('service');
+  const route=[...document.querySelectorAll('.realRoute h2')].find(el=>el.textContent===key);
+  route?.scrollIntoView({block:'center'});
+  return;
+ }
+ if(cmd==='refresh')return refresh();
+ if(['dashboard','alerts','traffic','rules','certs','sizing'].includes(cmd))visit(cmd);
  if(cmd==='protect')protectAction(key,name);
  if(cmd==='service')visit('service');
  if(cmd==='firewall')visit('firewall');

@@ -122,6 +122,9 @@ class Sessions:
                     return redirect('')
                 if head.target not in (b'/api/service/status', b'/api/live/status'):
                     self.sessions[key] = (*session[:3], now)
+                if head.target.startswith(b'/api/software/'):
+                    message.operator = user
+                    message.session_key = key
                 if head.target.startswith(b'/api/security/'):
                     return self.controls(message, peer, key, user)
                 return None

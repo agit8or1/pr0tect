@@ -65,15 +65,18 @@ function softwarePage(){
  const title='<div class="titlebar"><div><h1>Software updates</h1><p>Managed gateway · GitHub</p></div></div>';
  if(!s)return title+'<section class="surface"><h2>Installer required</h2><p>Run the installed gateway as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
  let panel='';
- if(s.restart||r?.state==='restart'){
+ if(r?.state==='restart'&&r.automatic){
+  panel='<h2>Restarting gateway</h2><p role="status">Waiting for build '+esc(r.revision.slice(0,12))+'. Sign in again when it responds.</p>';
+ }else if(s.restart||r?.state==='restart'){
   panel=data.managed?'<h2>Restart to switch builds</h2><p>Run <code>sudo systemctl restart pr0tect</code> and reload. Active connections will close. Saved listeners will restart.</p>':'<h2>Restart to switch builds</h2><p>Stop the preview with Ctrl+C, then run <code>~/.local/share/pr0tect-demo/start</code>. This discards the temporary session.</p>';
  }else if(r?.state==='review'){
   panel=`<h2>${r.operation==='install'?'Review GitHub build':'Review rollback'}</h2>
    <p>Revision <code>${esc(r.revision)}</code></p><p>Package SHA-256 <code>${esc(r.package_sha256)}</code></p>
-   <p>Confirm the revision against the one in your terminal. This runs the selected build’s gateway test and changes the next launch.</p>
-   ${data.managed?'<p>Read the code with <code>sudo journalctl -u pr0tect -n 10 --no-pager</code></p>':''}
-   <label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>
-   <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;
+   ${s.browser?`<p>Confirm within three minutes. ${s.automatic?'The gateway will restart and disconnect active clients.':'Restart the service manually after switching.'} Wait for a new authenticator code after signing in.</p>
+   <label>Administrator password <input type="password" autocomplete="current-password" id="buildPassword"></label>
+   <label>Authenticator code <input type="password" autocomplete="one-time-code" inputmode="numeric" id="buildCode" maxlength="6"></label>`:
+   `<p>Compare the revision with your terminal.</p><label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>`}
+   <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,s.automatic?(r.operation==='install'?'Install & restart':'Roll back & restart'):r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;
  }else if(r?.state==='busy'){
   panel='<p role="status">Checking the selected build…</p>';
  }else{
@@ -82,7 +85,7 @@ function softwarePage(){
  }
  return title+`<section class="surface softwarePanel"><h2>Running build · ${esc(s.current.slice(0,12))}</h2>
  <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
- <p>Manual updates trust this development branch. These builds have no independent release signature. New dependencies require a fresh installer.</p></section>
+ <p>Manual updates trust this development branch. These builds have no independent release signature. New system packages require a VM administrator.</p></section>
  <section class="surface softwarePanel">${panel}</section>`;
 }
 async function softwareAction(key){
@@ -90,14 +93,22 @@ async function softwareAction(key){
  if(!key)return visit('software');
  if(key==='cancel'){softwareResult=null;render();return;}
  const headers={'X-Pr0tect-Session':data.token};
+ let body;
  if(key==='install'||key==='rollback'){
   const code=$('buildCode')?.value.trim();
+  if(data.software?.browser){
+   const password=$('buildPassword')?.value;
+   if(!password||!/^[0-9]{6}$/.test(code||''))return toast('Enter your password and six-digit authenticator code.');
+   headers['Content-Type']='application/json';
+   body=JSON.stringify({password,code,ticket:softwareResult.ticket});
+  }else{
   if(!/^[0-9a-f]{12}$/.test(code||''))return toast('Enter the 12-character code from the terminal.');
   headers['X-Pr0tect-Code']=code;
+  }
  }
  softwareResult={state:'busy'};render();
  try{
-  const res=await fetch('/api/software/'+key,{method:'POST',headers,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(150000)});
+  const res=await fetch('/api/software/'+key,{method:'POST',headers,body,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(600000)});
   if(res.ok)softwareResult=await res.json();
   else softwareResult={state:'error',message:({
    401:'Session expired. Reload and sign in again.',
@@ -106,4 +117,20 @@ async function softwareAction(key){
   })[res.status]||'Update service returned HTTP '+res.status+'. Reload and check the running build.'};
  }catch{softwareResult={state:'error',message:'Lost contact with the dashboard. Reload to confirm the running build.'};}
  if(page==='software')render();
+ if(softwareResult?.state==='restart'&&softwareResult.automatic){
+  const target=softwareResult.revision;
+  const until=Date.now()+90000;
+  while(Date.now()<until){
+   await new Promise(resolve=>setTimeout(resolve,2000));
+   try{
+    const reply=await fetch('/',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)});
+    if(reply.ok&&reply.headers.get('X-Pr0tect-Gateway')===target){
+     window.location.replace('/');
+     return;
+    }
+   }catch{}
+  }
+  softwareResult={state:'error',message:'Could not verify the selected build. Reload and check the running revision before retrying.'};
+  if(page==='software')render();
+ }
 }

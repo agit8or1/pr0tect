@@ -173,7 +173,29 @@ def newer(tip, current, candidate):
             raise UpdateError('Cannot confirm a newer descendant of this build. No downgrade was selected.')
 
 
+def prepare_environment(dest, release):
+    requirements = (dest / 'app/requirements.txt').read_text().splitlines()
+    packages = [line.strip() for line in requirements if line.strip() and not line.lstrip().startswith('#')]
+    if not packages or not all(re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._-]*==[0-9][a-zA-Z0-9.]*', p)
+                               for p in packages):
+        raise UpdateError('The update requires unsupported dependencies. The active environment is unchanged.')
+    def run(python, *args):
+        subprocess.run([str(python), '-I', '-m', *args], cwd=dest, timeout=120, check=True,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        run(release / 'env/bin/python', 'venv', str(dest / 'env'))
+        python = dest / 'env/bin/python'
+        run(python, 'pip', '--isolated', '--disable-pip-version-check', 'install',
+            '--only-binary=:all:', '--no-deps', '--no-cache-dir', *packages)
+        run(python, 'pip', '--isolated', 'check')
+    except subprocess.SubprocessError:
+        raise UpdateError('Could not prepare Python packages. Check package access and disk space. Nothing switched.') from None
+
+
 class Software:
+    browser = False
+    reviewer = None
+
     def __init__(self, release):
         self.release = release
         self.root = release.parent
@@ -227,9 +249,11 @@ class Software:
         else:
             require(action == 'previous' and self.previous)
             target = identity(metadata(self.previous))
-        code = secrets.token_hex(6)
+        code = secrets.token_hex(24 if self.browser else 6)
         operation = 'install' if action == 'check' else 'rollback'
         self.review = (operation, target, code, time.monotonic() + 180)
+        if self.browser:
+            return dict(state='review', operation=operation, ticket=code, **target)
         print(f"pr0tect {operation} {target['revision']} · one-time code {code}", flush=True)
         return dict(state='review', operation=operation, **target)
 
@@ -238,7 +262,7 @@ class Software:
         review, self.review = self.review, None
         if not (review and operation == review[0] and time.monotonic() < review[3]
                 and hmac.compare_digest(code, review[2].encode())):
-            raise UpdateError('Review expired or confirmation code incorrect. Start a new review and use its terminal code within three minutes.')
+            raise UpdateError('Review expired or confirmation code incorrect. Start a new review and confirm within three minutes.')
         target = review[1]
         fd = os.open(self.root, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
         try:
@@ -256,10 +280,11 @@ class Software:
                     if os.environ.get('PR0TECT_SYSTEMD') == '1':
                         for file in ('operators.py', 'management.py', 'live.py', 'managed.py', 'ui/managed.html', 'ui/managed.js', 'ui/admin.js', 'ui/listeners.js', 'ui/login.html'):
                             require((app / 'pr0tect' / file).is_file())
-                    # Keep the verified runtime. Dependency changes need a fresh installer.
+                    require(table(app) == target['package_sha256'])
                     if (app / 'requirements.txt').read_bytes() != (self.release / 'app/requirements.txt').read_bytes():
-                        raise UpdateError('This build changes Python dependencies. Use the pinned repair installer on the VM.')
-                    (dest / 'env').symlink_to((self.release / 'env').resolve())
+                        prepare_environment(dest, self.release)
+                    else:
+                        (dest / 'env').symlink_to((self.release / 'env').resolve())
                     shutil.copy2(self.release / 'run', dest / 'run')
                     (dest / 'build.json').write_text(json.dumps(dict(target, previous=self.release.name)))
                 require(not app.is_symlink() and table(app) == target['package_sha256'])
@@ -267,6 +292,17 @@ class Software:
                 subprocess.run([str(dest / 'env/bin/python'), '-EsB', '-m', 'pr0tect', 'gateway-demo'],
                                cwd=app, timeout=60, check=True, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if self.browser:
+                    # Load the actual packaged worker and host rules before switching.
+                    probe = ('import asyncio, pr0tect.managed as m\n'
+                             'async def test():\n'
+                             '    engine = m.Firewall()\n'
+                             '    try: await engine.start()\n'
+                             '    finally: await engine.close()\n'
+                             'asyncio.run(test())')
+                    subprocess.run([str(dest / 'env/bin/python'), '-EsB', '-c', probe], cwd=app,
+                                   timeout=45, check=True, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 require(table(app) == target['package_sha256'])
                 with tempfile.TemporaryDirectory(dir=self.root) as temp:
                     link = Path(temp) / 'start'
@@ -280,7 +316,7 @@ class Software:
             os.close(fd)
         return dict(state='restart', revision=target['revision'])
 
-    async def request(self, action, code):
+    async def request(self, action, code, *, session=None, verify=None):
         if self.lock.locked():
             return dict(state='error', message='Another update request is running. Try again shortly.')
         try:
@@ -288,8 +324,19 @@ class Software:
                 return dict(state='restart')
             async with self.lock:
                 if action in ('check', 'previous'):
+                    self.reviewer = session
                     return await asyncio.to_thread(self.check, action)
                 require(action in ('install', 'rollback'))
+                if self.browser:
+                    review = self.review
+                    if not (session and self.reviewer == session and verify and review
+                            and review[0] == action and time.monotonic() < review[3]
+                            and hmac.compare_digest(code, review[2].encode())):
+                        raise UpdateError('Review expired or replaced. Review the build again in this session.')
+                    self.reviewer = None
+                    if not await verify():
+                        self.review = None
+                        raise UpdateError('Confirmation failed. Review again with your password and a new authenticator code.')
                 return await asyncio.to_thread(self.select, action, code)
         except UpdateError as exc:
             message = str(exc)
