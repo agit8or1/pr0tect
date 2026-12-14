@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **74%** | **73%** | **0%** | **0%** |
+| **Full project (103 items)** | **75%** | **73%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,12 +22,12 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **30%** | **29%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **31%** | **29%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 0% | 0% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 0% | 0% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 25% | 25% | 0% | 0% |
 | [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 31% | 31% | 0% | 0% |
-| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 55% | 50% | 0% | 0% |
+| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 60% | 50% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 75% | 75% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 66% | 66% | 0% | 0% |
@@ -512,7 +512,7 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
 | F5-01 | Virtual appliances | Validate fresh provisioning and restore on Proxmox, Hyper-V and VMware independently. | 0% / 0% / 0% / 0% |
-| F5-02 | Container deployment | Publish a least-privilege configuration for supported proxy modes and document networking limits. | 75% / 100% / 0% / 0% |
+| F5-02 | Container deployment | Publish a least-privilege configuration for supported proxy modes and document networking limits. | 100% / 100% / 0% / 0% |
 | F5-03 | High availability | Test failover, network partitions, policy consistency and service restoration across a redundant pair. | 0% / 0% / 0% / 0% |
 | F5-04 | Disconnected operation | Import signed updates offline, handle key rotation and warn about stale feeds without requiring cloud registration. | 100% / 100% / 0% / 0% |
 | F5-05 | Multi-process VM capacity | Test traffic distribution across isolated gateway processes on a 40+ vCPU VM. Compare scaling, latency, memory, audit durability and policy consistency during worker loss and recovery. | 100% / 50% / 0% / 0% |
@@ -521,9 +521,9 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 
 ### Evidence for F5
 
-- **F5-02 (development)** [Restricted container](docs/CONTAINER.md) for the isolated HTTPS monitor exercise. Persistent gateway deployment remains open.
-- **F5-02 (ci)** [Packaging tests](scripts/test_container.py) check the file inventory, runtime restrictions and Docker recipe.
-- **F5-02 (lab)** [Hosted Linux container](docs/CONTAINER.md#hosted-verification) built the checked archive and passed three gateway decisions with networking disabled.
+- **F5-02 (development)** [Container configuration](docs/CONTAINER.md#persistent-monitor) covers the disposable and persistent synthetic HTTPS monitors with no external network. Public ingress and production service deployment remain outside this lab.
+- **F5-02 (ci)** [Packaging tests](scripts/test_container.py) verify the build, volume limits, restart and cleanup. [Local tests](scripts/test_persistent_lab.py) verify authentication, policy checks, the resident listener and clean shutdown.
+- **F5-02 (lab)** [Hosted Linux restart](docs/CONTAINER.md#hosted-verification) verified the same identity, policy, service profile and audit history across two isolated containers.
 - **F5-04 (development)** [Offline verifier](pr0tect/offline.py) checks signed KEV, OSV and EPSS files against a pinned delegation, expiry and increasing sequence.
 - **F5-04 (ci)** [Disconnected checks](scripts/test_offline.py) cover key rotation, approval, blocked downgrades, expiry and interrupted writes.
 - **F5-04 (lab)** [Offline exercise](docs/OFFLINE.md#lab-verification) verified a disconnected trial suspended at expiry and checked the desktop and phone review.

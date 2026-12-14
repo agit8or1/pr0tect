@@ -7,14 +7,14 @@
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
 | Web pilot | 64 of 66 | 2 |
-| Additional product tracks | 9 of 37 | 28 |
-| All functions | 73 of 103 | 30 |
+| Additional product tracks | 10 of 37 | 27 |
+| All functions | 74 of 103 | 29 |
 
 These counts require complete implementation, both types of test evidence and no open blocker. The [progress chart](../README.md#development-status) also awards partial credit. Neither measure grants deployment approval.
 
 The web pilot still needs [dedicated capacity trials](CAPACITY.md) and [independent release review](RELEASE_REVIEW.md). Five of six short-run pairs missed a latency target. The dedicated test requires a four-vCPU gateway with 8 GiB of memory, a separate client and a separate origin. Independent review requires an assessor and trusted release and reviewer keys.
 
-Of the 28 open expansion criteria, 25 have no implementation credit. The others cover Agit8or Connect, container deployment and multi-process VM capacity. See the [roadmap](../ROADMAP.md) for the exact protocol, integration, application and deployment requirements.
+Of the 27 open expansion criteria, 25 have no implementation credit. The others cover Agit8or Connect and multi-process VM capacity. The [container check](CONTAINER.md#hosted-verification) covers the supported isolated HTTPS monitor only. See the [roadmap](../ROADMAP.md) for the exact protocol, integration, application and deployment requirements.
 
 ## Work sequence for the week
 

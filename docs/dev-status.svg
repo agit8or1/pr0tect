@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1573" viewBox="0 0 1000 1573" role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">
 <title id="t">pr0tect · Project progress</title>
-<desc id="d">Project, 103 items. Development 74%, Testing and validation 73%, Pilot readiness 0%, Production use 0%. 2 open blockers. pilot Web pilot, development 99%, validation 98%. P1 Service inventory and access, development 100%, validation 100%. P1-10 Add service wizard, development 100%, validation 100%. P2 Web gateway and service policies, development 100%, validation 100%. P2-11 Custom monitor rules, development 100%, validation 100%. P2-12 JSON request validation, development 100%, validation 100%. P3 Threat intelligence and exposure history, development 100%, validation 100%. P4 Rule authoring and validation, development 100%, validation 100%. P5 Enforcement and recovery, development 100%, validation 100%. P5-11 Emergency traffic pause, development 100%, validation 100%. P6 Pilot operations and release review, development 98%, validation 92%. P6-05 Capacity testing, development 100%, validation 50%, blocked. P6-08 Release review, development 75%, validation 50%, blocked. P6-13 Passive honeypot, development 100%, validation 100%. P6-14 VM sizing wizard, development 100%, validation 100%. expansion Beyond the web pilot, development 30%, validation 29%. F1 Remote access and authentication, development 0%, validation 0%. F2 Mail, DNS and voice, development 0%, validation 0%. F3 Other network services, development 25%, validation 25%. F3-01 TCP and UDP, development 100%, validation 100%. F4 MSP management and integrations, development 31%, validation 31%. F4-02 Policy templates, development 100%, validation 100%. F4-03 Agit8or Connect, development 50%, validation 50%. F4-08 Client reporting, development 100%, validation 100%. F5 Deployment and availability, development 55%, validation 50%. F5-02 Container deployment, development 75%, validation 100%. F5-04 Disconnected operation, development 100%, validation 100%. F5-05 Multi-process VM capacity, development 100%, validation 50%. F6 Optional intelligence exchange, development 75%, validation 75%. F6-01 Opt-in sharing, development 100%, validation 100%. F6-02 Abuse resistance, development 100%, validation 100%. F6-03 Distribution and recall, development 100%, validation 100%. F7 Application profiles, development 0%, validation 0%. F8 Certificate management across services, development 66%, validation 66%. F8-01 Cross-protocol inventory, development 100%, validation 100%. F8-02 External certificate lifecycle, development 100%, validation 100%</desc>
+<desc id="d">Project, 103 items. Development 75%, Testing and validation 73%, Pilot readiness 0%, Production use 0%. 2 open blockers. pilot Web pilot, development 99%, validation 98%. P1 Service inventory and access, development 100%, validation 100%. P1-10 Add service wizard, development 100%, validation 100%. P2 Web gateway and service policies, development 100%, validation 100%. P2-11 Custom monitor rules, development 100%, validation 100%. P2-12 JSON request validation, development 100%, validation 100%. P3 Threat intelligence and exposure history, development 100%, validation 100%. P4 Rule authoring and validation, development 100%, validation 100%. P5 Enforcement and recovery, development 100%, validation 100%. P5-11 Emergency traffic pause, development 100%, validation 100%. P6 Pilot operations and release review, development 98%, validation 92%. P6-05 Capacity testing, development 100%, validation 50%, blocked. P6-08 Release review, development 75%, validation 50%, blocked. P6-13 Passive honeypot, development 100%, validation 100%. P6-14 VM sizing wizard, development 100%, validation 100%. expansion Beyond the web pilot, development 31%, validation 29%. F1 Remote access and authentication, development 0%, validation 0%. F2 Mail, DNS and voice, development 0%, validation 0%. F3 Other network services, development 25%, validation 25%. F3-01 TCP and UDP, development 100%, validation 100%. F4 MSP management and integrations, development 31%, validation 31%. F4-02 Policy templates, development 100%, validation 100%. F4-03 Agit8or Connect, development 50%, validation 50%. F4-08 Client reporting, development 100%, validation 100%. F5 Deployment and availability, development 60%, validation 50%. F5-02 Container deployment, development 100%, validation 100%. F5-04 Disconnected operation, development 100%, validation 100%. F5-05 Multi-process VM capacity, development 100%, validation 50%. F6 Optional intelligence exchange, development 75%, validation 75%. F6-01 Opt-in sharing, development 100%, validation 100%. F6-02 Abuse resistance, development 100%, validation 100%. F6-03 Distribution and recall, development 100%, validation 100%. F7 Application profiles, development 0%, validation 0%. F8 Certificate management across services, development 66%, validation 66%. F8-01 Cross-protocol inventory, development 100%, validation 100%. F8-02 External certificate lifecycle, development 100%, validation 100%</desc>
 <rect x="1" y="1" width="998" height="1571" rx="17" fill="#ffffff" stroke="#dce6f0"/>
 <text x="28" y="44" text-anchor="start" font-size="28" font-weight="700" fill="#112740">Project progress</text>
 <text x="264" y="43" text-anchor="start" font-size="17" font-weight="400" fill="#506580">103 items across 14 tracks</text>
@@ -10,9 +10,9 @@
 <g id="overall">
 <rect x="18" y="68" width="232" height="111" rx="10" fill="#f4f8fc"/>
 <text x="34" y="97" text-anchor="start" font-size="17" font-weight="600" fill="#506580">Development</text>
-<text x="33" y="141" text-anchor="start" font-size="38" font-weight="700" fill="#155fc9">74%</text>
+<text x="33" y="141" text-anchor="start" font-size="38" font-weight="700" fill="#155fc9">75%</text>
 <rect x="34" y="157" width="200" height="7" rx="3" fill="#dce6f0"/>
-<rect x="34" y="157" width="148.0" height="7" rx="3" fill="#155fc9"/>
+<rect x="34" y="157" width="150.0" height="7" rx="3" fill="#155fc9"/>
 <rect x="262" y="68" width="232" height="111" rx="10" fill="#f4f8fc"/>
 <text x="278" y="97" text-anchor="start" font-size="17" font-weight="600" fill="#506580">Validation</text>
 <text x="277" y="141" text-anchor="start" font-size="38" font-weight="700" fill="#007a68">73%</text>
@@ -205,8 +205,8 @@
 <text x="28" y="798" text-anchor="start" font-size="19" font-weight="700" fill="#112740">Beyond the web pilot</text>
 <text x="399" y="798" text-anchor="middle" font-size="17" font-weight="700" fill="#112740">37</text>
 <rect x="458" y="787" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="787" width="55.2" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="798" text-anchor="end" font-size="19" font-weight="700" fill="#155fc9">30%</text>
+<rect x="458" y="787" width="57.04" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="798" text-anchor="end" font-size="19" font-weight="700" fill="#155fc9">31%</text>
 <rect x="727" y="787" width="184" height="10" rx="5" fill="#dce6f0"/>
 <rect x="727" y="787" width="53.36" height="10" rx="5" fill="#007a68"/>
 <text x="972" y="798" text-anchor="end" font-size="19" font-weight="700" fill="#007a68">29%</text>
@@ -300,8 +300,8 @@
 <text x="68" y="1126" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Deployment and availability</text>
 <text x="399" y="1126" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">5</text>
 <rect x="458" y="1115" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="1115" width="101.2" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="1126" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">55%</text>
+<rect x="458" y="1115" width="110.4" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="1126" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">60%</text>
 <rect x="727" y="1115" width="184" height="10" rx="5" fill="#dce6f0"/>
 <rect x="727" y="1115" width="92.0" height="10" rx="5" fill="#007a68"/>
 <text x="972" y="1126" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">50%</text>
@@ -311,8 +311,8 @@
 <text x="68" y="1161" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F5-02</text>
 <text x="128" y="1161" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Container deployment</text>
 <rect x="458" y="1152" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1152" width="138.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1161" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">75%</text>
+<rect x="458" y="1152" width="184.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1161" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">100%</text>
 <rect x="727" y="1152" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="727" y="1152" width="184.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1161" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">100%</text>

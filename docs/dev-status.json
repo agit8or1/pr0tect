@@ -10,7 +10,7 @@
   "project": {
     "items": 103,
     "percentages": [
-      74,
+      75,
       73,
       0,
       0
@@ -30,7 +30,7 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      30,
+      31,
       29,
       0,
       0
@@ -221,7 +221,7 @@
       "name": "Container deployment",
       "items": 1,
       "percentages": [
-        75,
+        100,
         100,
         0,
         0
@@ -410,7 +410,7 @@
     "F5": {
       "items": 5,
       "percentages": [
-        55,
+        60,
         50,
         0,
         0

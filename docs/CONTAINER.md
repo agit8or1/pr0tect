@@ -48,4 +48,6 @@ The only persistent path is the named volume at `/var/lib/pr0tect`. Its private 
 
 ## Hosted verification
 
+The [persistent container run](https://github.com/agit8or1/pr0tect/actions/runs/49323835838/job/151774107714) on December 14, 2026 exercised the three disposable monitor decisions and the two-container restart. Both containers used the same temporary volume. A new login reopened the saved certificate, service profile and monitor policy. The second startup recorded the next audit entry. The test removed its volume. The separate [resident listener test](../scripts/test_persistent_lab.py) verified the HTTPS health response before shutdown and its absence afterward.
+
 On December 14, 2026 the [Ubuntu verification job](https://github.com/agit8or1/pr0tect/actions/runs/49296667467/job/151677784015) built the image from the checked input archive and ran it with the restrictions above. All three monitor decisions passed. The complete job ran 232 Python tests. This verifies the disposable single-process exercise only.

@@ -1437,16 +1437,16 @@
           "id": "F5-02",
           "name": "Container deployment",
           "acceptance": "Publish a least-privilege configuration for supported proxy modes and document networking limits.",
-          "development": 75,
+          "development": 100,
           "ci": true,
           "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Restricted container](docs/CONTAINER.md) for the isolated HTTPS monitor exercise. Persistent gateway deployment remains open.",
-            "ci": "[Packaging tests](scripts/test_container.py) check the file inventory, runtime restrictions and Docker recipe.",
-            "lab": "[Hosted Linux container](docs/CONTAINER.md#hosted-verification) built the checked archive and passed three gateway decisions with networking disabled."
+            "development": "[Container configuration](docs/CONTAINER.md#persistent-monitor) covers the disposable and persistent synthetic HTTPS monitors with no external network. Public ingress and production service deployment remain outside this lab.",
+            "ci": "[Packaging tests](scripts/test_container.py) verify the build, volume limits, restart and cleanup. [Local tests](scripts/test_persistent_lab.py) verify authentication, policy checks, the resident listener and clean shutdown.",
+            "lab": "[Hosted Linux restart](docs/CONTAINER.md#hosted-verification) verified the same identity, policy, service profile and audit history across two isolated containers."
           }
         },
         {
