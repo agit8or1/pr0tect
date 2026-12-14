@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **88%** | **86%** | **0%** | **0%** |
+| **Full project (103 items)** | **90%** | **88%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,11 +22,11 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **68%** | **66%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **72%** | **71%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 60% | 60% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 75% | 75% | 0% | 0% |
-| [F3](ROADMAP.md#f3) · Other network services (4) | 50% | 50% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 78% | 75% | 0% | 0% |
+| [F3](ROADMAP.md#f3) · Other network services (4) | 75% | 75% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 87% | 87% | 0% | 0% |
 | [F5](ROADMAP.md#f5) · Deployment and availability (5) | 80% | 70% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 100% | 100% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
@@ -482,7 +482,7 @@ Offer a clearly labeled network policy when a service has no application parser.
 | --- | --- | --- | --- |
 | F3-01 | TCP and UDP | Test allowed peers, session limits, idle expiry and behavior after a gateway restart for both transports. | 100% / 100% / 0% / 0% |
 | F3-02 | VPN and encrypted tunnels | Evaluate WireGuard, IPsec and OpenVPN compatibility. Report outer connection controls separately from tunnel contents. | 0% / 0% / 0% / 0% |
-| F3-03 | Database and file services | Evaluate restrictions for database, SFTP and SMB listeners on private networks. Document protocol-specific gaps. | 0% / 0% / 0% / 0% |
+| F3-03 | Database and file services | Evaluate restrictions for database, SFTP and SMB listeners on private networks. Document protocol-specific gaps. | 100% / 100% / 0% / 0% |
 | F3-04 | Infrastructure and IoT | Evaluate LDAP, SNMP and MQTT individually. Publish a tested visibility matrix before advertising any deep inspection. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · A coverage report distinguishes connection controls from verified application inspection.
@@ -492,6 +492,9 @@ Offer a clearly labeled network policy when a service has no application parser.
 - **F3-01 (development)** [Loopback relays](pr0tect/relay.py) restrict peers, bound sessions and remove idle connections and associations.
 - **F3-01 (ci)** [Socket tests](scripts/test_relay.py) cover denial, capacity, idle expiry, restart and invalid settings.
 - **F3-01 (lab)** [Linux transport exercise](docs/TRANSPORT.md#verification) verified TCP and UDP listener restart with empty session state.
+- **F3-03 (development)** [Private listener lab](scripts/private_services_lab.py) applies source and connection policies to Redis, SFTP and SMB.
+- **F3-03 (ci)** [Relay tests](scripts/test_relay.py) cover denial, limits, restart and expiry. The private listener script checks native clients.
+- **F3-03 (lab)** [Three Linux runs](docs/TRANSPORT.md#private-service-listeners) checked a database ping, read-only SFTP listing and synthetic SMB share.
 - **F3-04 (development)** [Infrastructure fixtures](pr0tect/infrastructure_lab.py) run separate LDAP, SNMP and MQTT exchanges.
 - **F3-04 (ci)** [Wire tests](scripts/test_infrastructure_lab.py) check explicit admission, lengths and identifiers.
 - **F3-04 (lab)** [Visibility matrix](docs/TRANSPORT.md#infrastructure-visibility-matrix) documents transport metadata only.
@@ -509,8 +512,8 @@ Coordinate protection across sites with explicit tenant boundaries.
 | F4-01 | Tenant isolation | Extend P1-07 across multiple sites. Test delegated technicians, service accounts, queued actions, secrets, exports and audits with two independently managed customers. | 100% / 100% / 0% / 0% |
 | F4-02 | Policy templates | Preview inherited settings, customer overrides and proposed changes before a staged fleet rollout. | 100% / 100% / 0% / 0% |
 | F4-03 | Agit8or Connect | Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector. | 100% / 100% / 0% / 0% |
-| F4-04 | Clientst0r | Map an event to Customer 360, open one incident per condition and update the ticket on recovery. | 50% / 50% / 0% / 0% |
-| F4-05 | Rem0te | Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement. | 75% / 50% / 0% / 0% |
+| F4-04 | Clientst0r | Map an event to Customer 360, open one incident per condition and update the ticket on recovery. | 100% / 100% / 0% / 0% |
+| F4-05 | Rem0te | Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement. | 100% / 100% / 0% / 0% |
 | F4-06 | OPNManager | Preview IP reputation and geographic restrictions plus approved, expiring firewall actions. Test rejection, expiry and rollback separately on OPNsense and pfSense where supported. | 0% / 0% / 0% / 0% |
 | F4-07 | m0nitor | Link gateway health changes to network observations without sharing raw request contents. | 100% / 100% / 0% / 0% |
 | F4-08 | Client reporting | Export a per-customer summary of exposed services, coverage gaps, temporary rules and outstanding updates. | 100% / 100% / 0% / 0% |
@@ -528,10 +531,12 @@ Coordinate protection across sites with explicit tenant boundaries.
 - **F4-03 (development)** [SDK bridge](pr0tect/paired.py) requires an active event-only pairing for the selected workspace and service.
 - **F4-03 (ci)** [Grant tests](scripts/test_connect.py) cover cross-tenant scope, manual bypass, revocation and replay.
 - **F4-03 (lab)** [Reference SDK](docs/CONNECT.md#sdk-pairing) verified an invitation, approved scopes, token exchange and signed event lifecycle in memory.
-- **F4-04 (development)** [Customer 360 plans](docs/CONNECT.md#customer-360-incident-plans) bind one organization and retain a stable incident reference. Clientst0r ticket writes remain open.
+- **F4-04 (development)** [Local PSA adapter](scripts/adapters/clientst0r.py) writes internal incident notes and receipts to a disposable Clientst0r database.
 - **F4-04 (ci)** [Plan tests](scripts/test_connect.py) cover duplicate raises, rollback, recovery and reopening.
-- **F4-05 (development)** [Offline patch verification](docs/REM0TE.md) checks separate approval, inventory, restart and retest. Native signed export remains open.
+- **F4-04 (lab)** [Native PSA lab](docs/CONNECT.md#native-psa-lab) verified ticket ownership, recovery, reopening, rollback and duplicate handling.
+- **F4-05 (development)** [Signed offline export](scripts/adapters/rem0te.mjs) binds a separate approval to the target and patch scan.
 - **F4-05 (ci)** [Synthetic review](scripts/test_rem0te.py) rejects stale scans, mismatched signatures and missing restart evidence before retirement.
+- **F4-05 (lab)** [Rem0te state functions](docs/REM0TE.md#native-state-verification) produced signed evidence for five Windows patch outcomes.
 - **F4-07 (development)** [Network report](pr0tect/network_report.py) correlates offline m0nitor observations and local transitions.
 - **F4-07 (ci)** [Export tests](scripts/test_network_report.py) and [transition tests](scripts/test_health_watch.py) check freshness and scope.
 - **F4-07 (lab)** [Native m0nitor functions](docs/NETWORK_REPORT.md#linux-acceptance) generated synthetic rows for four transitions.

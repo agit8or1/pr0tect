@@ -7,14 +7,14 @@
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
 | Web pilot | 64 of 66 | 2 |
-| Additional product tracks | 23 of 37 | 14 |
-| All functions | 87 of 103 | 16 |
+| Additional product tracks | 26 of 37 | 11 |
+| All functions | 90 of 103 | 13 |
 
 These counts require complete implementation, both types of test evidence and no open blocker. The [progress chart](../README.md#development-status) also awards partial credit. Neither measure grants deployment approval.
 
 The web pilot still needs [dedicated capacity trials](CAPACITY.md) and [independent release review](RELEASE_REVIEW.md). Five of six short-run pairs missed a latency target. The dedicated test requires a four-vCPU gateway with 8 GiB of memory, a separate client and a separate origin. Independent review requires an assessor and trusted release and reviewer keys.
 
-The [DNS lab](DNS.md) now covers exact name and type exceptions and large replies. See the [mail](MAIL.md) and [identity](IDENTITY_GATE.md) checks for the supported TLS and authentication boundaries. The [failover lab](AVAILABILITY.md) covers a local monitor pair. Of the 14 open expansion criteria, 11 have no implementation credit. The others cover [Clientst0r](CONNECT.md#customer-360-incident-plans), [Rem0te](REM0TE.md) and multi-process VM capacity. The [container check](CONTAINER.md#hosted-verification) covers the supported isolated HTTPS monitor only. See the [roadmap](../ROADMAP.md) for the exact protocol, integration, application and deployment requirements.
+The [DNS lab](DNS.md) now covers exact name and type exceptions and large replies. See the [mail](MAIL.md) and [identity](IDENTITY_GATE.md) checks for the supported TLS and authentication boundaries. The [failover lab](AVAILABILITY.md) covers a local monitor pair. The [private listeners](TRANSPORT.md#private-service-listeners), [Clientst0r](CONNECT.md#native-psa-lab) and [Rem0te](REM0TE.md#native-state-verification) passed isolated checks. Of 11 open expansion criteria, ten have no implementation credit and one needs multi-process VM capacity evidence. The [container check](CONTAINER.md#hosted-verification) covers the supported isolated HTTPS monitor only. See the [roadmap](../ROADMAP.md) for the exact protocol, integration, application and deployment requirements.
 
 ## Work sequence for the week
 

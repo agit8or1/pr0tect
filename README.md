@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=2c5636e2cf45">
-  <img src="docs/dev-status.svg?v=2c5636e2cf45" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=bea444eebcdf">
+  <img src="docs/dev-status.svg?v=bea444eebcdf" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
 </picture></a>
 
 <sub>[Progress by track](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -125,8 +125,8 @@ A technician should be able to start with one advisory, find the customers who m
 
 | Planned integration | Purpose |
 | --- | --- |
-| [Clientst0r](https://github.com/agit8or1/clientst0r) | [Preview one incident per condition](docs/CONNECT.md#customer-360-incident-plans). Live ticket creation remains open. |
-| [Rem0te](https://github.com/agit8or1/rem0te) | Coordinate authorized patch deployment and verify versions and restart state before retiring a temporary rule. |
+| [Clientst0r](https://github.com/agit8or1/clientst0r) | [Verify one incident per condition in memory](docs/CONNECT.md#native-psa-lab). Live ticket creation remains open. |
+| [Rem0te](https://github.com/agit8or1/rem0te) | [Check signed patch and restart evidence offline](docs/REM0TE.md#native-state-verification). No patch deployment. |
 | [OPNManager](https://github.com/agit8or1/OPNMGR) | Request time-limited firewall actions with approval, expiration and reversal. |
 | [m0nitor](https://github.com/agit8or1/m0nitor) | [Compare service transitions with offline probe results](docs/NETWORK_REPORT.md). |
 | [Agit8or Connect](https://github.com/agit8or1/agit8or-connect) | Pair installations with explicit permissions for each customer and action. |
@@ -141,7 +141,7 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **88%** | **86%** | **0%** | **0%** |
+| **Full project (103 items)** | **90%** | **88%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -149,11 +149,11 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **68%** | **66%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **72%** | **71%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 60% | 60% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 75% | 75% | 0% | 0% |
-| [F3](ROADMAP.md#f3) · Other network services (4) | 50% | 50% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 78% | 75% | 0% | 0% |
+| [F3](ROADMAP.md#f3) · Other network services (4) | 75% | 75% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 87% | 87% | 0% | 0% |
 | [F5](ROADMAP.md#f5) · Deployment and availability (5) | 80% | 70% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 100% | 100% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |

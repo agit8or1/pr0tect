@@ -10,8 +10,8 @@
   "project": {
     "items": 103,
     "percentages": [
+      90,
       88,
-      86,
       0,
       0
     ],
@@ -30,8 +30,8 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      68,
-      66,
+      72,
+      71,
       0,
       0
     ],
@@ -250,6 +250,17 @@
       ],
       "blocked": 0
     },
+    "F3-03": {
+      "name": "Database and file services",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "F3-04": {
       "name": "Infrastructure and IoT",
       "items": 1,
@@ -298,8 +309,8 @@
       "name": "Clientst0r",
       "items": 1,
       "percentages": [
-        50,
-        50,
+        100,
+        100,
         0,
         0
       ],
@@ -309,8 +320,8 @@
       "name": "Rem0te",
       "items": 1,
       "percentages": [
-        75,
-        50,
+        100,
+        100,
         0,
         0
       ],
@@ -544,8 +555,8 @@
     "F3": {
       "items": 4,
       "percentages": [
-        50,
-        50,
+        75,
+        75,
         0,
         0
       ],
@@ -554,8 +565,8 @@
     "F4": {
       "items": 8,
       "percentages": [
-        78,
-        75,
+        87,
+        87,
         0,
         0
       ],

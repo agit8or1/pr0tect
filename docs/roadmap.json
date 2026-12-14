@@ -1300,13 +1300,17 @@
           "id": "F3-03",
           "name": "Database and file services",
           "acceptance": "Evaluate restrictions for database, SFTP and SMB listeners on private networks. Document protocol-specific gaps.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Private listener lab](scripts/private_services_lab.py) applies source and connection policies to Redis, SFTP and SMB.",
+            "ci": "[Relay tests](scripts/test_relay.py) cover denial, limits, restart and expiry. The private listener script checks native clients.",
+            "lab": "[Three Linux runs](docs/TRANSPORT.md#private-service-listeners) checked a database ping, read-only SFTP listing and synthetic SMB share."
+          }
         },
         {
           "id": "F3-04",
@@ -1385,30 +1389,32 @@
           "id": "F4-04",
           "name": "Clientst0r",
           "acceptance": "Map an event to Customer 360, open one incident per condition and update the ticket on recovery.",
-          "development": 50,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Customer 360 plans](docs/CONNECT.md#customer-360-incident-plans) bind one organization and retain a stable incident reference. Clientst0r ticket writes remain open.",
-            "ci": "[Plan tests](scripts/test_connect.py) cover duplicate raises, rollback, recovery and reopening."
+            "development": "[Local PSA adapter](scripts/adapters/clientst0r.py) writes internal incident notes and receipts to a disposable Clientst0r database.",
+            "ci": "[Plan tests](scripts/test_connect.py) cover duplicate raises, rollback, recovery and reopening.",
+            "lab": "[Native PSA lab](docs/CONNECT.md#native-psa-lab) verified ticket ownership, recovery, reopening, rollback and duplicate handling."
           }
         },
         {
           "id": "F4-05",
           "name": "Rem0te",
           "acceptance": "Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement.",
-          "development": 75,
+          "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Offline patch verification](docs/REM0TE.md) checks separate approval, inventory, restart and retest. Native signed export remains open.",
-            "ci": "[Synthetic review](scripts/test_rem0te.py) rejects stale scans, mismatched signatures and missing restart evidence before retirement."
+            "development": "[Signed offline export](scripts/adapters/rem0te.mjs) binds a separate approval to the target and patch scan.",
+            "ci": "[Synthetic review](scripts/test_rem0te.py) rejects stale scans, mismatched signatures and missing restart evidence before retirement.",
+            "lab": "[Rem0te state functions](docs/REM0TE.md#native-state-verification) produced signed evidence for five Windows patch outcomes."
           }
         },
         {

@@ -70,3 +70,15 @@ customer-plan CONNECTION_ID --after 100
 The route is fixed for the connection. Revoke a mistaken mapping and start with a new connection. No existing conditions are backfilled. The plan returns up to 100 steps after the last sequence number. It derives one incident ID per customer, connection, service and alert reference. Additional raises update that incident. Recovery adds a note for review. A later recurrence reopens the same incident. Alert state, planned action and receipt commit together.
 
 The [tests](../scripts/test_connect.py) replayed each event, interrupted a write, reopened the inventory and verified two independent conditions. The [Clientst0r receiver](https://github.com/agit8or1/clientst0r/blob/5be90f209641e02bff117cdb861cda30b09ca278/connect/events.py) can store incoming signed events. Storage alone cannot demonstrate ticket creation. Live Customer 360 mapping, ticket delivery and recovery reconciliation remain unverified. No external ticket or notification is created by these commands.
+
+## Native PSA lab
+
+On December 14 the [offline adapter](../scripts/adapters/clientst0r.py) delivered signed-event plans to the native [Clientst0r](https://github.com/agit8or1/clientst0r/tree/5be90f209641e02bff117cdb861cda30b09ca278) Organization, Ticket and TicketComment models in memory. The approved customer owned one ticket through two raises, an update, recovery and reopening. Another condition created a second ticket. The other customer had zero. Redelivery created no new rows. A failed receipt rolled the ticket back. Changing the ticket to client-visible blocked further writes.
+
+The adapter only runs on disposable SQLite. The receipt, staff-only ticket and internal note commit together. Recovery leaves sign-off with the technician. The [exercise](../scripts/clientst0r_lab.py) uses empty tables for unrelated nullable links and suppresses application signals, SLA, site assignment and notifications. It verifies the Customer 360 organization relationship through the ORM. Browser rendering and live delivery remain untested.
+
+Run in a disposable Python 3.12 environment with Django 5.2.9, asgiref 3.9.1, sqlparse 0.5.5 and the pinned Clientst0r checkout as a sibling.
+
+```sh
+PYTHONPATH=.:../client-ref python scripts/clientst0r_lab.py
+```

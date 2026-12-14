@@ -36,3 +36,22 @@ Run `python -m pr0tect infrastructure-demo`. The [wire fixtures](../pr0tect/infr
 | MQTT 3.1.1 over TCP | Clean connect, QoS 1 publish and acknowledgment, ping, disconnect | Peer admission and connection counts | Broker authorization, subscriptions, TLS and retained messages |
 
 The [tests](../scripts/test_infrastructure_lab.py) check packet lengths and transaction identifiers. The endpoints use fixed synthetic frames. The relay does not decode application content. These results do not establish interoperability with third-party equipment or support a claim of deep inspection.
+
+## Private service listeners
+
+On December 14 three consecutive [isolated runs](../scripts/private_services_lab.py) passed on Linux. Each listener admitted 127.0.0.1 and refused 127.0.0.2 before connecting upstream. Each relay had one slot. The lab only binds loopback and does not verify routed subnets, network ACLs or production firewall behavior.
+
+| Listener | Allowed operation | Limits |
+| --- | --- | --- |
+| Redis 7.2.7 | Native client PING returned PONG with persistence disabled | No command inspection, SQL engine, database authorization or TLS claim |
+| OpenSSH SFTP | Disposable key and read-only subsystem listed a marker file. A second connection was refused while full | No file inspection, upload or user ACL claim |
+| libsmb2 | Native client listed both fixture entries and completed disconnect | Synthetic share only. No Windows domain, durable handles, encryption or file inspection claim |
+
+Use unprivileged disposable Linux with GCC, make, OpenSSH, a clean [Redis checkout](https://github.com/redis/redis/tree/ba181057223b04aba580a01b1b36662430aea4a0) and a clean [libsmb2 checkout](https://github.com/sahlberg/libsmb2/tree/6923153c5ee8feb054649b1dbd02d5d70c24e33b). The [fixture build](../scripts/smb_fixture.sh) restricts the example server to loopback and requires successful disconnect in the sample client. It places binaries in a temporary directory. Only aggregate outcomes are printed.
+
+```sh
+make -C ../redis-ref MALLOC=libc BUILD_TLS=no redis-server redis-cli
+smb=$(bash scripts/smb_fixture.sh ../smb-ref)
+PYTHONPATH=. python scripts/private_services_lab.py ../redis-ref/src "$smb"
+PYTHONPATH=. python scripts/ssh_lab.py
+```

@@ -31,7 +31,7 @@ async def stop(process):
             await process.wait()
 
 
-async def exercise():
+async def exercise(*,sftp=False):
     require(os.geteuid()!=0)
     async with AsyncExitStack() as stack:
         root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
@@ -43,6 +43,13 @@ async def exercise():
         host = await key('host')
         client = await key('client')
         (root/'allowed').write_text('restrict '+client)
+        sessions = 'MaxSessions 0'
+        if sftp:
+            (root/'share').mkdir()
+            (root/'share'/'marker.txt').touch()
+            sessions = f"""MaxSessions 1
+Subsystem sftp internal-sftp
+ForceCommand internal-sftp -R -d {root}/share -p realpath,stat,lstat,opendir,readdir,close,limits"""
         (root/'server').write_text(f"""HostKey "{root}/host"
 AuthorizedKeysFile "{root}/allowed"
 PermitRootLogin no
@@ -53,7 +60,7 @@ DisableForwarding yes
 PermitTTY no
 PermitUserRC no
 AuthenticationMethods publickey
-MaxSessions 0
+{sessions}
 AllowUsers {pwd.getpwuid(os.geteuid()).pw_name}
 """)
         sock = stack.enter_context(socket.socket())
@@ -74,10 +81,14 @@ AllowUsers {pwd.getpwuid(os.geteuid()).pw_name}
         await refused('127.0.0.2')
         require(monitor.stats['denied']==1)
         (root/'known').write_text(f'[{LOCAL}]:{port} '+host)
-        cmd = ['ssh','-F','/dev/null','-N','-T','-o','BatchMode=yes','-o','IdentitiesOnly=yes',
+        options = ['-F','/dev/null','-o','BatchMode=yes','-o','IdentitiesOnly=yes',
                '-o','IdentityAgent=none','-o','StrictHostKeyChecking=yes','-o','GlobalKnownHostsFile=/dev/null',
-               '-o',f'UserKnownHostsFile={root}/known','-i',str(root/'client'),'-p',str(port),LOCAL]
-        process = await asyncio.create_subprocess_exec(*cmd,stderr=asyncio.subprocess.DEVNULL)
+               '-o',f'UserKnownHostsFile={root}/known','-i',str(root/'client')]
+        cmd = ['ssh','-N','-T',*options,'-p',str(port),LOCAL]
+        if sftp:
+            cmd = ['sftp','-b','-',*options,'-P',str(port),LOCAL]
+        process = await asyncio.create_subprocess_exec(*cmd,stdin=asyncio.subprocess.PIPE,
+                  stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
         stack.push_async_callback(stop,process)
         connection,peer = await asyncio.get_running_loop().sock_accept(sock)
         with connection:
@@ -94,7 +105,10 @@ AllowUsers {pwd.getpwuid(os.geteuid()).pw_name}
         require(monitor.stats['authenticated']==1)
         await refused(LOCAL)
         require(monitor.stats['full']==1 and monitor.stats['admitted']==1)
-        return dict(passed=True,transport='OpenSSH',authenticated=1,source_denied=1,
+        if sftp:
+            listing,_ = await process.communicate(b'ls -1\nbye\n')
+            require(process.returncode==0 and b'marker.txt' in listing)
+        return dict(passed=True,transport='SFTP' if sftp else 'OpenSSH',authenticated=1,source_denied=1,
                     capacity_denied=1,visibility='transport and trusted server outcome')
 
 

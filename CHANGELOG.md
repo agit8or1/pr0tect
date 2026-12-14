@@ -4,6 +4,7 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Verified [private service listeners](docs/TRANSPORT.md#private-service-listeners), [Clientst0r ticket updates](docs/CONNECT.md#native-psa-lab) and [Rem0te evidence](docs/REM0TE.md#native-state-verification) in isolated labs.
 - Added a [native OpenSSH check](docs/SSH.md) with source and connection limits and per-session authentication outcomes.
 - Added [Connect SDK pairing and Customer 360 plans](docs/CONNECT.md), [budgeted second opinions](docs/AI_REVIEW.md) and [protocol certificate checks](docs/TLS_LAB.md#protocol-handoff).
 - Verified [monitor failover](docs/AVAILABILITY.md), [delegated site reviews](docs/CUSTOMERS.md#delegated-site-reviews), [m0nitor correlation](docs/NETWORK_REPORT.md) and [infrastructure protocols](docs/TRANSPORT.md#infrastructure-visibility-matrix). Added key identifiers to lab certificates.
