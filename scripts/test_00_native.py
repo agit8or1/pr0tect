@@ -91,6 +91,12 @@ class Native(unittest.TestCase):
                       cwd=ROOT).decode().rstrip('\0').split('\0')})
         native('vpn',files)
 
+    @unittest.skipUnless(selected('wireguard'),'Opt-in WireGuard lab')
+    def test_wireguard(self):
+        files = {'scripts/wireguard/'+f:f for f in ('Dockerfile','run.py','pair.go')}
+        files.update({'pr0tect/'+f:'pr0tect/'+f for f in ('__init__.py','profile.py','relay.py')})
+        native('wireguard',files)
+
     def test_null_device_only(self):
         from vpn.run import arguments
         for proto in ('tcp','udp'):
