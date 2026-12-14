@@ -47,8 +47,8 @@
     "pr0tect/live.py": "e4fba1536e8ed7fb63e91209d84a22424cd1eefdaefd3447eedce1e666c94d8d",
     "pr0tect/mail_lab.py": "e67d0dfd179d82f359e7fd7fdf4ea177aac3cf1e80edfede5aaa9ff6d1a8aeed",
     "pr0tect/maintenance.py": "a5a76bf0ca3345b71d9604b05c574d7d62f311519d0f20d17a7bbee9634e2ace",
-    "pr0tect/managed.py": "729d7d026a489f8f7b2308d6112782c3ec8616bc1be2d229514602da39093a99",
-    "pr0tect/management.py": "0aa12258ee5aaab19754c3664f63cf3ea1081e3a7c2792382e0bbef55015ff62",
+    "pr0tect/managed.py": "ffe0efd0cd159f25e1ff3c2f0fba5266513d4aab58b6f0d9a7d517eeec1c738f",
+    "pr0tect/management.py": "6d532c2e67a74a4cc1b3702460f4379e5952ee5f381e13c5830b9da3d894a552",
     "pr0tect/monitor.py": "df6e4a8f0857b9aec03f1a79b80f9a7e00571ce88aba056a2cca34e6161a4c01",
     "pr0tect/network_report.py": "cf56c45ce0a0f58f03e4a65d904932caf9cbb70edd8b180e0b00f6133422f0bf",
     "pr0tect/offline.py": "213d8c976fff8bd602a573f38e25069bad611fd0ca14a2085a150083725ea6cf",
@@ -79,7 +79,7 @@
     "pr0tect/simulation.py": "989e5d6651c94d99793a9a90fdae7a57c320c9012acdd335e3ea1233a3bc77ef",
     "pr0tect/site_access.py": "fbad5b1b97bb3ef8942821c78521a827e268fab2ca94036ca5a93e62b4de73c9",
     "pr0tect/sizing.py": "6a5e48209eeff55689579c8d54f31d54b8cf1f5592f3af5eee3c69c805eec241",
-    "pr0tect/software.py": "6ac17f46b5c3213154437f8df22054b6dd3cd17f35e29ddaf117dfc9e41db5ab",
+    "pr0tect/software.py": "a80e371b8e94d5d176af2c6f3ba3304d9e1f230efb8a9884dfdfe66f2546f41f",
     "pr0tect/sources.py": "63ce23aa31bd2dba631ddfd7968e0832548c3fabd0ad2cb7b76b3656373d9aa1",
     "pr0tect/ssh_monitor.py": "1902642d5eaf103acb06ddf21aa74e91eb8429ea1f979d12341fabf31b78f59d",
     "pr0tect/store.py": "993ef72f5019247329a912c68a18bdcf0d76a8c1431f3d5a931a1e697cc697ef",
@@ -90,7 +90,7 @@
     "pr0tect/traffic.py": "013bc1adee821a55d3f91da26be99719c931f94af37d7da878736ba727fbb8a7",
     "pr0tect/transport.py": "9e63bc666c794f9dec7e5157f78eaba2e9926388b027198caecbac7f96370805",
     "pr0tect/transport_group.py": "64ab95cb88aea72c0e8f40d636ad2ec98adf85b7ef9a034028a27850a4af8e36",
-    "pr0tect/ui/admin.js": "3b880860e52c9ba20dcde35f87c2b50e6e092f1fd7bc0b06340581b107d624fe",
+    "pr0tect/ui/admin.js": "324a99ba762511e7f97f64200a4c35a90718ab09f8ac7b95cb6b2275419d45f5",
     "pr0tect/ui/custom.js": "1b033bde25f0cc405bff5991d28c31c186901ed70b6f00527f6d704734ab1200",
     "pr0tect/ui/customer.js": "01a4e3338d0d7e9f94837528783a1150f452a4d74e2d82ec27944affe88ab086",
     "pr0tect/ui/dashboard.css": "24b196318a746177fabae0524cebedca9780be9a2dbaac020d6ad597aeefe846",
@@ -119,7 +119,7 @@
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "665750604e3cf3a61fc1cfe2a8df0ba4c3d91a271e732d11879f579c2d0646a0"
   },
-  "package_sha256": "eadc08d78eb52768fe05d95262dd969b4b6b515dadeb72a6439f6a3646c487e5",
+  "package_sha256": "070bc768245d8eef196d95c82016d2669da82581a8552e6e9e16433e2dbccbe5",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -129,6 +129,6 @@
     "hyperframe": "6.1.0",
     "qrcode": "8.2"
   },
-  "revision": "eb438f2c80508281eb76b3c6d9a7e40fcff386da",
+  "revision": "7cc9d2d63a26687c18701fb054bc0b09ee41fce4",
   "schema": "pr0tect-reviewed-build-v1"
 }
