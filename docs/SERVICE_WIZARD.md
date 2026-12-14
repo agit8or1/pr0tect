@@ -79,6 +79,26 @@ The first failure shows **First failure**. Two consecutive failures show **Down*
 
 The Services page refreshes every five seconds while visible with the detail panel closed. The CLI prints local JSON state changes. The workspace keeps an authenticated summary and up to 100 transition events per service. Health history excludes response bodies. Scheduled requests stay out of ordinary request statistics. Automatic checks never stop the listener, enable blocking or send external alerts.
 
+## Planned maintenance
+
+For a running demo service with automatic checks enabled, open **Health history → Plan maintenance**. Leave the start blank for immediate maintenance or choose a UTC time within the next 30 days. Enter a duration of 1–1440 minutes and select **Schedule maintenance**. Only one window can be scheduled per service. Use **Manage maintenance** to cancel a future window or end one early.
+
+[View active maintenance on mobile](images/wizard/maintenance-mobile.png)
+
+During the window, the listener continues to handle traffic under its existing policy. The monitor suspends comparison requests, excludes the pause from pass counts and ends the previous failure sequence. It still shows certificate renewal warnings. A request already sent when maintenance starts may finish. An active pause prevents that result from counting as a new failure.
+
+The scheduler checks for window changes every five seconds or sooner if a check is due. At the end it resumes comparisons, even if the normal interval is longer. If the origin remains offline, the first failure starts a fresh incident. A second consecutive failure marks the service down. Turning automatic checks off or stopping the demo monitor clears the demo window.
+
+In an enrolled workspace, run the following commands as an administrator. The first starts a 30-minute pause, the second reads the status, and the last ends the pause early.
+
+```sh
+python -m pr0tect --state ./lab --as atlas/operator health-maintenance billing --minutes 30
+python -m pr0tect --state ./lab --as atlas/operator health-status billing
+python -m pr0tect --state ./lab --as atlas/operator health-maintenance billing --cancel
+```
+
+For a future window, add `--start` with a UTC timestamp in `YYYY-MM-DDTHH:MM:SSZ` format to the first command. CLI windows persist across listener restarts until expiry or cancellation. Start the service with `--health-interval` for checks to run. Scheduling alone never starts a listener. The workspace authenticates the window record and retains up to 100 scheduling and cancellation events per service. A damaged record raises an attention warning and leaves checks enabled.
+
 ## Review service health
 
 Open **Services → Needs attention** to see failed checks, paused or stale monitoring, startup errors and upcoming certificate renewals first. Select **All** to restore the complete list. Unchecked services have no automatic result. A running listener alone does not establish application health.
@@ -104,7 +124,7 @@ The CLI reads saved observations across the current workspace without contacting
 
 ## Verification
 
-Run `PYTHONPATH=. python scripts/health_lab.py` for a 90-second local outage exercise. The [scheduled checks](../scripts/test_health_watch.py) also cover concurrent traffic, disabled accounts, changed approval, paused traffic, timeouts, stale results and history integrity. Chromium exercised opt-in scheduling during approval, immediate checks, filtering, JSON downloads and stopping checks at desktop and phone widths.
+Run `PYTHONPATH=. python scripts/health_lab.py` for a two-minute local exercise. It pauses checks for one minute, takes an origin offline and verifies failure after expiry, recovery and continued responses from an independent service. The [scheduled checks](../scripts/test_health_watch.py) also cover concurrent traffic, disabled accounts, changed approval, paused traffic, timeouts, stale results and history integrity. Chromium exercised opt-in scheduling during approval, immediate checks, filtering, maintenance validation and early cancellation, JSON downloads and stopping checks at desktop and phone widths.
 
 On December 14, 2026 Chromium exercised the live dashboard at 1440 × 900 and 390 × 900. Both layouts rejected a redirect, accepted the corrected path, discarded an earlier review after editing, tested all six workflows, started a monitor, rechecked it, stopped and restarted it, retained it on reload and canceled a second setup. The separate [Python checks](../scripts/test_onboarding.py) reopened a saved workspace and verified that a failed audit write left no profile or policy behind.
 

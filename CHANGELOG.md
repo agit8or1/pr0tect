@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [scheduled maintenance](docs/SERVICE_WIZARD.md#planned-maintenance) with one bounded UTC window per monitored service, early cancellation, automatic resumption and an administrator CLI. The isolated outage exercise now verifies a service that remains offline after maintenance.
+
 - Added optional scheduling at wizard approval, a **Needs attention** filter, failure guidance, 14-day certificate warnings, recent pass counts and recovery timing. Export [service health](docs/SERVICE_WIZARD.md#review-service-health) through the dashboard or `health-report`.
 
 - Added opt-in [automatic HTTPS checks](docs/SERVICE_WIZARD.md#automatic-health-checks) with failure and recovery history, dashboard controls, CLI status and a repeatable outage exercise.
