@@ -1,9 +1,10 @@
-"""Deterministic metadata-only observations. No candidate can deny a request."""
+"""Metadata and optional JSON contract observations. Rules never deny requests directly."""
 import hashlib
 import json
 import zlib
 from pathlib import Path
 
+from .custom import CustomRules
 from .policy import METHODS
 from .profile import Invalid
 from .sources import Budget, Sources
@@ -50,6 +51,7 @@ class Monitor:
             raise Invalid('Only monitor policies can enter the lab gateway.')
         self.routes = {item['path'].encode(): item for item in doc['routes']}
         self.rules = ruleset()
+        self.custom = CustomRules(doc['custom_rules']) if doc.get('custom_rules') else None
         self.sources = Sources(doc['sources']) if 'sources' in doc else None
         self.service_rate = Budget(doc['rate']) if 'rate' in doc else None
         self.route_rates = {path: Budget(r['rate']) for path, r in self.routes.items() if 'rate' in r}
@@ -89,8 +91,16 @@ class Monitor:
                                       [t.encode() for t in route['content_types']])),
             })
         matches = [r['id'] for r in self.rules['rules'] if checks.get(r['check'])]
+        inspection = 'metadata_only'
+        if self.custom:
+            hits, missing, checked = self.custom.inspect(method, path, headers, size, measured, body, gap)
+            matches.extend(hits)
+            if missing and missing not in reasons:
+                reasons.append(missing)
+            if checked:
+                inspection = 'json_contract'
         verb = next((name for name in METHODS if method == name.encode()), 'other')
         bucket = 'empty' if not size else 'small' if size <= 8192 else 'medium' if size <= 65536 else 'large'
         return dict(method=verb, size=bucket, policy_revision=self.revision, mode='monitor', ruleset=self.rules['version'],
                     route=route['path'] if route else None, matches=matches,
-                    inspection='skipped' if reasons else 'metadata_only', gaps=reasons, **source_fields)
+                    inspection='skipped' if reasons else inspection, gaps=reasons, **source_fields)

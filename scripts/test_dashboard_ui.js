@@ -34,6 +34,9 @@ for(const [name,text] of [['service','Protection settings'],['visit:workflows','
  assert.ok($('workspacePage').innerHTML.includes(text),name);
  assert.doesNotMatch($('workspacePage').innerHTML,/NaN|undefined|data-action="save"/);
 }
+click('custom');
+assert.match($('workspacePage').innerHTML,/Offline report/);
+assert.doesNotMatch($('workspacePage').innerHTML,/data-action="previewCustom"/);
 click('intel');
 assert.match($('workspacePage').innerHTML,/CVE-2099-0001/);
 assert.match($('workspacePage').innerHTML,/Unverified or alternate listener paths/);

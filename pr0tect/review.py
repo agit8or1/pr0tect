@@ -18,6 +18,8 @@ CASES = {
     'media': ('POST', '/publish', b'example', {'Content-Type': 'text/plain'}, 200, ['WEB-003']),
     'medium': ('POST', '/publish', b'"' + b'x' * 16382 + b'"', JSON, 200, ['WEB-002']),
     'large': ('POST', '/publish', b'"' + b'x' * 65536 + b'"', JSON, 200, ['WEB-002']),
+    'missing': ('POST', '/publish', b'{}', JSON, 200, []),
+    'wrongtype': ('POST', '/publish', b'{"state":false}', JSON, 200, []),
     'host': ('GET', '/preview', None, {'Host': 'unknown.example'}, 421, []),
 }
 MIX = ['preview', 'publish', 'method', 'preview', 'media', 'large', 'publish', 'host']

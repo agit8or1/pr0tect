@@ -13,6 +13,7 @@ from collections import deque
 from pathlib import Path
 
 from . import sizing
+from .custom import MAX_RULES, rule_id
 from .access import Login, totp
 from .advisories import refresh
 from .exposure import review as exposure_review
@@ -24,8 +25,9 @@ from .monitor import Monitor
 from .simulation import compare as compare_methods
 from .review import CASES, DEFAULT, MAX_REVISIONS, MIX, candidate, options_for
 from .lab import HOST, ORIGIN, rehearsal, request
-from .profile import Invalid
+from .profile import Invalid, _shape, _unique
 from .store import initialize, stamp, utcnow
+from .trace import examples as rule_examples
 from .transport import Refused, values
 from .response import LocalHTTP, ResponseApp
 
@@ -41,6 +43,7 @@ def document(snapshot, token=''):
             .replace('@@SIZING_CSS@@', sizing.asset('sizing.css'))
             .replace('@@JS@@', (ASSETS / 'dashboard.js').read_text(encoding='utf-8'))
             .replace('/*@@SIZING@@*/', sizing.asset('sizing.js'))
+            .replace('/*@@CUSTOM@@*/', (ASSETS / 'custom.js').read_text(encoding='utf-8'))
             .replace('/*@@REVIEW@@*/', (ASSETS / 'review.js').read_text(encoding='utf-8'))
             .replace('@@VIEWS@@', (ASSETS / 'views.css').read_text(encoding='utf-8'))
             .replace('@@NONCE@@', nonce).replace('@@CONNECT@@', "'self'" if token else "'none'")
@@ -59,8 +62,10 @@ class Dashboard(LocalHTTP):
         initial = gateway.inventory.show('portal', policy=True)
         self.base = initial['policy']
         self.options = options_for(self.base)
+        self.pending_rule = None
         self.mask = DEFAULT
-        self.history = [dict(revision=initial['revision'], mask=DEFAULT, at=initial['saved_at'])]
+        self.history = [dict(revision=initial['revision'], mask=DEFAULT, at=initial['saved_at'],
+                             custom=len(self.base.get('custom_rules', [])))]
         self.workflows = None
         self.intel = None
         # A different ALPN context keeps the decoy HTTP/1.1-only.
@@ -113,10 +118,65 @@ class Dashboard(LocalHTTP):
         engine = Monitor(dict(policy=policy, revision=revision + 1))
         saved = self.gateway.inventory.save_policy(json.dumps(policy).encode(), revision,
                                                    'Reviewed lab settings after run ' + str(run_number))
+        self.pending_rule = None
         self.gateway.monitor = engine
         self.mask = mask
         self.history.append(dict(revision=saved['revision'], mask=mask, at=saved['saved_at'],
-                                 after=run_number))
+                                 after=run_number, custom=len(self.base.get('custom_rules', []))))
+
+    def custom_rule(self, command, raw):
+        """Review one immutable candidate against the lab cases, then commit it once."""
+        if len(raw) > 8192:
+            raise Refused(413)
+        try:
+            payload = json.loads(raw.decode(), object_pairs_hook=_unique)
+            if command == 'confirm':
+                _shape(payload, {'ticket'})
+                ticket, self.pending_rule = self.pending_rule, None
+                if (not ticket or not isinstance(payload['ticket'], str)
+                        or not hmac.compare_digest(ticket['token'], payload['ticket'].encode())
+                        or ticket['until'] <= time.monotonic()):
+                    raise Refused(409)
+                payload = ticket['change']
+            _shape(payload, {'revision', 'run', 'remove', 'add'})
+            revision, number = payload['revision'], payload['run']
+            if (type(revision) is not int or type(number) is not int
+                    or self.gateway.monitor.revision != revision or self.number != number
+                    or self.running.locked() or self.gateway.traffic.holds
+                    or len(self.history) >= MAX_REVISIONS):
+                raise Refused(409)
+            old = self.base.get('custom_rules', [])
+            rules = [r for r in old if rule_id(r) != payload['remove']]
+            if payload['remove'] is not None and len(rules) == len(old):
+                raise Refused(409)
+            if payload['add'] is not None:
+                rules.append(payload['add'])
+            if rules == old or (payload['remove'] is not None and payload['add'] in old):
+                raise Refused(409)
+            base = dict(self.base, custom_rules=rules)
+            policy = candidate(base, self.mask)
+            if (payload['remove'] and payload['add'] and rule_id(payload['add']) == payload['remove']):
+                raise Refused(409)
+            options = options_for(base)
+            reviewed = options[self.mask]
+            if command == 'preview':
+                target = payload['add'] or next(r for r in old if rule_id(r) == payload['remove'])
+                tested = policy if payload['add'] else candidate(self.base, self.mask)
+                samples = rule_examples(dict(policy=tested, revision=revision), target)
+                token = secrets.token_urlsafe(32)
+                self.pending_rule = dict(token=token.encode(), change=payload, until=time.monotonic()+90)
+                return dict(samples=samples, ticket=token, digest=reviewed['digest'], before=self.options[self.mask]['cases'],
+                            after=reviewed['cases'], add=rule_id(payload['add']) if payload['add'] else None,
+                            remove=payload['remove'], count=len(rules))
+            engine = Monitor(dict(policy=policy, revision=revision+1))
+            saved = self.gateway.inventory.save_policy(json.dumps(policy).encode(), revision,
+                                                        'Custom monitor rule review after run ' + str(number))
+            self.gateway.monitor, self.options, self.base = engine, options, base
+            self.history.append(dict(revision=saved['revision'], mask=self.mask, at=saved['saved_at'],
+                                     after=number, custom=len(rules)))
+            return self.snapshot()
+        except (ValueError, RecursionError, TypeError):
+            raise Refused(400) from None
 
     async def run(self, cases):
         if self.running.locked():
@@ -125,7 +185,7 @@ class Dashboard(LocalHTTP):
             results = []
             for name in cases:
                 method, path, body, headers, expected, matches = CASES[name]
-                if self.mask != DEFAULT and expected == 200:
+                if (self.mask != DEFAULT or self.base.get('custom_rules')) and expected == 200:
                     matches = self.options[self.mask]['cases'][name]['matches']
                 before = time.perf_counter()
                 status, _, returned = await asyncio.to_thread(
@@ -178,7 +238,8 @@ class Dashboard(LocalHTTP):
         policy = self.gateway.inventory.show('portal', self.gateway.monitor.revision, policy=True)
         allowed = ['GET', 'HEAD', 'POST'] if self.mask & 1 else ['GET', 'HEAD']
         impact = compare_methods(self.gateway.inventory, policy, self.gateway.revision, '/preview', allowed)
-        return dict(controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
+        custom = [dict(id=rule_id(r), rule=r) for r in self.base.get('custom_rules', [])]
+        return dict(custom=custom, customLimit=MAX_RULES, controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
                     revision=policy['revision'], routes=policy['policy']['routes'],
                     ruleset=self.gateway.monitor.rules['version'], expires=cert['expires'],
                     fingerprint=cert['sha256'], version=2, options=self.options, mask=self.mask,
@@ -189,7 +250,8 @@ class Dashboard(LocalHTTP):
         head = message.head
         if head.target == b'/response' or head.target.startswith(b'/api/response/'):
             return await self.response.route(message)
-        if message.body:
+        custom = head.target in (b'/api/custom/preview', b'/api/custom/confirm')
+        if message.body and not custom:
             raise Refused(400)
         if head.method == b'GET' and head.target == b'/':
             return 'text/html; charset=utf-8', document(self.snapshot(), self.token)
@@ -201,6 +263,11 @@ class Dashboard(LocalHTTP):
         if (values(head.headers, b'origin') != [self.url.encode()] or len(auth) != 1
                 or not hmac.compare_digest(auth[0], self.token.encode())):
             raise Refused(403)
+        if custom:
+            if values(head.headers, b'content-type') != [b'application/json']:
+                raise Refused(400)
+            result = self.custom_rule(head.target.rsplit(b'/', 1)[1].decode(), message.body)
+            return 'application/json', json.dumps(result).encode()
         if head.target.startswith(b'/api/decoy/'):
             return 'application/json', json.dumps(await self.decoy_action(head.target)).encode()
         actions = {f'/api/run/{name}'.encode(): [name] for name in CASES}

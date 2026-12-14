@@ -18,7 +18,7 @@ section{padding:21px;border:1px solid var(--edge);border-radius:15px;background:
 label{display:block;font-weight:600;margin:14px 0 6px}button,input{font:inherit;border:1px solid #395273;background:#172a44;color:inherit;padding:10px 14px;border-radius:9px;max-width:100%}
 button{font-weight:640;cursor:pointer;font-size:14px}button:hover{border-color:var(--blue)}button:disabled{opacity:.5;cursor:default}
 input{width:100%;background:#0b1726}input[type=checkbox],input[type=radio]{width:auto;margin:0 8px 0 0;accent-color:#428cff}
-fieldset{margin:15px 0 0;padding:0;border:0;min-width:0}legend{padding:0;font-weight:650}
+fieldset{overflow-wrap:anywhere;margin:15px 0 0;padding:0;border:0;min-width:0}legend{padding:0;font-weight:650}
 .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
 .choices label{background:#0c192b;font-size:14px;margin:0;padding:9px 11px;border:1px solid var(--edge);border-radius:9px;cursor:pointer}
 .choices label:has(:checked){border-color:#5da1ff;background:#12315a}.choices label:has(:focus-visible){outline:2px solid #97c8ff}
@@ -27,7 +27,7 @@ fieldset{margin:15px 0 0;padding:0;border:0;min-width:0}legend{padding:0;font-we
 .primary{background:#1762d4;border-color:#3c87f5}.danger{color:#ffb0b0;background:#361f2c;border-color:#974956}
 .warn,#note{color:var(--warn)}.good{color:#5fe2be}#note:not(:empty){padding:14px 0}
 .chip{display:inline-block;padding:4px 10px;border:1px solid;border-radius:20px;font-size:13px;font-weight:680}
-.pick{display:block;background:#0c192b;padding:12px;border:1px solid var(--edge);border-radius:9px;margin-top:8px;color:#dceaff}
+.pick{display:block;overflow-wrap:anywhere;background:#0c192b;padding:12px;border:1px solid var(--edge);border-radius:9px;margin-top:8px;color:#dceaff}
 .pick.current{background:#12315a;border-color:#5da1ff}.list{max-height:332px;overflow:auto}.entry{border-top:1px solid var(--edge);padding:12px 0}
 .detail{margin:14px 0;background:#0b182a;border-radius:9px;padding:14px}
 .detail p{margin:7px 0 0}.wide{width:100%;margin-top:18px}.center{max-width:540px;margin:40px auto}
@@ -115,7 +115,7 @@ function scopeInfo(){
  $('warning').textContent=all?'All clients of this service will receive HTTP 503, including legitimate users and health checks.':
  scope==='source'?'This affects every client sharing the observed address, including clients behind the same proxy or NAT.':
  scope==='type'?'Pause this HTTP method on this exact route for all sources, including legitimate requests. Query values are ignored.':
- 'Pause requests matching this monitor rule across all routes of this service. This rule checks request metadata only.';
+ 'Pause requests matching this monitor rule across all routes of this service. A rule may check metadata or a configured JSON contract.';
  $('warning').classList.toggle('warn',all);
  $('preview').textContent=$('armed').checked?'Review trigger':all?'Review service stop':'Review pause';
 }

@@ -28,10 +28,10 @@ function servicePage(){
  ${button('rules',changed?'Review changes':'Rule review','primary')}</div></div>
  <div class="tabs">${tabs.map(([name,label])=>`<button data-action="visit:${name}" aria-current="${page===name?'page':'false'}">${label}</button>`).join('')}</div>`;
  if(page==='history'){
-   return title+`<section class="surface"><h2>Policy revisions</h2><p>Restoring settings opens a draft. Saving it creates another revision.</p>`+
+   return title+`<section class="surface"><h2>Policy revisions</h2><p>Restoring built-in settings keeps the current custom rules. Saving creates another revision.</p>`+
     [...data.history].reverse().map(h=>`<div class="setting"><span class="tile">${icon('repeat')}</span>
     <div class="grow"><b>Revision ${h.revision} ${h.revision===data.revision?'<span class="badge teal">Active</span>':''}</b>
-    <small>${esc(timeLabel(h.at))}${h.after?' · After run #'+h.after:' · Initial policy'}</small>
+    <small>${esc(timeLabel(h.at))}${h.after?' · After run #'+h.after:' · Initial policy'} · ${h.custom||0} custom</small>
     <small>${settings.map((_,i)=>ruleValue(h.mask,i)).join(' · ')}</small></div>
     ${h.mask===data.mask?'<span class="muted">Current settings</span>':button('restore:'+h.mask,'Review restore')}</div>`).join('')+'</section>';
  }
@@ -87,7 +87,7 @@ function reviewPage(){
  return `<div class="crumb">${headerLink('service','IIS portal')}Rule review</div>
  <div class="titlebar"><div class="headline"><h1>Rule review</h1><span class="badge ${changed?'amber':'teal'}">${changed?'Draft':'Current policy'}</span></div>${button('service','Edit settings')}</div>
  <div class="steps">${steps.map((label,i)=>`<span><b>${i===3?'4':icon('check')}</b>${label}</span>`).join('')}</div>
- <div class="split review"><section class="surface"><h2>IIS request validation</h2><p>Active revision ${data.revision} · ${esc(data.ruleset)} · ${list.length} recorded requests</p>
+ <div class="split review"><section class="surface"><div class="heading"><h2>IIS request validation</h2>${headerLink('custom','Custom rules')}</div><p>Active revision ${data.revision} · ${esc(data.ruleset)} · ${list.length} recorded requests</p>
  ${rules.map(([id,name],i)=>`<button class="setting" data-action="rule:${id}"><span class="tile">${icon('shield')}</span><span class="grow"><b>${name} <small class="inline">${id}</small></b><small>${settings[i][1]} · ${esc(ruleValue(data.mask,i))}${bit(data.mask,i)!==bit(draft,i)?' → '+esc(ruleValue(draft,i)):''}</small></span><span class="badge ${bit(data.mask,i)===bit(draft,i)?'teal':'amber'}">${bit(data.mask,i)===bit(draft,i)?'Same':'Changed'}</span>${icon('right')}</button>`).join('')}
  <h3>Projected monitor matches</h3>${result}<p>New and cleared counts compare both policies on the same selected requests. Unknown includes refused hosts and inspection gaps.</p></section>
  <div class="stack"><section class="surface"><h2>Policy scope</h2>${dl([['Service',data.host],['Mode','Monitor only'],['Window','Last '+selected().length+' runs'],['New matches',totals.added],['Cleared',totals.removed]])}

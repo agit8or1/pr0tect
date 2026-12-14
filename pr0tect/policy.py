@@ -2,6 +2,7 @@
 import json
 import re
 
+from .custom import validate as validate_custom
 from .sources import Budget, Sources
 from .profile import MAX_BYTES, Invalid, _shape, _unique, identifier
 
@@ -15,7 +16,7 @@ def load_policy(data, tenant):
         doc = json.loads(data.decode('utf-8'), object_pairs_hook=_unique)
     except (ValueError, RecursionError):
         raise Invalid('Invalid policy JSON or duplicate key.') from None
-    _shape(doc, {'tenant', 'service', 'mode', 'routes', 'version'}, {'sources', 'rate'})
+    _shape(doc, {'tenant', 'service', 'mode', 'routes', 'version'}, {'sources', 'rate', 'custom_rules'})
     if 'sources' in doc:
         Sources(doc['sources'])
     if 'rate' in doc:
@@ -51,4 +52,5 @@ def load_policy(data, tenant):
             budget = route['inspection_bytes']
             if type(budget) is not int or not 65536 <= budget <= min(route['max_bytes'], 262144):
                 raise Invalid('Use 64 to 256 KiB within the approved route size limit.')
+    validate_custom(doc.get('custom_rules', []), paths, METHODS)
     return doc

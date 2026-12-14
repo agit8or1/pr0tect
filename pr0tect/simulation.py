@@ -105,7 +105,7 @@ def compare(inventory, policy, profile_revision, route, methods):
         path, verb = evt.get('route'), evt.get('method')
         key = path if path in before else 'Unconfigured'
         outcome = 'unevaluable'
-        if (path in before and verb in METHODS and evt.get('inspection') == 'metadata_only'
+        if (path in before and verb in METHODS and evt.get('inspection') in ('metadata_only', 'json_contract')
                 and evt.get('gaps') == [] and evt.get('mode') == 'monitor'
                 and evt.get('ruleset') == version and evt.get('profile_revision') == profile_revision
                 and evt.get('policy_revision') == policy['revision']):

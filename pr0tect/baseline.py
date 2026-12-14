@@ -56,7 +56,7 @@ def _sample(inventory, service, start, end):
             clipped = True
         if (data.get('profile_revision'), data.get('policy_revision')) != (profile, policy):
             excluded['other_revision'] += 1
-        elif data.get('inspection') != 'metadata_only' or not all(
+        elif data.get('inspection') not in ('metadata_only', 'json_contract') or not all(
                 data.get(field) for field in ('route', 'method', 'size')):
             excluded['incomplete'] += 1
         elif data['matches'] or not 200 <= data['status'] < 400:

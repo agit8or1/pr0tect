@@ -75,7 +75,7 @@ class Verifier:
                         and result.get('status') == 403)
                 self.recent[key] = dict(scope=key[0], host=key[1], port=key[2], binding=scope['binding'],
                                         at=stamp(self.stage.clock()), passed=good, supported=True,
-                                        inspected=result.get('inspection') == 'metadata_only')
+                                        inspected=result.get('inspection') in ('metadata_only', 'json_contract'))
         return self.status()
 
 

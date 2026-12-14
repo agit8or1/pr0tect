@@ -212,6 +212,11 @@ class Traffic:
             raise Invalid('Finding expired or policy changed.')
         return finding
 
+    def _label(self, scope, target):
+        if scope.startswith('signature-USR-') and self.gw.monitor.custom:
+            return self.gw.monitor.custom.labels.get(target, target)
+        return label(scope, target)
+
     def counts(self):
         armed = sum(h['armed'] for h in self.holds.values())
         return dict(armed=armed, paused=len(self.holds)-armed,
@@ -226,7 +231,7 @@ class Traffic:
         for key, item in reversed(self.alerts.items()):
             if item['policy'] == self.gw.monitor.revision:
                 alerts.append(dict(id=key, at=item['at'], choices=[
-                    dict(id=k, label=title, target=label(k, target))
+                    dict(id=k, label=title, target=self._label(k, target))
                     for k,(target,title) in options(item).items()]))
         history = [dict(action=r['action'], at=r['at'], operator=r['operator'], label=r['hold']['label'])
                    for r in self.history()]
@@ -254,7 +259,7 @@ class Traffic:
             if len(self.holds) >= MAX_HOLDS or any(
                     h['scope'] == choice and h['target'] == target[0] for h in self.holds.values()):
                 raise Invalid('That pause is active or the limit was reached.')
-            hold = dict(id=secrets.token_hex(12), scope=choice, target=target[0], label=label(choice,target[0]),
+            hold = dict(id=secrets.token_hex(12), scope=choice, target=target[0], label=self._label(choice, target[0]),
                         reason=reason, finding=finding, ruleset=RULE_DIGEST, policy=self.gw.monitor.revision,
                         profile=self.gw.revision, owner=self.inv.user, minutes=minutes, armed=armed)
         token = secrets.token_urlsafe(32)

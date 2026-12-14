@@ -79,6 +79,10 @@ def arguments(argv):
         save.add_argument('--reason', required=True)
         if name == 'apply':
             save.add_argument('--approve-sha256', required=True, help='digest returned by inspect')
+    trace = commands.add_parser('policy-trace', help='simulate an offline request against a policy revision')
+    trace.add_argument('service')
+    trace.add_argument('sample', type=Path)
+    trace.add_argument('--revision', type=int)
     commands.add_parser('list', help='list current services and review findings')
     for name in ('show', 'history', 'policy', 'policy-history', 'events', 'queue', 'run', 'result'):
         command = commands.add_parser(name)
@@ -357,6 +361,11 @@ def execute(args, inventory):
         return inventory.add_viewer(viewer)
     if args.command == 'disable':
         return inventory.disable(args.name)
+    if args.command == 'policy-trace':
+        from .trace import offline
+        inventory.require(admin=True)
+        with args.sample.open('rb') as stream:
+            return offline(inventory, args.service, args.revision, stream.read(MAX_BYTES + 1))
     if args.command in ('inspect', 'apply', 'policy-save'):
         inventory.require(admin=True)
         with args.file.open('rb') as stream:

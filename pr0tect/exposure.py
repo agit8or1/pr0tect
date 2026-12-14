@@ -107,7 +107,7 @@ def _activity(inventory, current, match, start, end, required):
         missing['Lost events'] += data.get('lost_events', 0)
         absent = [k for k in RETAINED if not data.get(k)]
         fields.update(absent)
-        if data.get('gaps') or data.get('inspection') != 'metadata_only':
+        if data.get('gaps') or data.get('inspection') not in ('metadata_only', 'json_contract'):
             missing['Incomplete inspection'] += 1
             continue
         if absent:

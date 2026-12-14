@@ -36,6 +36,8 @@ const icon = name => `<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"
 document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon));
 const esc = s => String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const scenarios = {
+ missing:['Missing JSON field','POST /publish','An empty JSON object','code'],
+ wrongtype:['Wrong JSON type','POST /publish','A Boolean state instead of a string','code'],
  preview:['Preview page','GET /preview','A standard read request','layers'],
  publish:['Publish JSON','POST /publish','A small JSON submission','code'],
  host:['Unknown hostname','GET /preview','Use an unconfigured HTTP host','globe'],
@@ -48,7 +50,8 @@ const findings = [
  ['host','Unknown hostname refused','Routing boundary','ban','coral','Inspect'],
  ['large','Upload size or inspection limit','Body review','upload','amber','Review'],
  ['method','Unexpected method on /preview','WEB-001','alert','amber','Review'],
- ['media','Content type mismatch','WEB-003','code','blue','Inspect']
+ ['media','Content type mismatch','WEB-003','code','blue','Inspect'],
+ ['custom','Custom rule match','Service policy','shield','violet','Review']
 ];
 const rules = [
  ['WEB-001','HTTP method','The method is outside the route’s allowed list.','method'],
@@ -57,7 +60,7 @@ const rules = [
 ];
 const nav = [
  ['Overview',['dashboard','Dashboard','grid'],['service','Services','layers'],['gateway','Gateways','server'],['sizing','Sizing wizard','cpu'],['certificates','Certificates','lock']],
- ['Protection',['intel','Threat intel','globe'],['alerts','Findings','alert'],['rules','Rule review','clip'],['policy','Policies','shield']],
+ ['Protection',['intel','Threat intel','globe'],['alerts','Findings','alert'],['rules','Rule review','clip'],['custom','Custom rules','code'],['policy','Policies','shield']],
  ['Operations',['honeypot','Honeypot','safe'],['requests','Request log','logs'],['test','Test traffic','flow'],['export','Export report','download']]
 ];
 if(live)nav[1].push(['response','Traffic controls','ban']);
@@ -76,7 +79,7 @@ const median = items => {
  return n?Number(((numbers[Math.floor(n/2)]+numbers[Math.floor((n-1)/2)])/2).toFixed(1)):0;
 };
 const groupCount = (items,i) => i===0?items.length:i===4?median(items):items.filter(r=>kind(r)===groups[i]).length;
-const findingMatch = (row,key) => key==='host'?row.status===421:
+const findingMatch = (row,key) => key==='custom'?row.matches.some(customKey):key==='host'?row.status===421:
  key==='large'?row.matches.includes('WEB-002')||row.gaps.includes('inspection_budget'):
  key==='method'?row.matches.includes('WEB-001'):key==='media'&&row.matches.includes('WEB-003');
 const match = (row,filter) => filter.startsWith('finding-')?findingMatch(row,filter.slice(8)):
@@ -131,7 +134,7 @@ function render(){
  $('workspacePage').hidden=page==='dashboard';
  if(page==='dashboard')drawGraph();
  else if(page==='sizing')planner.open();
- else $('workspacePage').innerHTML=page==='intel'?intelPage():page==='certificates'?certificatePage():page==='rules'?reviewPage():page==='honeypot'?decoyPage():servicePage();
+ else $('workspacePage').innerHTML=page==='custom'?customPage():page==='intel'?intelPage():page==='certificates'?certificatePage():page==='rules'?reviewPage():page==='honeypot'?decoyPage():servicePage();
 }
 function drawGraph(){
  const graph=$('graph'), w=graph.clientWidth, h=graph.clientHeight;
@@ -194,17 +197,18 @@ function rowDetail(key){
  const row=rows().find(r=>r.key===key);
  if(!row)return log();
  const gap = row.gaps.includes('inspection_budget')?'Body over 64 KiB. Metadata checks only.':
-             row.gaps.length?'Stopped at the routing boundary.':'HTTP metadata only';
+             row.gaps.length?'Incomplete · '+row.gaps.join(', '):row.inspection==='json_contract'?'JSON contract and HTTP metadata':'HTTP metadata only';
  const verdict=row.paused?'An administrator pause stopped this request before forwarding.':row.status===421?'The requested host is outside this gateway’s configuration. The request never reached the origin.':
   kind(row)==='gap'?'Inspection was incomplete. The origin received the request.':
   row.matches.length?'The request matched a monitor rule. The origin still received it and returned HTTP 200.':
-   'The configured metadata checks did not match. The origin received this request.';
+   'The configured checks did not match. The origin received this request.';
  show('Request details',`<button class="link" data-action="requests">${icon('back')}Request log</button><h3>${esc(scenarios[row.case][1])}</h3><div class="box">${pill(row)} <b>${outcomeText(row)}</b></div><p>${verdict}</p>`+
  dl([['Test',scenarios[row.case][0]],['Run','#'+row.run],['Captured UTC',row.at.replace('T',' ').replace('Z','')],['Service','Atlas · IIS portal'],['HTTP host',row.case==='host'?'unknown.example':data.host],['Round trip',row.ms+' ms'],['Inspection',gap],['Policy','Revision '+row.revision],['Ruleset',data.ruleset]])+
  row.matches.map(id=>lineItem('rule:'+id,icon('shield'),id,rules.find(r=>r[0]===id)?.[1]||'Monitor match')).join('')+
  respond(row)+button('run:'+row.case,live?'Run again':'Replay request','primary'));
 }
 function ruleView(id){
+ if(customKey(id))return detailCustom(id);
  const [key,title,description,scenario]=rules.find(r=>r[0]===id);
  const affected=rows().filter(r=>r.matches.includes(key));
  show('Rule review',`<button class="link" data-action="rules">${icon('back')}All route rules</button><h3>${key} · ${title}</h3><p>${description}</p>`+
@@ -217,7 +221,7 @@ function testPicker(){
  'This standalone preview replays recorded HTTPS results. No new traffic is sent. Use the installed demo to run a live test.';
  show(live?'Run test traffic':'Replay test traffic',`<p>${explanation}</p>`+
  lineItem('run:mixed',icon('flow'),'Mixed traffic','8 requests · 1 refused host · current policy','case')+
- Object.entries(scenarios).map(([name,[title,path,desc,sym]])=>lineItem('run:'+name,icon(sym),title,path+' · '+desc,'case')).join(''));
+ Object.entries(scenarios).filter(([name])=>live||captured.some(r=>r.case===name)).map(([name,[title,path,desc,sym]])=>lineItem('run:'+name,icon(sym),title,path+' · '+desc,'case')).join(''));
 }
 async function runTest(key){
  if(busy)return;
@@ -251,7 +255,7 @@ function search(){
  const input=$('query');
  function update(){
    const text=input.value.toLowerCase().trim();
-   const options=[['sizing','Sizing wizard','VM capacity · CPU, RAM, storage and bandwidth'],['intel','Threat intel',data.intel?.id||'Advisories'],['certificates','Certificates','Expiry and TLS identities'],
+   const options=[['custom','Custom rules','JSON contracts · method · size · media type'],['sizing','Sizing wizard','VM capacity · CPU, RAM, storage and bandwidth'],['intel','Threat intel',data.intel?.id||'Advisories'],['certificates','Certificates','Expiry and TLS identities'],
     ['honeypot','Honeypot','Evidence and reporting'],['service','Atlas · IIS portal',data.host],['gateway','Gateway health',data.origin],
     ['policy','Service policy','Monitor only'],['test','Test traffic',live?'Local HTTPS lab':'Offline replay'],
     ...rules.map(([id,title,desc])=>['rule:'+id,id+' · '+title,desc])];
@@ -282,6 +286,14 @@ function action(value){
  menu(false);
  switch(cmd){
  case 'close':$('sheet').close();break;
+ case 'custom':case 'resetCustom':editor=null;visit('custom');break;
+ case 'editCustom':editor=key;visit('custom');break;
+ case 'previewCustom':customChange('preview');break;
+ case 'removeCustom':customChange('preview',key);break;
+ case 'commitCustom':customChange('confirm');break;
+ case 'addField':
+  if($('jsonFields').childElementCount>=16)return toast('A contract can have up to 16 fields.');
+  $('jsonFields').insertAdjacentHTML('beforeend',fieldLine());$('jsonFields').lastElementChild.querySelector('input').focus();break;
  case 'intel':visit('intel');break;
  case 'buildEvidence':buildEvidence();break;
  case 'signalEvidence':signalEvidence();break;
@@ -334,14 +346,17 @@ function action(value){
      ['No route rule matched. The origin received the request.','One or more rules matched. The request was forwarded.','The host was outside the service or an administrator paused the request.'].map((desc,i)=>lineItem('log:'+groups[i+1],icon(symbols[i+1]),labels[i+1]+' · '+groupCount(rows(),i+1),desc)).join('')+
      (rows().some(r=>kind(r)==='gap')?button('log:gap','Inspection gaps'):''));break;
  case 'about':
-   show('About this demo',`<p>${live?'This local demo sends fixed HTTPS requests through pr0tect to a private test origin. Stop it with Ctrl+C in your terminal.':'This self-contained preview uses recorded results from the pr0tect loopback lab. Replaying a scenario reuses its captured result and timing. Reload the file to reset.'}</p><p>Atlas is a fictional customer. The charts show requests per test run. Each card opens the underlying records, and the activity legend toggles individual series.</p><p>Only HTTP metadata is evaluated. A successful request does not establish protection against a vulnerability.</p>`+button('test',live?'Run test':'Replay test','primary'));break;
+   show('About this demo',`<p>${live?'This local demo sends fixed HTTPS requests through pr0tect to a private test origin. Stop it with Ctrl+C in your terminal.':'This self-contained preview uses recorded results from the pr0tect loopback lab. Replaying a scenario reuses its captured result and timing. Reload the file to reset.'}</p><p>Atlas is a fictional customer. The charts show requests per test run. Each card opens the underlying records, and the activity legend toggles individual series.</p><p>Optional JSON contracts check fields on selected endpoints. A successful request does not establish protection against a vulnerability.</p>`+button('test',live?'Run test':'Replay test','primary'));break;
  }
 }
 /*@@SIZING@@*/
 const planner=sizingWizard($('workspacePage'),data.machine);
 /*@@REVIEW@@*/
+/*@@CUSTOM@@*/
 document.addEventListener('click',event=>{
- const element=event.target.closest('[data-action]');if(element)action(element.dataset.action);
+ const element=event.target.closest('[data-action]');
+ if(element?.dataset.action==='dropField'){element.closest('.customField').remove();return;}
+ if(element)action(element.dataset.action);
 });
 $('sheet').addEventListener('click',event=>{
  if(event.target===$('sheet')&&event.clientX<$('sheet').getBoundingClientRect().left)$('sheet').close();
