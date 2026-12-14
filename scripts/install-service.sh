@@ -136,8 +136,23 @@ for i in {1..90}; do
        [[ $(curl -qs --noproxy '*' --max-time 3 --cacert "$config/dashboard.crt" -o /dev/null -w '%{http_code}' "$url/api/state") == 401 ]]; then
         echo "pr0tect ready at $url"
         openssl x509 -in "$config/dashboard.crt" -noout -fingerprint -sha256
-        if ((repair)); then echo 'Sign in with your existing account and a fresh MFA code.'; exit 0; fi
-        echo 'Enroll the first account using sudo /usr/local/sbin/pr0tect-admin add admin'
+        runuser -u pr0tect -- env -i PATH="$PATH" HOME="$home" python3 -I - <<'ENROLLMENT'
+from pathlib import Path
+import sqlite3
+
+path = Path.home() / 'operators.sqlite'
+users = []
+if path.exists():
+    with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True) as db:
+        users = db.execute("SELECT name,enabled FROM operators WHERE tenant='management' AND role='admin'").fetchall()
+if any(enabled for _, enabled in users):
+    print('Dashboard administrator enrolled. Sign in with your dashboard username, password and a new authenticator code.')
+else:
+    print('No enabled dashboard administrator. The VM login and sudo password do not enroll a dashboard account.')
+    name = 'admin' if not users else 'NEW_NAME'
+    print('Enroll with sudo /usr/local/sbin/pr0tect-admin add ' + name)
+    print('Keep the setup key private and wait for the next code after enrollment.')
+ENROLLMENT
         exit 0
     fi
     sleep 1

@@ -1,7 +1,7 @@
 """Test installer address selection without network access or local address logging."""
 from contextlib import redirect_stdout
 import io
-import ipaddress
+import sqlite3
 import json
 from pathlib import Path
 import tempfile
@@ -36,3 +36,18 @@ class InstallAddress(unittest.TestCase):
         self.assertNotIn('workstation=', SCRIPT)
         self.assertNotIn('/clients', SCRIPT)
         self.assertNotIn('read -r -p', SCRIPT)
+
+
+    def test_repair_guidance_without_exposing_usernames(self):
+        with tempfile.TemporaryDirectory() as folder, patch('pathlib.Path.home', return_value=Path(folder)):
+            self.assertIn('No enabled',self.evaluate('ENROLLMENT',[]))
+            with sqlite3.connect(Path(folder)/'operators.sqlite') as db:
+                db.execute('CREATE TABLE operators(name,enabled,tenant,role)')
+                db.execute("INSERT INTO operators VALUES('private-name',0,'management','admin')")
+                db.commit()
+                self.assertIn('NEW_NAME',self.evaluate('ENROLLMENT',[]))
+                db.execute('UPDATE operators SET enabled=1')
+                db.commit()
+                report=self.evaluate('ENROLLMENT',[])
+                self.assertIn('administrator enrolled',report)
+                self.assertNotIn('private-name',report)
