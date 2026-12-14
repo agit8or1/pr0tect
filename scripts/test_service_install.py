@@ -22,13 +22,12 @@ class ServiceInstall(unittest.TestCase):
         net = json.loads(output('ip','-j','-4','address','show'))
         ip = next(item['local'] for link in net for item in link['addr_info']
                   if item['scope']=='global' and ipaddress.ip_address(item['local']).is_private)
-        # Limit management access to this disposable VM alone.
-        subprocess.run(['sudo','-n','bash','scripts/install-service.sh',ip,ip+'/32'], check=True, timeout=240, capture_output=True)
+        subprocess.run(['sudo','-n','bash','scripts/install-service.sh',ip], check=True, timeout=240, capture_output=True)
         self.addCleanup(subprocess.run, ['sudo','-n','systemctl','disable','--now','pr0tect'],check=True)
         self.assertEqual(output('systemctl','is-enabled','pr0tect'),'enabled')
         self.assertEqual(output('systemctl','show','-p','User','--value','pr0tect'),'pr0tect')
         before = output('systemctl','show','-p','MainPID','--value','pr0tect')
-        subprocess.run(['sudo','-n','bash','scripts/install-service.sh','--repair',ip],
+        subprocess.run(['sudo','-n','bash','scripts/install-service.sh','--repair'],
                        check=True, timeout=180, capture_output=True)
         for _ in range(60):
             status = subprocess.run(['sudo','-n','curl','-qs','--max-time','3','--noproxy','*',

@@ -3,7 +3,6 @@ import asyncio
 from collections import OrderedDict
 from datetime import timedelta
 import hmac
-from ipaddress import IPv4Address
 import json
 from pathlib import Path
 import secrets
@@ -46,7 +45,7 @@ class LocalHTTP:
     def __init__(self):
         self.connections = set()
         self.address = ADDRESS
-        self.clients = self.authorization = self.tls_context = None
+        self.authorization = self.tls_context = None
 
     async def respond(self, reader, writer):
         _, message = await asyncio.wait_for(read_request(reader, writer, self.address, self.port), 4)
@@ -55,8 +54,6 @@ class LocalHTTP:
             raise Refused(400)
         if self.authorization:
             peer = writer.get_extra_info('peername')[0]
-            if peer != self.address and not any(IPv4Address(peer) in network for network in self.clients):
-                raise Refused(403)
         if head.method == b'POST' and values(head.headers, b'origin') != [self.url.encode()]:
             raise Refused(403)
         if self.authorization:
@@ -86,7 +83,7 @@ class LocalHTTP:
                     data = {
                         400: b'Invalid management request. Use the exact HTTPS address printed by the installer.',
                         401: b'Session expired. Open the dashboard root and sign in.',
-                        403: b'Access denied. Check allowed management clients on the VM and use the original HTTPS address for login.',
+                        403: b'Access denied. Check the security policy and use the original HTTPS address for login.',
                         404: b'Page unavailable. Open the dashboard root.',
                         421: b'Unknown management host. Use the exact HTTPS address printed by the installer.',
                         429: b'Too many login attempts. Try again in one minute.'
@@ -111,7 +108,7 @@ class LocalHTTP:
         if not 0 <= port <= 65535:
             raise Invalid('Choose a port between 0 and 65535.')
         try:
-            if self.address != ADDRESS and not (self.tls_context and self.authorization and self.clients):
+            if self.address != ADDRESS and not (self.tls_context and self.authorization):
                 raise Invalid('Private management requires TLS and authentication.')
             settings = dict(ssl=self.tls_context, ssl_handshake_timeout=5) if self.tls_context else {}
             self.server = await asyncio.start_server(self.handle, self.address, port, limit=MAX_HEADERS, **settings)

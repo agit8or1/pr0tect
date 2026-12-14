@@ -2,6 +2,10 @@
 import asyncio
 from contextlib import closing
 import hashlib
+import hmac
+import json
+from .admin_security import Security, LIMIT
+from .profile import _unique
 import ipaddress
 from pathlib import Path
 import secrets
@@ -20,17 +24,15 @@ FORM = Path(__file__).with_name('ui') / 'login.html'
 
 def configure(app, folder):
     address = ipaddress.IPv4Address((folder / 'address').read_text().strip())
-    networks = tuple(ipaddress.IPv4Network(line) for line in (folder / 'clients').read_text().splitlines() if line)
-    if not 1 <= len(networks) <= 32:
-        raise Invalid('Select one to 32 management networks.')
-    if not any(address in n for n in PRIVATE) or not all(any(net.subnet_of(n) for n in PRIVATE) for net in networks):
-        raise Invalid('Use a private IPv4 management address and client network.')
+    if not any(address in n for n in PRIVATE):
+        raise Invalid('Use a private IPv4 management address.')
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(folder / 'dashboard.crt', folder / 'dashboard.key')
     app.address = str(address)
-    app.clients = networks
     app.authorization = Sessions(Path.home() / 'operators.sqlite')
+    app.authorization.security = Security(Path.home() / 'security.json', folder / 'geoip.csv')
+    app.authorization.csrf = app.token
     app.tls_context = tls
 
 
@@ -50,6 +52,8 @@ class Sessions:
         self.sessions = {}
         self.lock = asyncio.Lock()
         self.attempts = []
+        self.security = None
+        self.csrf = None
 
     def verify(self, login):
         with closing(operators.connect(self.db)) as db:
@@ -57,9 +61,13 @@ class Sessions:
 
     async def guard(self, message, peer):
         head = message.head
+        security = self.security
+        if security.policy.decision(peer):
+            security.denied += 1
+            raise Refused(403)
         now = time.monotonic()
         self.sessions = {key: item for key, item in self.sessions.items()
-                         if now < min(item[2] + 28800, item[3] + 900)}
+                         if now < min(item[2] + 28800, item[3] + security.policy.config["idle"]*60)}
         tokens = [part.strip().split(b'=',1)[1] for value in values(head.headers,b'cookie')
                   for part in value.split(b';') if part.strip().startswith(COOKIE.encode()+b'=')]
         key = hashlib.sha256(tokens[0]).digest() if len(tokens) == 1 else None
@@ -98,8 +106,39 @@ class Sessions:
                     return redirect('')
                 if head.target != b'/api/service/status':
                     self.sessions[key] = (*session[:3], now)
+                if head.target.startswith(b'/api/security/'):
+                    return self.controls(message, peer, key, user)
                 return None
             self.sessions.pop(key)
         if head.method == b'GET' and head.target in (b'/', b'/login'):
             return login_page()
         raise Refused(401)
+
+
+    def controls(self, message, peer, key, user):
+        head = message.head
+        tokens = values(head.headers,b'x-pr0tect-session')
+        if (head.method != b'POST' or len(tokens)!=1 or not hmac.compare_digest(tokens[0],self.csrf.encode())
+                or values(head.headers,b'content-type') != [b'application/json']):
+            raise Refused(403)
+        if len(message.body)>LIMIT:
+            raise Refused(413)
+        security = self.security
+        try:
+            data = json.loads(message.body,object_pairs_hook=_unique)
+            if head.target == b'/api/security/save':
+                security.apply(data,peer)
+                print('Management policy updated by',user,flush=True)
+            elif head.target == b'/api/security/revoke' and data == {}:
+                self.sessions = {key:self.sessions[key]}
+                print('Other sessions revoked by',user,flush=True)
+            elif head.target != b'/api/security/status' or data != {}:
+                raise Refused(400)
+            policy = security.policy
+            result = dict(config=policy.config,revision=policy.revision,entries=policy.entries,
+                          sessions=len(self.sessions),denied=security.denied,operator=user)
+        except Invalid as exc:
+            result = dict(error=str(exc))
+        except (ValueError,RecursionError):
+            raise Refused(400) from None
+        return 'application/json', json.dumps(result).encode()

@@ -32,16 +32,7 @@ class InstallAddress(unittest.TestCase):
                 self.evaluate('PY', ['', ''], addresses)
         self.assertEqual(self.evaluate('PY',[b,''],[a,b]).split()[0], b)
 
-    def test_repair_keeps_scope_and_adds_only_one_client(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp)/'clients'
-            network = next(PRIVATE[0].subnets(new_prefix=24))
-            path.write_text(str(network))
-            vm = str(network.network_address+42)
-            client = str(PRIVATE[1].network_address+42)
-            def repair(value):
-                return self.evaluate('PYCODE', [vm, value, str(path)]).splitlines()
-            self.assertEqual(repair(client),[str(network),client+'/32'])
-            self.assertEqual(repair(vm),[str(network)])
-            with self.assertRaises(SystemExit):
-                repair(str(ipaddress.IPv4Address(0)))
+    def test_no_client_enrollment(self):
+        self.assertNotIn('workstation=', SCRIPT)
+        self.assertNotIn('/clients', SCRIPT)
+        self.assertNotIn('read -r -p', SCRIPT)

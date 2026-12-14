@@ -74,8 +74,8 @@ const nav = [
 ];
 if(live){
  nav[1].push(['templates','Policy templates','layers'],['response','Traffic controls','ban']);
- if(data.managed)nav[2].push(['logout','Sign out','lock']);
- nav[2].push(['software','Software updates','download']);
+ if(data.managed)nav.push(['Admin',['security','Security','shield'],['software','Software updates','download'],['logout','Sign out','lock']]);
+ else nav[2].push(['software','Software updates','download']);
  nav[2].splice(1,0,['client','Client report','clip']);
 }
 const controlLabel = () => data.controls?.stopped?'Inbound stopped':data.controls?.paused?'Traffic paused':data.controls?.armed?'Response armed':'Monitor only';
@@ -149,6 +149,7 @@ function render(){
  if(page==='dashboard')drawGraph();
  else if(page==='sizing')planner.open();
  else if(page==='addService')$('workspacePage').innerHTML=wizardPage();
+ else if(page==='security')$('workspacePage').innerHTML=securityPage();
  else if(page==='software')$('workspacePage').innerHTML=softwarePage();
  else if(page==='updates')$('workspacePage').innerHTML=updatesPage();
  else if(page==='client')$('workspacePage').innerHTML=clientPage();
@@ -299,6 +300,55 @@ function exportReport(){
 function menu(on){
  $('sidebar').classList.toggle('open',on);$('shade').hidden=!on;
 }
+let securityState=null, securityBusy=false;
+function securityPage(){
+ const title='<div class="titlebar"><div><h1>Security</h1><p>Admin · HTTPS management on port 8787</p></div>'+button('security:status','Reload')+'</div>';
+ if(!securityState)return title+'<div class="notice">Loading security settings…</div>';
+ const s=securityState,c=s.config;
+ const field=(id,label,tip)=>`<label>${label}<textarea id="sec-${id}" rows="3" spellcheck="false">${esc(c[id])}</textarea><small>${tip}</small></label>`;
+ const choice=(id,label,options)=>`<label>${label}<select id="sec-${id}">${options.map(([v,l])=>`<option value="${v}" ${v===c[id]?'selected':''}>${l}</option>`).join('')}</select></label>`;
+ return title+`<div class="split adminSecurity">
+ <div class="stack"><section class="surface"><h2>Network access</h2>
+ <p>Any source can sign in by default. Rules use the connecting IPv4 address. A denied network always takes priority.</p>
+ ${field('allow','Allow only','Leave empty to permit all sources. Enter IPv4 addresses or CIDRs.')}
+ ${field('deny','Block','Separate entries with commas or line breaks.')}
+ <small>${s.denied} denied requests since startup</small></section>
+ <section class="surface"><h2>Sign-in & sessions</h2><p>Signed in as ${esc(s.operator)} · MFA required</p>
+ <p>Five failed attempts lock an account for one minute. Sessions expire after eight hours.</p>
+ ${choice('idle','Idle timeout',[5,15,30,60].map(n=>[n,n+' minutes']))}
+ <p>${s.sessions} active sessions</p>${button('security:revoke','Sign out other sessions')}</section></div>
+ <section class="surface"><h2>GeoIP blocking</h2><p>${s.entries} local mappings · No external IP lookups</p>
+ ${choice('mode','Country policy',[['off','Off'],['block','Block selected countries'],['allow','Allow selected countries only']])}
+ ${field('countries','Country codes','Use two-letter codes separated by commas, such as US, CA.')}
+ <label><input type="checkbox" id="sec-unknown" ${c.unknown?'checked':''}> Block unmapped addresses when GeoIP is on</label>
+ ${field('mapping','Local country mappings','One network,country per line. For larger datasets use /etc/pr0tect/geoip.csv on the VM and restart.')}
+ <p>Private and VPN clients can be unmapped. A more specific network wins. A change that blocks this browser is rejected.</p>
+ <div class="actions">${button('security:save','Save security settings','primary')}</div>
+ <p id="sec-result" role="status"></p></section></div>`;
+}
+async function securityAction(key){
+ if(!live||!data.managed||securityBusy)return;
+ const action=key||'status';
+ if(action==='revoke'&&!window.confirm('End all other dashboard sessions?'))return;
+ let payload={};
+ if(action==='save'){
+  const config={};
+  for(const name of ['allow','deny','countries','mapping','mode'])config[name]=$('sec-'+name).value;
+  config.idle=Number($('sec-idle').value);
+  config.unknown=$('sec-unknown').checked;
+  payload={revision:securityState.revision,config};
+ }
+ if(!key)visit('security');
+ securityBusy=true;
+ try{
+  const result=await customerRequest('security/'+action,JSON.stringify(payload));
+  if(result.error){if($('sec-result'))$('sec-result').textContent=result.error;return toast(result.error);}
+  securityState=result;
+  if(page==='security')render();
+  if(action!=='status')toast(action==='save'?'Security settings saved.':'Other sessions ended.');
+ }catch{toast('Security request failed. Check your session and settings size.');}
+ finally{securityBusy=false;}
+}
 let softwareResult=null;
 function softwarePage(){
  const s=data.software, r=softwareResult;
@@ -348,6 +398,7 @@ function action(value){
  if(cmd==='menu')return menu(!$('sidebar').classList.contains('open'));
  menu(false);
  switch(cmd){
+ case 'security':securityAction(key);break;
  case 'logout':{
   const form=document.createElement('form');form.method='post';form.action='/logout';document.body.append(form);form.submit();break;
  }

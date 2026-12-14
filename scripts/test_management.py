@@ -23,12 +23,13 @@ class PrivateControl(unittest.IsolatedAsyncioTestCase):
 
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         app = App()
-        (folder / 'clients').write_text('0.0.0.0/0')
+        app.token = 'fixture'
+        self.enterContext(patch('pr0tect.management.Path.home', return_value=folder))
         address = str(PRIVATE[0].network_address + 42)
-        (folder / 'address').write_text(address)
+        (folder / 'address').write_text('0.0.0.0')
         with self.assertRaises(Invalid):
             configure(app, folder)
-        (folder / 'clients').write_text(str(PRIVATE[0]))
+        (folder / 'address').write_text(address)
         password = 'a'*48
         with self.assertRaises(OSError):
             configure(app, folder)
@@ -37,10 +38,6 @@ class PrivateControl(unittest.IsolatedAsyncioTestCase):
                        cwd=folder, check=True, stderr=subprocess.DEVNULL)
         configure(app, folder)
         self.assertEqual(app.address, address)
-        self.assertEqual(app.clients, (PRIVATE[0],))
-        (folder / 'clients').write_text(str(PRIVATE[0]) + '\n' + str(PRIVATE[1]))
-        configure(app, folder)
-        self.assertEqual(app.clients, PRIVATE[:2])
         app.address = '127.0.0.1'
         app.tls_context, trust = contexts()
         url = await app.start(0)
@@ -74,6 +71,9 @@ class PrivateControl(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone((await asyncio.to_thread(call, '/login', headers, login(2)))[1])
             auth = dict(headers, Cookie=cookie.split(';')[0])
             self.assertEqual((await asyncio.to_thread(call, '/api/state', auth))[2], b'ok')
+            security = dict(auth, **{'Content-Type':'application/json','X-Pr0tect-Session':'fixture'})
+            self.assertEqual((await asyncio.to_thread(call, '/api/security/status',auth,b'{}'))[0],403)
+            self.assertEqual((await asyncio.to_thread(call, '/api/security/status',security,b'{}'))[0],200)
             self.assertEqual((await asyncio.to_thread(call, '/logout', auth, b''))[0],303)
             self.assertEqual((await asyncio.to_thread(call, '/api/state', auth))[0],401)
         with patch('pr0tect.access._now',return_value=90):

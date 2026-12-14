@@ -164,3 +164,8 @@ pre.box { white-space:pre-wrap; overflow-wrap:anywhere }
 .softwarePanel{overflow-wrap:anywhere;margin-bottom:16px}
 .softwarePanel .actions{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px}
 .softwarePanel input{padding:9px;border-radius:6px;max-width:100%;font:inherit}
+.adminSecurity label{display:block;margin:16px 0 8px;font-weight:600}
+.adminSecurity small{display:block;font-weight:400;margin-top:6px;line-height:1.5}
+.adminSecurity textarea,.adminSecurity select{display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;color:inherit;background:var(--bg)}
+.adminSecurity textarea{resize:vertical;font-family:monospace}
+.adminSecurity p{line-height:1.6}
