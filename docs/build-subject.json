@@ -9,7 +9,7 @@
     "pr0tect/__main__.py": "0d83f740d6a2ef1e48de30994f0928972e46054f281fd1f4f2768c333d791b5a",
     "pr0tect/access.py": "d7f17b2eaa99f5bae7c70e5d0a2b243d9c0ad0b82ef2f124dc351f356aeb0bd4",
     "pr0tect/advisories.py": "0a999a68994bd12c92556d77492bf7d5303e09784800f20cf927429f61b49025",
-    "pr0tect/availability.py": "b30e9f2e3e039e34548f34c3c56ff87e635341873ff72ff814eed310ee458eec",
+    "pr0tect/availability.py": "b37c57b817655f51012025750d121a21eec78f091a373f9e311c74bd0bb28c25",
     "pr0tect/baseline.py": "e47382078a1484f89546b1aa8bb19773730b31873a543cb0778c51d0b9852661",
     "pr0tect/certificates.py": "cdba29ef0f1134678701bf5b79a91029c57275c7457b80bcf21ad466cebf242e",
     "pr0tect/client_report.css": "92d930627921817fc04005667031bd798e28ced9c28f2c698067a44a22165fa9",
@@ -91,7 +91,7 @@
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "149381f66f5aee9a5540034164c924f39c5f742c076a8320c69a285b97adcff3"
   },
-  "package_sha256": "31b133a08b1c976d3ca3d412cc27447f1200c3a0c252d218fb599bb31e502bc1",
+  "package_sha256": "31554caa5303def91c9ce0022177408faba00394f9ed79bff2f4f448306a9190",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -100,6 +100,6 @@
     "hpack": "4.1.0",
     "hyperframe": "6.1.0"
   },
-  "revision": "19975d419e0853a3f58d084f25c1bf2f17efc73e",
+  "revision": "2621550338f81af9aff7ec7a335eb0da39e1df34",
   "schema": "pr0tect-reviewed-build-v1"
 }

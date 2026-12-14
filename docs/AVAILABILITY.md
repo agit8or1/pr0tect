@@ -23,6 +23,8 @@ Both ephemeral issuers have the same display name. The first test exposed an amb
 
 A follow-up check ran four bursts of eight requests, changing link availability between bursts. The primary handled 24 and the secondary handled eight. All responses matched. The test client and path probes exchange TLS close notifications before socket teardown. This corrected resets observed with abrupt client closure. All three relays finished with zero transport errors and zero expired sessions. This is a functional test and provides no capacity approval.
 
+A hosted run exposed thread starvation when eight clients occupied the same worker pool used by blocking probes. The test reproduced the failure with eight workers. Probes now run asynchronously with bounded HTTP framing and verified TLS. Local retests passed with pools of two, four and eight workers. The regression test fixes the pool at eight to exercise this case.
+
 ## Limits
 
 This tests a redundant monitor pair in one process with separate TCP listeners and simulated network partitions. The selector is a single point of failure. The test does not cover physical host loss, an independently replicated control plane, shared rate counters, stateful session migration, origin data replication or automatic enforcement failover. Custom rules, source policies, rate budgets, persistent sessions and active enforcement are excluded. Use a hostname without a port in the HTTP Host header for this fixture. No deployment approval follows from this exercise.
