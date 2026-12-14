@@ -49,11 +49,15 @@ print(addr)
 PY
 )
 fi
+if [[ ! -x /usr/bin/git ]]; then
+    apt-get update
+    apt-get install -y --no-install-recommends git
+fi
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 \
- https://raw.githubusercontent.com/agit8or1/pr0tect/9b828ec834c741b34339c1f59af04c8d8519f439/scripts/lab_package.sh -o "$tmp/package"
-echo '72758fd959e97a9fcd32aebe6cdc6c2520549da8819f888f0739d0d309697a67  '"$tmp/package" | sha256sum -c -
+ https://raw.githubusercontent.com/agit8or1/pr0tect/0bc23054229db2a99c4f7374d40586894538ba97/scripts/lab_package.sh -o "$tmp/package"
+echo 'b858ff1495a0794405dfee84ba913844dcc1e77b6514685d1927d1fce52f3b25  '"$tmp/package" | sha256sum -c -
 if ((repair)); then
     old=$(runuser -u pr0tect -- readlink -f "$home/.local/share/pr0tect-demo/start")
     [[ $old == "$home"/.local/share/pr0tect-demo/*/run ]] || die 'Unexpected prior launcher.'
@@ -77,7 +81,7 @@ chgrp pr0tect "$config"/*
 chmod 0640 "$config"/*
 cat > "$tmp/unit" <<'UNIT'
 [Unit]
-Description=pr0tect private preview dashboard
+Description=pr0tect managed gateway
 Wants=network-online.target
 After=network-online.target
 StartLimitIntervalSec=120
