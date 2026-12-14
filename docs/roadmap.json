@@ -1438,13 +1438,17 @@
           "id": "F5-04",
           "name": "Disconnected operation",
           "acceptance": "Import signed updates offline, handle key rotation and warn about stale feeds without requiring cloud registration.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Offline verifier](pr0tect/offline.py) checks signed KEV, OSV and EPSS files against a pinned delegation, expiry and increasing sequence.",
+            "ci": "[Disconnected checks](scripts/test_offline.py) cover key rotation, approval, blocked downgrades, expiry and interrupted writes.",
+            "lab": "[Offline exercise](docs/OFFLINE.md#lab-verification) verified a disconnected trial suspended at expiry and checked the desktop and phone review."
+          }
         },
         {
           "id": "F5-05",
@@ -1504,13 +1508,17 @@
           "id": "F6-03",
           "name": "Distribution and recall",
           "acceptance": "Extend P4-09 to shared updates. Recall a signed community artifact across installations and verify that local enforcement never accepts a recalled copy after reconnection.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Root-signed recalls](pr0tect/offline.py) exclude withdrawn advisory snapshots and [suspend dependent trials](pr0tect/rollout.py).",
+            "ci": "[Recall checks](scripts/test_offline.py) cover two independent gateways, replay, reformatting, re-signing and reopening a workspace.",
+            "lab": "[Two-site exercise](docs/OFFLINE.md#lab-verification) verified each site stopped enforcing after receiving the same signed notice and rejected the old trial on restart."
+          }
         },
         {
           "id": "F6-04",

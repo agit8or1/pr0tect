@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [offline advisory verification and shared recalls](docs/OFFLINE.md) for F5-04 and F6-03. Administrators can pin a source, rotate signing keys and withdraw a snapshot across independent sites. A dependent trial suspends on its next check after receipt of a recall or expiry of its evidence.
+
 - Added [per-customer exports and policy template previews](docs/CUSTOMERS.md) under F4-08 and F4-02. Administrators can review inherited settings and service overrides in ordered groups. Reports use authenticated control records and omit raw requests, operator notes and network addresses.
 
 - Added two [web gateway criteria](docs/CUSTOM_RULES.md). P2-11 covers custom monitor rules, review and offline tracing. P2-12 covers bounded JSON validation. Both support the existing alert response controls. The project now tracks 102 criteria, including 65 in the web pilot.

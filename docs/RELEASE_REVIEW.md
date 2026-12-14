@@ -1,15 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/12f7fa491291f22a7db092605dcce8ca257bda35) · [Verification run](https://github.com/agit8or1/pr0tect/actions/runs/49275067037) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/e40193a3f4ba3b7f419d2844c80d55b0996f95b2) · [Verification run](https://github.com/agit8or1/pr0tect/actions/runs/49280142608) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `4f0f20b1820bf3950ec3130019a8077b77d7290e3c548e7a794f93f2ab482e2a` |
-| Canonical review subject | `4a69ffb6efa16abbc99e41b11fca027bf013744120f013c95217d1bd8ae4caec` |
+| Package file table | `2ff3692a8f00071314fd13b5bef222e90ee32be8e51836ba6855e94fddeba466` |
+| Canonical review subject | `2daaad0afe0e9994193dc0a8c6c5fce00a2fb6f2d7e89ab0c93af5081cfc8a40` |
 
 ## Review scope
+
+Review [signed advisory handling](OFFLINE.md) for independent root enrollment, issuer revocation, clock changes and separation of signed and manual inputs. Assess recall delivery delays, rollback of stored trust state and recovery of suspended trials before deployment.
 
 Review [customer exports and template previews](CUSTOMERS.md) for authorization, redaction, freshness and separation across tenants. Confirm stale plans and damaged control evidence fail safely. The review must cover both saved files and dashboard responses.
 

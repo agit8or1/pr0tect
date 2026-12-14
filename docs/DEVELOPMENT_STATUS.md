@@ -37,6 +37,8 @@ A December 13, 2026 Linux integration test used a verified source archive and lo
 
 ## Latest validation record
 
+On December 14, 2026, the [two-site recall exercise](OFFLINE.md#lab-verification) verified F5-04 and F6-03. [Eleven automated tests](../scripts/test_offline.py) cover disconnected import, issuer changes, expiry, recovery from interrupted writes and suspension of dependent trials. The [application verification run](https://github.com/agit8or1/pr0tect/actions/runs/49280142608) covers the same files. Each site needs its own copy of the signed notice. The results add no pilot approval or production credit.
+
 On December 14, 2026, the [customer workspace exercise](CUSTOMERS.md#lab-verification) verified F4-02 and F4-08 in two isolated workspaces. The [application verification run](https://github.com/agit8or1/pr0tect/actions/runs/49275067037) covers the same code. Both graphics now include these two criteria under MSP management. Multi-site delegation and live integrations remain open.
 
 [Custom policy verification](CUSTOM_RULES.md#lab-verification) adds the rule editor and offline trace under P2-11 and JSON validation under P2-12. [Nine automated tests](../scripts/test_custom.py) exercise the evaluator, review controls and two-worker response path. The [verification run](https://github.com/agit8or1/pr0tect/actions/runs/49207433413) covers the application revision. Two additional [40-worker runs](CUSTOM_RULES.md#40-worker-verification) verified 203 HTTP/2 responses each on a shared host. Both items await pilot review. The dedicated capacity gate remains open.

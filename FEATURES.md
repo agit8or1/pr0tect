@@ -93,6 +93,8 @@ The first [application profile](ROADMAP.md#p2) covers IIS. [Later profiles](ROAD
 
 ## Threat feeds and optional AI
 
+[Offline updates and recalls](docs/OFFLINE.md) support locally supplied KEV, OSV and EPSS files. An administrator can inspect the signer and expiry, preview a replacement and withdraw a shared snapshot. Receipts and recall lists stay in each workspace. The dashboard distinguishes captured evidence from current source status.
+
 The pilot starts with an independent public catalog and a vendor feed. Candidate sources include [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) and [Microsoft MSRC](https://msrc.microsoft.com/update-guide/). Each adapter needs a freshness check and a review of redistribution rights before use.
 
 An advisory should produce one of three outcomes.

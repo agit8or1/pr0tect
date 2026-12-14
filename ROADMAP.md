@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (102 items)** | **69%** | **68%** | **0%** | **0%** |
+| **Full project (102 items)** | **71%** | **70%** | **0%** | **0%** |
 | **Web pilot (65 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,13 +22,13 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **16%** | **14%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **22%** | **20%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 0% | 0% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 0% | 0% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 0% | 0% | 0% | 0% |
 | [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 25% | 25% | 0% | 0% |
-| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 20% | 10% | 0% | 0% |
-| [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 31% | 25% | 0% | 0% |
+| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 40% | 30% | 0% | 0% |
+| [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 56% | 50% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 66% | 66% | 0% | 0% |
 
@@ -502,13 +502,16 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 | F5-01 | Virtual appliances | Validate fresh provisioning and restore on Proxmox, Hyper-V and VMware independently. | 0% / 0% / 0% / 0% |
 | F5-02 | Container deployment | Publish a least-privilege configuration for supported proxy modes and document networking limits. | 0% / 0% / 0% / 0% |
 | F5-03 | High availability | Test failover, network partitions, policy consistency and service restoration across a redundant pair. | 0% / 0% / 0% / 0% |
-| F5-04 | Disconnected operation | Import signed updates offline, handle key rotation and warn about stale feeds without requiring cloud registration. | 0% / 0% / 0% / 0% |
+| F5-04 | Disconnected operation | Import signed updates offline, handle key rotation and warn about stale feeds without requiring cloud registration. | 100% / 100% / 0% / 0% |
 | F5-05 | Multi-process VM capacity | Test traffic distribution across isolated gateway processes on a 40+ vCPU VM. Compare scaling, latency, memory, audit durability and policy consistency during worker loss and recovery. | 100% / 50% / 0% / 0% |
 
 **Exit criterion** · Document supported topologies and recovery times for each tested platform.
 
 ### Evidence for F5
 
+- **F5-04 (development)** [Offline verifier](pr0tect/offline.py) checks signed KEV, OSV and EPSS files against a pinned delegation, expiry and increasing sequence.
+- **F5-04 (ci)** [Disconnected checks](scripts/test_offline.py) cover key rotation, approval, blocked downgrades, expiry and interrupted writes.
+- **F5-04 (lab)** [Offline exercise](docs/OFFLINE.md#lab-verification) verified a disconnected trial suspended at expiry and checked the desktop and phone review.
 - **F5-05 (development)** [Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). [Worker recovery with 400 sessions](docs/WORKERS.md#recovery-exercise). The 40+ vCPU target check is open.
 - **F5-05 (ci)** [Worker tests](scripts/test_pool.py) cover both TLS protocols, recovery, shared rate limits, certificate rotation, admission, interrupted sessions and audit failure.
 
@@ -524,7 +527,7 @@ Share useful signals without depending on a central service.
 | --- | --- | --- | --- |
 | F6-01 | Opt-in sharing | Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded. | 100% / 50% / 0% / 0% |
 | F6-02 | Abuse resistance | Quarantine duplicate, conflicting or untrusted submissions. Require independent corroboration and local tests. | 25% / 50% / 0% / 0% |
-| F6-03 | Distribution and recall | Extend P4-09 to shared updates. Recall a signed community artifact across installations and verify that local enforcement never accepts a recalled copy after reconnection. | 0% / 0% / 0% / 0% |
+| F6-03 | Distribution and recall | Extend P4-09 to shared updates. Recall a signed community artifact across installations and verify that local enforcement never accepts a recalled copy after reconnection. | 100% / 100% / 0% / 0% |
 | F6-04 | Hosted AI providers | Allow explicit provider selection and enforce per-customer data limits, spending ceilings and a local fallback. | 0% / 0% / 0% / 0% |
 
 **Exit criterion** · A clean install sends no telemetry. Revoking participation stops future sends and clears pending submissions.
@@ -535,6 +538,9 @@ Share useful signals without depending on a central service.
 - **F6-01 (ci)** [Consent tests](scripts/test_honeypot.py) and [local HTTPS receipt](scripts/test_collector.py) verify separation, exact fields and expiry. No hosted deployment.
 - **F6-02 (development)** [Collector boundary](docs/HONEYPOT.md#collector-boundary) isolates untrusted counts, rejects extra fields and deduplicates identical daily samples. Corroboration and abuse controls remain open.
 - **F6-02 (ci)** [Receiver contract tests](scripts/test_collector.py) cover invalid fields, count consistency, transport requirements and bounded intake.
+- **F6-03 (development)** [Root-signed recalls](pr0tect/offline.py) exclude withdrawn advisory snapshots and [suspend dependent trials](pr0tect/rollout.py).
+- **F6-03 (ci)** [Recall checks](scripts/test_offline.py) cover two independent gateways, replay, reformatting, re-signing and reopening a workspace.
+- **F6-03 (lab)** [Two-site exercise](docs/OFFLINE.md#lab-verification) verified each site stopped enforcing after receiving the same signed notice and rejected the old trial on restart.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 

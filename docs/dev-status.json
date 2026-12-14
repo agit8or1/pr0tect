@@ -10,8 +10,8 @@
   "project": {
     "items": 102,
     "percentages": [
-      69,
-      68,
+      71,
+      70,
       0,
       0
     ],
@@ -30,8 +30,8 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      16,
-      14,
+      22,
+      20,
       0,
       0
     ],
@@ -184,6 +184,17 @@
       ],
       "blocked": 0
     },
+    "F5-04": {
+      "name": "Disconnected operation",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "F5-05": {
       "name": "Multi-process VM capacity",
       "items": 1,
@@ -212,6 +223,17 @@
       "percentages": [
         25,
         50,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F6-03": {
+      "name": "Distribution and recall",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
         0,
         0
       ],
@@ -344,8 +366,8 @@
     "F5": {
       "items": 5,
       "percentages": [
-        20,
-        10,
+        40,
+        30,
         0,
         0
       ],
@@ -354,8 +376,8 @@
     "F6": {
       "items": 4,
       "percentages": [
-        31,
-        25,
+        56,
+        50,
         0,
         0
       ],
