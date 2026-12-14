@@ -80,6 +80,7 @@ class Worker(SessionHandler):
         self.host, self.port, self.origin = cfg.host, cfg.port, cfg.origin
         self.revision = cfg.revision
         self.trust = ssl.create_default_context(cadata=cfg.origin_ca.decode('ascii'))
+        self.trust.set_alpn_protocols(['http/1.1'])
         self.monitor = Monitor(cfg.policy)
         self.stage = None
         self.connections = cfg.connections

@@ -34,7 +34,13 @@ class PoolTests(Pilot, unittest.IsolatedAsyncioTestCase):
         tls = LabTLS(self.state, self.inv, 'origin')
         tls.refresh()
         self.ca = tls.public_root
-        self.backend = await asyncio.start_server(origin, '127.0.0.1', 0, ssl=tls.context)
+        self.upstream_protocols = []
+
+        async def observed_origin(reader, writer):
+            self.upstream_protocols.append(writer.get_extra_info('ssl_object').selected_alpn_protocol())
+            await origin(reader, writer)
+
+        self.backend = await asyncio.start_server(observed_origin, '127.0.0.1', 0, ssl=tls.context)
         self.addCleanup(self.backend.close)
         self.prepare(self.backend.sockets[0].getsockname()[1])
 
@@ -69,6 +75,7 @@ class PoolTests(Pilot, unittest.IsolatedAsyncioTestCase):
             await asyncio.gather(*(c.request(case) for c in clients))
         await self.wait(lambda: len(self.records())==12)
         self.assertEqual([s.active for s in self.pool.slots],[2,2])
+        self.assertEqual(self.upstream_protocols, ['http/1.1'] * 4)
         self.assertEqual({e['worker'] for e in self.records()},{1,2})
         self.assertEqual({e['protocol'] for e in self.records()},{'http/1.1','h2'})
         self.assertTrue(all(e['status']==200 and not e['lost_events'] for e in self.records()))
