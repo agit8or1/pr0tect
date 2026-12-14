@@ -27,6 +27,7 @@ pr0tect_install_demo() (
     python3 -I - <<'PY'
 import fcntl
 import hashlib
+import json
 import os
 import platform
 import shutil
@@ -37,8 +38,8 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
-REVISION = '31110e674d3a3ba35201538fb33d466b2e45fc50'
-EXPECTED = 'cc5cd9d8d0e7b71359f15070f867c981ac1f37920e231cbad2c31043d03b9896'
+REVISION = '3402e4791566001214ae53b505f930a889c6d42f'
+EXPECTED = 'f4e0462f35f81d4be1987447438a915800e3c268a24369907685b76b3c62c3ad'
 ROOT = Path.home() / '.local' / 'share' / 'pr0tect-demo'
 SOURCE = 'https://codeload.github.com/agit8or1/pr0tect/zip/' + REVISION
 
@@ -133,6 +134,10 @@ exec "$dir/env/bin/python" -EsB -m pr0tect dashboard "$@"
         except BaseException:
             shutil.rmtree(release)
             raise
+    metadata = release / 'build.json'
+    if not metadata.exists():
+        with metadata.open('x') as out:
+            json.dump(dict(revision=REVISION, package_sha256=EXPECTED), out)
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
         link = Path(tmp) / 'start'
         link.symlink_to(release / 'run')
