@@ -27,6 +27,11 @@ class CompatibilityTests(unittest.IsolatedAsyncioTestCase):
                             await compare(gateway, ca)
                         self.assertEqual(sent.call_count, 1)
                         self.assertEqual(sent.call_args.args[2:4], ('GET', '/_pr0tect_lab/ready'))
+                    # The fixture probe starts a gateway of its own. It must
+                    # never bypass an active service's response controller.
+                    with self.assertRaisesRegex(Invalid, 'controller'):
+                        await check(state, inventory, 'portal', ca, 'IIS')
+                    await gateway.close()
                     report = await check(state, inventory, 'portal', ca, 'IIS')
                     self.assertEqual(report['passed'], 6, report['results'])
                     self.assertEqual(report['profile'], 'iis-portal-v1')
