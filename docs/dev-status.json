@@ -18,6 +18,16 @@
     "blocked": 2
   },
   "futureItems": 37,
+  "workerScaling": {
+    "items": 1,
+    "percentages": [
+      75,
+      50,
+      0,
+      0
+    ],
+    "blocked": 0
+  },
   "phases": {
     "P1": {
       "items": 9,
@@ -122,8 +132,8 @@
     "F5": {
       "items": 5,
       "percentages": [
-        0,
-        0,
+        15,
+        10,
         0,
         0
       ],

@@ -110,6 +110,8 @@ Windows integrated authentication, RD Gateway, WebSockets and HTTP/2 remain outs
 
 ## Sequential sessions
 
+The optional [Linux worker pool](WORKERS.md) applies these limits per worker, shares service and route counters, and distributes new TLS sessions through a single listener.
+
 The [gateway](../pr0tect/gateway.py) keeps each TLS session and its upstream socket private to a single client. An HTTP/1.1 origin socket can be reused only after a complete length-delimited response. Explicit closure, trailing data, changed trust context or expired peer certificate prevents reuse. Failed requests are never replayed. The session stops accepting further exchanges by the 30-minute deadline or earlier when its request limit is reached. Each new request must pass host, framing, inspection and any active trial checks, even after a mid-session promotion. A client that disconnects between requests contributes no extra request record.
 
 The optional [audit writer](../pr0tect/journal.py) enables SQLite write-ahead logging for the private workspace. That database setting persists after the process exits. Keep all SQLite journal and shared-memory files in the same protected directory. Copying a running database file alone can miss committed transactions. Use the [isolated configuration backup](OPERATIONS.md#backup-and-recovery) for its declared scope.

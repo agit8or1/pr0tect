@@ -62,6 +62,7 @@ def report(plan):
         raise ValueError('No pilot scope')
     later = sum(len(p['items']) for p in plan['phases'] if p['scope'] == 'future')
     return dict(schemaVersion=2, asOf=plan['asOf'], labels=LABELS, pilot=summarize(items), futureItems=later,
+                workerScaling=summarize([i for p in plan['phases'] for i in p['items'] if i['id']=='F5-05']),
                 phases={p['id']: summarize(p['items']) for p in plan['phases']})
 
 
@@ -78,7 +79,7 @@ def chart(data, dark):
         ('#ffffff', '#dce6f0', '#13253c', '#4e6179', '#1560d8', '#087e71', '#eef5ff'))
     pilot = data['pilot']
     phases = [(key, value) for key, value in data['phases'].items() if key.startswith('P')]
-    height = 204 + 39 * len(phases)
+    height = 265 + 39 * len(phases)
     summary = ', '.join(f'{label} {value}%' for label, value in zip(LABELS, pilot['percentages']))
     blocked = pilot['blocked']
     warning = f"{blocked} open blocker" + ("s" if blocked != 1 else "")
@@ -86,6 +87,8 @@ def chart(data, dark):
         summary += ". " + warning
     alt = [f"{key} development {row['percentages'][0]}%, validation {row['percentages'][1]}%"
            for key, row in phases]
+    worker = data['workerScaling']['percentages']
+    alt.append(f'Worker pool outside pilot, development {worker[0]}%, validation {worker[1]}%')
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="880" height="{height}" viewBox="0 0 880 {height}" '
         'role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">',
@@ -124,6 +127,14 @@ def chart(data, dark):
         for x, number, color in zip((354, 622), row['percentages'], (blue, teal)):
             bar(x, y, number, color, not index)
         svg.append('</g>')
+    y = height-81
+    svg.append('<g id="worker-scaling">')
+    svg.append(f'<path d="M26 {y-32}H854" stroke="{edge}"/>')
+    label(26, y, 'F5-05', muted, 16, 700)
+    label(86, y, 'Worker pool · Outside pilot', size=17)
+    for x, number, color in zip((354, 622), worker, (blue, teal)):
+        bar(x, y, number, color, False)
+    svg.append('</g>')
     svg.append(f'<path d="M26 {height-57}H854" stroke="{edge}"/>')
     for x, title, number in zip((26, 302), LABELS[2:], pilot['percentages'][2:]):
         label(x, height-22, title, muted)

@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=8bce4e9cb30e">
-  <img src="docs/dev-status.svg?v=8bce4e9cb30e" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=7a5ef5b09083">
+  <img src="docs/dev-status.svg?v=7a5ef5b09083" width="880" alt="Progress toward the first web pilot. The development status table below lists the figures by phase.">
 </picture></a>
 
 <sub>[Progress by phase](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -34,7 +34,7 @@ The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#w
 
 [Phase 6 operations](docs/OPERATIONS.md) cover incident evidence, isolated restore, private package reversal and separate honeypot opt-ins. The [200-connection test](docs/CAPACITY.md) verified 93,600 responses across HTTP/1.1 and HTTP/2. Every short run sustained at least 250 requests per second. Five of six comparisons exceeded a latency limit. Dedicated testing and [independent review](docs/RELEASE_REVIEW.md) remain open. No public beta has been approved.
 
-The [VM sizing wizard](docs/SIZING.md) estimates CPU, RAM, bandwidth and external log storage from active users or measured traffic. Compare small VMs with 40+ vCPU examples, substitute a local benchmark and save a test plan. The [compact workload](docs/SIZING.md#compact-workload-evidence) verified 12,480 responses. High-core scaling remains unverified.
+The [VM sizing wizard](docs/SIZING.md) estimates CPU, RAM, bandwidth and external log storage from active users or measured traffic. Compare small VMs with 40+ vCPU examples, substitute a local benchmark and save a test plan. The [compact workload](docs/SIZING.md#compact-workload-evidence) verified 12,480 responses. The [Linux worker pool](docs/WORKERS.md) now distributes TLS connections across processes with shared rate limits and audit history. Performance on a dedicated 40+ vCPU host remains unverified.
 
 ## Interface mockups
 

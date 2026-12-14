@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added optional [multi-process gateway workers](docs/WORKERS.md) with connection balancing, certificate checks, rate limits shared across processes, one audit writer and bounded worker replacement. Both progress graphics now show the F5-05 result outside the pilot score.
+
 - Added the [VM sizing wizard](docs/SIZING.md), offline planning, optional CPU and memory detection, JSON and print output. The progress report now tracks the wizard as P6-14. F5-05 separately tracks future multi-process verification on VMs with 40 or more vCPUs.
 
 - Published [twelve short capacity runs](docs/CAPACITY.md) with 200 open TLS connections. The gateway returned 93,600 correct responses. Five of the six paired runs exceeded a latency limit.

@@ -37,6 +37,8 @@ A December 13, 2026 Linux integration test used a verified source archive and lo
 
 ## Latest validation record
 
+The [worker pool](WORKERS.md) has its own F5-05 row on both graphics. The row is excluded from the pilot totals. The Linux checks exercise synthetic services. The target-hardware requirement still calls for a dedicated VM with at least 40 vCPUs.
+
 On December 13, 2026 the [P2 compatibility run](https://github.com/agit8or1/pr0tect/actions/runs/49161575107) passed six direct and proxied web workflows on each of IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. The [gateway report](GATEWAY.md#workflow-compatibility) identifies the host OS, exact scope and exclusions.
 
 The [P3 review build](https://github.com/agit8or1/pr0tect/commit/b3dd4b2f17d98b106f8cff06592f4ea2ca6a8187) passed 97 Python tests in a clean local checkout and [on GitHub Actions](https://github.com/agit8or1/pr0tect/actions/runs/49168803074/job/151254506531). The dashboard logic checks covered eight replay actions, policy comparisons, reporting previews, certificate records and advisory evidence. Headless Chrome exercised the certificate and advisory panels in both themes at requested window sizes of 1440 × 900, 1024 × 768 and 390 × 844. These checks cover panel contents, interaction and horizontal overflow. They do not establish full cross-browser coverage.

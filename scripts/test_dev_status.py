@@ -86,6 +86,18 @@ class ReportingTests(unittest.TestCase):
                 if count:
                     self.assertIn(label, root.find('{*}desc').text)
 
+    def test_pool_row_is_separate_from_pilot(self):
+        metrics = report(self.plan)
+        baseline = metrics['pilot']
+        row = next(i for p in self.plan['phases'] for i in p['items'] if i['id']=='F5-05')
+        row.update(development=75,ci=True,lab=False)
+        data = report(self.plan)
+        self.assertEqual(data['pilot'],baseline)
+        for dark in (True,False):
+            root = ET.fromstring(chart(data,dark))
+            section = root.find("{*}g[@id='worker-scaling']")
+            self.assertEqual([e.text for e in section.findall('{*}text')][-2:],['75%','50%'])
+
     def test_later_work_excluded(self):
         before = report(self.plan)['pilot']
         future = next(p for p in self.plan['phases'] if p['scope'] == 'future')
