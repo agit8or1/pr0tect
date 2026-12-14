@@ -1,6 +1,6 @@
 # pr0tect feature plan
 
-The [Add service wizard](docs/SERVICE_WIZARD.md) tests HTTPS connectivity and monitor behavior before a service is saved. Browser and terminal workflows are available for isolated labs.
+The [Add service wizard](docs/SERVICE_WIZARD.md) tests HTTPS connectivity and monitor behavior before a service is saved. Browser and terminal workflows are available for isolated labs. Optional [automatic checks](docs/SERVICE_WIZARD.md#automatic-health-checks) compare direct and proxied responses and report outages and recovery locally.
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md)
 

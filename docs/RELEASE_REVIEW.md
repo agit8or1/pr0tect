@@ -1,15 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/7f3fec44c8e4a141135c3502c047c7e8736764c7) · [Verification run](https://github.com/agit8or1/pr0tect/actions/runs/49308182380) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/d6c900259060001c1805be746e387274bca53289) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `b9b959cf01cd4bac13d9b228d43a3beacf5db2103d6acec93db264330c66be01` |
-| Canonical review subject | `75b2c17a9837c54f76978f92b912523d817699ceec38d78b4d200001575bf1dc` |
+| Package file table | `d2b289581fa93d68f801e075a8a2462769693ed52f7c138238a4c0f86cace4a6` |
+| Canonical review subject | `23a92ff78b3c91bdf82a62fd4ceda07a20615aba1312ae11494a15fa1eb9c759` |
 
 ## Review scope
+
+Check [automatic monitoring](../pr0tect/health_watch.py) for certificate changes, revoked access, request attribution, stale results and cleanup during cancellation. Verify that ordinary requests remain audited while checks run.
 
 Review the [service wizard](../pr0tect/onboarding.py) for authorization, temporary certificate handling, destination restrictions, failure handling, review expiry and atomic profile and policy writes. A passing local check establishes no external coverage.
 

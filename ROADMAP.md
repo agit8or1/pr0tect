@@ -105,7 +105,7 @@ Agree on what the pilot can see and change before it handles traffic.
 - **P1-09 (lab)** [Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Failed renewal retained the valid identity and a near-expiry fixture caused a new certificate to be issued.
 - **P1-10 (development)** [Dashboard and administrator CLI](docs/SERVICE_WIZARD.md) use one staged gateway and a single transaction for the approved records.
 - **P1-10 (ci)** [Eight tests](scripts/test_onboarding.py) cover monitor startup, rollback, conflicts, failed checks, cancellation and expired or revoked approvals.
-- **P1-10 (lab)** [Loopback verification](docs/SERVICE_WIZARD.md#verification) exercised desktop and mobile flows plus a saved CLI configuration.
+- **P1-10 (lab)** [Loopback verification](docs/SERVICE_WIZARD.md#verification) exercised desktop and mobile flows plus a saved CLI configuration. [Automatic checks](scripts/test_health_watch.py) track failure and recovery in an [isolated outage exercise](scripts/health_lab.py).
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 

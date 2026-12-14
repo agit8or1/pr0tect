@@ -15,7 +15,7 @@ python -m pr0tect dashboard --open
 1. Under **Services**, select **+ Add service**. Enter a unique service ID, owner, gateway hostname, server profile and observed build. Select a stable health path. The default example works without any external server.
 2. Select **Continue**, review the proposed route and select **Run tests**. To see how a failure is handled, select `/redirect` first. The wizard reports HTTP 302 and withholds the save action. Go back and select `/preview` to retry.
 3. Review the results. Expand the workflow details to inspect the origin certificate fingerprint. Choose **Save & start monitor** within two minutes. The wizard starts a separate listener on an automatically assigned local port and checks the saved route again.
-4. Under **Service monitors**, use **Test again**, **Stop** or **Start & test**. A failed live check leaves the configuration available with its listener stopped. The existing IIS portal keeps its own settings.
+4. Under **Service monitors**, use **Test again**, **Stop** or **Start & test**. A failed manual retest leaves the configuration available with its listener stopped. The existing IIS portal keeps its own settings.
 
 The dashboard allows up to eight additional services. They survive page reloads and disappear when the demo exits. The dashboard uses the same synthetic origin for all three product labels. The offline replay cannot create listeners.
 
@@ -60,13 +60,34 @@ The starter policy covers GET and HEAD on the selected path. Only GET is exercis
 
 [View the mobile review screen](images/wizard/review-mobile.png)
 
+## Automatic health checks
+
+On a running monitor, choose **Auto checks** and select 30 seconds, 1 minute or 5 minutes. The first check runs immediately. Open **Health history** to inspect the last success, elapsed time, consecutive failures and 12 recent changes. **Check now** runs the same comparison on demand. **Off** ends the schedule and leaves the listener running. Stopping a monitor also ends its schedule.
+
+[View automatic checks on mobile](images/wizard/health-mobile.png)
+
+For a saved wizard service, choose a single worker and an interval of 30–3600 seconds. Start the monitor in one terminal and read the saved result from a second terminal.
+
+```sh
+python -m pr0tect --state ./lab --as atlas/operator serve billing --ca ./origin-ca.pem --port 9443 --health-interval 60
+python -m pr0tect --state ./lab --as atlas/operator health-status billing
+```
+
+Checks default to off on every start. Use a stable read-only endpoint. A successful check sends two GETs, one directly to the origin and one through the gateway. It checks the approved certificate fingerprint and status, compares current response bodies and confirms the gateway decision. The check has a 12-second deadline. The next interval begins after completion. A traffic hold pauses checks. A changed profile or policy prevents further requests under the original approval.
+
+The first failure shows **First failure**. Two consecutive failures show **Down**. A subsequent pass records **Recovered**. Check the reason before concluding that the origin is offline. A certificate change or a different response can also fail the comparison. If updates stop for more than two intervals plus the deadline, the saved result becomes stale. Graceful shutdown records a stop.
+
+The Services page refreshes every five seconds while visible with the detail panel closed. The CLI prints local JSON state changes. The workspace keeps an authenticated summary and up to 100 transition events per service. Health history excludes response bodies. Scheduled requests stay out of ordinary request statistics. Automatic checks never stop the listener, enable blocking or send external alerts.
+
 ## Planned extensions
 
 - **Before cutover** — verify DNS and certificate deployment from a separately authorized test client, check for alternate paths, and preserve a rollback plan.
 - **Protocol-specific setup** — offer appropriate checks for SSH, RDP, RD Gateway, mail and DNS as their adapters pass compatibility testing. Keep encrypted session contents and unobserved authentication results explicitly unknown.
-- **After cutover** — compare scheduled health checks with the approved result, record configuration drift and notify the operator of failure and recovery. Require separate approval for blocking.
+- **After cutover** — verify the public route independently and deliver failure and recovery alerts to an approved destination. Require separate approval for blocking.
 
 ## Verification
+
+Run `PYTHONPATH=. python scripts/health_lab.py` for a 90-second local outage exercise. The [scheduled checks](../scripts/test_health_watch.py) also cover concurrent traffic, disabled accounts, changed approval, paused traffic, timeouts, stale results and history integrity. Chromium exercised schedule, immediate check and disable at desktop and phone widths.
 
 On December 14, 2026 Chromium exercised the live dashboard at 1440 × 900 and 390 × 900. Both layouts rejected a redirect, accepted the corrected path, discarded an earlier review after editing, tested all six workflows, started a monitor, rechecked it, stopped and restarted it, retained it on reload and canceled a second setup. The separate [Python checks](../scripts/test_onboarding.py) reopened a saved workspace and verified that a failed audit write left no profile or policy behind.
 

@@ -165,7 +165,7 @@
           "evidence": {
             "development": "[Dashboard and administrator CLI](docs/SERVICE_WIZARD.md) use one staged gateway and a single transaction for the approved records.",
             "ci": "[Eight tests](scripts/test_onboarding.py) cover monitor startup, rollback, conflicts, failed checks, cancellation and expired or revoked approvals.",
-            "lab": "[Loopback verification](docs/SERVICE_WIZARD.md#verification) exercised desktop and mobile flows plus a saved CLI configuration."
+            "lab": "[Loopback verification](docs/SERVICE_WIZARD.md#verification) exercised desktop and mobile flows plus a saved CLI configuration. [Automatic checks](scripts/test_health_watch.py) track failure and recovery in an [isolated outage exercise](scripts/health_lab.py)."
           }
         }
       ]
