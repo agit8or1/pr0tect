@@ -7,7 +7,7 @@ Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, cor
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to update the service and enable browser setup. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/252214204d6ee82870dc5ab9128aefbc2a430dc5/scripts/install-service.sh -o "$f"; echo "ed652aa0c69e07e92d8b7c877c6bf640356b41bc99c4bef68a2a339e12c2e615  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/20f09da1bbbcadb41c4eeeed762a72302c8049e9/scripts/install-service.sh -o "$f"; echo "d30517d53a2e8c862d7484f75e30afd4e10debe12b3e7d7625762e494658df75  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -36,7 +36,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/252214204d6ee82870dc5ab9128aefbc2a430dc5/scripts/install-service.sh -o "$f"; echo "ed652aa0c69e07e92d8b7c877c6bf640356b41bc99c4bef68a2a339e12c2e615  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/20f09da1bbbcadb41c4eeeed762a72302c8049e9/scripts/install-service.sh -o "$f"; echo "d30517d53a2e8c862d7484f75e30afd4e10debe12b3e7d7625762e494658df75  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin → Security**.
@@ -69,6 +69,8 @@ The service starts at boot and restarts after unexpected termination. The dedica
 ## GitHub software updates
 
 Choose **Admin → Software updates → Check GitHub**. Review the revision and package SHA-256. Compare with the local journal, enter its one-time code within three minutes and select **Install update**. The next launch changes only after the file and gateway checks succeed. Run `sudo systemctl restart pr0tect` on the VM and reload. Use **Review rollback** to switch back to the preceding application version following the same confirmation process. Rollback does not restore data. Never share journal codes.
+
+If the GitHub API is unavailable, the updater can compare the published manifest. A cached match cannot establish the latest revision or authorize installation. For DNS, TLS or connectivity errors, check the VM's access to api.github.com, raw.githubusercontent.com and codeload.github.com over HTTPS. For a local integrity mismatch, inspect unexpected changes before repairing. A new review invalidates earlier confirmation codes.
 
 Only the pr0tect development branch is queried, on demand. The installer pins a fixed build. Subsequent updates trust the GitHub repository and its file table. They lack independent release signatures. Dependency changes require a new compatible installation. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
 
