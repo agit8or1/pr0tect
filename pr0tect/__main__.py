@@ -110,6 +110,14 @@ def arguments(argv):
         adapter.add_argument('kind', choices=('kev', 'osv', 'epss'))
         adapter.add_argument('file', type=Path)
         adapter.add_argument('--terms', required=True)
+    for action in ('bind','receive','status','revoke'):
+        link = commands.add_parser('connect-' + action, help='offline signed event ' + action)
+        link.add_argument('service' if action in ('bind','status') else 'connection')
+        if action == 'bind':
+            link.add_argument('config', type=Path)
+        if action == 'receive':
+            link.add_argument('headers', type=Path)
+            link.add_argument('body', type=Path)
     commands.add_parser('feed-status', help='show signed source trust, expiry and recall counters')
     sync = commands.add_parser('feed-sync', help='check an HTTPS recall list for a pinned source')
     sync.add_argument('source')
@@ -168,6 +176,13 @@ def arguments(argv):
         feed.add_argument('--' + key, required=True)
     feed.add_argument('--approve-sha256')
     feed.add_argument('--reason')
+    relay = commands.add_parser('relay-lab', help='run an isolated IPv4 loopback TCP or UDP relay')
+    relay.add_argument('protocol', choices=('tcp','udp'))
+    relay.add_argument('upstream', type=int)
+    relay.add_argument('--port', type=int, default=0)
+    relay.add_argument('--allow', action='append', default=[])
+    relay.add_argument('--limit', type=int, default=16)
+    relay.add_argument('--idle', type=float, default=30)
     serve = commands.add_parser('serve', help='start the loopback HTTPS lab with monitoring by default')
     serve.add_argument('service')
     commands.add_parser('response-code', help='authorize a local response browser session').add_argument('service')
@@ -264,7 +279,7 @@ def run(args):
                 if line.strip() in ('exit', 'quit') or time.monotonic() >= deadline:
                     break
                 command = arguments(shlex.split(line))
-                if command.command in ('advisory-watch', 'feed-sync', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
+                if command.command in ('relay-lab', 'advisory-watch', 'feed-sync', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
                     raise Invalid('Use a separate invocation for this command.')
                 command.state = args.state
                 print(json.dumps(execute(command, inventory), indent=2))
@@ -278,6 +293,23 @@ def run(args):
 
 
 def execute(args, inventory):
+    if args.command.startswith('connect-'):
+        from . import connect
+        from .advisories import _read
+        from .profile import _unique
+        inventory.require(admin=True)
+        def read_json(path):
+            try:
+                return json.loads(_read(path,4096).decode('utf-8'), object_pairs_hook=_unique)
+            except (ValueError, RecursionError):
+                raise Invalid('Invalid Connect file.') from None
+        if args.command == 'connect-bind':
+            return connect.bind(inventory,args.service,read_json(args.config))
+        if args.command == 'connect-receive':
+            return connect.receive(inventory,args.connection,read_json(args.headers),_read(args.body,8192))
+        if args.command == 'connect-revoke':
+            return connect.revoke(inventory,args.connection)
+        return connect.status(inventory,args.service)
     if args.command == 'rule-assess':
         from .simulation import read_candidate
         from .validation import evaluate
@@ -357,6 +389,10 @@ def execute(args, inventory):
         if not sys.stdout.isatty():
             raise Invalid('Response authorization requires an interactive terminal.')
         return dict(code=issue(inventory, args.service), valid_seconds=120)
+    if args.command == 'relay-lab':
+        import asyncio
+        from .relay import serve
+        return asyncio.run(serve(inventory,args))
     if args.command == 'serve':
         import asyncio
         from .gateway import serve
