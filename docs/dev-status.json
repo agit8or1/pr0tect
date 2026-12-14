@@ -10,8 +10,8 @@
   "project": {
     "items": 103,
     "percentages": [
+      96,
       95,
-      94,
       0,
       0
     ],
@@ -31,7 +31,7 @@
     "items": 37,
     "percentages": [
       89,
-      87,
+      89,
       0,
       0
     ],
@@ -404,6 +404,17 @@
       ],
       "blocked": 0
     },
+    "F5-01": {
+      "name": "Virtual appliances",
+      "items": 1,
+      "percentages": [
+        25,
+        50,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "F5-02": {
       "name": "Container deployment",
       "items": 1,
@@ -652,8 +663,8 @@
     "F5": {
       "items": 5,
       "percentages": [
+        85,
         80,
-        70,
         0,
         0
       ],

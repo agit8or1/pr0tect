@@ -1492,13 +1492,16 @@
           "id": "F5-01",
           "name": "Virtual appliances",
           "acceptance": "Validate fresh provisioning and restore on Proxmox, Hyper-V and VMware independently.",
-          "development": 0,
-          "ci": false,
+          "development": 25,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Two-guest rehearsal](docs/TEST_INSTALL.md#two-guest-recovery-rehearsal) checks the guest family, fresh demo installation and inactive restore. Native provisioning remains unverified.",
+            "ci": "[Guest transfer tests](scripts/test_vm_lab.py) exercise synthetic recovery and reject container, same-guest, build, platform and digest mismatches."
+          }
         },
         {
           "id": "F5-02",

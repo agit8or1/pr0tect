@@ -58,7 +58,7 @@ The exercise checks generated tracking files, verifies the local package invento
 | P6-08 | [Independent assessment](RELEASE_REVIEW.md) of the pinned application, signed findings and durable trust anchors |
 | F1-03 and F7-04 | A disposable Windows RD Gateway and supported client. Verify actual HTTPS and optional UDP paths, interruption, client reconnection and long sessions separately. The [five-minute rehearsal](TRANSPORT.md#rd-gateway-transport-rehearsal) covers synthetic transports only. |
 | F4-06 | Separate OPNsense and pfSense test instances to compare real rejection, expiration and rollback with [local previews](FIREWALL_PREVIEW.md) |
-| F5-01 | Independent clean provisioning and restore on Proxmox, Hyper-V and VMware |
+| F5-01 | Independent clean provisioning and [two-guest recovery](TEST_INSTALL.md#two-guest-recovery-rehearsal) on Proxmox, Hyper-V and VMware |
 | F5-05 | [Worker scaling and recovery](WORKERS.md) on a VM with at least 40 vCPUs |
 | F7-03 | An isolated Exchange environment for version-specific webmail, Autodiscover and synchronization checks |
 

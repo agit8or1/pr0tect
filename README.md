@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=514ee2b8f7fd">
-  <img src="docs/dev-status.svg?v=514ee2b8f7fd" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=530fd31cc52b">
+  <img src="docs/dev-status.svg?v=530fd31cc52b" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
 </picture></a>
 
 <sub>[Progress by track](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -25,6 +25,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 </div>
 
 ## Development preview
+
+[Try the standalone dashboard and service wizard in a disposable Linux VM](docs/TEST_INSTALL.md). The preview uses fictional services and discards the session on exit.
 
 A [rollback during traffic](docs/CAPACITY.md#rollback-during-traffic) restored a permitted request while 199 background TLS connections stayed open. [Matched request timings](docs/CAPACITY.md#timing-the-slowest-requests) separate client delay, inspection and origin time. Dedicated capacity testing remains open.
 
@@ -146,7 +148,7 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **95%** | **94%** | **0%** | **0%** |
+| **Full project (103 items)** | **96%** | **95%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -154,12 +156,12 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **89%** | **87%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **89%** | **89%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 90% | 90% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 100% | 100% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 100% | 100% | 0% | 0% |
 | [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 93% | 93% | 0% | 0% |
-| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 80% | 70% | 0% | 0% |
+| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 85% | 80% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 100% | 100% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 50% | 50% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 100% | 100% | 0% | 0% |
