@@ -40,9 +40,13 @@ class InstallAddress(unittest.TestCase):
 
     def test_repair_guidance_without_exposing_usernames(self):
         with tempfile.TemporaryDirectory() as folder, patch('pathlib.Path.home', return_value=Path(folder)):
-            self.assertIn('No enabled',self.evaluate('ENROLLMENT',[]))
             with sqlite3.connect(Path(folder)/'operators.sqlite') as db:
                 db.execute('CREATE TABLE operators(name,enabled,tenant,role)')
+                db.execute('CREATE TABLE setup(digest,expires)')
+                self.assertIn('interactive',self.evaluate('ENROLLMENT',[]))
+                with patch('io.StringIO', type('Terminal',(io.StringIO,),{'isatty':lambda self:True})):
+                    self.assertIn('/#setup=',self.evaluate('ENROLLMENT',['https://localhost']))
+                self.assertEqual(db.execute('SELECT count(*) FROM setup').fetchone()[0],1)
                 db.execute("INSERT INTO operators VALUES('private-name',0,'management','admin')")
                 db.commit()
                 self.assertIn('NEW_NAME',self.evaluate('ENROLLMENT',[]))

@@ -52,8 +52,8 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 \
- https://raw.githubusercontent.com/agit8or1/pr0tect/a4196e9ade78aa5ad49f77bfff22463c3c26e9f6/scripts/lab_package.sh -o "$tmp/package"
-echo '2f2fa60ea334b44eb93c1cd7e69e9d04cc347606bbf074371241c8d982d6df93  '"$tmp/package" | sha256sum -c -
+ https://raw.githubusercontent.com/agit8or1/pr0tect/4eab92265e9906b2e9e97139e9342c4e84fcae93/scripts/lab_package.sh -o "$tmp/package"
+echo 'a4afea1a7bc69ae016d5dca2d2412d7d851ff212f06e34095aa45da875a86399  '"$tmp/package" | sha256sum -c -
 if ((repair)); then
     old=$(runuser -u pr0tect -- readlink -f "$home/.local/share/pr0tect-demo/start")
     [[ $old == "$home"/.local/share/pr0tect-demo/*/run ]] || die 'Unexpected prior launcher.'
@@ -132,26 +132,35 @@ fi
 url="https://$address:8787"
 for i in {1..90}; do
     if curl -qfs --noproxy '*' --max-time 3 --cacert "$config/dashboard.crt" "$url/" -o "$tmp/status" &&
-       grep -q 'Administrator sign in' "$tmp/status" &&
+       grep -Eq 'Administrator sign in|Set up pr0tect' "$tmp/status" &&
        [[ $(curl -qs --noproxy '*' --max-time 3 --cacert "$config/dashboard.crt" -o /dev/null -w '%{http_code}' "$url/api/state") == 401 ]]; then
         echo "pr0tect ready at $url"
         openssl x509 -in "$config/dashboard.crt" -noout -fingerprint -sha256
-        runuser -u pr0tect -- env -i PATH="$PATH" HOME="$home" python3 -I - <<'ENROLLMENT'
+        runuser -u pr0tect -- env -i PATH="$PATH" HOME="$home" python3 -I - "$url" <<'ENROLLMENT'
 from pathlib import Path
+import hashlib
+import secrets
 import sqlite3
+import sys
+import time
 
-path = Path.home() / 'operators.sqlite'
-users = []
-if path.exists():
-    with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True) as db:
-        users = db.execute("SELECT name,enabled FROM operators WHERE tenant='management' AND role='admin'").fetchall()
-if any(enabled for _, enabled in users):
-    print('Dashboard administrator enrolled. Sign in with your dashboard username, password and a new authenticator code.')
-else:
-    print('No enabled dashboard administrator. The VM login and sudo password do not enroll a dashboard account.')
-    name = 'admin' if not users else 'NEW_NAME'
-    print('Enroll with sudo /usr/local/sbin/pr0tect-admin add ' + name)
-    print('Keep the setup key private and wait for the next code after enrollment.')
+with sqlite3.connect(Path.home() / 'operators.sqlite') as db:
+    db.execute('BEGIN IMMEDIATE')
+    users = db.execute("SELECT enabled,role FROM operators WHERE tenant='management'").fetchall()
+    if any(enabled and role == 'admin' for enabled,role in users):
+        print('Dashboard administrator enrolled. Sign in with your dashboard username, password and a new authenticator code.')
+    elif users:
+        print('No enabled administrator. Recover on the VM with sudo /usr/local/sbin/pr0tect-admin add NEW_NAME')
+    elif sys.stdout.isatty():
+        claim = secrets.token_urlsafe(32)
+        db.execute('DELETE FROM setup')
+        db.execute('INSERT INTO setup VALUES (?,?)', (hashlib.sha256(claim.encode()).digest(), time.time()+3600))
+        db.commit()
+        print('Verify the certificate fingerprint and open this private setup link within one hour.')
+        print('Keep it private. Create your username, password and authenticator in the browser.')
+        print(sys.argv[1] + '/#setup=' + claim)
+    else:
+        print('Run --repair from an interactive VM terminal to receive a private setup link.')
 ENROLLMENT
         exit 0
     fi
