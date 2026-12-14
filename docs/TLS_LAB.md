@@ -49,3 +49,18 @@ On December 13, 2026 the [five external identity checks](../scripts/test_externa
 The gateway accepts one leaf followed by its issuers in order, with at most 16 supplied certificates. It checks signatures, validity, intermediate CA status and key correspondence before verifying a handshake against the separate trust bundle. Expiry warnings and the cutoff for new handshakes follow the earliest expiry in the supplied chain. Reload history includes the prior and current leaf fingerprints, certificate count and expiry dates. An immediate reversal of the last accepted chain and trust change is marked in that process's history.
 
 The [supervisor](WORKERS.md#connection-and-policy-ownership) keeps one verified revision available in sealed memory files. A rollback requires the operator to restore an earlier still-valid set of source files. The same checks apply again. No persistent backup of a key is created by this mechanism. A full supervisor restart requires valid source files. These checks exercised the HTTPS listener only. Protocol-specific key distribution, mutual TLS and STARTTLS still need independent tests.
+
+## Protocol handoff
+
+The [disposable certificate exercise](../pr0tect/tls_delivery.py) creates a new isolated issuer and two identities per preview. An administrator must release the exact preview within five minutes. The handoff is limited to a local endpoint and client in the same lab process. It records the service, profile revision, operator, protocol, client label and approval digest. No key material is included in events. Previewing a certificate does not verify a listener.
+
+The December 14 [protocol tests](../scripts/test_tls_delivery.py) verified both peer certificates and an application exchange before reporting success.
+
+| Fixture | Transport | Evidence |
+| --- | --- | --- |
+| HTTPS | Direct mutual TLS | Pinned client and server, GET and HTTP 204 |
+| SMTP | STARTTLS followed by mutual TLS | Greeting, EHLO, explicit upgrade and new EHLO |
+| IMAP | Encrypted TCP pass-through | Mutual endpoint authentication and NOOP acknowledgment |
+| POP3 | Encrypted TCP pass-through | Mutual endpoint authentication and QUIT acknowledgment |
+
+All four fixtures rejected a different client certificate signed by the same issuer and a mismatched server fingerprint. A viewer, expired approval, replaced preview, replay and changed service revision were rejected. The pass-through relay does not access decrypted data. These checks say nothing about certificates on customer equipment, unsupported protocols or third-party trust stores. The exercise does not change machine trust or distribute keys to remote agents.

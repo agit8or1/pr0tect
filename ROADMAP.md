@@ -14,7 +14,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **84%** | **83%** | **0%** | **0%** |
+| **Full project (103 items)** | **87%** | **85%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -22,15 +22,15 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **57%** | **55%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **65%** | **63%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 40% | 40% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 75% | 75% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 50% | 50% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 65% | 62% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 78% | 75% | 0% | 0% |
 | [F5](ROADMAP.md#f5) · Deployment and availability (5) | 80% | 70% | 0% | 0% |
-| [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 75% | 75% | 0% | 0% |
+| [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 100% | 100% | 0% | 0% |
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 0% | 0% | 0% | 0% |
-| [F8](ROADMAP.md#f8) · Certificate management across services (3) | 66% | 66% | 0% | 0% |
+| [F8](ROADMAP.md#f8) · Certificate management across services (3) | 100% | 100% | 0% | 0% |
 
 Updated 2026-12-14 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
@@ -505,8 +505,8 @@ Coordinate protection across sites with explicit tenant boundaries.
 | --- | --- | --- | --- |
 | F4-01 | Tenant isolation | Extend P1-07 across multiple sites. Test delegated technicians, service accounts, queued actions, secrets, exports and audits with two independently managed customers. | 100% / 100% / 0% / 0% |
 | F4-02 | Policy templates | Preview inherited settings, customer overrides and proposed changes before a staged fleet rollout. | 100% / 100% / 0% / 0% |
-| F4-03 | Agit8or Connect | Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector. | 50% / 50% / 0% / 0% |
-| F4-04 | Clientst0r | Map an event to Customer 360, open one incident per condition and update the ticket on recovery. | 0% / 0% / 0% / 0% |
+| F4-03 | Agit8or Connect | Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector. | 100% / 100% / 0% / 0% |
+| F4-04 | Clientst0r | Map an event to Customer 360, open one incident per condition and update the ticket on recovery. | 50% / 50% / 0% / 0% |
 | F4-05 | Rem0te | Import dated inventory and patch evidence. Treat stale data as unknown. Verify any patch deployment request has its own approval and check post-restart state before retirement. | 75% / 50% / 0% / 0% |
 | F4-06 | OPNManager | Preview IP reputation and geographic restrictions plus approved, expiring firewall actions. Test rejection, expiry and rollback separately on OPNsense and pfSense where supported. | 0% / 0% / 0% / 0% |
 | F4-07 | m0nitor | Link gateway health changes to network observations without sharing raw request contents. | 100% / 100% / 0% / 0% |
@@ -522,8 +522,11 @@ Coordinate protection across sites with explicit tenant boundaries.
 - **F4-02 (development)** [Template preview](pr0tect/templates.py) compares inherited settings and overrides across ordered service groups.
 - **F4-02 (ci)** [Preview tests](scripts/test_customer.py) cover precedence, invalid layers, stale revisions and no writes.
 - **F4-02 (lab)** [Two groups](docs/CUSTOMERS.md#lab-verification) retained both operating policies and showed the winning layer for each setting.
-- **F4-03 (development)** [Offline event receiver](docs/CONNECT.md) verifies manual grants and signed alerts. Interactive pairing and online exchange remain open.
-- **F4-03 (ci)** [Connect tests](scripts/test_connect.py) cover a reference vector, service and workspace scope, conflicts, revocation and persistent deduplication.
+- **F4-03 (development)** [SDK bridge](pr0tect/paired.py) requires an active event-only pairing for the selected workspace and service.
+- **F4-03 (ci)** [Grant tests](scripts/test_connect.py) cover cross-tenant scope, manual bypass, revocation and replay.
+- **F4-03 (lab)** [Reference SDK](docs/CONNECT.md#sdk-pairing) verified an invitation, approved scopes, token exchange and signed event lifecycle in memory.
+- **F4-04 (development)** [Customer 360 plans](docs/CONNECT.md#customer-360-incident-plans) bind one organization and retain a stable incident reference. Clientst0r ticket writes remain open.
+- **F4-04 (ci)** [Plan tests](scripts/test_connect.py) cover duplicate raises, rollback, recovery and reopening.
 - **F4-05 (development)** [Offline patch verification](docs/REM0TE.md) checks separate approval, inventory, restart and retest. Native signed export remains open.
 - **F4-05 (ci)** [Synthetic review](scripts/test_rem0te.py) rejects stale scans, mismatched signatures and missing restart evidence before retirement.
 - **F4-07 (development)** [Network report](pr0tect/network_report.py) correlates offline m0nitor observations and local transitions.
@@ -578,7 +581,7 @@ Share useful signals without depending on a central service.
 | F6-01 | Opt-in sharing | Show operators the exact outgoing fields before enabling a destination. Verify that identifying fields are excluded. | 100% / 100% / 0% / 0% |
 | F6-02 | Abuse resistance | Quarantine duplicate, conflicting or untrusted submissions. Require independent corroboration and local tests. | 100% / 100% / 0% / 0% |
 | F6-03 | Distribution and recall | Extend P4-09 to shared updates. Recall a signed community artifact across installations and verify that local enforcement never accepts a recalled copy after reconnection. | 100% / 100% / 0% / 0% |
-| F6-04 | Hosted AI providers | Allow explicit provider selection and enforce per-customer data limits, spending ceilings and a local fallback. | 0% / 0% / 0% / 0% |
+| F6-04 | Hosted AI providers | Allow explicit provider selection and enforce per-customer data limits, spending ceilings and a local fallback. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · A clean install sends no telemetry. Revoking participation stops future sends and clears pending submissions.
 
@@ -593,6 +596,9 @@ Share useful signals without depending on a central service.
 - **F6-03 (development)** [Root-signed recalls](pr0tect/offline.py) exclude withdrawn advisory snapshots and [suspend dependent trials](pr0tect/rollout.py).
 - **F6-03 (ci)** [Recall checks](scripts/test_offline.py) cover two independent gateways, replay, reformatting, re-signing and reopening a workspace.
 - **F6-03 (lab)** [Two-site exercise](docs/OFFLINE.md#lab-verification) verified each site stopped enforcing after receiving the same signed notice and rejected the old trial on restart. [HTTPS recovery](docs/OFFLINE.md#optional-https-recall-checks) suspended an active trial after an outage.
+- **F6-04 (development)** [Optional second opinions](pr0tect/advisory_ai.py) require a provider selection, fixed price, customer budgets and one-time approval.
+- **F6-04 (ci)** [Provider checks](scripts/test_advisory_ai.py) cover separate budgets, limited input, no redirects and local fallback.
+- **F6-04 (lab)** [HTTPS fixture](docs/AI_REVIEW.md#linux-acceptance) handled synthetic review requests without a paid account.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
@@ -623,7 +629,7 @@ Treat certificate ownership, renewal and trust as a shared capability across pro
 | --- | --- | --- | --- |
 | F8-01 | Cross-protocol inventory | Track public X.509 identity, purpose, owner service, protocol, port, expiry, prior fingerprint and issuer across a tenant. Surface unknown deployment and verification status. | 100% / 100% / 0% / 0% |
 | F8-02 | External certificate lifecycle | Verify complete chains and key ownership, replace certificates without interruption and retain working identities after failure. Verify external renewal and rollback on the target service. | 100% / 100% / 0% / 0% |
-| F8-03 | Protocol-specific deployment | Verify authorized certificate distribution, trust and client identity for each service type. Test mutual TLS, STARTTLS and pass-through separately. Never infer traffic visibility from an inventory record. | 0% / 0% / 0% / 0% |
+| F8-03 | Protocol-specific deployment | Verify authorized certificate distribution, trust and client identity for each service type. Test mutual TLS, STARTTLS and pass-through separately. Never infer traffic visibility from an inventory record. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · Each enabled service adapter demonstrates safe rotation and recovery on the target platform. Inventory-only assets are labeled separately.
 
@@ -635,5 +641,8 @@ Treat certificate ownership, renewal and trust as a shared capability across pro
 - **F8-02 (development)** [Verified worker identities](pr0tect/tls_snapshot.py) · Validate the external chain and preserve one sealed revision for worker replacement.
 - **F8-02 (ci)** [External TLS tests](scripts/test_external_tls.py) cover live renewal, trust changes, invalid chains, audit failure, expiry and rollback.
 - **F8-02 (lab)** [Two-worker HTTPS exercise](docs/TLS_LAB.md#external-renewal-and-rollback) · Four established sessions survived replacement and operator rollback. A new worker recovered while the source key was inconsistent.
+- **F8-03 (development)** [Disposable handoff](pr0tect/tls_delivery.py) binds a service revision, client, protocol and key fingerprints to one approval.
+- **F8-03 (ci)** [Certificate checks](scripts/test_tls_delivery.py) reject substitution, replay, expiry and stale service revisions.
+- **F8-03 (lab)** [Four local endpoints](docs/TLS_LAB.md#protocol-handoff) tested mutual TLS, SMTP STARTTLS and opaque TCP pass-through independently.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)

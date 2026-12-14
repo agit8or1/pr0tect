@@ -1,15 +1,17 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/2621550338f81af9aff7ec7a335eb0da39e1df34) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/94345a14968b45ecb24f35038a6b8b2b73211b73) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `31554caa5303def91c9ce0022177408faba00394f9ed79bff2f4f448306a9190` |
-| Canonical review subject | `a639943b5aee4fe869b3f84263e6eb85c27f0c8185518e9a1a7f95b248ec8671` |
+| Package file table | `b6257f993ee65620aee8adb6432741d9b06247b022b1da4ad7f6770eeba03598` |
+| Canonical review subject | `d37295fd3cf5405afced44b9f57b5c1adcffed7a3abd50df031748d56d84156f` |
 
 ## Review scope
+
+Review [SDK grants and incident plans](CONNECT.md), [provider limits](AI_REVIEW.md) and [protocol certificate handoff](TLS_LAB.md#protocol-handoff). Verify which actions cross a trust boundary and which are simulated.
 
 Check [gateway failover](AVAILABILITY.md) for stale state and trust selection. Review [delegation](CUSTOMERS.md#delegated-site-reviews) for revocation and secret handling and the [offline network report](NETWORK_REPORT.md) for source scope and stale data.
 

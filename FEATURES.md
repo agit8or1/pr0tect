@@ -111,6 +111,8 @@ An advisory should produce one of three outcomes.
 
 These responsibilities can be assigned to different local models. The entire workflow must also work with AI disabled.
 
+[Optional provider reviews](docs/AI_REVIEW.md) use five boolean inputs, customer-specific limits and a local fallback.
+
 | Role | Output for the operator |
 | --- | --- |
 | Researcher | Source-linked summary of affected versions, required visibility and conflicting claims |

@@ -1,6 +1,6 @@
 # Signed alert intake
 
-pr0tect accepts a limited subset of [Agit8or Connect draft v1 section 9](https://github.com/agit8or1/agit8or-connect/blob/88c874e408955f0f77ae2b7b267a4b4e32f87ef8/docs/PROTOCOL.md). An administrator imports a captured webhook for one saved service. There is no public endpoint, remote ticket write or automatic action. Interactive pairing, discovery, token exchange and live connector testing remain open.
+pr0tect accepts a limited subset of [Agit8or Connect draft v1 section 9](https://github.com/agit8or1/agit8or-connect/blob/88c874e408955f0f77ae2b7b267a4b4e32f87ef8/docs/PROTOCOL.md). An administrator imports a captured webhook for one saved service. There is no public endpoint, remote ticket write or automatic action. The separate SDK lab exercises pairing and token exchange in memory. Live connector testing remains open.
 
 ## Bind one sender
 
@@ -39,3 +39,34 @@ The headers file is a JSON object containing the five Agit8or signature headers 
 - Status returns up to 100 rows including retained revoked history. The receiver keeps up to 50,000 receipts per connection. Use a new connection and key after revocation or exhaustion. Full workspace restoration can rewind revocation and deduplication state. Reconcile with the peer before resuming imports.
 
 The [acceptance tests](../scripts/test_connect.py) exercise the published webhook vector, a second workspace, disabled access, local and peer revocation, retries after reopening, signed ID conflicts and recovery. Only local SQLite records and audit metadata are written. Live Clientst0r and m0nitor interoperability has not been established.
+
+## SDK pairing
+
+The [adapter](../pr0tect/paired.py) consumes a trusted SDK responder object. A host must compare the displayed pairing codes independently, approve one tenant grant and pass the confirmed code to the adapter. Only events:publish is accepted. There must be no reverse scopes. The local tenant must match the administrator's current workspace. Only raised and resolved alerts are accepted under this SDK profile.
+
+The adapter rechecks the grant, connection state, key, scope and kill switch on each delivery. A manually imported webhook cannot use a paired connection. Reopening the inventory requires a matching active SDK receiver and explicit resume. A changed key requires a new binding. Local revocation remains terminal. A disconnected SDK host cannot relay updates. The bridge has no background job or public listener.
+
+On December 14 the [interoperability test](../scripts/connect_lab.py) paired two in-memory [reference installations](https://github.com/agit8or1/agit8or-connect/tree/88c874e408955f0f77ae2b7b267a4b4e32f87ef8/python) using a disposable invitation. The peers agreed on a comparison code. Scoped token issuance succeeded and a ticket-write token was refused. Signed raised and resolved events updated one condition. A duplicate had no effect. A wrong grant, changed body, extra event type and delivery after revocation were refused.
+
+With that SDK checkout and its test dependencies available, run the following from the pr0tect checkout on Linux.
+
+```sh
+PYTHONPATH=.:../agit8or-connect/python python scripts/connect_lab.py
+```
+
+The SDK is optional. Normal CI runs the local grant checks with a test double. The in-memory exchange does not establish production endpoint connectivity or independent approval by two people.
+
+## Customer 360 incident plans
+
+These commands prepare local records only. Use an unused dedicated connection and independently verify the numeric organization ID in Clientst0r. The following example maps portal to organization 42. Run the first command to preview and the second only after reviewing the exact tenant, connection, service, grant and organization.
+
+```text
+customer-route portal CONNECTION_ID 42
+customer-route portal CONNECTION_ID 42 --approve PREVIEW_DIGEST
+customer-plan CONNECTION_ID
+customer-plan CONNECTION_ID --after 100
+```
+
+The route is fixed for the connection. Revoke a mistaken mapping and start with a new connection. No existing conditions are backfilled. The plan returns up to 100 steps after the last sequence number. It derives one incident ID per customer, connection, service and alert reference. Additional raises update that incident. Recovery adds a note for review. A later recurrence reopens the same incident. Alert state, planned action and receipt commit together.
+
+The [tests](../scripts/test_connect.py) replayed each event, interrupted a write, reopened the inventory and verified two independent conditions. The [Clientst0r receiver](https://github.com/agit8or1/clientst0r/blob/5be90f209641e02bff117cdb861cda30b09ca278/connect/events.py) can store incoming signed events. Storage alone cannot demonstrate ticket creation. Live Customer 360 mapping, ticket delivery and recovery reconciliation remain unverified. No external ticket or notification is created by these commands.

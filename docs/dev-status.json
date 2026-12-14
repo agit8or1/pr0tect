@@ -10,8 +10,8 @@
   "project": {
     "items": 103,
     "percentages": [
-      84,
-      83,
+      87,
+      85,
       0,
       0
     ],
@@ -30,8 +30,8 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      57,
-      55,
+      65,
+      63,
       0,
       0
     ],
@@ -276,6 +276,17 @@
       "name": "Agit8or Connect",
       "items": 1,
       "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F4-04": {
+      "name": "Clientst0r",
+      "items": 1,
+      "percentages": [
         50,
         50,
         0,
@@ -393,6 +404,17 @@
       ],
       "blocked": 0
     },
+    "F6-04": {
+      "name": "Hosted AI providers",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "F8-01": {
       "name": "Cross-protocol inventory",
       "items": 1,
@@ -406,6 +428,17 @@
     },
     "F8-02": {
       "name": "External certificate lifecycle",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
+    "F8-03": {
+      "name": "Protocol-specific deployment",
       "items": 1,
       "percentages": [
         100,
@@ -510,8 +543,8 @@
     "F4": {
       "items": 8,
       "percentages": [
-        65,
-        62,
+        78,
+        75,
         0,
         0
       ],
@@ -530,8 +563,8 @@
     "F6": {
       "items": 4,
       "percentages": [
-        75,
-        75,
+        100,
+        100,
         0,
         0
       ],
@@ -550,8 +583,8 @@
     "F8": {
       "items": 3,
       "percentages": [
-        66,
-        66,
+        100,
+        100,
         0,
         0
       ],

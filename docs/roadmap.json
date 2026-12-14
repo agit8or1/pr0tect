@@ -1365,6 +1365,22 @@
           "id": "F4-03",
           "name": "Agit8or Connect",
           "acceptance": "Verify pairing, limited permissions, signed events, replay rejection and revocation before enabling any connector.",
+          "development": 100,
+          "ci": true,
+          "lab": true,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {
+            "development": "[SDK bridge](pr0tect/paired.py) requires an active event-only pairing for the selected workspace and service.",
+            "ci": "[Grant tests](scripts/test_connect.py) cover cross-tenant scope, manual bypass, revocation and replay.",
+            "lab": "[Reference SDK](docs/CONNECT.md#sdk-pairing) verified an invitation, approved scopes, token exchange and signed event lifecycle in memory."
+          }
+        },
+        {
+          "id": "F4-04",
+          "name": "Clientst0r",
+          "acceptance": "Map an event to Customer 360, open one incident per condition and update the ticket on recovery.",
           "development": 50,
           "ci": true,
           "lab": false,
@@ -1372,21 +1388,9 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Offline event receiver](docs/CONNECT.md) verifies manual grants and signed alerts. Interactive pairing and online exchange remain open.",
-            "ci": "[Connect tests](scripts/test_connect.py) cover a reference vector, service and workspace scope, conflicts, revocation and persistent deduplication."
+            "development": "[Customer 360 plans](docs/CONNECT.md#customer-360-incident-plans) bind one organization and retain a stable incident reference. Clientst0r ticket writes remain open.",
+            "ci": "[Plan tests](scripts/test_connect.py) cover duplicate raises, rollback, recovery and reopening."
           }
-        },
-        {
-          "id": "F4-04",
-          "name": "Clientst0r",
-          "acceptance": "Map an event to Customer 360, open one incident per condition and update the ticket on recovery.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
-          "pilotApproved": false,
-          "production": false,
-          "blocked": false,
-          "evidence": {}
         },
         {
           "id": "F4-05",
@@ -1592,13 +1596,17 @@
           "id": "F6-04",
           "name": "Hosted AI providers",
           "acceptance": "Allow explicit provider selection and enforce per-customer data limits, spending ceilings and a local fallback.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Optional second opinions](pr0tect/advisory_ai.py) require a provider selection, fixed price, customer budgets and one-time approval.",
+            "ci": "[Provider checks](scripts/test_advisory_ai.py) cover separate budgets, limited input, no redirects and local fallback.",
+            "lab": "[HTTPS fixture](docs/AI_REVIEW.md#linux-acceptance) handled synthetic review requests without a paid account."
+          }
         }
       ]
     },
@@ -1702,13 +1710,17 @@
           "id": "F8-03",
           "name": "Protocol-specific deployment",
           "acceptance": "Verify authorized certificate distribution, trust and client identity for each service type. Test mutual TLS, STARTTLS and pass-through separately. Never infer traffic visibility from an inventory record.",
-          "development": 0,
-          "ci": false,
-          "lab": false,
+          "development": 100,
+          "ci": true,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Disposable handoff](pr0tect/tls_delivery.py) binds a service revision, client, protocol and key fingerprints to one approval.",
+            "ci": "[Certificate checks](scripts/test_tls_delivery.py) reject substitution, replay, expiry and stale service revisions.",
+            "lab": "[Four local endpoints](docs/TLS_LAB.md#protocol-handoff) tested mutual TLS, SMTP STARTTLS and opaque TCP pass-through independently."
+          }
         }
       ]
     }
