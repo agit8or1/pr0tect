@@ -182,6 +182,11 @@ def arguments(argv):
     onboard.add_argument('--ca',type=Path)
     onboard.add_argument('--test-only',action='store_true',help='print results without saving')
     onboard.add_argument('--workflows',action='store_true',help='run six extra checks on an opted-in lab fixture')
+    commands.add_parser('dns-demo',help='run a disposable DNS exercise on UDP and TCP')
+    dns = commands.add_parser('dns-lab',help='start the restricted loopback DNS lab')
+    dns.add_argument('upstream',type=int)
+    dns.add_argument('--port',type=int,default=0)
+    dns.add_argument('--allow',action='append',default=[],metavar='NAME:TYPE')
     relay = commands.add_parser('relay-lab', help='run an isolated IPv4 loopback TCP or UDP relay')
     relay.add_argument('protocol', choices=('tcp','udp'))
     relay.add_argument('upstream', type=int)
@@ -285,6 +290,10 @@ def run(args):
     if args.command == 'dashboard':
         from .dashboard import dashboard
         return dashboard(args)
+    if args.command == 'dns-demo':
+        import asyncio
+        from .dns_lab import demo as dns_demo
+        return asyncio.run(dns_demo())
     if args.command == 'gateway-demo':
         from .lab import demo as gateway_demo
         return gateway_demo()
@@ -302,7 +311,7 @@ def run(args):
                 if line.strip() in ('exit', 'quit') or time.monotonic() >= deadline:
                     break
                 command = arguments(shlex.split(line))
-                if command.command in ('relay-lab', 'advisory-watch', 'feed-sync', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
+                if command.command in ('dns-demo', 'dns-lab', 'relay-lab', 'advisory-watch', 'feed-sync', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
                     raise Invalid('Use a separate invocation for this command.')
                 command.state = args.state
                 print(json.dumps(execute(command, inventory), indent=2))
@@ -416,6 +425,10 @@ def execute(args, inventory):
         import asyncio
         from .onboarding import interactive
         return asyncio.run(interactive(inventory,args))
+    if args.command == 'dns-lab':
+        import asyncio
+        from .dns_lab import serve
+        return asyncio.run(serve(inventory,args))
     if args.command == 'relay-lab':
         import asyncio
         from .relay import serve

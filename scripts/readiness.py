@@ -49,6 +49,7 @@ def exercise():
         ['scripts/recovery_load.py'],
         ['scripts/operations_lab.py'],
         ['scripts/health_lab.py'],
+        ['-m','pr0tect','dns-demo'],
     ]
     for args in commands:
         print('Running',' '.join(args),file=sys.stderr,flush=True)

@@ -140,6 +140,9 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 conn.close()
         self.assertEqual(await asyncio.to_thread(post,'test',FIELDS,'invalid'),403)
+        self.assertEqual(await asyncio.to_thread(post,'dns',{},'invalid'),403)
+        self.assertIn('error',await asyncio.to_thread(post,'dns',{'upstream':9999}))
+        self.assertTrue((await asyncio.to_thread(post,'dns',{}))['passed'])
         self.assertIn('error',await asyncio.to_thread(post,'test',dict(FIELDS,upstream='https://invalid.test')))
         result = await asyncio.to_thread(post,'test',FIELDS)
         self.assertEqual(len(result['workflows']),6)

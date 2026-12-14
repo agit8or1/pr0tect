@@ -126,11 +126,31 @@ function editDependencies(id){
  ${upstreamNotes(row)}
  <p role="alert" id="depError"></p>${button('wizard:dependencies:'+id,'Save dependencies','primary wide')}`);
 }
+async function runDnsLab(){
+ busy=true;
+ show('DNS checks','<p role="status" id="dnsBusy">Checking UDP, TCP and the local policy…</p>');
+ try{
+  const result=await customerRequest('service/dns','{}');
+  if(!$('sheet').open||!$('dnsBusy'))return;
+  if(!result.passed)throw Error();
+  const r=result;
+  show('DNS checks',`<div class="heading"><h2>Local DNS lab</h2><span class="badge teal">Passed</span></div>
+  <p>${r.udp+r.tcp} exchanges with a temporary resolver on this device. No external DNS requests were sent.</p>
+  <h3>Transport</h3>
+  ${dl([['UDP',r.udp+' exchanges'],['TCP',r.tcp+' exchanges'],['Extended UDP reply',r.edns_bytes.toLocaleString()+' bytes']])}
+  <h3>Policy and reply checks</h3>
+  ${dl([['Unapproved type',r.refused+' refused'],['Wrong reply ID',r.mismatched+' rejected'],['Large reply','Retried over TCP'],['Complete answer',r.answers+' records · '+r.retry_bytes.toLocaleString()+' bytes']])}
+  <p>The test listeners have closed. Your DNS settings are unchanged.</p>
+  ${button('wizard:dns','Run again','primary wide')}`);
+ }catch{
+  if($('sheet').open&&$('dnsBusy'))show('DNS checks','<p role="alert">Could not verify the local resolver. Check UDP and TCP availability, then retry.</p>'+button('wizard:dns','Retry','primary wide'));
+ }finally{busy=false;}
+}
 function serviceList(){
  const queue=data.services.filter(needsReview);
  const rows=attentionOnly?queue:[...queue,...data.services.filter(r=>!needsReview(r))];
- return `<section class="surface onboard" id="monitorList"><div class="heading"><h2>Service monitors</h2>
- ${button('wizard:new','+ Add service','primary')}</div>
+ return `<section class="surface onboard" id="monitorList"><div class="heading monitorHeading"><h2>Service monitors</h2>
+ <div class="wizActions">${button('wizard:dns','Test DNS')}${button('wizard:new','+ Add service','primary')}</div></div>
  <p id="monitorMessage" role="status">Atlas · Local HTTPS lab · Additional monitors last until this demo closes.</p>
  ${data.services.length?`<div class="monitorTools">
  ${button('wizard:all','All · '+data.services.length,attentionOnly?'ghost':'primary')}
@@ -185,6 +205,7 @@ function wizardPage(){
 }
 async function wizardAction(action,id,seconds){
  if(!live||!data.services||busy)return;
+ if(action==='dns'){serviceVersion++;await runDnsLab();return;}
  if(action==='report'){serviceVersion++;await saveHealthReport();return;}
  if(action==='all'||action==='attention'){attentionOnly=action==='attention';render();return;}
  if(action==='links'){editDependencies(id);return;}

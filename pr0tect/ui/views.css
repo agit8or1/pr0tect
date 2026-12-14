@@ -156,3 +156,8 @@ pre.box { white-space:pre-wrap; overflow-wrap:anywhere }
 #sheetBody .depOption input { padding:0; margin:0; accent-color:var(--blue); width:1.1rem; height:1.1rem; flex-shrink:0 }
 #depError { color:var(--coral) }
 .depNote { border-left:2px solid var(--amber); padding-left:.5rem; overflow-wrap:anywhere }
+#monitorList .monitorHeading { flex-wrap:wrap; gap:.65rem }
+#monitorList .monitorHeading .wizActions { max-width:100% }
+@media(max-width:620px){
+ #monitorList .monitorHeading .wizActions button { flex:auto }
+}
