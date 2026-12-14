@@ -23,6 +23,7 @@ ROOT = Path('/srv/nc')
 
 
 def install(password):
+    Path('/tmp/sessions').mkdir(mode=0o700)
     Path('/tmp/config').mkdir()
     Path('/tmp/empty').mkdir()
     Path('/tmp/config/local.config.php').write_text("""<?php
@@ -101,6 +102,7 @@ def browser(password,trust):
             if js("return location.pathname !== '/index.php/login'"):
                 break
         print('Nextcloud browser path',js("return location.pathname").split('?')[0][:75])
+        print('Nextcloud session files',len(list(Path('/tmp/sessions').glob('sess_*'))))
         if confirmed() is not True:
             print('Nextcloud form controls',js("""return [...document.querySelectorAll('form input, form button')]
                 .map(n=>[n.type,n.name,n.disabled]).slice(-12)"""))
@@ -194,7 +196,7 @@ async def main():
             proc = await asyncio.create_subprocess_exec(*cmd,cwd=ROOT,stdout=subprocess.DEVNULL,
                                                         stderr=subprocess.DEVNULL)
             stack.push_async_callback(stop,proc)
-        await spawn('php','-d','memory_limit=512M','-d','display_errors=0','-S',LOCAL+':18080','/lab/router.php')
+        await spawn('php','-d','session.save_path=/tmp/sessions','-d','memory_limit=512M','-d','display_errors=0','-S',LOCAL+':18080','/lab/router.php')
         state = Path('/tmp/state')
         inv = stack.enter_context(Account(state).open())
         def register(host,port):
@@ -244,7 +246,10 @@ async def main():
             for line in Path('/tmp/nc.log').read_text().splitlines()[-5:]:
                 try:
                     evt = json.loads(line)
-                    print('Nextcloud diagnostic',evt.get('app'),evt.get('level'),
+                    message = str(evt.get('message','')).lower()
+                    flags = [key for key in ('session','read-only','permissions','permission denied','missing',
+                        'login failed','csrf','headers','token','failed to open','not found','undefined') if key in message]
+                    print('Nextcloud diagnostic',evt.get('app'),evt.get('level'),flags,
                           evt.get('exception',{}).get('Exception'))
                 except (ValueError,AttributeError):
                     pass
