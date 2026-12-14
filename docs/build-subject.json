@@ -45,7 +45,7 @@
     "pr0tect/lab.py": "23ef80a11423e7f61eaf7f227c9a3731f5b300c931db950ba12e11ee0f5b4289",
     "pr0tect/mail_lab.py": "e67d0dfd179d82f359e7fd7fdf4ea177aac3cf1e80edfede5aaa9ff6d1a8aeed",
     "pr0tect/maintenance.py": "a5a76bf0ca3345b71d9604b05c574d7d62f311519d0f20d17a7bbee9634e2ace",
-    "pr0tect/management.py": "b24aaf276e0477d343361d5f4ead9c3ff5f9b7086326b7ebf7ae41ab6a00d3c6",
+    "pr0tect/management.py": "cfe8673a898ac934d10905bcd6c1b3e03e2e65a7ac9ee72a63bdb57e33866c32",
     "pr0tect/monitor.py": "df6e4a8f0857b9aec03f1a79b80f9a7e00571ce88aba056a2cca34e6161a4c01",
     "pr0tect/network_report.py": "cf56c45ce0a0f58f03e4a65d904932caf9cbb70edd8b180e0b00f6133422f0bf",
     "pr0tect/offline.py": "213d8c976fff8bd602a573f38e25069bad611fd0ca14a2085a150083725ea6cf",
@@ -95,7 +95,7 @@
     "pr0tect/ui/login.html": "39a2a833747e5a43091969fea1ed325282db618f167ef15879ef9b23679632c9",
     "pr0tect/ui/response.html": "a8349560f25070ec55552c39b864daa61bd3e9c95575d557939024e91edce57e",
     "pr0tect/ui/review.js": "e7a32205fb3782630d296b63ce68c245de6a7412bd6712e392a7ccb85f47b878",
-    "pr0tect/ui/setup.html": "fbe14e64aa8e57de63705d62a7e821d7d533c07d302ab031c6cb7ee2b7c38153",
+    "pr0tect/ui/setup.html": "eed0bcbf3824e1b001b8ffb4b43a721bc9e77f161486412d6397d803653fa3d2",
     "pr0tect/ui/sizing.css": "9ed60b7006bc583e4e265089e18cb7865e3a3f0537bbb9d226b9c04a54c94af6",
     "pr0tect/ui/sizing.js": "4cd794e07c4dd7b79c6f2947eabd218b42432b5a57b60e500342f3e9dddd1d15",
     "pr0tect/ui/views.css": "37734d9c3efc9374d1f110d35a86c6e5682e8ec0c49e535502cd0cfd669f9202",
@@ -109,7 +109,7 @@
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "097bc2eeb1f820f1947a032560581af430d2b6519cb6792e3f989fbbdfeb2a82"
   },
-  "package_sha256": "33f839a782c50976af7754340eee534dc9498819dc216ba1301623dbede79167",
+  "package_sha256": "22cdc618e7f026d14985656d860f6de7f1fb8e7fb00e9b81afab66db345a4c2e",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -119,6 +119,6 @@
     "hyperframe": "6.1.0",
     "qrcode": "8.2"
   },
-  "revision": "793409f278f75acb6d537d0045b5ebf2ff1fe9ba",
+  "revision": "06eb59c8c0e0b09f8ed8f0994602fec3e14fdc1f",
   "schema": "pr0tect-reviewed-build-v1"
 }
