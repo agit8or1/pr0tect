@@ -1,10 +1,12 @@
 """Single-selector high availability exercise for a pair of local monitor gateways."""
 import asyncio
-import http.client
+import ssl
+
+import h11
 import json
 import sqlite3
 
-from .lab import request
+from .transport import MAX_HEADERS, MAX_RESPONSE, Refused, _head, _body
 from .monitor import ruleset
 from .profile import Invalid
 from .relay import Relay, LOCAL
@@ -31,6 +33,27 @@ def policy_id(gw):
                              sort_keys=True,separators=(',',':')).encode())
 
 
+async def probe(gw,port):
+    # Do not queue probes behind the client threads waiting for admission.
+    tls = ssl.create_default_context(cafile=gw.tls.public_root)
+    reader,writer = await asyncio.open_connection(LOCAL,port,ssl=tls,server_hostname=gw.host,
+                                                  limit=MAX_HEADERS)
+    try:
+        conn = h11.Connection(h11.CLIENT,MAX_HEADERS)
+        request = h11.Request(method='GET',target='/preview',
+                              headers=[('Host',gw.host),('Connection','close')])
+        writer.write(conn.send(request)+conn.send(h11.EndOfMessage()))
+        await writer.drain()
+        reply = await _head(reader,conn,502)
+        if not isinstance(reply,h11.Response) or reply.status_code!=200:
+            return False
+        await _body(reader,conn,MAX_RESPONSE,502)
+        return True
+    finally:
+        writer.close()
+        await writer.wait_closed()
+
+
 class Pair(Relay):
     """Probe each eligible path before handing over any new client bytes."""
     def __init__(self,primary,secondary,approved):
@@ -53,9 +76,7 @@ class Pair(Relay):
                 if not link.live or port==self.port or link.target!=(LOCAL,gw.port):
                     raise Invalid('Path changed.')
                 async with asyncio.timeout(1.5):
-                    reply = await asyncio.to_thread(request,port,gw.tls.public_root,'GET',
-                                                    '/preview',None,{'Host':gw.host},gw.host,orderly=True)
-                    if reply[0]!=200 or policy_id(gw)!=self.approved or not link.live:
+                    if not await probe(gw,port) or policy_id(gw)!=self.approved or not link.live:
                         raise Invalid('Path unavailable.')
                     reader,writer = await asyncio.open_connection(LOCAL,port)
                     try:
@@ -66,7 +87,7 @@ class Pair(Relay):
                         raise
                 self.stats['secondary' if index else 'primary'] += 1
                 return reader,writer
-            except (OSError,Invalid,sqlite3.Error,http.client.HTTPException):
+            except (OSError,Invalid,sqlite3.Error,Refused,h11.ProtocolError):
                 self.stats['ineligible'] += 1
         self.stats['unavailable'] += 1
         raise ConnectionError('No verified gateway path.')

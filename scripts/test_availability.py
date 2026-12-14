@@ -100,6 +100,8 @@ class PairTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.pair.stats['unavailable'],1)
 
     async def test_concurrent_path_changes(self):
+        from concurrent.futures import ThreadPoolExecutor
+        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=8))
         for turn in range(4):
             if turn==1:
                 await self.left[1].close()
