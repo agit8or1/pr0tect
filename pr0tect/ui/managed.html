@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-@@NONCE@@'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pr0tect · Gateway administration</title>
+<style>@@CSS@@</style></head>
+<body>
+<header class="gatewayBar">
+<b>pr<em>0</em>tect</b>
+<nav aria-label="Gateway management">
+<button data-action="service">Services</button>
+<button data-action="firewall">Firewall &amp; setup</button>
+<button data-action="security">Admin security</button>
+<button data-action="software">Software updates</button>
+</nav>
+<button data-action="theme">Theme</button>
+<form action="/logout" method="post"><button data-action="logout" type="submit">Sign out</button></form>
+</header>
+<main id="gatewayView"></main>
+<div id="toast" role="status" hidden></div>
+<script type="application/json" id="initial">@@DATA@@</script>
+<script nonce="@@NONCE@@">'use strict';
+@@JS@@
+</script></body></html>

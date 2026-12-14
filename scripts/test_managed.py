@@ -1,0 +1,56 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from pr0tect import managed
+from pr0tect.transport import Refused
+
+
+class ManagedTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        home = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(managed,'configure'))
+        self.enterContext(patch.object(managed,'installed',return_value=None))
+        self.app = managed.GatewayAdmin(home,home/'listeners')
+        self.app.url = 'https://localhost:8787'
+
+    async def call(self, path, method=b'GET', headers=(), body=b''):
+        head = SimpleNamespace(method=method,target=path,headers=headers)
+        return (await self.app.route(SimpleNamespace(head=head,body=body)))[1]
+
+    async def test_no_sample_data_or_demo_endpoints(self):
+        html = await self.call(b'/')
+        for word in (b'Atlas',b'LAB-2099',b'Run test',b'@@DATA@@',b'@@NONCE@@'):
+            self.assertNotIn(word,html)
+        self.assertIn(b'Protected services',html)
+        self.assertIn(b'Firewall &amp; setup',html)
+        snapshot = json.loads(await self.call(b'/api/state'))
+        self.assertEqual(snapshot['protection']['services'],[])
+        self.assertNotIn('token',snapshot)
+        with self.assertRaises(Refused):
+            await self.call(b'/response')
+
+    async def test_separate_authenticated_actions(self):
+        headers = [(b'origin', self.app.url.encode()),(b'x-pr0tect-session',self.app.token.encode()),
+                   (b'content-type',b'application/json')]
+        for missing in range(len(headers)):
+            with self.assertRaises(Refused):
+                await self.call(b'/api/live/status',b'POST',headers[:missing]+headers[missing+1:],b'{}')
+        with self.assertRaises(Refused) as caught:
+            await self.call(b'/api/service/status',b'POST',headers,b'{}')
+        self.assertEqual(caught.exception.status,404)
+        report = await self.call(b'/api/live/status',b'POST',headers,b'{}')
+        self.assertEqual(json.loads(report)['services'],[])
+
+
+class StartupTests(unittest.TestCase):
+    def test_service_mode_does_not_initialize_lab(self):
+        from pr0tect import dashboard
+        with patch.dict('os.environ',PR0TECT_SYSTEMD='1'), patch.object(dashboard,'initialize') as lab, \
+                patch.object(managed,'run',return_value={'gateway':'stopped'}) as run:
+            self.assertEqual(dashboard.dashboard(SimpleNamespace(port=8787)),{'gateway':'stopped'})
+            run.assert_awaited_once_with(8787)
+            lab.assert_not_called()

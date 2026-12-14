@@ -129,6 +129,49 @@ def installed():
         return None
 
 
+REMOTE = f'https://github.com/{PROJECT}.git'
+REF = 'refs/heads/' + BRANCH
+
+
+def git(folder, *args):
+    """Read public history without inheriting user remotes, credentials or hooks."""
+    try:
+        result = subprocess.run(['/usr/bin/git', '-c', 'http.followRedirects=false',
+                                 '-c', 'core.hooksPath=/dev/null', *args],
+                                cwd=folder, env=dict(PATH='/usr/bin:/bin', HOME=folder,
+                                GIT_TERMINAL_PROMPT='0', GIT_CONFIG_NOSYSTEM='1',
+                                GIT_CONFIG_GLOBAL='/dev/null', GIT_ALLOW_PROTOCOL='https'),
+                                timeout=25, check=True, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return result.stdout.decode('ascii').strip()
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        raise UpdateError('Cannot read GitHub history over HTTPS.') from None
+
+
+def git_tip():
+    with tempfile.TemporaryDirectory() as folder:
+        line = git(folder,'ls-remote','--exit-code','--refs',REMOTE,REF)
+        sha, sep, ref = line.partition(chr(9))
+        require(sep and ref == REF and re.fullmatch('[a-f0-9]{40}',sha))
+        return sha
+
+
+def newer(tip, current, candidate):
+    require(candidate != current)
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            git(folder,'init','-q','--bare')
+            git(folder,'fetch','--quiet','--no-tags','--filter=tree:0',REMOTE,REF)
+            require(git(folder,'rev-parse','FETCH_HEAD') == tip)
+            require(git(folder,'merge-base',current,candidate) == current)
+            require(git(folder,'merge-base',candidate,tip) == candidate)
+    except UpdateError:
+        url = f"{API}/compare/{current}...{candidate}?per_page=1"
+        comparison = json.loads(download(url, 8 * 1024 * 1024), object_pairs_hook=_unique)
+        if comparison['status'] != 'ahead' or comparison['merge_base_commit']['sha'] != current:
+            raise UpdateError('Cannot confirm a newer descendant of this build. No downgrade was selected.')
+
+
 class Software:
     def __init__(self, release):
         self.release = release
@@ -156,7 +199,12 @@ class Software:
         if action == 'check':
             # Resolve the branch once and fetch an immutable manifest, never a cached branch file.
             try:
-                ref = json.loads(download(HEAD, 16384), object_pairs_hook=_unique)
+                try:
+                    tip = git_tip()
+                except UpdateError:
+                    ref = json.loads(download(HEAD, 16384), object_pairs_hook=_unique)
+                    tip = ref['object']['sha']
+                    require(ref['ref'] == REF and re.fullmatch('[a-f0-9]{40}', tip))
             except UpdateError as exc:
                 # Branch files may be cached. Never authorize an install from this fallback.
                 try:
@@ -169,18 +217,12 @@ class Software:
                 note = ('The published manifest matches this installation.' if matches else
                         'The published manifest differs. Retry before installing.')
                 return dict(state='limited', message=f'{exc} {note} Latest revision unconfirmed.')
-            tip = ref['object']['sha']
-            require(ref['ref'] == 'refs/heads/' + BRANCH and re.fullmatch('[a-f0-9]{40}', tip))
             doc = json.loads(download(MANIFEST.format(tip), 256 * 1024), object_pairs_hook=_unique)
             require(doc['project'] == PROJECT and doc['schema'] == 'pr0tect-reviewed-build-v1')
             target = identity(doc)
             if target['package_sha256'] == self.current['package_sha256']:
                 return dict(state='current')
-            current = self.current['revision']
-            url = f"{API}/compare/{current}...{target['revision']}?per_page=1"
-            comparison = json.loads(download(url, 8 * 1024 * 1024), object_pairs_hook=_unique)
-            if comparison['status'] != 'ahead' or comparison['merge_base_commit']['sha'] != current:
-                raise UpdateError('GitHub could not confirm a newer descendant of this build. No downgrade was selected.')
+            newer(tip,self.current['revision'],target['revision'])
         else:
             require(action == 'previous' and self.previous)
             target = identity(metadata(self.previous))
@@ -211,7 +253,7 @@ class Software:
                     unpack(download(ARCHIVE + target['revision'], 32 * 1024 * 1024), target['revision'], app)
                     require((app / 'pr0tect/software.py').is_file())
                     if os.environ.get('PR0TECT_SYSTEMD') == '1':
-                        for file in ('operators.py', 'management.py', 'service_state.py', 'ui/login.html'):
+                        for file in ('operators.py', 'management.py', 'live.py', 'managed.py', 'ui/managed.html', 'ui/managed.js', 'ui/admin.js', 'ui/listeners.js', 'ui/login.html'):
                             require((app / 'pr0tect' / file).is_file())
                     # Keep the verified runtime. Dependency changes need a fresh installer.
                     if (app / 'requirements.txt').read_bytes() != (self.release / 'app/requirements.txt').read_bytes():

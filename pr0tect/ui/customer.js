@@ -1,16 +1,4 @@
 let reviewedPlan=null, clientCopy=null, clientFailure=false, clientRequest=0, templateReview=null, planRequest=0;
-function downloadLocal(name,format,content){
- const html=format==='html',pem=format==='pem';
- const url=URL.createObjectURL(new Blob([html||pem?content:JSON.stringify(content,null,2)],{type:html?'text/html':pem?'application/x-pem-file':'application/json'}));
- const a=document.createElement('a');a.href=url;a.download='pr0tect-'+name+(html?'.html':pem?'.pem':'.json');a.click();
- setTimeout(()=>URL.revokeObjectURL(url),3000);
-}
-async function customerRequest(path,body){
- const result=await fetch('/api/'+path,{method:'POST',credentials:'same-origin',redirect:'error',
-  headers:{'X-Pr0tect-Session':data.token,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(10000)});
- if(!result.ok)throw Error('Request refused');
- return await result.json();
-}
 function clientPage(){
  return `<div class="titlebar"><div><h1>Client report</h1>
  <p>All services in this workspace · Local snapshot · Fictional lab</p></div>

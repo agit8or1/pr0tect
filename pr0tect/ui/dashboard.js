@@ -72,13 +72,6 @@ const nav = [
  ['Protection',['intel','Threat intel','globe'],['alerts','Findings','alert'],['rules','Rule review','clip'],['custom','Custom rules','code'],['policy','Policies','shield']],
  ['Operations',['honeypot','Honeypot','safe'],['requests','Request log','logs'],['test','Test traffic','flow'],['export','Export report','download']]
 ];
-if(live&&data.protection){
- nav[0][1][1]='Lab dashboard';
- nav[0][3][1]='Lab gateways';
- nav[0][5][1]='Lab certificates';
- nav[1][0]='Lab protection';
- nav[2][0]='Lab operations';
-}
 if(live){
  nav[1].push(['templates','Policy templates','layers'],['response','Traffic controls','ban']);
  if(data.managed)nav.push(['Admin',['security','Security','shield'],['software','Software updates','download'],['logout','Sign out','lock']]);
@@ -127,7 +120,7 @@ function findingRows(list){
 }
 function render(){
  if(live){
-   $('trafficControl').hidden=Boolean(data.protection)&&['service','liveWizard'].includes(page);
+   $('trafficControl').hidden=false;
    $('modeLabel').textContent=controlLabel();
    $('modeLabel').parentElement.classList.toggle('coral',Boolean(data.controls?.paused));
  }
@@ -154,8 +147,6 @@ function render(){
  $('dashboard').hidden=page!=='dashboard';
  $('workspacePage').hidden=page==='dashboard';
  if(page==='dashboard')drawGraph();
- else if(page==='service'&&data.protection)$('workspacePage').innerHTML=liveServices();
- else if(page==='liveWizard')$('workspacePage').innerHTML=liveWizard();
  else if(page==='sizing')planner.open();
  else if(page==='addService')$('workspacePage').innerHTML=wizardPage();
  else if(page==='security')$('workspacePage').innerHTML=securityPage();
@@ -309,103 +300,7 @@ function exportReport(){
 function menu(on){
  $('sidebar').classList.toggle('open',on);$('shade').hidden=!on;
 }
-let securityState=null, securityBusy=false;
-function securityPage(){
- const title='<div class="titlebar"><div><h1>Security</h1><p>Admin · HTTPS management on port 8787</p></div>'+button('security:status','Reload')+'</div>';
- if(!securityState)return title+'<div class="notice">Loading security settings…</div>';
- const s=securityState,c=s.config;
- const field=(id,label,tip)=>`<label>${label}<textarea id="sec-${id}" rows="3" spellcheck="false">${esc(c[id])}</textarea><small>${tip}</small></label>`;
- const choice=(id,label,options)=>`<label>${label}<select id="sec-${id}">${options.map(([v,l])=>`<option value="${v}" ${v===c[id]?'selected':''}>${l}</option>`).join('')}</select></label>`;
- return title+`<div class="split adminSecurity">
- <div class="stack"><section class="surface"><h2>Network access</h2>
- <p>Any source can sign in by default. Rules use the connecting IPv4 address. A denied network always takes priority.</p>
- ${field('allow','Allow only','Leave empty to permit all sources. Enter IPv4 addresses or CIDRs.')}
- ${field('deny','Block','Separate entries with commas or line breaks.')}
- <small>${s.denied} denied requests since startup</small></section>
- <section class="surface"><h2>Sign-in & sessions</h2><p>Signed in as ${esc(s.operator)} · MFA required</p>
- <p>Five failed attempts lock an account for one minute. Sessions expire after eight hours.</p>
- ${choice('idle','Idle timeout',[5,15,30,60].map(n=>[n,n+' minutes']))}
- <p>${s.sessions} active sessions</p>${button('security:revoke','Sign out other sessions')}</section></div>
- <section class="surface"><h2>GeoIP blocking</h2><p>${s.entries} local mappings · No external IP lookups</p>
- ${choice('mode','Country policy',[['off','Off'],['block','Block selected countries'],['allow','Allow selected countries only']])}
- ${field('countries','Country codes','Use two-letter codes separated by commas, such as US, CA.')}
- <label><input type="checkbox" id="sec-unknown" ${c.unknown?'checked':''}> Block unmapped addresses when GeoIP is on</label>
- ${field('mapping','Local country mappings','One network,country per line. For larger datasets use /etc/pr0tect/geoip.csv on the VM and restart.')}
- <p>Private and VPN clients can be unmapped. A more specific network wins. A change that blocks this browser is rejected.</p>
- <div class="actions">${button('security:save','Save security settings','primary')}</div>
- <p id="sec-result" role="status"></p></section></div>`;
-}
-async function securityAction(key){
- if(!live||!data.managed||securityBusy)return;
- const action=key||'status';
- if(action==='revoke'&&!window.confirm('End all other dashboard sessions?'))return;
- let payload={};
- if(action==='save'){
-  const config={};
-  for(const name of ['allow','deny','countries','mapping','mode'])config[name]=$('sec-'+name).value;
-  config.idle=Number($('sec-idle').value);
-  config.unknown=$('sec-unknown').checked;
-  payload={revision:securityState.revision,config};
- }
- if(!key)visit('security');
- securityBusy=true;
- try{
-  const result=await customerRequest('security/'+action,JSON.stringify(payload));
-  if(result.error){if($('sec-result'))$('sec-result').textContent=result.error;return toast(result.error);}
-  securityState=result;
-  if(page==='security')render();
-  if(action!=='status')toast(action==='save'?'Security settings saved.':'Other sessions ended.');
- }catch{toast('Security request failed. Check your session and settings size.');}
- finally{securityBusy=false;}
-}
-let softwareResult=null;
-function softwarePage(){
- const s=data.software, r=softwareResult;
- const title='<div class="titlebar"><div><h1>Software updates</h1><p>Standalone Linux preview</p></div></div>';
- if(!s)return title+'<section class="surface"><h2>Installer required</h2><p>Run the installed preview as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
- let panel='';
- if(s.restart||r?.state==='restart'){
-  panel=data.managed?'<h2>Restart to switch builds</h2><p>Run <code>sudo systemctl restart pr0tect</code> and reload. Wizard settings are restored after fresh checks.</p>':'<h2>Restart to switch builds</h2><p>Stop the preview with Ctrl+C, then run <code>~/.local/share/pr0tect-demo/start</code>. This discards the temporary session.</p>';
- }else if(r?.state==='review'){
-  panel=`<h2>${r.operation==='install'?'Review GitHub build':'Review rollback'}</h2>
-   <p>Revision <code>${esc(r.revision)}</code></p><p>Package SHA-256 <code>${esc(r.package_sha256)}</code></p>
-   <p>Confirm the revision against the one in your terminal. This runs the selected build’s gateway test and changes the next launch.</p>
-   ${data.managed?'<p>Read the code with <code>sudo journalctl -u pr0tect -n 10 --no-pager</code></p>':''}
-   <label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>
-   <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;
- }else if(r?.state==='busy'){
-  panel='<p role="status">Checking the selected build…</p>';
- }else{
-  panel=`<p role="status">${r?.state==='current'?'Installed files match the GitHub preview.':['error','limited'].includes(r?.state)?esc(r.message):''}</p>
-   <div class="actions">${button('software:check','Check GitHub','primary')}${s.rollback?button('software:previous','Review rollback · '+s.rollback.slice(0,10)):''}</div>`;
- }
- return title+`<section class="surface softwarePanel"><h2>Running build · ${esc(s.current.slice(0,12))}</h2>
- <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
- <p>Manual updates trust this development branch. These builds have no independent release signature. New dependencies require a fresh installer.</p></section>
- <section class="surface softwarePanel">${panel}</section>`;
-}
-async function softwareAction(key){
- if(!live||softwareResult?.state==='busy')return;
- if(!key)return visit('software');
- if(key==='cancel'){softwareResult=null;render();return;}
- const headers={'X-Pr0tect-Session':data.token};
- if(key==='install'||key==='rollback'){
-  const code=$('buildCode')?.value.trim();
-  if(!/^[0-9a-f]{12}$/.test(code||''))return toast('Enter the 12-character code from the terminal.');
-  headers['X-Pr0tect-Code']=code;
- }
- softwareResult={state:'busy'};render();
- try{
-  const res=await fetch('/api/software/'+key,{method:'POST',headers,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(150000)});
-  if(res.ok)softwareResult=await res.json();
-  else softwareResult={state:'error',message:({
-   401:'Session expired. Reload and sign in again.',
-   403:'Access denied. Reload the dashboard and check the admin security policy.',
-   429:'Too many requests. Wait one minute and retry.'
-  })[res.status]||'Update service returned HTTP '+res.status+'. Reload and check the running build.'};
- }catch{softwareResult={state:'error',message:'Lost contact with the dashboard. Reload to confirm the running build.'};}
- if(page==='software')render();
-}
+/*@@ADMIN@@*/
 function action(value){
  const [cmd,key]=value.split(':');
  if(cmd==='menu')return menu(!$('sidebar').classList.contains('open'));
@@ -415,7 +310,6 @@ function action(value){
  case 'logout':{
   const form=document.createElement('form');form.method='post';form.action='/logout';document.body.append(form);form.submit();break;
  }
- case 'protect':protectAction(key,value.split(':')[2]);break;
  case 'software':softwareAction(key);break;
  case 'wizard':wizardAction(key,...value.split(':').slice(2));break;
  case 'close':$('sheet').close();break;
@@ -511,10 +405,6 @@ document.addEventListener('keydown',event=>{
  if(event.key==='Escape')menu(false);
 });
 $('range').addEventListener('change',e=>{windowSize=Number(e.target.value);render();});
-if(data.protection){
- page='service';
- document.querySelector('.tenant').textContent='Protected services';
-}
 render();
 if(window.ResizeObserver)new ResizeObserver(drawGraph).observe($('graph'));
 else window.addEventListener('resize',drawGraph);

@@ -45,6 +45,7 @@ def document(snapshot, token=''):
             .replace('@@JS@@', (ASSETS / 'dashboard.js').read_text(encoding='utf-8'))
             .replace('/*@@SIZING@@*/', sizing.asset('sizing.js'))
             .replace('/*@@CUSTOMER@@*/', (ASSETS / 'customer.js').read_text(encoding='utf-8'))
+            .replace('/*@@ADMIN@@*/', (ASSETS / 'admin.js').read_text(encoding='utf-8'))
             .replace('/*@@WIZARD@@*/', (ASSETS / 'wizard.js').read_text(encoding='utf-8'))
             .replace('/*@@CUSTOM@@*/', (ASSETS / 'custom.js').read_text(encoding='utf-8'))
             .replace('/*@@REVIEW@@*/', (ASSETS / 'review.js').read_text(encoding='utf-8'))
@@ -75,7 +76,6 @@ class Dashboard(LocalHTTP):
         self.intel = None
         self.updates = None
         self.software = None
-        self.listeners = None
         self.service_plan = None
         self.community = None
         # A different ALPN context keeps the decoy HTTP/1.1-only.
@@ -257,7 +257,7 @@ class Dashboard(LocalHTTP):
         allowed = ['GET', 'HEAD', 'POST'] if self.mask & 1 else ['GET', 'HEAD']
         impact = compare_methods(self.gateway.inventory, policy, self.gateway.revision, '/preview', allowed)
         custom = [dict(id=rule_id(r), rule=r) for r in self.base.get('custom_rules', [])]
-        return dict(managed=bool(self.service_plan), protection=self.listeners.snapshot() if self.listeners else None, software=self.software.status() if self.software else None,
+        return dict(managed=bool(self.service_plan), software=self.software.status() if self.software else None,
                     services=self.services.snapshot() if self.services else None,
                     signedFeeds=offline.status(self.gateway.inventory),
                     profileRevision=self.gateway.revision, custom=custom, customLimit=MAX_RULES, controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
@@ -276,8 +276,7 @@ class Dashboard(LocalHTTP):
         wizard = self.services and head.target in (b'/api/service/mail',b'/api/service/dns',b'/api/service/test',b'/api/service/save',
             b'/api/service/dependencies',b'/api/service/maintenance',b'/api/service/check',b'/api/service/status',b'/api/service/schedule',
             b'/api/service/cancel',b'/api/service/start',b'/api/service/stop',b'/api/service/retest')
-        protection = self.listeners and head.target.startswith(b'/api/live/')
-        if message.body and not (custom or plan or wizard or protection):
+        if message.body and not (custom or plan or wizard):
             raise Refused(400)
         if head.method == b'GET' and head.target == b'/':
             return 'text/html; charset=utf-8', document(self.snapshot(), self.token)
@@ -289,11 +288,6 @@ class Dashboard(LocalHTTP):
         if (values(head.headers, b'origin') != [self.url.encode()] or len(auth) != 1
                 or not hmac.compare_digest(auth[0], self.token.encode())):
             raise Refused(403)
-        if protection:
-            if len(message.body)>131072 or values(head.headers,b'content-type') != [b'application/json']:
-                raise Refused(400)
-            result = await self.listeners.request(head.target[10:].decode(), message.body)
-            return 'application/json', json.dumps(result).encode()
         if self.software and head.target in (b'/api/software/check', b'/api/software/previous',
                                              b'/api/software/install', b'/api/software/rollback'):
             code = values(head.headers, b'x-pr0tect-code')
@@ -396,20 +390,8 @@ async def launch(state, inventory, args):
             return {'report': str(args.export.absolute())}
         from .software import installed
         dashboard.software = installed()
-        if os.environ.get('PR0TECT_SYSTEMD') == '1':
-            from .management import configure
-            configure(dashboard, Path('/etc/pr0tect'))
-            from .service_state import restore
-            dashboard.service_plan = Path.home() / 'services.json'
-            await restore(dashboard.services, dashboard.service_plan)
-            from .live import Routes
-            dashboard.listeners = Routes(dashboard.address, Path.home() / 'listeners')
-            await dashboard.listeners.restore()
         url = await dashboard.start(args.port)
-        if dashboard.service_plan:
-            print(f'pr0tect service ready at {url}', flush=True)
-        else:
-            print(f'\n  pr0tect demo   {url}\n  Local session only. Press Ctrl+C to stop.\n', flush=True)
+        print(f'\n  pr0tect demo   {url}\n  Local session only. Press Ctrl+C to stop.\n', flush=True)
         stop = asyncio.Event()
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
@@ -419,8 +401,6 @@ async def launch(state, inventory, args):
                 await asyncio.to_thread(webbrowser.open, url)
             await stop.wait()
         finally:
-            if dashboard.listeners:
-                await dashboard.listeners.close()
             await dashboard.close()
             for sig in (signal.SIGINT, signal.SIGTERM):
                 loop.remove_signal_handler(sig)
@@ -428,6 +408,9 @@ async def launch(state, inventory, args):
 
 
 def dashboard(args):
+    if os.environ.get('PR0TECT_SYSTEMD') == '1':
+        from .managed import run
+        return asyncio.run(run(args.port))
     with tempfile.TemporaryDirectory(prefix='pr0tect-') as folder:
         state = Path(folder) / 'state'
         seed = secrets.token_bytes(20)

@@ -120,7 +120,7 @@ class Sessions:
                 if head.method == b'POST' and head.target == b'/logout':
                     self.sessions.pop(key)
                     return redirect('')
-                if head.target != b'/api/service/status':
+                if head.target not in (b'/api/service/status', b'/api/live/status'):
                     self.sessions[key] = (*session[:3], now)
                 if head.target.startswith(b'/api/security/'):
                     return self.controls(message, peer, key, user)

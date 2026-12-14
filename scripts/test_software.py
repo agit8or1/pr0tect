@@ -32,6 +32,7 @@ class Updates(unittest.TestCase):
         self.link.symlink_to(self.base / 'run')
         self.up = sw.Software(self.base)
         self.app = self.root / 'candidate/app'
+        self.git = self.enterContext(patch.object(sw,'git',side_effect=sw.UpdateError('not installed')))
         self.enterContext(patch.object(sw, 'download', side_effect=self.fetch))
         self.run_test = self.enterContext(patch.object(subprocess, 'run'))
         self.enterContext(patch('builtins.print'))
@@ -121,6 +122,25 @@ class Updates(unittest.TestCase):
             self.assertIn(result,report['message'])
             self.assertIsNone(self.up.review)
             self.assertEqual(self.link.resolve(), self.base / 'run')
+
+    def test_git_only_check_and_review(self):
+        tip = 'c'*40
+        self.git.side_effect = [tip+'\t'+sw.REF]
+        with patch.dict(self.doc, **self.up.current):
+            self.assertEqual(self.up.check('check')['state'],'current')
+        sw.download.assert_called_once_with(sw.MANIFEST.format(tip),256*1024)
+        sw.download.reset_mock()
+        self.git.side_effect = [tip+'\t'+sw.REF,'','',tip,'a'*40,self.revision]
+        self.assertEqual(self.up.check('check')['state'],'review')
+        sw.download.assert_called_once_with(sw.MANIFEST.format(tip),256*1024)
+
+    def test_moved_or_diverged_head_never_approved(self):
+        tip = 'c'*40
+        for output in [['d'*40], [tip,'d'*40], [tip,'a'*40,'d'*40]]:
+            self.git.side_effect = [tip+'\t'+sw.REF,'','',*output]
+            with self.assertRaises(sw.Invalid):
+                self.up.check('check')
+            self.assertIsNone(self.up.review)
 
     def test_request_reports_local_mismatch_without_network(self):
         import asyncio
