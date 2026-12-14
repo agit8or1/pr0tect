@@ -43,7 +43,7 @@ def _read(bundle):
     return cert, key
 
 
-def _issue(now, common_name, *, issuer=None, hostname=None):
+def _issue(now, common_name, *, issuer=None, hostname=None, client=False):
     key = ec.generate_private_key(ec.SECP256R1())
     name = _subject(common_name)
     root = issuer is None
@@ -59,7 +59,7 @@ def _issue(now, common_name, *, issuer=None, hostname=None):
                                            None, None), True))
     if not root:
         builder = (builder.add_extension(x509.SubjectAlternativeName([x509.DNSName(hostname)]), False)
-                   .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), False))
+                   .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH if client else ExtendedKeyUsageOID.SERVER_AUTH]), False))
     return _bundle(builder.sign(signer, hashes.SHA256()), key)
 
 

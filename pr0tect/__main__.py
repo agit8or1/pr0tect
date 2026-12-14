@@ -110,6 +110,14 @@ def arguments(argv):
         adapter.add_argument('kind', choices=('kev', 'osv', 'epss'))
         adapter.add_argument('file', type=Path)
         adapter.add_argument('--terms', required=True)
+    route = commands.add_parser('customer-route',help='preview a Customer 360 mapping for local plans')
+    route.add_argument('service')
+    route.add_argument('connection')
+    route.add_argument('organization',type=int)
+    route.add_argument('--approve')
+    plan = commands.add_parser('customer-plan',help='show planned incident updates without sending')
+    plan.add_argument('connection')
+    plan.add_argument('--after',type=int,default=0)
     for action in ('bind','receive','status','revoke'):
         link = commands.add_parser('connect-' + action, help='offline signed event ' + action)
         link.add_argument('service' if action in ('bind','status') else 'connection')
@@ -175,6 +183,17 @@ def arguments(argv):
     preview = commands.add_parser('rule-preview', help='compare a candidate without changing policy')
     preview.add_argument('service')
     preview.add_argument('file', type=Path)
+    ai = commands.add_parser('ai-policy',help='set workspace-wide optional provider limits')
+    ai.add_argument('service')
+    ai.add_argument('provider')
+    ai.add_argument('--origin',default='')
+    ai.add_argument('--price-cents',type=int,default=0)
+    ai.add_argument('--monthly-cents',type=int,default=0)
+    ai.add_argument('--monthly-bytes',type=int,default=0)
+    advice = commands.add_parser('ai-review',help='preview or approve one optional second opinion')
+    advice.add_argument('service')
+    advice.add_argument('assessment')
+    advice.add_argument('--approve')
     validate = commands.add_parser('rule-assess', help='record a scoped offline rule assessment')
     validate.add_argument('service')
     validate.add_argument('file', type=Path)
@@ -356,6 +375,11 @@ def execute(args, inventory):
     if args.command == 'rem0te-check':
         from .rem0te import check_file
         return check_file(inventory,args)
+    if args.command in ('customer-route','customer-plan'):
+        from . import clientst0r
+        if args.command=='customer-route':
+            return clientst0r.route(inventory,args.service,args.connection,args.organization,args.approve)
+        return clientst0r.plan(inventory,args.connection,args.after)
     if args.command.startswith('connect-'):
         from . import connect
         from .advisories import _read
@@ -373,6 +397,15 @@ def execute(args, inventory):
         if args.command == 'connect-revoke':
             return connect.revoke(inventory,args.connection)
         return connect.status(inventory,args.service)
+    if args.command == 'ai-policy':
+        from .advisory_ai import configure
+        return configure(inventory,args.service,args.provider,args.origin,args.price_cents,
+                         args.monthly_cents,args.monthly_bytes)
+    if args.command == 'ai-review':
+        from .advisory_ai import preview,consult
+        if args.approve is None:
+            return preview(inventory,args.service,args.assessment)
+        return consult(inventory,args.service,args.assessment,args.approve)
     if args.command == 'rule-assess':
         from .simulation import read_candidate
         from .validation import evaluate

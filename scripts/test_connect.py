@@ -54,6 +54,84 @@ class ConnectTests(unittest.TestCase):
     def submit(self, packet):
         return connect.receive(self.inv,self.conn,*packet)['status']
 
+    def test_sdk_scope_and_revocation(self):
+        from types import SimpleNamespace as Obj
+        from pr0tect.paired import EventBridge,PUBLISH
+        key = Ed25519PrivateKey.generate()
+        self.conn,self.key = str(uuid4()),key
+        self.kid = connect.thumbprint(key.public_key().public_bytes_raw())
+        grant = Obj(active=True,connection_id=self.conn,remote_tenant_id='org-1',
+                    local_tenant='atlas',scopes=(PUBLISH,))
+        remote = Obj(role='responder',id=self.conn,state='active',sas='1234-5678',
+                     inbound_scopes=[PUBLISH],outbound_scopes=[],remote_keys={self.kid:key.public_key()},
+                     remote_installation=self.config['sender'])
+        receiver = Obj(connections={self.conn:remote},installation_id=self.config['receiver'],
+                       grants=Obj(resolve=lambda *args:grant),kill_switch=False)
+        def pair():
+            return EventBridge(self.inv,'portal',receiver,self.conn,'org-1',remote.sas)
+        with patch.object(grant,'local_tenant','harbor'),self.assertRaises(Invalid):
+            pair()
+        with patch.object(remote,'inbound_scopes',[PUBLISH,'tickets:write']),self.assertRaises(Invalid):
+            pair()
+        bridge = pair()
+        packet = self.packet()
+        with self.assertRaises(Invalid):
+            self.submit(packet)
+        for obj,attr,value in [(grant,'active',False),(receiver,'kill_switch',True),
+                               (remote,'state','revoked'),(remote,'outbound_scopes',['devices:read']),
+                               (remote,'remote_keys',{})]:
+            with patch.object(obj,attr,value),self.assertRaises(Invalid):
+                bridge.receive(*packet)
+        self.assertEqual(bridge.receive(*packet)['status'],'accepted')
+        with self.site.open() as inv:
+            resumed = EventBridge(inv,'portal',receiver,self.conn,'org-1',remote.sas,resume=True)
+            self.assertEqual(resumed.receive(*packet)['status'],'duplicate')
+        connect.revoke(self.inv,self.conn)
+        with self.assertRaises(Invalid):
+            bridge.receive(*self.packet())
+
+    def test_customer_plan(self):
+        from pr0tect.clientst0r import plan,route
+        scope = self.inv,'portal',self.conn
+        approval = route(*scope,42)['approval']
+        with self.assertRaises(Invalid):
+            route(*scope,43,approval)
+        route(*scope,42,approval)
+        with self.assertRaises(Invalid):
+            route(*scope,42,approval)
+        for i,kind in enumerate(('raised','raised','updated','resolved','raised')):
+            packet = self.packet(type='alert.'+kind,occurred_at=self.now-9+i)
+            self.assertEqual(self.submit(packet),'accepted')
+            self.assertEqual(self.submit(packet),'duplicate')
+        with self.site.open() as inv:
+            result = execute(arguments(['customer-plan',self.conn]),inv)
+        steps = result['steps']
+        self.assertEqual(result['organization'],42)
+        self.assertEqual([s['kind'] for s in steps],['open','update','update','recovery_note','reopen'])
+        self.assertEqual(len({s['incident'] for s in steps}),1)
+        self.assertNotIn('a-1',json.dumps([s['incident'] for s in steps]))
+        self.assertEqual(plan(self.inv,self.conn,steps[2]['seq'])['steps'],steps[3:])
+        self.submit(self.packet(data=dict(alert_id='second',severity='medium')))
+        self.assertNotEqual(plan(self.inv,self.conn)['steps'][-1]['incident'],steps[0]['incident'])
+        connect.revoke(self.inv,self.conn)
+        with self.assertRaises(Invalid):
+            plan(self.inv,self.conn)
+
+    def test_customer_plan_atomicity(self):
+        import sqlite3
+        from pr0tect.clientst0r import plan,route
+        scope = self.inv,'portal',self.conn
+        route(*scope,3,route(*scope,3)['approval'])
+        db = self.inv._db
+        db.execute("""CREATE TRIGGER stop_plan BEFORE INSERT ON customer_steps
+                      BEGIN SELECT RAISE(ABORT,'test'); END""")
+        packet = self.packet()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.submit(packet)
+        db.execute('DROP TRIGGER stop_plan')
+        self.assertEqual(self.submit(packet),'accepted')
+        self.assertEqual([s['kind'] for s in plan(self.inv,self.conn)['steps']],['open'])
+
     def test_lifecycle_reopen_idempotency_and_recovery(self):
         packet = self.packet()
         self.assertEqual(self.submit(packet),'accepted')

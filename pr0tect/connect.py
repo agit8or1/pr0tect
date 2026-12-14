@@ -15,6 +15,7 @@ ALERTS = ('alert.raised', 'alert.updated', 'alert.resolved')
 CONTROL = ('connect.test', 'connect.connection.revoked')
 LIMIT = 50000
 TABLES = (
+    'CREATE TABLE IF NOT EXISTS connect_paired(connection TEXT PRIMARY KEY)',
     '''CREATE TABLE IF NOT EXISTS connect_grants(
        connection TEXT PRIMARY KEY, tenant TEXT, service TEXT, sender TEXT, receiver TEXT,
        grant_id TEXT, pub TEXT UNIQUE, allowed TEXT, active INTEGER)''',
@@ -57,7 +58,7 @@ def _setup(inv):
         inv._db.execute(statement)
 
 
-def bind(inv, service, config):
+def bind(inv, service, config, *, paired=False):
     """Pin an independently approved, single-service connection. Revocation is terminal."""
     _shape(config, {'connection','sender','receiver','grant','public_key','events'})
     conn, sender, receiver = (_uuid(config[x]) for x in ('connection','sender','receiver'))
@@ -77,6 +78,8 @@ def bind(inv, service, config):
             raise Invalid('Use a new connection and a dedicated key.')
         inv._db.execute('INSERT INTO connect_grants VALUES(?,?,?,?,?,?,?,?,1)',
                         (conn,inv.tenant,service,sender,receiver,grant,key,json.dumps(events)))
+        if paired:
+            inv._db.execute('INSERT INTO connect_paired VALUES(?)',(conn,))
         inv._event(service,'connect_bind',dict(operator=inv.user,connection=conn,kid=kid,events=events))
     return dict(connection=conn, service=service, kid=kid, events=events)
 
@@ -149,14 +152,23 @@ def _transition(inv, row, env):
     count = prev['updates']+1 if prev else 1
     inv._db.execute('INSERT OR REPLACE INTO connect_alerts VALUES(?,?,?,?,?,?)',
                     (*scope,severity,state,at,count))
+    from .clientst0r import record
+    record(inv,row,env)
     return dict(status='accepted',condition=ref,state=state,updates=count)
 
 
-def receive(inv, connection, headers, body):
+def receive(inv, connection, headers, body, *, bridge=None):
     if not isinstance(body,bytes) or not 0 < len(body) <= 8192:
         raise Invalid('Expected an event up to 8 KiB.')
     with inv._write():
         row = _grant(inv, connection)
+        if inv._db.execute('SELECT 1 FROM connect_paired WHERE connection=?',(connection,)).fetchone():
+            from .paired import EventBridge
+            if type(bridge) is not EventBridge or bridge.inv is not inv:
+                raise Invalid('This grant requires an active SDK pairing.')
+            bridge.check(row)
+        elif bridge is not None:
+            raise Invalid('Expected a paired grant.')
         now = int(utcnow().timestamp())
         event = _authenticate(row, headers, body, now)
         try:
