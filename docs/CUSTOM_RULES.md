@@ -61,4 +61,21 @@ On December 13, 2026, the Linux lab exercised the following cases using syntheti
 | Shared trigger | Two Linux workers counted further matches across HTTP/1.1 and an existing HTTP/2 session. The third repeat returned 503. Intervening valid traffic did not count. Valid JSON continued to return 200 after activation. |
 | Offline trace and review | An earlier policy had no match, the new revision reported the custom rule and the event history stayed unchanged. Cross-origin, expired, stale and replayed approvals failed. |
 
+## 40-worker verification
+
+The [optional Linux exercise](../scripts/worker_contract_lab.py) repeated the response test across 40 worker processes with one HTTP/2 connection per worker. The host exposed nine CPUs. This measures consistency during a policy response. Throughput and dedicated VM sizing remain unverified.
+
+| Step | HTTP 200 | HTTP 503 |
+| --- | ---: | ---: |
+| Missing field in monitor mode, one request per worker | 40 | 0 |
+| Arm one matching signature and repeat twice on separate workers | 2 | 0 |
+| Valid requests while armed | 40 | 0 |
+| Third repeat on another worker | 0 | 1 |
+| Wrong field type during the pause, one request per worker | 0 | 40 |
+| Valid requests to the same endpoint during the pause | 40 | 0 |
+| Missing field after release | 40 | 0 |
+| **Total** | **162** | **41** |
+
+A refusal ends the HTTP/2 session. The client reconnected after each 503 and verified one active connection per worker before continuing. Both runs committed all 203 request records with no inspection gaps, connection rejections, write errors, interruptions or worker restarts.
+
 [Review scope](RELEASE_REVIEW.md) still requires independent assessment. These tests provide no production approval.

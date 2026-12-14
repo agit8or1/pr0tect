@@ -37,7 +37,7 @@ A December 13, 2026 Linux integration test used a verified source archive and lo
 
 ## Latest validation record
 
-[Custom policy verification](CUSTOM_RULES.md#lab-verification) adds the rule editor and offline trace under P2-11 and JSON validation under P2-12. [Nine automated tests](../scripts/test_custom.py) exercise the evaluator, review controls and two-worker response path. The [verification run](https://github.com/agit8or1/pr0tect/actions/runs/49207433413) covers the application revision. Both items await pilot review.
+[Custom policy verification](CUSTOM_RULES.md#lab-verification) adds the rule editor and offline trace under P2-11 and JSON validation under P2-12. [Nine automated tests](../scripts/test_custom.py) exercise the evaluator, review controls and two-worker response path. The [verification run](https://github.com/agit8or1/pr0tect/actions/runs/49207433413) covers the application revision. Two additional [40-worker runs](CUSTOM_RULES.md#40-worker-verification) verified 203 HTTP/2 responses each on a shared host. Both items await pilot review. The dedicated capacity gate remains open.
 
 [Emergency traffic controls](TRAFFIC.md#lab-verification) add P5-11 under the web pilot. [Nine automated tests](../scripts/test_traffic.py) cover the local operator and HTTPS paths, including scope, expiry, shared decisions and restart. The [verification run](https://github.com/agit8or1/pr0tect/actions/runs/49204239110) includes the application changes. No pilot or production approval has been granted.
 

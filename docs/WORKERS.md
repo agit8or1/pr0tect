@@ -8,6 +8,8 @@ The optional [Linux supervisor](../pr0tect/pool.py) distributes new loopback TLS
 
 The supervisor owns the [per-service pauses and trigger counters](TRAFFIC.md). Workers check a shared version on every request and query the supervisor when controls are active. A change during origin setup prompts a second check before the first write. This recheck cannot count a detection twice. Idle connections see the current decision on the next request. Confirmed pauses apply to replacement workers without editing each process. Capacity measurements taken without active pauses do not establish throughput with these checks enabled.
 
+The [40-worker JSON response exercise](CUSTOM_RULES.md#40-worker-verification) verified the same timed signature pause and release across 40 processes. Valid requests to the same route still returned HTTP 200. A refused HTTP/2 exchange closes the session, so subsequent requests require a fresh connection.
+
 ## Allocation
 
 | Setting | Behavior |

@@ -350,7 +350,7 @@
           "evidence": {
             "development": "[JSON contract checks](pr0tect/custom.py) validate required keys and types with a 64 KiB ceiling.",
             "ci": "[Contract and worker tests](scripts/test_custom.py) exercise type boundaries, duplicate names, gaps and shared triggers.",
-            "lab": "[HTTP/1.1 and HTTP/2](docs/CUSTOM_RULES.md#lab-verification) returned 503 on the third repeat and 200 on valid requests."
+            "lab": "[HTTP/1.1 and HTTP/2](docs/CUSTOM_RULES.md#lab-verification) returned 503 on the third repeat and 200 on valid requests. [40 workers](docs/CUSTOM_RULES.md#40-worker-verification) shared a single pause and release."
           }
         }
       ]

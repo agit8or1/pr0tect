@@ -165,7 +165,7 @@ Route one test site through the gateway with blocking disabled.
 - **P2-11 (lab)** [Local review](docs/CUSTOM_RULES.md#lab-verification) covered create, change, removal, revision selection and a scoped pause.
 - **P2-12 (development)** [JSON contract checks](pr0tect/custom.py) validate required keys and types with a 64 KiB ceiling.
 - **P2-12 (ci)** [Contract and worker tests](scripts/test_custom.py) exercise type boundaries, duplicate names, gaps and shared triggers.
-- **P2-12 (lab)** [HTTP/1.1 and HTTP/2](docs/CUSTOM_RULES.md#lab-verification) returned 503 on the third repeat and 200 on valid requests.
+- **P2-12 (lab)** [HTTP/1.1 and HTTP/2](docs/CUSTOM_RULES.md#lab-verification) returned 503 on the third repeat and 200 on valid requests. [40 workers](docs/CUSTOM_RULES.md#40-worker-verification) shared a single pause and release.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
