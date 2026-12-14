@@ -3,6 +3,7 @@
     "examples/atlas-kev.json": "2314340a1e1044329a283821c8067f783ec79d33b80f91b192357261f8a4d531",
     "examples/atlas-osv.json": "566613daf294458eb15875c2add5299f254be12da85b887577e778d828a1e0b1",
     "examples/atlas.json": "0f5c09bcca59b316c200146dd7a9886c96aa6a21c3e75d8dc97ff0118fb99fe9",
+    "examples/exchange-monitor.json": "7fa5335e33956351a528bb521e3f333d29829bed4209e5fb5c9f2dc6c7112641",
     "examples/portal-policy.json": "0a9b3387d925c6c8f94adf97a9e87e185e7da1e5fab59154609100d34a76172f",
     "examples/source-policy.json": "c55bb6d15ec8374c4e733d6859a44c05a6e74e10437da55a997aeac3c11114ea",
     "pr0tect/__init__.py": "edb48ab2dface319b946f20a5a054c36b879d008f9c6620022dcd697d9fbee14",
@@ -48,7 +49,7 @@
     "pr0tect/operations.py": "6b284728f6f1fa8906b315817263d1515d4bef3ed3b0e2499d388438cf8e010b",
     "pr0tect/paired.py": "871fdff9c22cc7e13b56bea310e72fd1ee8db4a0e33573307ffa02f1aa837f73",
     "pr0tect/persistent_lab.py": "cd6967677b229c7eaf03d8e1912a7b672af1f04bca7298066416f2adf39b97e9",
-    "pr0tect/policy.py": "c5196aa733de8108e8b3d554e4755f39425d5a907d17bd0b67e2c4d443c2d41b",
+    "pr0tect/policy.py": "a735a46f1759cde0497e904acb4cc43977d7faacdce52cf8ab7faa664688c55a",
     "pr0tect/pool.py": "07e54b293174563e8db893f071e7db7c93ea7fe00d7d10f85f4babd4266019bc",
     "pr0tect/profile.py": "1bf5d6c787a4f5f7006b8b8fbc54c589466aeb4f1a2025d8a19f05151cf01359",
     "pr0tect/publisher.py": "bc0e3f4b8a876ec49d37e6b7eeffc4b4380f47bf15692ba351951a6856a611af",
@@ -98,7 +99,7 @@
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "149381f66f5aee9a5540034164c924f39c5f742c076a8320c69a285b97adcff3"
   },
-  "package_sha256": "1d8228346a7ed3b4a54b77c2329e73f0d15f01569f2e2c479b70cfc686b567e8",
+  "package_sha256": "cc5cd9d8d0e7b71359f15070f867c981ac1f37920e231cbad2c31043d03b9896",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -107,6 +108,6 @@
     "hpack": "4.1.0",
     "hyperframe": "6.1.0"
   },
-  "revision": "71c6508646a057464d7588b0e7a07fc756b624a3",
+  "revision": "31110e674d3a3ba35201538fb33d466b2e45fc50",
   "schema": "pr0tect-reviewed-build-v1"
 }

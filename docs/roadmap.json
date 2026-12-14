@@ -1684,25 +1684,30 @@
           "id": "F7-03",
           "name": "Exchange",
           "acceptance": "Verify supported webmail, Autodiscover and synchronization workflows per version. Keep SMTP and opaque transports outside the web coverage claim.",
-          "development": 0,
-          "ci": false,
+          "development": 25,
+          "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[Exchange web monitor](docs/APPLICATION_LABS.md#exchange-web-monitor) covers selected literal routes. Native mailbox and version checks remain open.",
+            "ci": "[TLS monitor tests](scripts/test_exchange_web.py) cover synthetic requests, metadata, size limits and route gaps."
+          }
         },
         {
           "id": "F7-04",
           "name": "RD Gateway",
           "acceptance": "After F1-03, verify supported clients, reconnection and long sessions. Report HTTPS and optional UDP separately. Explicitly mark desktop contents outside inspection scope.",
-          "development": 0,
+          "development": 25,
           "ci": false,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
-          "evidence": {}
+          "evidence": {
+            "development": "[FreeRDP client fixture](scripts/desktop/run.py) exercises repeated frame changes, interruption and a fresh connection. Windows RD Gateway remains unverified."
+          }
         }
       ]
     },

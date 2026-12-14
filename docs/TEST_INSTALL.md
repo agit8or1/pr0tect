@@ -12,7 +12,7 @@ If curl or Python is missing, run this once.
 sudo apt-get update && sudo apt-get install -y curl ca-certificates python3 python3-venv
 ```
 
-Paste this block in Bash. It downloads a fixed installer and verifies the checksum before execution. The installer verifies the [application file table](build-subject.json), creates a private Python environment and tests the certificate, proxy and example origin. Allow a few minutes on first use.
+Paste this block in Bash. It downloads a fixed installer and verifies the checksum before execution. The installer verifies the [preview file table](https://github.com/agit8or1/pr0tect/blob/fdc1525e13529fc5bd708afb59282857738bdea3/docs/build-subject.json), creates a private Python environment and tests the certificate, proxy and example origin. Allow a few minutes on first use.
 
 ```bash
 (
@@ -26,7 +26,7 @@ Paste this block in Bash. It downloads a fixed installer and verifies the checks
 )
 ```
 
-Leave the terminal running. On a desktop VM open [the dashboard](http://127.0.0.1:8787). For a headless VM with SSH already available, open a second terminal on your workstation and replace `user` and `VM_IP` below. Keep the tunnel running and open the same link on your workstation.
+This fixed dashboard preview predates the Exchange policy example. For that example use the current development checkout. Leave the terminal running. On a desktop VM open [the dashboard](http://127.0.0.1:8787). For a headless VM with SSH already available, open a second terminal on your workstation and replace `user` and `VM_IP` below. Keep the tunnel running and open the same link on your workstation.
 
 ```bash
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8787:127.0.0.1:8787 user@VM_IP

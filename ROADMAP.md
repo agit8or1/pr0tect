@@ -22,14 +22,14 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **89%** | **89%** | **0%** | **0%** |
+| **Beyond the web pilot (37 items)** | **91%** | **90%** | **0%** | **0%** |
 | [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 90% | 90% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 100% | 100% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 100% | 100% | 0% | 0% |
 | [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 93% | 93% | 0% | 0% |
 | [F5](ROADMAP.md#f5) · Deployment and availability (5) | 85% | 80% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 100% | 100% | 0% | 0% |
-| [F7](ROADMAP.md#f7) · Application profiles (4) | 50% | 50% | 0% | 0% |
+| [F7](ROADMAP.md#f7) · Application profiles (4) | 62% | 62% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 100% | 100% | 0% | 0% |
 
 Updated 2026-12-14 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
@@ -635,8 +635,8 @@ Extend the IIS pilot profile with separate, versioned workflow tests for each ap
 | --- | --- | --- | --- |
 | F7-01 | WordPress | Test sign-in, editing, media uploads and REST operations. Record tested plugins and identify untested extensions. | 100% / 100% / 0% / 0% |
 | F7-02 | Nextcloud | Test browser sign-in, WebDAV, chunked transfers, sharing and sync clients. Report inspection limits for large uploads. | 100% / 100% / 0% / 0% |
-| F7-03 | Exchange | Verify supported webmail, Autodiscover and synchronization workflows per version. Keep SMTP and opaque transports outside the web coverage claim. | 0% / 0% / 0% / 0% |
-| F7-04 | RD Gateway | After F1-03, verify supported clients, reconnection and long sessions. Report HTTPS and optional UDP separately. Explicitly mark desktop contents outside inspection scope. | 0% / 0% / 0% / 0% |
+| F7-03 | Exchange | Verify supported webmail, Autodiscover and synchronization workflows per version. Keep SMTP and opaque transports outside the web coverage claim. | 25% / 50% / 0% / 0% |
+| F7-04 | RD Gateway | After F1-03, verify supported clients, reconnection and long sessions. Report HTTPS and optional UDP separately. Explicitly mark desktop contents outside inspection scope. | 25% / 0% / 0% / 0% |
 
 **Exit criterion** · Publish the tested versions, protocols, inspection limits, compatible workflows and rollback procedure for each profile.
 
@@ -648,6 +648,9 @@ Extend the IIS pilot profile with separate, versioned workflow tests for each ap
 - **F7-02 (development)** [Nextcloud fixture](docs/APPLICATION_LABS.md#nextcloud) verifies browser identity, WebDAV uploads, sharing and client sync.
 - **F7-02 (ci)** [HTTPS transfer tests](scripts/test_webdav.py) check the inspection boundary, redaction and size limit. [Native fixture](scripts/nextcloud/run.py) checks assembled bytes, share revocation and two-way sync.
 - **F7-02 (lab)** [Nextcloud 31.0.14](https://github.com/agit8or1/pr0tect/actions/runs/49380445814) confirmed Chromium login and both directions of native Linux synchronization.
+- **F7-03 (development)** [Exchange web monitor](docs/APPLICATION_LABS.md#exchange-web-monitor) covers selected literal routes. Native mailbox and version checks remain open.
+- **F7-03 (ci)** [TLS monitor tests](scripts/test_exchange_web.py) cover synthetic requests, metadata, size limits and route gaps.
+- **F7-04 (development)** [FreeRDP client fixture](scripts/desktop/run.py) exercises repeated frame changes, interruption and a fresh connection. Windows RD Gateway remains unverified.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
