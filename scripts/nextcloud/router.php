@@ -15,5 +15,12 @@ foreach (['/index.php','/remote.php','/ocs/v2.php','/ocs/v1.php','/status.php','
     }
 }
 if (preg_match('#^/(apps|core|dist|themes)/[a-zA-Z0-9_/.@-]+\.(js|mjs|css|svg|png|woff2|ico)$#D', $path)
-    && !str_contains($path,'..')) return false;
+    && !str_contains($path,'..')) {
+    if (is_file('/srv/nc'.$path) && preg_match('/[.]m?js$/D',$path)) {
+        header('Content-Type: text/javascript');
+        readfile('/srv/nc'.$path);
+        return;
+    }
+    return false;
+}
 http_response_code(404);

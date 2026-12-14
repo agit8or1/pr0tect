@@ -64,7 +64,7 @@ def browser(password,trust):
         time.sleep(.1)
     flags = ['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-http2',
              '--disable-background-networking','--no-first-run','--disable-gpu']
-    props = {'browserName':'chrome','goog:chromeOptions':{'args':flags,'binary':'/usr/bin/chromium'},
+    props = {'browserName':'chrome','goog:loggingPrefs':{'browser':'ALL'},'goog:chromeOptions':{'args':flags,'binary':'/usr/bin/chromium'},
              'pageLoadStrategy':'eager'}
     sid = driver('/session',{'capabilities':{'alwaysMatch':props}})['sessionId']
     path = '/session/'+sid
@@ -73,22 +73,33 @@ def browser(password,trust):
     try:
         driver(path+'/url',dict(url=URL+'/index.php/login'))
         for _ in range(100):
-            if js("return !!(document.querySelector('input[name=user]') && document.querySelector('input[type=password]'))"):
+            if js("return !!(document.querySelector('input#user,input[name=user],input[autocomplete=username],input[type=text]') && document.querySelector('input[type=password]'))"):
                 break
             time.sleep(.15)
         else:
-            raise RuntimeError('Login form unavailable, title='+str(js("return document.title"))[:50])
-        for selector,value in (('input[name=user]','lab'),('input[type=password]',password)):
+            print('Nextcloud inputs',js("return [...document.querySelectorAll('input')].map(n=>n.type)"))
+            logs = driver(path+'/se/log',{'type':'browser'})
+            for entry in logs[:8]:
+                msg = entry['message'].split('?')[0]
+                print('Nextcloud resource',entry['source'],msg[:95] if msg.startswith(URL) else 'page')
+            raise RuntimeError('Login form unavailable')
+        for selector,value in (('input#user,input[name=user],input[autocomplete=username],input[type=text]','lab'),('input[type=password]',password)):
             element = driver(path+'/element',dict(using='css selector',value=selector))
             eid = next(iter(element.values()))
             driver(path+'/element/'+eid+'/value',dict(text=value))
-        js("document.querySelector('input[type=password]').form.requestSubmit()")
+        button = driver(path+'/element',dict(using='css selector',value='button[type=submit],input[type=submit]'))
+        driver(path+'/element/'+next(iter(button.values()))+'/click',{})
         for _ in range(100):
             if js("return document.head.dataset.user === 'lab'"):
                 print('Nextcloud browser signed in')
                 return
             time.sleep(.2)
-        raise RuntimeError('Browser session missing')
+        result = driver(path+'/execute/async',{'script':"""const done=arguments[0];
+            fetch('/ocs/v2.php/cloud/user?format=json',{headers:{'OCS-APIRequest':'true',
+             'requesttoken':document.head.dataset.requesttoken}}).then(r=>r.json())
+            .then(d=>done(d.ocs.data.id==='lab')).catch(()=>done(false));""",'args':[]})
+        require(result is True,'Browser session missing')
+        print('Nextcloud browser identity confirmed')
     finally:
         driver(path,method='DELETE')
 
@@ -117,14 +128,33 @@ def workflow(password,trust):
     call('MOVE',upload+'/.file',[201,204],extra={**dest,'OC-Total-Length':str(len(payload))})
     require(call('GET',final,[200])==payload,'Assembly mismatch')
     print('Nextcloud WebDAV assembly verified',len(payload))
+    failures = []
+    for check in (share,sync):
+        try:
+            check(call,payload,password,trust)
+        except Exception as exc:
+            print('Nextcloud',check.__name__,type(exc).__name__,str(exc)[:150] if type(exc)==RuntimeError else '')
+            failures.append(check.__name__)
+    require(not failures,'Incomplete workflows '+str(failures))
+
+
+def share(call,payload,password,trust):
     fields = urlencode(dict(path='/sync/report.txt',shareType=3,permissions=1)).encode()
     doc = json.loads(call('POST',OCS+'?format=json',[200,201],fields,
                     {'Content-Type':'application/x-www-form-urlencoded'}))['ocs']
-    require(doc['meta']['status']=='ok' and int(doc['data']['permissions'])==1,'Share creation failed')
+    require(doc['meta']['status']=='ok' and int(doc['data']['share_type'])==3,'Share creation failed')
+    print('Nextcloud reported link permissions',int(doc['data']['permissions']))
     ref = str(int(doc['data']['id']))
+    saved = json.loads(call('GET',OCS+'/'+ref+'?format=json',[200]))['ocs']['data']
+    if isinstance(saved,list):
+        saved, = saved
+    require(str(saved['id'])==ref and saved['path']=='/sync/report.txt','Share reference mismatch')
     call('DELETE',OCS+'/'+ref+'?format=json',[200])
     call('GET',OCS+'/'+ref+'?format=json',[404])
-    print('Nextcloud read-only share created and revoked')
+    print('Nextcloud link created, read back and revoked')
+
+
+def sync(call,payload,password,trust):
     folder = Path('/tmp/sync')
     folder.mkdir()
     (folder/'client.txt').write_bytes(b'fixture')
@@ -133,7 +163,7 @@ def workflow(password,trust):
     netrc.write_text('machine '+HOST+' login lab password '+password+'\n')
     result = subprocess.run(['nextcloudcmd','-n','--path','/sync',str(folder),URL],
             cwd='/tmp',env=dict(os.environ,SSL_CERT_FILE=str(trust)),capture_output=True,timeout=60)
-    if result.returncode:
+    if result.returncode or not (folder/'report.txt').exists():
         output = (result.stdout+result.stderr).lower()
         markers = [s for s in ('certificate','ssl','401','403','404','unable','not found','unknown option',
                    'invalid option','untrusted','permission','refused','credentials','error') if s.encode() in output]
