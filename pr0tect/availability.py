@@ -54,7 +54,7 @@ class Pair(Relay):
                     raise Invalid('Path changed.')
                 async with asyncio.timeout(1.5):
                     reply = await asyncio.to_thread(request,port,gw.tls.public_root,'GET',
-                                                    '/preview',None,{'Host':gw.host},gw.host)
+                                                    '/preview',None,{'Host':gw.host},gw.host,orderly=True)
                     if reply[0]!=200 or policy_id(gw)!=self.approved or not link.live:
                         raise Invalid('Path unavailable.')
                     reader,writer = await asyncio.open_connection(LOCAL,port)

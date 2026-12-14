@@ -35,7 +35,7 @@ class PairTests(unittest.IsolatedAsyncioTestCase):
 
     async def call(self):
         return await asyncio.to_thread(request,self.pair.port,self.trust,'POST','/preview',
-                                       b'lab',{'Host':HOST})
+                                       b'lab',{'Host':HOST},orderly=True)
 
     async def passes(self,node):
         status,_,body = await self.call()
@@ -98,3 +98,22 @@ class PairTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(OSError):
             await self.call()
         self.assertEqual(self.pair.stats['unavailable'],1)
+
+    async def test_concurrent_path_changes(self):
+        for turn in range(4):
+            if turn==1:
+                await self.left[1].close()
+            elif turn==2:
+                await self.left[1].start()
+                await self.right[1].close()
+            elif turn==3:
+                await self.right[1].start()
+            replies = await asyncio.gather(*(self.call() for _ in range(8)))
+            self.assertTrue(all((status,body)==(200,b'lab') for status,_,body in replies))
+        async with asyncio.timeout(3):
+            while any(r.sessions for r in (self.pair,self.left[1],self.right[1])):
+                await asyncio.sleep(.01)
+        self.assertEqual((self.pair.stats['primary'],self.pair.stats['secondary']),(24,8))
+        for r in (self.pair,self.left[1],self.right[1]):
+            self.assertEqual(r.stats['errors'],0)
+            self.assertEqual(r.stats['expired'],0)

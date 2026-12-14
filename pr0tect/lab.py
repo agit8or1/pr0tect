@@ -92,7 +92,7 @@ async def rehearsal(state, inventory):
             await gateway.close()
 
 
-def request(port, trust, method, path, body=None, headers=None, host=HOST):
+def request(port, trust, method, path, body=None, headers=None, host=HOST, *, orderly=False):
     """Use an independent HTTP client. The connection always goes to loopback."""
     client = http.client.HTTPSConnection(host, port, timeout=4)
     context = ssl.create_default_context(cafile=trust)
@@ -100,10 +100,20 @@ def request(port, trust, method, path, body=None, headers=None, host=HOST):
         client.sock = context.wrap_socket(raw, server_hostname=host)
         try:
             client.request(method, path, body=body, headers=headers or {})
-            with client.getresponse() as response:
+            # HTTPConnection.getresponse closes a Connection: close socket before
+            # callers can return TLS close_notify. Keep ownership for relay tests.
+            if orderly:
+                response = http.client.HTTPResponse(client.sock,method=method)
+            else:
+                response = client.getresponse()
+            with response:
+                if orderly:
+                    response.begin()
                 payload = response.read(4 * 1024 * 1024 + 1)
                 if len(payload) > 4 * 1024 * 1024:
                     raise Invalid('Lab response exceeded the transport budget.')
+                if orderly:
+                    client.sock.unwrap().close()
                 return response.status, response.getheaders(), payload
         finally:
             client.close()
