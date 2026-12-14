@@ -34,6 +34,27 @@ A client can receive a reply before its audit commit. A worker lost in that wind
 
 The supervisor watches control channels and worker heartbeats, retries failed workers with increasing delays, and stops the service after more than three failures per slot in 60 seconds. Initial startup requires every worker to confirm readiness. Normal termination stops admission, allows up to 12 seconds for sessions to drain, reaps children and finishes queued audit writes. The supervisor itself remains a single point of failure. Host failover and throughput on a dedicated 40+ vCPU VM remain unverified.
 
+## Recovery history
+
+The service event view can filter for worker exits and recoveries before selecting the latest 100 entries. The `workers_only` filter in the inventory and `--workers-only` option on the events command keep that history visible during heavy request traffic. Results remain scoped to the authenticated workspace and service.
+
+Each exit records the pool identifier, slot, generation, policy and profile revisions, interrupted connection count and possible evidence gap. A matching recovery records elapsed milliseconds from detection until the replacement acknowledges the expected certificate. The clock includes cleanup, delay and retries. It excludes time before detection and client reconnects. Certificate refresh alone does not count as a recovery. The supervisor also reports cumulative interruptions, recoveries and the last recovery time per slot. Baseline approval rejects a window with a recorded possible evidence gap.
+
+### Recovery exercise
+
+On December 13, 2026 the [fault exercise](../scripts/worker_recovery_lab.py) ran on the [recovery build](https://github.com/agit8or1/pr0tect/commit/5063127df4a9af758986c6839c6a0462980e642c) on a shared nine-CPU Linux host. A synthetic TLS origin ran locally. The supervisor balanced 400 persistent connections over 40 workers. The exercise stopped one worker after the initial requests committed.
+
+| Observation | Result |
+| --- | ---: |
+| Connections still usable | 390 |
+| Interrupted connections | 10 |
+| Replacement ready after detection | 383 ms |
+| Fresh replacement connections | 10 |
+| Verified replies with corresponding audit commits | 1,190 |
+| Rejected connections / write failures | 0 / 0 |
+
+After a further 790 exchanges the filtered history still returned the exit and recovery for the same pool, slot and policy revision. The exit retained a possible-gap warning. The exercise used planned requests, so it cannot establish how many in-flight records would survive a crash. The timing is a single observation. Dedicated VM and sustained-load testing remain open.
+
 ## Shared-host measurements
 
 **All 79,200 measured replies passed verification.** The supervisor counted 79,200 corresponding audit commits, zero rejected connections, zero write errors and zero reported inspection gaps. All workers stayed on their first generation. The test checked cumulative commit counts. Retention still limits the events available for later review.

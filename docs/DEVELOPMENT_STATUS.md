@@ -37,6 +37,8 @@ A December 13, 2026 Linux integration test used a verified source archive and lo
 
 ## Latest validation record
 
+The [Linux inventory and certificate exercise](INVENTORY.md#linux-acceptance) covers the nine P1 criteria. The [40-worker recovery exercise](WORKERS.md#recovery-exercise) checked 400 open TLS sessions and retained recovery events. It used a shared host and earns no dedicated VM credit.
+
 The [worker pool](WORKERS.md) has its own F5-05 row on both graphics. The row counts once under F5 in the full project and stays outside the pilot subtotal. Implementation is complete for the loopback monitor. Automated checks earn 50% validation. [Three synthetic series](WORKERS.md#shared-host-measurements) covered 1, 2, 4, 10 and 40 workers sharing six gateway CPUs. The target-hardware requirement still calls for a dedicated VM with at least 40 vCPUs.
 
 On December 13, 2026 the [P2 compatibility run](https://github.com/agit8or1/pr0tect/actions/runs/49161575107) passed six direct and proxied web workflows on each of IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. The [gateway report](GATEWAY.md#workflow-compatibility) identifies the host OS, exact scope and exclusions.

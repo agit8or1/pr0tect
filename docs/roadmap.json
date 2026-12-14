@@ -14,13 +14,14 @@
           "acceptance": "Save the service owner, public hostname, upstream, product, version source and review date. Flag incomplete records.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Service profiles](pr0tect/profile.py) and [SQLite revision storage](pr0tect/store.py).",
-            "ci": "Profile validation, draft gaps and CLI round trip. [Local automated check record](docs/INVENTORY.md#automated-check-record)."
+            "ci": "Profile validation, draft gaps and CLI round trip. [Local automated check record](docs/INVENTORY.md#automated-check-record).",
+            "lab": "[Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Missing owner identified and completed profile retained."
           }
         },
         {
@@ -29,13 +30,14 @@
           "acceptance": "Separate public and private listeners. Show whether alternate routes can bypass the gateway and record how the owner checked them.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Listener declarations and bypass review](pr0tect/profile.py) with a [per-service report](pr0tect/report.py).",
-            "ci": "Public, private, direct and unknown routes with check notes. [Local automated check record](docs/INVENTORY.md#automated-check-record)."
+            "ci": "Public, private, direct and unknown routes with check notes. [Local automated check record](docs/INVENTORY.md#automated-check-record).",
+            "lab": "[Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Public and private routes distinguished, direct route flagged and rechecked."
           }
         },
         {
@@ -44,13 +46,14 @@
           "acceptance": "Require MFA for privileged access. Verify that a viewer can read a policy but cannot change or promote it.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Operator enrollment and login](pr0tect/access.py), scoped roles and revocation. The local OS owner remains trusted.",
-            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures."
+            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.",
+            "lab": "[Linux acceptance](docs/INVENTORY.md#linux-acceptance) · MFA replay and viewer changes refused."
           }
         },
         {
@@ -59,13 +62,14 @@
           "acceptance": "Record the author, reason and previous revision for each change. Reject edits based on an outdated revision.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Monitor policies](pr0tect/policy.py) and [transactional history](pr0tect/store.py) preserve revisions and reject stale updates.",
-            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures."
+            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.",
+            "lab": "[Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Revision history persisted and stale edit refused."
           }
         },
         {
@@ -74,13 +78,14 @@
           "acceptance": "Keep private keys out of exports and logs. Rotate a test certificate without interrupting the active service.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[TLS implementation](pr0tect/certificates.py) · Private key handling and validated context rotation.",
-            "ci": "[Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence)."
+            "ci": "[Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence).",
+            "lab": "[Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Live HTTP/2 connections continued across renewal and key material stayed private."
           }
         },
         {
@@ -89,13 +94,14 @@
           "acceptance": "A fresh installation exposes no management listener to the public network and starts new services in monitor mode.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Local CLI](pr0tect/__main__.py) opens no management listener. Profiles and policies only accept monitor mode.",
-            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures."
+            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.",
+            "lab": "[Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Fresh workspace opened no listener and the gateway started on loopback in monitor mode."
           }
         },
         {
@@ -104,13 +110,14 @@
           "acceptance": "Bind services, users, jobs, signing scope, caches, events and exports to one tenant. Reject cross-tenant requests and missing scope using two isolated fixtures.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Tenant-scoped storage](pr0tect/store.py) binds identities, services, jobs, review keys, caches, events and exports. Workspaces have separate databases.",
-            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures."
+            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.",
+            "lab": "[Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Two workspaces isolated operators, services, signed jobs, caches, events and reports."
           }
         },
         {
@@ -119,13 +126,14 @@
           "acceptance": "Import approved inventory and configuration snapshots. Reconcile product, component, build, source and observation time. Flag stale or conflicting evidence for review.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Snapshot inspection](pr0tect/profile.py) and [exact input approval](pr0tect/store.py) retain conflicting and stale inventory and configuration facts.",
-            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures."
+            "ci": "[Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.",
+            "lab": "[Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Stale and conflicting observations reconciled in an approved revision."
           }
         },
         {
@@ -134,13 +142,14 @@
           "acceptance": "Automate issuance and renewal with a test issuer. Alert on impending expiry, failed renewal or upstream identity mismatch. Retain the last valid certificate when replacement fails.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Certificate lifecycle](docs/TLS_LAB.md) includes automatic private issuance, renewal and verified hot reload of externally issued PEM chains with separate upstream trust.",
-            "ci": "[Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence)."
+            "ci": "[Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence).",
+            "lab": "[Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Failed renewal retained the valid identity and a near-expiry fixture caused a new certificate to be issued."
           }
         }
       ]
@@ -1384,7 +1393,7 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). The 40+ vCPU target check is open.",
+            "development": "[Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). [Worker recovery with 400 sessions](docs/WORKERS.md#recovery-exercise). The 40+ vCPU target check is open.",
             "ci": "[Worker tests](scripts/test_pool.py) cover both TLS protocols, recovery, shared rate limits, certificate rotation, admission, interrupted sessions and audit failure."
           }
         }

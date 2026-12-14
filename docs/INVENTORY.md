@@ -36,4 +36,18 @@ The importer rejects unknown fields, duplicate keys, invalid values, future date
 
 The December 13, 2026 Linux run used Python 3.12.16 and SQLite 3.53.1.
 
-The [inventory tests](../scripts/test_inventory.py) cover draft records, conflicting builds, stale evidence, private storage, failure atomicity and simultaneous writes. The [access tests](../scripts/test_access.py) cover MFA, replay, lockout, revocation, policy history, changed approvals, v1 migration and overlapping service and job IDs across two tenants. The second operator is an automated viewer fixture. Independent review and a target lab run are pending.
+The [inventory tests](../scripts/test_inventory.py) cover draft records, conflicting builds, stale evidence, private storage, failure atomicity and simultaneous writes. The [access tests](../scripts/test_access.py) cover MFA, replay, lockout, revocation, policy history, changed approvals, v1 migration and overlapping service and job IDs across two tenants. The second operator is an automated viewer fixture. Independent review remains pending.
+
+
+## Linux acceptance
+
+The [inventory and certificate exercise](../scripts/inventory_lab.py) ran on December 13, 2026 in two temporary workspaces on Linux, using the [worker recovery build](https://github.com/agit8or1/pr0tect/commit/5063127df4a9af758986c6839c6a0462980e642c). All operators, routes, configuration snapshots and trust roots were synthetic.
+
+| Criteria | Observed result |
+| --- | --- |
+| P1-01, P1-02, P1-08 | A draft flagged its missing owner. The stored profile separated public and private routes and reported the documented direct path. An eight-day-old configuration with a different build triggered both findings. The next approved revision reconciled both sources and recorded the checked gateway path. |
+| P1-03, P1-04 | Missing and reused second factors were refused. A viewer could read the current service policy history by revision. Changes, promotion and a review job were refused. Reopening the workspace preserved the author, reason and predecessor for both revisions. An outdated edit failed. |
+| P1-06, P1-07 | No listening socket was open in the new supervisor. The two later listeners were the loopback origin and monitor gateway. Both tenants used the same service name. Wrong or missing scope, an operator from another workspace, a foreign review and a copied signed cache entry were rejected. Each export contained only its own service details. |
+| P1-05, P1-09 | Removing the disposable issuer caused renewal to fail, raised an event and left the valid certificate available for a new handshake. A lab leaf with four days remaining triggered an expiry event and automatic reissuance. A fresh connection verified the new fingerprint. Both existing HTTP/2 sessions continued. All six exchanges were logged, with no keys in the inspected events, status output or report. |
+
+This exercise covers the local Linux monitor and reviewed metadata. Owner attestations about private routes still require independent verification in a deployment. No public service or external certificate authority participated.

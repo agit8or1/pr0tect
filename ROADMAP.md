@@ -14,9 +14,9 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (99 items)** | **66%** | **55%** | **0%** | **0%** |
-| **Web pilot (62 items)** | **99%** | **84%** | **0%** | **0%** |
-| [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 50% | 0% | 0% |
+| **Full project (99 items)** | **66%** | **60%** | **0%** | **0%** |
+| **Web pilot (62 items)** | **99%** | **91%** | **0%** | **0%** |
+| [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 60% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
@@ -61,15 +61,15 @@ Agree on what the pilot can see and change before it handles traffic.
 
 | ID | Capability | Acceptance criterion | Dev / Test / Pilot / Prod |
 | --- | --- | --- | --- |
-| P1-01 | Service record | Save the service owner, public hostname, upstream, product, version source and review date. Flag incomplete records. | 100% / 50% / 0% / 0% |
-| P1-02 | Exposure mapping | Separate public and private listeners. Show whether alternate routes can bypass the gateway and record how the owner checked them. | 100% / 50% / 0% / 0% |
-| P1-03 | Operator access | Require MFA for privileged access. Verify that a viewer can read a policy but cannot change or promote it. | 100% / 50% / 0% / 0% |
-| P1-04 | Policy history | Record the author, reason and previous revision for each change. Reject edits based on an outdated revision. | 100% / 50% / 0% / 0% |
-| P1-05 | Secrets and certificates | Keep private keys out of exports and logs. Rotate a test certificate without interrupting the active service. | 100% / 50% / 0% / 0% |
-| P1-06 | Safe defaults | A fresh installation exposes no management listener to the public network and starts new services in monitor mode. | 100% / 50% / 0% / 0% |
-| P1-07 | Tenant isolation | Bind services, users, jobs, signing scope, caches, events and exports to one tenant. Reject cross-tenant requests and missing scope using two isolated fixtures. | 100% / 50% / 0% / 0% |
-| P1-08 | Service fingerprinting | Import approved inventory and configuration snapshots. Reconcile product, component, build, source and observation time. Flag stale or conflicting evidence for review. | 100% / 50% / 0% / 0% |
-| P1-09 | Certificate lifecycle | Automate issuance and renewal with a test issuer. Alert on impending expiry, failed renewal or upstream identity mismatch. Retain the last valid certificate when replacement fails. | 100% / 50% / 0% / 0% |
+| P1-01 | Service record | Save the service owner, public hostname, upstream, product, version source and review date. Flag incomplete records. | 100% / 100% / 0% / 0% |
+| P1-02 | Exposure mapping | Separate public and private listeners. Show whether alternate routes can bypass the gateway and record how the owner checked them. | 100% / 100% / 0% / 0% |
+| P1-03 | Operator access | Require MFA for privileged access. Verify that a viewer can read a policy but cannot change or promote it. | 100% / 100% / 0% / 0% |
+| P1-04 | Policy history | Record the author, reason and previous revision for each change. Reject edits based on an outdated revision. | 100% / 100% / 0% / 0% |
+| P1-05 | Secrets and certificates | Keep private keys out of exports and logs. Rotate a test certificate without interrupting the active service. | 100% / 100% / 0% / 0% |
+| P1-06 | Safe defaults | A fresh installation exposes no management listener to the public network and starts new services in monitor mode. | 100% / 100% / 0% / 0% |
+| P1-07 | Tenant isolation | Bind services, users, jobs, signing scope, caches, events and exports to one tenant. Reject cross-tenant requests and missing scope using two isolated fixtures. | 100% / 100% / 0% / 0% |
+| P1-08 | Service fingerprinting | Import approved inventory and configuration snapshots. Reconcile product, component, build, source and observation time. Flag stale or conflicting evidence for review. | 100% / 100% / 0% / 0% |
+| P1-09 | Certificate lifecycle | Automate issuance and renewal with a test issuer. Alert on impending expiry, failed renewal or upstream identity mismatch. Retain the last valid certificate when replacement fails. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · A second operator can reproduce the service profile, verify its ownership and demonstrate that a second test tenant cannot read or change it.
 
@@ -77,22 +77,31 @@ Agree on what the pilot can see and change before it handles traffic.
 
 - **P1-01 (development)** [Service profiles](pr0tect/profile.py) and [SQLite revision storage](pr0tect/store.py).
 - **P1-01 (ci)** Profile validation, draft gaps and CLI round trip. [Local automated check record](docs/INVENTORY.md#automated-check-record).
+- **P1-01 (lab)** [Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Missing owner identified and completed profile retained.
 - **P1-02 (development)** [Listener declarations and bypass review](pr0tect/profile.py) with a [per-service report](pr0tect/report.py).
 - **P1-02 (ci)** Public, private, direct and unknown routes with check notes. [Local automated check record](docs/INVENTORY.md#automated-check-record).
+- **P1-02 (lab)** [Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Public and private routes distinguished, direct route flagged and rechecked.
 - **P1-03 (development)** [Operator enrollment and login](pr0tect/access.py), scoped roles and revocation. The local OS owner remains trusted.
 - **P1-03 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
+- **P1-03 (lab)** [Linux acceptance](docs/INVENTORY.md#linux-acceptance) · MFA replay and viewer changes refused.
 - **P1-04 (development)** [Monitor policies](pr0tect/policy.py) and [transactional history](pr0tect/store.py) preserve revisions and reject stale updates.
 - **P1-04 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
+- **P1-04 (lab)** [Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Revision history persisted and stale edit refused.
 - **P1-05 (development)** [TLS implementation](pr0tect/certificates.py) · Private key handling and validated context rotation.
 - **P1-05 (ci)** [Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence).
+- **P1-05 (lab)** [Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Live HTTP/2 connections continued across renewal and key material stayed private.
 - **P1-06 (development)** [Local CLI](pr0tect/__main__.py) opens no management listener. Profiles and policies only accept monitor mode.
 - **P1-06 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
+- **P1-06 (lab)** [Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Fresh workspace opened no listener and the gateway started on loopback in monitor mode.
 - **P1-07 (development)** [Tenant-scoped storage](pr0tect/store.py) binds identities, services, jobs, review keys, caches, events and exports. Workspaces have separate databases.
 - **P1-07 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
+- **P1-07 (lab)** [Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Two workspaces isolated operators, services, signed jobs, caches, events and reports.
 - **P1-08 (development)** [Snapshot inspection](pr0tect/profile.py) and [exact input approval](pr0tect/store.py) retain conflicting and stale inventory and configuration facts.
 - **P1-08 (ci)** [Local automated checks](docs/INVENTORY.md#automated-check-record) with synthetic operator and tenant fixtures.
+- **P1-08 (lab)** [Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Stale and conflicting observations reconciled in an approved revision.
 - **P1-09 (development)** [Certificate lifecycle](docs/TLS_LAB.md) includes automatic private issuance, renewal and verified hot reload of externally issued PEM chains with separate upstream trust.
 - **P1-09 (ci)** [Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence).
+- **P1-09 (lab)** [Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Failed renewal retained the valid identity and a near-expiry fixture caused a new certificate to be issued.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 
@@ -471,7 +480,7 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 
 ### Evidence for F5
 
-- **F5-05 (development)** [Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). The 40+ vCPU target check is open.
+- **F5-05 (development)** [Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). [Worker recovery with 400 sessions](docs/WORKERS.md#recovery-exercise). The 40+ vCPU target check is open.
 - **F5-05 (ci)** [Worker tests](scripts/test_pool.py) cover both TLS protocols, recovery, shared rate limits, certificate rotation, admission, interrupted sessions and audit failure.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)

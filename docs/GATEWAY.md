@@ -73,7 +73,7 @@ An administrator selects a completed UTC window of up to 24 hours for one servic
 
 The preview includes only complete metadata observations with a 2xx or 3xx status, no rule match and the current service and policy revisions. It counts exclusions. Request events contain method labels, literal configured routes and size buckets. The sample reports their distributions and a requests-per-minute histogram including quiet minutes. A change of at least 20 percentage points in a category flags that distribution for review. A configuration revision change is reported separately.
 
-A window with fewer than 20 eligible records, reported event loss or possible clipping at the retention limit cannot replace the baseline. These thresholds are provisional. The gateway cannot prove complete capture across outages. Select windows only after checking availability independently. The [automated baseline tests](../scripts/test_baseline.py) cover changed, stale and incomplete windows, role restrictions and explicit replacement.
+A window with fewer than 20 eligible records, reported event loss, a [possible worker audit gap](WORKERS.md#recovery-history) or possible clipping at the retention limit cannot replace the baseline. These thresholds are provisional. The gateway cannot prove complete capture across outages. Select windows only after checking availability independently. The [automated baseline tests](../scripts/test_baseline.py) cover changed, stale and incomplete windows, role restrictions and explicit replacement.
 
 ## Workflow compatibility
 
