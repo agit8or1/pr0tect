@@ -4,27 +4,35 @@ Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, cor
 
 ## Existing installation · Request refused before sign-in
 
-If HTTPS answers but the login page is refused, the browser may be outside the permitted management subnet. On the VM, run this command. It installs the corrected application under the existing service account and asks for the private IPv4 address of the **workstation running your browser**. On Windows find it with `ipconfig`. Use the source address as seen by the VM if a VPN or local gateway translates addresses. Keep network details on your own systems.
+If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this on the VM to replace the subnet-restricted build. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/3393f51946a27e00bc31865ce952a0f4f745a86c/scripts/install-service.sh -o "$f"; echo "215eaedcde06792020608017b814d94f8e6bb9e42e35c54ad6408fba9146835c  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/5f9fe38820cc293db35e0ee8bee1ccc0c33c229b/scripts/install-service.sh -o "$f"; echo "34af677b8a0c504d98a711c8ebfbefe18b8b1dc67265ada72b8b45c0a2c4e6bf  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
-The repair retains existing client networks and adds only the specified workstation if needed. It preserves the service certificate, accounts and saved monitors. It restarts the service and checks for the sign-in page and an unauthenticated API denial. Use the HTTPS URL printed in the terminal, not an alias. A failed startup check attempts to restore the prior launcher and allowlist. To see the local status, run `sudo systemctl status pr0tect --no-pager`.
+The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
 
 ## Fresh install and enrollment
 
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/3393f51946a27e00bc31865ce952a0f4f745a86c/scripts/install-service.sh -o "$f"; echo "215eaedcde06792020608017b814d94f8e6bb9e42e35c54ad6408fba9146835c  $f" | sha256sum -c -; sudo bash "$f"; sudo /usr/local/sbin/pr0tect-admin add admin)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/5f9fe38820cc293db35e0ee8bee1ccc0c33c229b/scripts/install-service.sh -o "$f"; echo "34af677b8a0c504d98a711c8ebfbefe18b8b1dc67265ada72b8b45c0a2c4e6bf  $f" | sha256sum -c -; sudo bash "$f"; sudo /usr/local/sbin/pr0tect-admin add admin)
 ```
 
-The installer checks for a private address assigned to the VM. It uses that interface's subnet for management clients. To restrict access to one workstation or choose a separate private management network, pass the VM address and the approved client CIDR as two arguments. It does not reconfigure the VM network, firewall or router. Use a narrow source rule if an existing firewall blocks the management workstation.
+Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin → Security**.
 
 Choose a unique password of 15–256 characters. Add the terminal's secret key to an authenticator app using time-based codes, SHA1, six digits and 30 seconds. Confirm enrollment with the current code. Keep the key private. Wait for the **next** code before signing in. If enrollment fails after installation, repeat just the admin command.
 
 From your workstation open the HTTPS URL printed by the installer. The one-year certificate is self-signed. Compare its SHA-256 fingerprint to the one printed on the VM before entering credentials. For a mismatch, stop. The service requires HTTPS. A browser on the VM and an SSH tunnel are unnecessary.
+
+## Admin → Security
+
+These controls govern the management dashboard. The default is empty IP lists and GeoIP off. Use **Block** to deny specific IPv4 addresses or networks. **Allow only** restricts access to the listed sources when populated. Denials take priority. The server uses the direct connection address and ignores forwarded headers. Review VPN and NAT routing before saving. The server refuses changes that would block the current browser.
+
+GeoIP needs local country data. Paste mappings into the UI or provide a UTF-8 file at `/etc/pr0tect/geoip.csv` readable by the service user, then restart the service. Use IPv4 network and two-letter country code per line with a comma between them. The optional header is `network,country`. File limits are 32 MiB and 750,000 lines. The most specific prefix wins, with the UI mapping winning ties. Select country allow or block mode, then choose how to treat unknown addresses. Unmapped addresses are allowed by default. No database is bundled and no client addresses are sent to an external lookup service.
+
+Set an idle timeout, view denied request counts or revoke other sessions from the same page. For emergency recovery after losing access, a VM administrator can move `/var/lib/pr0tect/security.json` to a protected backup and restart pr0tect. That resets network and session settings, leaving MFA in place.
 
 ## Operations
 
@@ -41,7 +49,7 @@ The service starts at boot and restarts after unexpected termination. The dedica
 
 ## GitHub software updates
 
-Choose **Operations → Software updates → Check GitHub**. Review the revision and package SHA-256. Compare with the local journal, enter its one-time code within three minutes and select **Install update**. The next launch changes only after the file and gateway checks succeed. Run `sudo systemctl restart pr0tect` on the VM and reload. Use **Review rollback** to switch back to the preceding application version following the same confirmation process. Rollback does not restore data. Never share journal codes.
+Choose **Admin → Software updates → Check GitHub**. Review the revision and package SHA-256. Compare with the local journal, enter its one-time code within three minutes and select **Install update**. The next launch changes only after the file and gateway checks succeed. Run `sudo systemctl restart pr0tect` on the VM and reload. Use **Review rollback** to switch back to the preceding application version following the same confirmation process. Rollback does not restore data. Never share journal codes.
 
 Only the pr0tect development branch is queried, on demand. The installer pins a fixed build. Subsequent updates trust the GitHub repository and its file table. They lack independent release signatures. Dependency changes require a new compatible installation. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
 
