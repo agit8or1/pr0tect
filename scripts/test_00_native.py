@@ -83,6 +83,25 @@ class Native(unittest.TestCase):
                       cwd=ROOT).decode().rstrip('\0').split('\0')})
         native('nextcloud',files,timeout=210)
 
+    @unittest.skipUnless(selected('vpn'),'Opt-in OpenVPN lab')
+    def test_vpn(self):
+        files = {'scripts/vpn/'+f:f for f in ('Dockerfile','run.py')}
+        files['requirements.txt'] = 'requirements.txt'
+        files.update({p:p for p in subprocess.check_output(['git','ls-files','-z','pr0tect'],
+                      cwd=ROOT).decode().rstrip('\0').split('\0')})
+        native('vpn',files)
+
+    def test_null_device_only(self):
+        from vpn.run import arguments
+        for proto in ('tcp','udp'):
+            for role in ('server','client'):
+                args = arguments(role,proto,18548)
+                self.assertEqual(args[args.index('--dev')+1],'null')
+                self.assertIn('--route-noexec',args)
+                self.assertIn('--ifconfig-noexec',args)
+                self.assertIn(LOCAL,args)
+                self.assertNotIn('--pull',args)
+
     def test_docker_input_is_a_compressed_file_archive(self):
         from unittest.mock import patch
         with patch('subprocess.check_output',return_value=b'sha256:'+b'a'*64) as build, \
