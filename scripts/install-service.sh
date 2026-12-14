@@ -5,7 +5,7 @@ umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 die() { echo "$*" >&2; exit 1; }
 [[ $EUID == 0 && -d /run/systemd/system ]] || die 'Use sudo on a systemd VM.'
-[[ $# -le 2 ]] || die 'Usage: sudo bash install-service.sh [VM_IPV4 [CLIENT_CIDR]]'
+[[ $# -le 1 ]] || die 'Usage: sudo bash install-service.sh [VM_IPV4 | --repair]'
 address=${1:-}
 repair=0
 if [[ $address == --repair ]]; then repair=1; fi
@@ -17,24 +17,6 @@ if ((repair)); then
     [[ -f "$unit" && -d "$config" && ! -L "$config" && -d "$home" && ! -L "$home" ]] || die 'Existing systemd installation required.'
     [[ $(systemctl show -p User --value pr0tect) == pr0tect ]] || die 'Unexpected service identity.'
     address=$(cat "$config/address")
-    workstation=${2:-}
-    if [[ -z $workstation ]]; then
-        read -r -p "Private IPv4 of the workstation running your browser (not the VM): " workstation </dev/tty
-    fi
-    clients=$(python3 -I - "$address" "$workstation" "$config/clients" <<'PYCODE'
-import ipaddress as ip, sys, pathlib
-private=[ip.IPv4Network(x) for x in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')]
-addr, client=map(ip.IPv4Address,sys.argv[1:3])
-nets=[ip.IPv4Network(x) for x in pathlib.Path(sys.argv[3]).read_text().splitlines() if x]
-if not all(any(a in n for n in private) for a in (addr,client)) or not all(any(r.subnet_of(n) for n in private) for r in nets):
-    sys.exit('Use a private IPv4 client and valid existing private networks.')
-if not any(client in n for n in nets):
-    nets.append(ip.IPv4Network((client,32)))
-if not 1 <= len(nets) <= 32:
-    sys.exit('Too many client networks.')
-print(*nets, sep='\n')
-PYCODE
-)
 else
 [[ ! -e /usr/local/sbin/pr0tect-admin && ! -L /usr/local/sbin/pr0tect-admin ]] || die 'Existing pr0tect-admin command found.'
 cd /
@@ -45,7 +27,7 @@ if ! python3 -I -c 'import ensurepip, sqlite3, ssl, venv' 2>/dev/null || ! comma
     apt-get update
     apt-get install -y --no-install-recommends python3 python3-venv curl ca-certificates openssl iproute2
 fi
-selection=$(python3 -I - "$address" "${2:-}" <<'PY'
+address=$(python3 -I - "$address" <<'PY'
 import ipaddress as ip, json, socket, subprocess, sys
 
 private=[ip.IPv4Network(x) for x in ['10.0.0.0/8','172.16.0.0/12','192.168.0.0/16']]
@@ -61,23 +43,18 @@ else:
 prefix=next((r['prefixlen'] for i in interfaces for r in i['addr_info'] if r['local']==str(addr)),None)
 if prefix is None or not any(addr in n for n in private):
     sys.exit('Select a private IPv4 address assigned to this VM. Check ip -br -4 address.')
-network=ip.IPv4Network(sys.argv[2] or (addr,prefix), strict=bool(sys.argv[2]))
-if not any(network.subnet_of(n) for n in private):
-    sys.exit('Choose a private client CIDR.')
 with socket.socket() as sock:
     sock.bind((str(addr),8787))
-print(addr,network)
+print(addr)
 PY
 )
-read -r address clients <<< "$selection"
 fi
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 \
- https://raw.githubusercontent.com/agit8or1/pr0tect/b71105b6bf4041b5dff984cadc7078019f012ab4/scripts/lab_package.sh -o "$tmp/package"
-echo 'bc272e424b48971b215e8d9f4d0465cd599adbcb48c7c686bb9c277755199864  '"$tmp/package" | sha256sum -c -
+ https://raw.githubusercontent.com/agit8or1/pr0tect/a4196e9ade78aa5ad49f77bfff22463c3c26e9f6/scripts/lab_package.sh -o "$tmp/package"
+echo '2f2fa60ea334b44eb93c1cd7e69e9d04cc347606bbf074371241c8d982d6df93  '"$tmp/package" | sha256sum -c -
 if ((repair)); then
-    cp "$config/clients" "$tmp/before"
     old=$(runuser -u pr0tect -- readlink -f "$home/.local/share/pr0tect-demo/start")
     [[ $old == "$home"/.local/share/pr0tect-demo/*/run ]] || die 'Unexpected prior launcher.'
 else
@@ -89,13 +66,10 @@ if ! runuser -u pr0tect -- env -i PATH="$PATH" HOME="$home" PR0TECT_INSTALL_ONLY
     exit 1
 fi
 if ((repair)); then
-    printf '%s\n' "$clients" > "$tmp/clients"
-    install -o root -g pr0tect -m 0640 "$tmp/clients" "$config/clients"
     systemctl restart pr0tect.service
 else
 install -d -m 0750 -o root -g pr0tect "$config"
 printf '%s\n' "$address" > "$config/address"
-printf '%s\n' "$clients" > "$config/clients"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 365 \
     -subj "/CN=$address" -addext "subjectAltName=IP:$address" -addext 'basicConstraints=critical,CA:FALSE' \
     -keyout "$config/dashboard.key" -out "$config/dashboard.crt"
@@ -169,7 +143,6 @@ for i in {1..90}; do
     sleep 1
 done
 if ((repair)); then
-    install -o root -g pr0tect -m 0640 "$tmp/before" "$config/clients"
     runuser -u pr0tect -- ln -sfnT "$old" "$home/.local/share/pr0tect-demo/start"
     systemctl restart pr0tect.service
 fi
