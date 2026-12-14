@@ -7,7 +7,7 @@
 
 ### A self-hosted security gateway for MSPs and IT teams
 
-pr0tect runs as a standalone Ubuntu service. The browser wizard connects HTTPS applications and immediate TLS services to verified private origins. Set client access rules, test the origin and inspect live forwarding, rejection and error counts.
+pr0tect runs as a standalone Ubuntu service. The browser wizard connects HTTPS applications and immediate TLS services to verified private origins. HTTPS requests pass through ModSecurity and the OWASP Core Rule Set. Private TCP pass-through and bounded UDP DNS are also available. Set client access rules, test the origin and inspect live forwarding, rejection and error counts.
 
 **[Install or upgrade](docs/TEST_INSTALL.md) · [Firewall setup](docs/OPERATIONS.md#configure-the-firewall) · [Full operator guide](docs/OPERATIONS.md)**
 
@@ -27,6 +27,8 @@ Development branch · Live listeners are opt-in · Public production approval pe
 </div>
 
 ## Managed gateway
+
+[WAF coverage, supported protocols, live metrics and automatic certificate renewal](docs/PROTECTION.md)
 
 [Install or upgrade the systemd gateway](docs/TEST_INSTALL.md), then [add a real HTTPS or TLS origin](docs/LIVE_SERVICES.md). The authenticated wizard checks the upstream certificate and connectivity before activation. Client allowlists, deny lists and rate limits apply to live listeners. HTTPS also enforces methods, request framing and size limits. The remaining Atlas exercises use simulated traffic. Production approval remains open.
 

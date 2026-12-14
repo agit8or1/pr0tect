@@ -1,5 +1,7 @@
 # pr0tect gateway installation and operations
 
+[Inbound WAF, private TCP, UDP DNS, metrics and automatic certificate renewal](PROTECTION.md)
+
 Use this guide for the standalone systemd service on the `codex/live-service-wizard` branch. The [separate pilot evidence](PILOT_OPERATIONS.md) describes lab experiments. Public production approval, load validation and independent release signing are still pending. Start with one noncritical service and a restricted test source.
 
 [Install or upgrade](TEST_INSTALL.md) · [Listener field reference](LIVE_SERVICES.md) · [Firewall](#configure-the-firewall) · [Backups](#back-up-and-restore) · [Troubleshooting](#troubleshooting)
@@ -78,7 +80,7 @@ Switch clients only after those checks pass. Remove old direct origin forwarding
 
 - **Refresh** reads in-memory counters. **Test origin** checks current upstream access independently of inbound NAT. Counters reset on listener recreation or process restart. They are not a durable audit log.
 - **Stop** disconnects existing clients and prevents restart of that listener. **Edit** on a stopped listener lets you change client policy and replace certificates. Blank file fields retain existing material. Review and re-enable, then verify externally. **Remove** deletes a stopped service configuration and its stored key.
-- Schedule certificate expiry reminders outside the app. There is no automatic renewal. The management certificate is separate from listener certificates. Inspect it with `sudo openssl x509 -in /etc/pr0tect/dashboard.crt -noout -dates -fingerprint -sha256`. Preserve a matching address SAN, ownership root:pr0tect and mode 0640 when replacing the management certificate and key. Restart and verify the fingerprint from the console.
+- Schedule certificate expiry reminders outside the app. Use [Certbot enrollment](PROTECTION.md#automatic-renewal-for-listener-certificates) for automatic listener renewal. The management certificate is separate from listener certificates. Inspect it with `sudo openssl x509 -in /etc/pr0tect/dashboard.crt -noout -dates -fingerprint -sha256`. Preserve a matching address SAN, ownership root:pr0tect and mode 0640 when replacing the management certificate and key. Restart and verify the fingerprint from the console.
 - Use [account recovery and security settings](TEST_INSTALL.md#lost-access-to-an-existing-account) for lost MFA, operator enrollment and local GeoIP data. All enrolled operators are administrators. Management is default-open to reachable clients until restricted.
 - **Software updates → Check GitHub** uses Git HTTPS to read the branch and check ancestry. Review the revision and checksum against the VM journal. Use the one-time journal code within three minutes and select **Install update**. Restart with `sudo systemctl restart pr0tect`, reload, then verify the build, listeners and an allowed and denied request. Updates trust the development branch and are not independently signed. A dependency change requires a compatible pinned installer.
 

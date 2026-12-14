@@ -1,5 +1,7 @@
 # Protect a live service
 
+[Inbound WAF, private TCP, UDP DNS, metrics and automatic certificate renewal](PROTECTION.md)
+
 This branch adds opt-in listeners to the [systemd installation](TEST_INSTALL.md). The foreground demo and exported dashboards cannot open live listeners. Upgrading preserves existing accounts and synthetic monitors and never converts them into real routes.
 
 ## Before the first connection
@@ -28,8 +30,8 @@ Verify the expected response and **Refresh** the listener counters. Confirm a cl
 
 ## Operations and limits
 
-**Stop** disconnects active clients and disables automatic startup for that service. To change settings, stop, edit, test and enable. Blank certificate fields during edits keep existing material. Replace certificates before expiry. **Remove** deletes the stopped service file. If a route fails, restore the previous network path before stopping it. Enabled services return after restart. Counters reset. No external notification or certificate renewal is configured.
+**Stop** disconnects active clients and disables automatic startup for that service. To change settings, stop, edit, test and enable. Blank certificate fields during edits keep existing material. Replace certificates before expiry. **Remove** deletes the stopped service file. If a route fails, restore the previous network path before stopping it. Enabled services return after restart. Counters reset. External notifications are not configured. Automatic listener renewal requires Certbot enrollment.
 
-HTTPS enforces host, request framing, method policy, path checks and size limits. It replaces incoming forwarded IP headers with the direct client address. Limits are 1 MiB requests, 4 MiB responses and 20 seconds per exchange. Streaming, HTTP/2, WebSockets and compressed requests are unsupported. TLS relay terminates TLS and re-encrypts to a verified origin, with a five-minute idle timeout and one-hour session cap. It does not inspect application messages. Both modes allow 64 concurrent sessions per listener and up to 32 configured services. No cleartext, STARTTLS, mutual TLS or UDP support is provided here.
+HTTPS enforces host, request framing, method policy, path checks and size limits. It replaces incoming forwarded IP headers with the direct client address. Limits are 1 MiB requests, 4 MiB responses and 20 seconds per exchange. Streaming, HTTP/2, WebSockets and compressed requests are unsupported. TLS relay terminates TLS and re-encrypts to a verified origin, with a five-minute idle timeout and one-hour session cap. It does not inspect application messages. HTTPS and TLS relay allow 64 concurrent sessions per listener and up to 32 configured services. For end-to-end STARTTLS or mutual TLS choose private TCP pass-through. Private DNS over UDP has separate limits.
 
 The Atlas lab dashboard, custom rules, findings, GeoIP management policy, lab traffic controls and honeypot do not enforce live application rules. Use the listener controls for live traffic. This is an initial live gateway for controlled evaluation. It has not been validated for public production exposure or as a comprehensive WAF.

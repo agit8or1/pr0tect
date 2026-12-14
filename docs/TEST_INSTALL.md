@@ -2,14 +2,14 @@
 
 [Full deployment and operations guide](OPERATIONS.md) · [Firewall and NAT](OPERATIONS.md#configure-the-firewall) · [Fresh install](#fresh-install-and-enrollment)
 
-Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, correct time and outbound HTTPS. The service opens **Protected services** after login. [Add and test a real HTTPS or TLS service](LIVE_SERVICES.md). Live listeners are opt-in. The installed app does not start the synthetic lab. Git is installed if missing. The management page is available from your private network. Do not expose it to the internet. [Full acceptance status](TEST_READINESS.md)
+Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, correct time and outbound HTTPS. The service opens **Protected services** after login. [Add and test a real HTTPS or TLS service](LIVE_SERVICES.md). Live listeners are opt-in. The installed app does not start the synthetic lab. This version requires the pinned installer to add Git, ModSecurity, OWASP CRS and Certbot. The Certbot timer is enabled. [Check metrics, protocol support and certificate enrollment](PROTECTION.md). The management page is available from your private network. Do not expose it to the internet. [Full acceptance status](TEST_READINESS.md)
 
 ## Existing installation · Upgrade to live service protection
 
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to install the live gateway branch and retain existing accounts. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/963195ee29266c493daa7a0ace4b14415e01660e/scripts/install-service.sh -o "$f"; echo "49067980d911c7659ca82560271668836cde78e1d9b1a9ece02c5656d3b3eb3f  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/fecffa0d45c029a9b03145877fad402e946ceb46/scripts/install-service.sh -o "$f"; echo "50bff2f94e07ab7521e44a135ed6866d00de50544bdec47b012e387ba387e0cd  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -38,7 +38,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/963195ee29266c493daa7a0ace4b14415e01660e/scripts/install-service.sh -o "$f"; echo "49067980d911c7659ca82560271668836cde78e1d9b1a9ece02c5656d3b3eb3f  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/fecffa0d45c029a9b03145877fad402e946ceb46/scripts/install-service.sh -o "$f"; echo "50bff2f94e07ab7521e44a135ed6866d00de50544bdec47b012e387ba387e0cd  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin security**.
