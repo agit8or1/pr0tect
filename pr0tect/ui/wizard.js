@@ -126,6 +126,27 @@ function editDependencies(id){
  ${upstreamNotes(row)}
  <p role="alert" id="depError"></p>${button('wizard:dependencies:'+id,'Save dependencies','primary wide')}`);
 }
+async function runMailLab(){
+ busy=true;
+ show('Mail checks','<p role="status" id="mailBusy">Testing three local mail protocols…</p>');
+ try{
+  const result=await customerRequest('service/mail','{}');
+  if(!$('sheet').open||!$('mailBusy'))return;
+  if(!result.passed)throw Error();
+  const {smtp,imap,pop3}=result.protocols;
+  const timings=(p)=>dl([['Login including TLS',p.login_ms+' ms'],['Sync one item',p.sync_ms+' ms']]);
+  show('Mail checks',`<div class="heading"><h2>Local mail lab</h2><span class="badge teal">Passed</span></div>
+  <p>No external mail was sent. The relay sees connection metadata only.</p>
+  <h3>SMTP</h3>
+  ${dl([['STARTTLS',smtp.tls],['Invalid commands',smtp.sequence_refusals+' refused'],['Simulated queue delay','Detected and cleared']])}
+  <h3>IMAP · ${esc(imap.tls)}</h3>${timings(imap)}
+  <h3>POP3 · ${esc(pop3.tls)}</h3>${timings(pop3)}
+  <p>Times reflect a temporary mailbox on this device.</p>
+  ${button('wizard:mail','Run again','primary wide')}`);
+ }catch{
+  if($('sheet').open&&$('mailBusy'))show('Mail checks','<p role="alert">Local mail check failed.</p>'+button('wizard:mail','Retry','primary wide'));
+ }finally{busy=false;}
+}
 async function runDnsLab(){
  busy=true;
  show('DNS checks','<p role="status" id="dnsBusy">Checking UDP, TCP and the local policy…</p>');
@@ -150,7 +171,7 @@ function serviceList(){
  const queue=data.services.filter(needsReview);
  const rows=attentionOnly?queue:[...queue,...data.services.filter(r=>!needsReview(r))];
  return `<section class="surface onboard" id="monitorList"><div class="heading monitorHeading"><h2>Service monitors</h2>
- <div class="wizActions">${button('wizard:dns','Test DNS')}${button('wizard:new','+ Add service','primary')}</div></div>
+ <div class="wizActions">${button('wizard:mail','Test mail')}${button('wizard:dns','Test DNS')}${button('wizard:new','+ Add service','primary')}</div></div>
  <p id="monitorMessage" role="status">Atlas · Local HTTPS lab · Additional monitors last until this demo closes.</p>
  ${data.services.length?`<div class="monitorTools">
  ${button('wizard:all','All · '+data.services.length,attentionOnly?'ghost':'primary')}
@@ -205,6 +226,7 @@ function wizardPage(){
 }
 async function wizardAction(action,id,seconds){
  if(!live||!data.services||busy)return;
+ if(action==='mail'){serviceVersion++;await runMailLab();return;}
  if(action==='dns'){serviceVersion++;await runDnsLab();return;}
  if(action==='report'){serviceVersion++;await saveHealthReport();return;}
  if(action==='all'||action==='attention'){attentionOnly=action==='attention';render();return;}

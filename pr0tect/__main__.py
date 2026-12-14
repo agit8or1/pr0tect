@@ -118,6 +118,11 @@ def arguments(argv):
         if action == 'receive':
             link.add_argument('headers', type=Path)
             link.add_argument('body', type=Path)
+    remote = commands.add_parser('rem0te-check',help='check a signed offline Windows patch report')
+    remote.add_argument('service')
+    remote.add_argument('file',type=Path)
+    remote.add_argument('--approver',required=True)
+    remote.add_argument('--reporter',required=True)
     commands.add_parser('feed-status', help='show signed source trust, expiry and recall counters')
     sync = commands.add_parser('feed-sync', help='check an HTTPS recall list for a pinned source')
     sync.add_argument('source')
@@ -182,6 +187,8 @@ def arguments(argv):
     onboard.add_argument('--ca',type=Path)
     onboard.add_argument('--test-only',action='store_true',help='print results without saving')
     onboard.add_argument('--workflows',action='store_true',help='run six extra checks on an opted-in lab fixture')
+    commands.add_parser('identity-demo',help='check signed identity decisions on a local TCP relay')
+    commands.add_parser('mail-demo',help='run disposable SMTP, IMAP and POP3 checks')
     commands.add_parser('dns-demo',help='run a disposable DNS exercise on UDP and TCP')
     dns = commands.add_parser('dns-lab',help='start the restricted loopback DNS lab')
     dns.add_argument('upstream',type=int)
@@ -290,6 +297,14 @@ def run(args):
     if args.command == 'dashboard':
         from .dashboard import dashboard
         return dashboard(args)
+    if args.command == 'identity-demo':
+        import asyncio
+        from .identity_demo import demo as identity_demo
+        return asyncio.run(identity_demo())
+    if args.command == 'mail-demo':
+        import asyncio
+        from .mail_lab import demo as mail_demo
+        return asyncio.run(mail_demo())
     if args.command == 'dns-demo':
         import asyncio
         from .dns_lab import demo as dns_demo
@@ -311,7 +326,7 @@ def run(args):
                 if line.strip() in ('exit', 'quit') or time.monotonic() >= deadline:
                     break
                 command = arguments(shlex.split(line))
-                if command.command in ('dns-demo', 'dns-lab', 'relay-lab', 'advisory-watch', 'feed-sync', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
+                if command.command in ('identity-demo', 'mail-demo', 'dns-demo', 'dns-lab', 'relay-lab', 'advisory-watch', 'feed-sync', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
                     raise Invalid('Use a separate invocation for this command.')
                 command.state = args.state
                 print(json.dumps(execute(command, inventory), indent=2))
@@ -325,6 +340,9 @@ def run(args):
 
 
 def execute(args, inventory):
+    if args.command == 'rem0te-check':
+        from .rem0te import check_file
+        return check_file(inventory,args)
     if args.command.startswith('connect-'):
         from . import connect
         from .advisories import _read

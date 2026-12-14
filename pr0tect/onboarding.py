@@ -244,13 +244,18 @@ class DemoServices:
         async with self.lock:
             inv = self.base.inventory
             inv.require(admin=True)
-            if command == 'dns':
-                from .dns_lab import demo
+            if command in ('dns','mail'):
+                if command == 'mail':
+                    from .mail_lab import demo
+                else:
+                    from .dns_lab import demo
                 _shape(obj,set())
                 try:
                     async with asyncio.timeout(8):
                         result = await demo()
                 except (OSError,asyncio.IncompleteReadError,Invalid):
+                    if command == 'mail':
+                        raise Invalid('Local mail check failed. Retry the exercise.') from None
                     raise Invalid('DNS exercise failed. Check local UDP and TCP availability and retry.') from None
                 inv.require(admin=True)
                 return result

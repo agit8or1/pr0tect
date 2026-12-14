@@ -50,6 +50,8 @@ def exercise():
         ['scripts/operations_lab.py'],
         ['scripts/health_lab.py'],
         ['-m','pr0tect','dns-demo'],
+        ['-m','pr0tect','mail-demo'],
+        ['-m','pr0tect','identity-demo'],
     ]
     for args in commands:
         print('Running',' '.join(args),file=sys.stderr,flush=True)
