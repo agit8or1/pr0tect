@@ -1,94 +1,122 @@
-# Pilot operations and release review
+# pr0tect gateway installation and operations
 
-[Status](../README.md#development-status) · [Trial evidence](TRIAL.md) · [Target workloads](PILOT.md#initial-performance-and-recovery-targets) · [Build verification](https://github.com/agit8or1/pr0tect/actions/runs/49173524334)
+Use this guide for the standalone systemd service on the `codex/live-service-wizard` branch. The [separate pilot evidence](PILOT_OPERATIONS.md) describes lab experiments. Public production approval, load validation and independent release signing are still pending. Start with one noncritical service and a restricted test source.
 
-**Release decision, December 13, 2026. Hold.** The lab demonstrated a signed rule trial and recovery for a single loopback service. Capacity at the target load and independent release review remain open. No build has been approved for a public pilot.
+[Install or upgrade](TEST_INSTALL.md) · [Listener field reference](LIVE_SERVICES.md) · [Firewall](#configure-the-firewall) · [Backups](#back-up-and-restore) · [Troubleshooting](#troubleshooting)
 
-## Service operations
+## Plan the network
 
-The [operator module](../pr0tect/operations.py) exports an authenticated decision chain with advisory, assessment, rule, revision, approval, unresolved listener count and rollback references. Exports contain service metadata and must stay private. They are created exclusively with owner permissions. The local authentication tag depends on the workspace secret.
+Use a dedicated Ubuntu Server 24.04 VM with a stable private IPv4 address, systemd, sudo, curl, working DNS, accurate time and an administrative console. No desktop or Docker is needed. Use a separate network segment for the VM so the firewall can control both incoming and outgoing connections. The application binds management and listener ports to the same VM address. The management interface must be filtered independently.
 
-The evidence vault keeps the most recent 500 decoy observations for up to seven days. An administrator can hold a redacted copy in a scoped case for at most 30 days. The case records the owner, time, source hashes, disposition and export history. Expired copies are purged when the case store opens or checks retention. Already exported files require separate access and deletion controls. A policy rollback or patch does not close an investigation.
+| Name used below | Set this to |
+|---|---|
+| ADMIN | Trusted administration VLAN or VPN addresses |
+| TEST | A single permitted test client's source address as seen by the firewall |
+| VIP | Public address on your firewall, or an internal virtual IP for private access |
+| GATEWAY | Stable private address of the pr0tect VM in the DMZ |
+| ORIGIN | Separate private address of the existing TLS server |
+| NAME | DNS name used by clients, such as `portal.example.com` |
 
-The [operations exercise](../scripts/operations_lab.py) alternated eight batches of four synthetic HTTPS decoy requests with a permitted and denied gateway request in each batch. All 32 decoy responses were empty 404s. All 16 gateway decisions matched expectations. The dormant listener remained separate, stopped cleanly and made no outbound submissions. Private and community channels used different preview tickets and were cancelled separately. The incident retained 32 redacted hashes, remained open across rollback and expired after a separate operator disposition. No actual reports were sent.
+For a private application use VPN or an internal VIP and skip the WAN rule entirely. For an internet-facing application, test the complete path with a restricted source before considering wider access. A port forward alone provides no application protection.
 
-A local notification queue holds up to 64 pending entries. It sends only a scoped condition, state, timestamp and finding digest to a supplied callback. Retries occur after two and four seconds, then the entry is counted as dropped. Identical drift is suppressed and reconciliation emits a recovery event. Pending notices are memory-only. The drift comparison covers routes, trust authority, certificate identity and policy digest. It never rewrites configuration.
+## Install and sign in
 
-The [disconnected pairing contracts](../pr0tect/contracts.py) accept only an approved tenant, service, capability and pairing generation. Test doubles covered incident updates, observation freshness, expiring firewall previews and health reports. Replayed events, wrong tenants and revoked grants failed. No customer system, hosted model, firewall or integration was contacted.
+1. Record the existing DNS, NAT, firewall rules and certificate configuration. Export a firewall backup. Keep console access available. If upgrading, take a VM backup and arrange a maintenance window. The service will restart and active connections will close.
+2. On Ubuntu, run `ip -br -4 address` and `timedatectl status`. Verify the management address and synchronized time. On a minimal VM install prerequisites with `sudo apt-get update && sudo apt-get install -y curl ca-certificates`.
+3. Open the [pinned installer instructions](TEST_INSTALL.md). Run **one** command in an interactive VM terminal. Choose the existing installation command for an installed service or fresh install for a new VM. The installer checks package hashes and installs Git if missing. A service account owns the application data.
+4. Compare the browser certificate fingerprint with the installer output before entering credentials. On first setup open the whole private link in a fresh window within one hour. Create a username, unique password and authenticator entry. Confirm the first code. A later repair preserves enrolled users. Never share the link, QR image, journal codes or private keys.
+5. Bookmark `https://GATEWAY:8787/` using the actual address. Open **Admin security**. Restrict allowed management sources to ADMIN, then test a second session before closing the first. Admin GeoIP does not control client traffic. Confirm `sudo systemctl is-enabled pr0tect` and `sudo systemctl is-active pr0tect`.
+6. Verify **Services** shows your real listeners or zero services. The old Atlas monitors are not converted into routes. If you see fictional traffic, check the running build and open a fresh browser window.
 
-## Failure behavior
+## Configure the firewall
 
-The [outage tests](../scripts/test_operations.py) and [trial exercise](../scripts/pilot_lab.py) used only synthetic requests. The expected status codes refer to the selected trial route.
+Create aliases for the networks and hosts above. Enable logging on the new rules during validation. Apply rules on the interface where traffic enters the firewall. Order specific permits before broader denies. Keep existing return traffic stateful.
 
-| Injected condition | Observed client behavior | Operator evidence |
-| --- | --- | --- |
-| No remote controller | Matched POST returned 403 until local rollback, then 200 | Quarantined candidate and rollback reason |
-| Missing advisory snapshot | Existing trial continued returning 403 | Failed refresh retained previous data and stopped a new assessment |
-| Isolated worker unavailable | Existing trial continued returning 403 | Assisted assessment quarantined. Manual path still available |
-| SQLite rejected event writes | GET returned 200 and matched POST returned 403 | Unlogged disable failed. The next retained event reported two losses |
-| TLS origin stopped | Allowed GET returned 502 and denied POST remained 403 | Gateway did not forward the denied request |
-| Replayed or altered publication | Existing monitor revision remained active | Rejection recorded before promotion |
-| Ineligible or revoked signing key | Trial reverted to its underlying monitor behavior | Local suspension recorded. No protection credit |
+| Incoming zone | Source | Destination | Action |
+|---|---|---|---|
+| Admin or VPN | ADMIN | GATEWAY TCP 8787 | Permit management. Restrict SSH separately to administrators if used |
+| WAN or untrusted | Any | GATEWAY TCP 8787 and 22 | Deny. No management NAT or exposed-host mode |
+| WAN, optional | TEST | VIP TCP 443 | Destination NAT to GATEWAY TCP 8443 with corresponding filtered permit |
+| DMZ | GATEWAY | ORIGIN TCP 443 | Permit the configured TLS port only |
+| DMZ | GATEWAY | Approved resolvers and time servers | Permit DNS TCP/UDP 53 and NTP UDP 123 as required |
+| DMZ | GATEWAY | Approved package repositories and GitHub | Permit update egress. Match the package mirror scheme used by Ubuntu |
+| DMZ | GATEWAY | Other inside hosts | Deny by default after required exceptions |
+| Origin host or routed server VLAN | GATEWAY | ORIGIN TCP 443 | Permit the gateway. Remove direct client paths after successful validation |
 
-The gateway keeps 1,000 request records per service. Additional test records forced rotation. The retained fields excluded a synthetic secret sent in headers, cookies, body and query. Simulated write errors cover the event path. Physical disk exhaustion, crash dump handling and retention of management history still need operational testing.
+For Git and application packages allow outbound HTTPS to github.com, raw.githubusercontent.com, codeload.github.com, pypi.org and files.pythonhosted.org. api.github.com is a fallback for update checks. No GitHub credential is required. Use host-aware outbound policy where available. Do not hardcode CDN IPs.
 
-## Capacity preflight
+**OPNsense** — In Firewall → NAT, open Destination NAT or Port Forward depending on version. Add a TCP rule on WAN with source TEST, source port any, destination VIP and destination port 443. Set the redirect address to GATEWAY and port 8443. Use an associated filter rule where available or create a matching inbound permit manually. Inspect the resulting interface rule and counters. [OPNsense NAT documentation](https://docs.opnsense.org/manual/nat.html)
 
-[Measurements](capacity.json) were collected on Debian 13, Linux 6.18.64, Python 3.12.16, an AMD EPYC 9V74 host with 10,206,448 KiB visible memory. One process hosted the gateway, synthetic origin and clients. Every client established a new loopback TLS connection. HTTP/2 used one stream per connection. Four clients issued 100 requests per trial after one warm-up request. Each trial used 80 small reads, 15 JSON submissions of 8 KiB and five uploads of 256 KiB. Protocols and inspection states were measured separately. An in-process test substitute bypassed the inspector only for the baseline.
+**pfSense** — In Firewall → NAT → Port Forward add the same WAN TCP mapping. Select the associated filter rule option. Check Firewall → Rules → WAN for TEST to the translated destination GATEWAY port 8443. Save and apply. [pfSense port forward documentation](https://docs.netgate.com/pfsense/en/latest/nat/port-forwards.html)
 
-The first run marked all 30 inspection-enabled uploads incomplete under the default 64 KiB budget. A second run approved 256 KiB of uncompressed metadata inspection for the upload route alone. The default and compressed expansion caps remain 64 KiB. The [policy parser](../pr0tect/policy.py) bounds the opt-in by both the configured route size and 256 KiB. The repeated 1,200 requests produced no changed responses. All 600 inspection-enabled decisions had complete method, size and type metadata. This check does not examine arbitrary file contents.
+Use destination NAT without source translation so individual client policies and connection limits work. Route return traffic through the same firewall. Avoid overlapping forwards and existing 1:1 NAT rules that expose the origin. Do not open UDP 443. This gateway does not implement QUIC. Remove alternate IPv6 routes and AAAA records that bypass the gateway. Internal clients using normal HTTPS on 443 need an internal VIP translating 443 to 8443, or must explicitly use the listener port. DNS alone cannot translate a port.
 
-Each latency cell shows p50 / p95 / p99 in milliseconds. CPU is process time divided by elapsed time. Client threads may consume more than one core. Peak memory is the process high-water mark, including the clients and origin.
+## Create the first application
 
-| Protocol | Trial | Inspection | Req/s | CPU | Peak MiB | Read ms | JSON ms | Upload ms |
-| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| http/1.1 | 1 | Off | 92.0 | 120.9% | 60.3 | 25.78 / 74.6 / 86.99 | 27.69 / 45.05 / 45.05 | 34.74 / 144.06 / 144.06 |
-| http/1.1 | 1 | On | 76.5 | 131.3% | 60.3 | 32.08 / 69.44 / 104.69 | 50.75 / 173.81 / 173.81 | 56.39 / 88.8 / 88.8 |
-| http/1.1 | 2 | On | 73.7 | 140.0% | 60.3 | 41.88 / 72.37 / 146.94 | 39.66 / 90.51 / 90.51 | 41.73 / 44.76 / 44.76 |
-| http/1.1 | 2 | Off | 79.0 | 132.4% | 60.3 | 40.58 / 63.75 / 72.9 | 51.9 / 70.09 / 70.09 | 54.93 / 66.76 / 66.76 |
-| http/1.1 | 3 | Off | 75.9 | 142.5% | 60.3 | 42.71 / 73.02 / 86.36 | 46.05 / 185.52 / 185.52 | 53.41 / 85.88 / 85.88 |
-| http/1.1 | 3 | On | 91.6 | 146.5% | 60.3 | 24.97 / 80.79 / 176.98 | 25.11 / 64.62 / 64.62 | 28.74 / 67.22 / 67.22 |
-| h2 | 1 | Off | 109.4 | 99.6% | 60.3 | 28.4 / 38.45 / 82.82 | 29.7 / 69.96 / 69.96 | 42.33 / 83.5 / 83.5 |
-| h2 | 1 | On | 108.5 | 99.4% | 60.3 | 31.27 / 50.88 / 57.12 | 35.97 / 44.72 / 44.72 | 49.32 / 51.89 / 51.89 |
-| h2 | 2 | On | 89.8 | 99.4% | 60.3 | 34.42 / 81.87 / 147.61 | 29.28 / 42.33 / 42.33 | 38.82 / 52.56 / 52.56 |
-| h2 | 2 | Off | 109.1 | 99.8% | 60.3 | 29.19 / 46.8 / 51.05 | 34.38 / 69.79 / 69.79 | 42.08 / 85.08 / 85.08 |
-| h2 | 3 | Off | 102.4 | 99.9% | 60.3 | 31.14 / 50.07 / 63.06 | 35.96 / 41.9 / 41.9 | 50.28 / 60.97 / 60.97 |
-| h2 | 3 | On | 96.9 | 99.9% | 60.3 | 35.07 / 53.95 / 54.9 | 38.25 / 48.21 / 48.21 | 53.45 / 58.51 / 58.51 |
+1. Open **Services → + Add service**. Use an ID such as `portal`, protocol HTTPS, NAME as client DNS, and 8443 as the VM listener. The wizard requires a separate port per service. One public IP and port cannot be forwarded to multiple listeners by basic NAT.
+2. Enter ORIGIN as a private IPv4 address and 443 as its TLS port. Enter the DNS name covered by the origin certificate. The gateway uses that name for upstream TLS and sends NAME as the HTTP Host. Configure the origin site binding accordingly. Use an anonymous safe health path such as `/health` returning 200. The test accepts 2xx and 3xx without following redirects.
+3. Allow TEST or a narrow client CIDR. The deny list overrides the allow list. Start with GET and HEAD for a read-only site. Add POST or other methods only when required. Choose a per-client connection limit based on the application's actual behavior.
+4. If the origin uses a private issuer supply its public CA bundle. For client-facing TLS supply a PEM chain with the leaf first and a matching unencrypted key. Transfer keys only over a verified management connection. Blank listener fields on a new service generate a 90-day self-signed certificate for private trials.
+5. Select **Test origin & review**. Verify the host, address, TLS identity, methods, limits and fingerprint. Select **Enable protection** within three minutes. This repeats the test, opens the port and saves the listener. Open **Firewall & setup** to see the actual route.
+6. For non-HTTP services choose TLS relay only when the client begins TLS immediately and supplies SNI. The test verifies the TLS handshake. Test the actual protocol separately. Relay mode decrypts then re-encrypts without inspecting application messages.
 
-**Initial finding.** The earlier build capped active requests at 32. Inspection-enabled trials measured 73.7 to 108.5 requests per second. Several paired p95 and p99 differences exceeded the proposed 5 ms and 15 ms budgets. The small samples, unsynchronized load and shared process prevent attributing the differences to inspection alone.
+## Prove traffic is protected
 
-## Persistent connections
+From TEST use the real hostname and an address override before changing public DNS. Replace the example values. For the private self-signed option, download the listener certificate, verify the SHA-256 fingerprint against the review screen, and add `--cacert ./listener.pem` to curl. Keep TLS verification enabled.
 
-The [follow-up measurements](CAPACITY.md) used the [new session limits](GATEWAY.md#sequential-sessions), three processes and a fully synchronized audit writer. All 93,600 responses matched at 200 concurrent TLS connections. Five of six comparisons missed a latency target. [Separate timing diagnostics](CAPACITY.md#timing-diagnostics) measured client dispatch, inspection, upstream, audit and gateway scheduling delays. The earlier preflight also included a new connection per request, so the two studies cannot isolate a speedup from session reuse. Dedicated [pilot testing](PILOT.md#initial-performance-and-recovery-targets) remains open.
+```bash
+name=portal.example.com
+read -rp 'Firewall VIP address: ' vip
+curl --resolve "$name:443:$vip" --max-time 15 --show-error -i "https://$name/health"
+```
 
-## Backup and recovery
+Compare the expected response, certificate, NAT rule counters and origin logs. Refresh **Services** and verify the forwarded count increased. From a second authorized test client excluded by the gateway allowlist but permitted by the test firewall rule, confirm the connection is blocked, the blocked counter increases and no request reaches the origin. If the firewall rejects it first, only the firewall counter should change. Test login, redirects, uploads and downloads. Confirm that untrusted sources cannot access 8787.
 
-[Configuration snapshots](../pr0tect/recovery.py) use AES-256-GCM with a fresh nonce and authenticated tenant, service and key identifier. They include approved service and policy records, the public authority and the signed trial. The backup excludes signing secrets, operator credentials, trust ledger and pending deliveries. The calling operator must protect the encryption key separately. The optional scheduler checks every minute, runs daily and responds to changed policy, configuration, key and authority versions. It verifies each written copy in a new database. The monitor records age, last successful check, elapsed time and stale status. These scheduler statistics reset when the process restarts.
+Switch clients only after those checks pass. Remove old direct origin forwarding and restrict the origin host firewall to the gateway. Verify an external client cannot bypass it. If the old public VIP is unchanged, a NAT change may be sufficient. Test client access again after a scheduled VM restart. A listening indicator alone does not prove end-to-end health.
 
-1. Keep the destination disconnected with no listeners or integrations enabled. Obtain the current root, delegation and independent ledger from the trusted recovery source.
-2. Restore into a new isolated database. Reject a damaged envelope, wrong scope or obsolete encryption key. Verify the database and review backup age, original service identity and recorded policy.
-3. Confirm the current issuer and all revocations. On a fresh host every restored policy is stale until independently reconciled. The restored database cannot activate a service or send a notification.
-4. Verify routes, inventory, certificate identities and upstream trust independently. Repeat workflow tests, review coverage and require a new authorization before any activation. Preserve existing case ownership and quarantine entries.
+## Day-to-day administration
 
-The local isolated restore took 1.44 ms for the small synthetic configuration. Corruption, obsolete keys and a backup older than a day triggered separate findings. The [fresh-runner check](../scripts/restore_lab.py) uses a public fictional test vector, rotates the authority before restore and checks that delivery, listeners and old rules stay inactive. The [second Ubuntu VM](https://github.com/agit8or1/pr0tect/actions/runs/49173524334/job/151270419747) confirmed authority epoch 2, inactive configuration and zero listeners in a 4.95 ms database restore. The public test vector must never be reused for real data. The 30-minute target for a complete host rebuild has not been measured.
+- **Refresh** reads in-memory counters. **Test origin** checks current upstream access independently of inbound NAT. Counters reset on listener recreation or process restart. They are not a durable audit log.
+- **Stop** disconnects existing clients and prevents restart of that listener. **Edit** on a stopped listener lets you change client policy and replace certificates. Blank file fields retain existing material. Review and re-enable, then verify externally. **Remove** deletes a stopped service configuration and its stored key.
+- Schedule certificate expiry reminders outside the app. There is no automatic renewal. The management certificate is separate from listener certificates. Inspect it with `sudo openssl x509 -in /etc/pr0tect/dashboard.crt -noout -dates -fingerprint -sha256`. Preserve a matching address SAN, ownership root:pr0tect and mode 0640 when replacing the management certificate and key. Restart and verify the fingerprint from the console.
+- Use [account recovery and security settings](TEST_INSTALL.md#lost-access-to-an-existing-account) for lost MFA, operator enrollment and local GeoIP data. All enrolled operators are administrators. Management is default-open to reachable clients until restricted.
+- **Software updates → Check GitHub** uses Git HTTPS to read the branch and check ancestry. Review the revision and checksum against the VM journal. Use the one-time journal code within three minutes and select **Install update**. Restart with `sudo systemctl restart pr0tect`, reload, then verify the build, listeners and an allowed and denied request. Updates trust the development branch and are not independently signed. A dependency change requires a compatible pinned installer.
 
-## Build review
+## Back up and restore
 
-The [private package exercise](../scripts/package_cycle.py) checks a clean prior build, upgrade to the tested checkout, disconnected reversal and reactivation of the new build. It verifies a workspace canary and runs the dashboard checks at each transition. The archive and file table exclude personal state. The lab signs the manifest with an ephemeral Ed25519 test key and rejects a changed digest and a different issuer. The QA signature establishes that the verifier worked in that run. No durable release signature exists.
+Store backups in a protected encrypted location. They include passwords in hashed form, MFA secrets and private keys. A restorable VM backup is preferable. For a consistent file backup during a maintenance window, run the following on the VM. The application is unavailable while copying.
 
-The build checks used 64-bit Linux, Python 3.12 with venv, ensurepip, SSL and SQLite, Bash, Git, a private writable home and an available loopback test port. The clean test environment resolved the following [runtime requirements](../requirements.txt). Versions reflect the local Python 3.12 environment.
+```bash
+sudo bash -eu <<'BACKUP'
+umask 077
+archive="/root/pr0tect-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
+test ! -e "$archive"
+systemctl stop pr0tect
+trap 'systemctl start pr0tect' EXIT
+cd /
+files=(etc/pr0tect var/lib/pr0tect/listeners var/lib/pr0tect/operators.sqlite* etc/systemd/system/pr0tect.service usr/local/sbin/pr0tect-admin)
+if test -f var/lib/pr0tect/security.json; then files+=(var/lib/pr0tect/security.json); fi
+tar -czf "$archive" "${files[@]}"
+tar -tzf "$archive" >/dev/null
+sha256sum "$archive"
+BACKUP
+sudo systemctl is-active pr0tect
+```
 
-| Component | Version | Purpose |
-| --- | --- | --- |
-| cryptography | 50.0.0 | Certificates, AES-GCM, Ed25519 |
-| h11 | 0.16.0 | HTTP/1.1 transport |
-| h2 | 4.3.0 | HTTP/2 transport |
-| hpack | 4.1.0 | HTTP/2 header compression |
-| hyperframe | 6.1.0 | HTTP/2 frames |
-| cffi | 2.1.1 | Transitive Python dependency |
-| pycparser | 3.0 | Transitive Python dependency |
-| libseccomp | ABI 2 | Optional Linux isolation for the synthetic classifiers |
+Record the running installation revision separately. Move the backup and checksum to encrypted off-host storage. Test restoration on an isolated VM with the same private address, never concurrently on the same network. Install the matching trusted build first to recreate the service account and runtime. Stop the service, preserve the destination state, verify the backup checksum and inspect the archive member list. Restore only the known configuration and data into their original paths. Ensure the service user owns its private data, listener files are 0600, the listener directory is 0700 and the management TLS files are root:pr0tect 0640. Retain the matching installer's service unit and admin tool. Start the service with network access restricted. Verify MFA, saved listener status, origin identity, allow and deny tests, then plan cutover. Never restore stale administrator access without checking revocations.
 
-The [independent review packet](RELEASE_REVIEW.md) identifies the candidate by its package hash and lists the evidence a reviewer can evaluate.
+## Troubleshooting
 
-**Open release finding.** The project owner must obtain an independent review of signing and key custody, restore boundaries, local operator authorization, outage choices and measured capacity. No independent reviewer has issued findings or sign-off. The present tests cannot establish operational readiness. Supported use remains private loopback testing. Public beta, deployment instructions and production credentials are withheld.
+| Symptom | Check |
+|---|---|
+| Admin UI unreachable | Verify VM address, private route, TCP 8787 filter and listener with `sudo ss -lntp`. Check `sudo systemctl status pr0tect --no-pager` |
+| Login instead of setup | Existing accounts keep MFA. For a new install use the entire private setup link. A repair replaces expired links only when no account exists |
+| Origin TLS error | Verify origin port, DNS SAN, validity dates, VM time and issuer chain. Do not bypass certificate verification |
+| Origin test passes but client fails | Check external DNS, SNI, firewall counters, port translation, VM host filtering, return routing and client source address |
+| HTTP 403 or 421 | Check allowed networks, method, request path, connection rate and Host header. An origin can also return 403 |
+| HTTP 502 | Check upstream availability, certificate validity, protocol, response size and timeout. Look at origin logs |
+| GitHub rate limit | Verify `/usr/bin/git` and HTTPS access to github.com. A cached manifest alone cannot approve an upgrade |
+| Failed update | Inspect the selected build before retrying. Use Review rollback if offered, confirm and restart. Otherwise reinstall a known matching pinned build. Code rollback does not restore data |
+| Failed cutover | Restore the previous approved safe network route or keep access closed. Do not expose a vulnerable origin to recover availability |
+
+Check recent events locally with `sudo journalctl -u pr0tect -n 40 --no-pager`. Do not publish this output because update codes may be present. Review [protocol and size limits](LIVE_SERVICES.md#operations-and-limits) before onboarding additional services. This gateway does not replace application patching, authentication, DDoS protection or a comprehensive application firewall.

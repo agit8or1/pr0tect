@@ -7,9 +7,11 @@
 
 ### A self-hosted security gateway for MSPs and IT teams
 
-When a vulnerability is announced, pr0tect will help you find exposed web and network services, check for earlier suspicious activity and test temporary protections while you prepare the vendor patch. After deployment, it will verify the fix and show which services still need attention.
+pr0tect runs as a standalone Ubuntu service. The browser wizard connects HTTPS applications and immediate TLS services to verified private origins. Set client access rules, test the origin and inspect live forwarding, rejection and error counts.
 
-**Early development · Monitor by default · Isolated enforcement tests · No production release**
+**[Install or upgrade](docs/TEST_INSTALL.md) · [Firewall setup](docs/OPERATIONS.md#configure-the-firewall) · [Full operator guide](docs/OPERATIONS.md)**
+
+Development branch · Live listeners are opt-in · Public production approval pending
 
 [![Project status](https://img.shields.io/badge/status-development-2563EB)](CHANGELOG.md) [![Roadmap](https://img.shields.io/badge/roadmap-public-0D9488)](ROADMAP.md) [![Feedback](https://img.shields.io/badge/feedback-GitHub%20Issues-14243A)](https://github.com/agit8or1/pr0tect/issues)
 
@@ -24,11 +26,11 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 
 </div>
 
-## Live gateway evaluation
+## Managed gateway
 
 [Install or upgrade the systemd gateway](docs/TEST_INSTALL.md), then [add a real HTTPS or TLS origin](docs/LIVE_SERVICES.md). The authenticated wizard checks the upstream certificate and connectivity before activation. Client allowlists, deny lists and rate limits apply to live listeners. HTTPS also enforces methods, request framing and size limits. The remaining Atlas exercises use simulated traffic. Production approval remains open.
 
-## Development preview
+## Separate development lab
 
 A [rollback during traffic](docs/CAPACITY.md#rollback-during-traffic) restored a permitted request while 199 background TLS connections stayed open. [Matched request timings](docs/CAPACITY.md#timing-the-slowest-requests) separate client delay, inspection and origin time. Dedicated capacity testing remains open.
 
@@ -54,7 +56,7 @@ The [TCP and UDP lab](docs/TRANSPORT.md) limits peers and expires idle sessions.
 
 [Emergency traffic controls](docs/TRAFFIC.md) let a local administrator stop inbound forwarding for one HTTPS service or pause only requests matching an alert. Choose a source, an HTTP method and route, or a matching built-in or custom rule. Timed pauses expire automatically. Opening a review link leaves traffic unchanged.
 
-[Phase 6 operations](docs/OPERATIONS.md) cover incident evidence, isolated restore, private package reversal and separate honeypot opt-ins. The [200-connection test](docs/CAPACITY.md) verified 93,600 responses across HTTP/1.1 and HTTP/2. Every short run sustained at least 250 requests per second. Five of six comparisons exceeded a latency limit. Dedicated testing and [independent review](docs/RELEASE_REVIEW.md) remain open. No public beta has been approved.
+[Phase 6 operations](docs/PILOT_OPERATIONS.md) cover incident evidence, isolated restore, private package reversal and separate honeypot opt-ins. The [200-connection test](docs/CAPACITY.md) verified 93,600 responses across HTTP/1.1 and HTTP/2. Every short run sustained at least 250 requests per second. Five of six comparisons exceeded a latency limit. Dedicated testing and [independent review](docs/RELEASE_REVIEW.md) remain open. No public beta has been approved.
 
 The [VM sizing wizard](docs/SIZING.md) estimates CPU, RAM, bandwidth and external log storage from active users or measured traffic. Compare small VMs with 40+ vCPU examples, substitute a local benchmark and save a test plan. The [compact workload](docs/SIZING.md#compact-workload-evidence) verified 12,480 responses. The [Linux worker pool](docs/WORKERS.md) now distributes TLS connections across processes with shared rate limits and audit history. [Tests with 1–40 workers](docs/WORKERS.md#shared-host-measurements) verified 79,200 responses and matching audit commits on six gateway CPUs. In a [separate recovery test](docs/WORKERS.md#recovery-exercise), 390 of 400 open TLS connections stayed usable after a worker stopped. Performance on a dedicated 40+ vCPU host remains unverified.
 
