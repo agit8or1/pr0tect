@@ -97,6 +97,13 @@ class Native(unittest.TestCase):
         files.update({'pr0tect/'+f:'pr0tect/'+f for f in ('__init__.py','profile.py','relay.py')})
         native('wireguard',files)
 
+    @unittest.skipUnless(selected('ipsec'),'Opt-in ESP-in-UDP lab')
+    def test_ipsec(self):
+        files = {'scripts/ipsec/'+f:f for f in ('Dockerfile','run.py')}
+        files['requirements.txt'] = 'requirements.txt'
+        files.update({'pr0tect/'+f:'pr0tect/'+f for f in ('__init__.py','profile.py','relay.py')})
+        native('ipsec',files)
+
     def test_null_device_only(self):
         from vpn.run import arguments
         for proto in ('tcp','udp'):
