@@ -1,0 +1,1001 @@
+{
+  "latency_percentiles": [
+    50,
+    95,
+    99
+  ],
+  "series": [
+    {
+      "series": "A",
+      "revision": "312d3c026e6107a743467d854282100d500d29a4",
+      "trials": [
+        {
+          "profile": "compare",
+          "environment": {
+            "started": "2026-12-14T00:18:47Z",
+            "gateway_cpus": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "origin_cpu": 6,
+            "client_cpus": [
+              7,
+              8
+            ],
+            "python": "3.12.16",
+            "tls": "OpenSSL 3.5.9 29 Sep 2026",
+            "warm": 4,
+            "journal": "WAL",
+            "synchronous": "FULL"
+          },
+          "measurements": [
+            {
+              "workers": 1,
+              "connections": 200,
+              "offered": 260,
+              "seconds": 20,
+              "requests": 5200,
+              "rate": 260.0,
+              "elapsed": 20,
+              "on_time": 5200,
+              "start_lag_ms": [
+                0.683,
+                1.56,
+                6.833
+              ],
+              "ms": {
+                "read": [
+                  2.369,
+                  9.213,
+                  25.109
+                ],
+                "json": [
+                  2.38,
+                  7.047,
+                  19.451
+                ],
+                "upload": [
+                  9.775,
+                  24.406,
+                  34.412
+                ]
+              },
+              "connections_by_worker": [
+                200
+              ],
+              "committed_by_worker": [
+                5200
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 371.28,
+              "cpu_seconds": 12.34,
+              "elapsed_with_audit": 20.054
+            },
+            {
+              "workers": 2,
+              "connections": 200,
+              "offered": 260,
+              "seconds": 20,
+              "requests": 5200,
+              "rate": 260.0,
+              "elapsed": 20,
+              "on_time": 5200,
+              "start_lag_ms": [
+                0.685,
+                1.703,
+                15.956
+              ],
+              "ms": {
+                "read": [
+                  2.512,
+                  8.967,
+                  35.207
+                ],
+                "json": [
+                  2.632,
+                  7.361,
+                  37.185
+                ],
+                "upload": [
+                  11.351,
+                  27.972,
+                  60.089
+                ]
+              },
+              "connections_by_worker": [
+                100,
+                100
+              ],
+              "committed_by_worker": [
+                2600,
+                2600
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 406.58,
+              "cpu_seconds": 13.72,
+              "elapsed_with_audit": 20.052
+            },
+            {
+              "workers": 4,
+              "connections": 200,
+              "offered": 260,
+              "seconds": 20,
+              "requests": 5200,
+              "rate": 259.585,
+              "elapsed": 20.031964,
+              "on_time": 5187,
+              "start_lag_ms": [
+                0.752,
+                3.435,
+                16.836
+              ],
+              "ms": {
+                "read": [
+                  3.106,
+                  16.469,
+                  59.226
+                ],
+                "json": [
+                  3.136,
+                  16.324,
+                  50.693
+                ],
+                "upload": [
+                  15.216,
+                  47.572,
+                  140.679
+                ]
+              },
+              "connections_by_worker": [
+                50,
+                50,
+                50,
+                50
+              ],
+              "committed_by_worker": [
+                1300,
+                1300,
+                1300,
+                1300
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 476.32,
+              "cpu_seconds": 20.32,
+              "elapsed_with_audit": 20.085
+            }
+          ]
+        },
+        {
+          "profile": "many",
+          "environment": {
+            "started": "2026-12-14T00:20:09Z",
+            "gateway_cpus": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "origin_cpu": 6,
+            "client_cpus": [
+              7,
+              8
+            ],
+            "python": "3.12.16",
+            "tls": "OpenSSL 3.5.9 29 Sep 2026",
+            "warm": 4,
+            "journal": "WAL",
+            "synchronous": "FULL"
+          },
+          "measurements": [
+            {
+              "workers": 10,
+              "connections": 400,
+              "offered": 400,
+              "seconds": 20,
+              "requests": 8000,
+              "rate": 399.985,
+              "elapsed": 20.000744,
+              "on_time": 7999,
+              "start_lag_ms": [
+                0.936,
+                25.224,
+                59.446
+              ],
+              "ms": {
+                "read": [
+                  5.252,
+                  76.176,
+                  148.954
+                ],
+                "json": [
+                  4.684,
+                  73.959,
+                  142.475
+                ],
+                "upload": [
+                  16.116,
+                  164.892,
+                  247.889
+                ]
+              },
+              "connections_by_worker": [
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40
+              ],
+              "committed_by_worker": [
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 951.95,
+              "cpu_seconds": 40.5,
+              "elapsed_with_audit": 20.06
+            },
+            {
+              "workers": 40,
+              "connections": 400,
+              "offered": 400,
+              "seconds": 20,
+              "requests": 8000,
+              "rate": 399.986,
+              "elapsed": 20.000703,
+              "on_time": 7999,
+              "start_lag_ms": [
+                0.905,
+                32.857,
+                126.948
+              ],
+              "ms": {
+                "read": [
+                  4.899,
+                  86.686,
+                  308.335
+                ],
+                "json": [
+                  4.19,
+                  82.816,
+                  321.77
+                ],
+                "upload": [
+                  16.884,
+                  148.756,
+                  585.472
+                ]
+              },
+              "connections_by_worker": [
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10
+              ],
+              "committed_by_worker": [
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 1984.85,
+              "cpu_seconds": 40.78,
+              "elapsed_with_audit": 20.06
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "series": "B",
+      "revision": "bc0c22e66f714cd721567be4f96e6510111bde6b",
+      "trials": [
+        {
+          "profile": "compare",
+          "environment": {
+            "started": "2026-12-14T00:25:42Z",
+            "gateway_cpus": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "origin_cpu": 6,
+            "client_cpus": [
+              7,
+              8
+            ],
+            "python": "3.12.16",
+            "tls": "OpenSSL 3.5.9 29 Sep 2026",
+            "warm": 4,
+            "journal": "WAL",
+            "synchronous": "FULL"
+          },
+          "measurements": [
+            {
+              "workers": 1,
+              "connections": 200,
+              "offered": 260,
+              "seconds": 20,
+              "requests": 5200,
+              "rate": 259.963,
+              "elapsed": 20.002878,
+              "on_time": 5199,
+              "start_lag_ms": [
+                0.727,
+                1.936,
+                9.464
+              ],
+              "ms": {
+                "read": [
+                  2.771,
+                  14.421,
+                  46.225
+                ],
+                "json": [
+                  2.748,
+                  11.44,
+                  29.862
+                ],
+                "upload": [
+                  13.388,
+                  30.671,
+                  77.483
+                ]
+              },
+              "connections_by_worker": [
+                200
+              ],
+              "committed_by_worker": [
+                5200
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 371.89,
+              "cpu_seconds": 13.91,
+              "elapsed_with_audit": 20.056
+            },
+            {
+              "workers": 2,
+              "connections": 200,
+              "offered": 260,
+              "seconds": 20,
+              "requests": 5200,
+              "rate": 259.873,
+              "elapsed": 20.009799,
+              "on_time": 5196,
+              "start_lag_ms": [
+                0.674,
+                1.729,
+                12.814
+              ],
+              "ms": {
+                "read": [
+                  2.335,
+                  9.365,
+                  32.522
+                ],
+                "json": [
+                  2.351,
+                  6.651,
+                  26.914
+                ],
+                "upload": [
+                  11.395,
+                  25.778,
+                  71.597
+                ]
+              },
+              "connections_by_worker": [
+                100,
+                100
+              ],
+              "committed_by_worker": [
+                2600,
+                2600
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 407.21,
+              "cpu_seconds": 13.27,
+              "elapsed_with_audit": 20.065
+            },
+            {
+              "workers": 4,
+              "connections": 200,
+              "offered": 260,
+              "seconds": 20,
+              "requests": 5200,
+              "rate": 259.899,
+              "elapsed": 20.007754,
+              "on_time": 5197,
+              "start_lag_ms": [
+                0.737,
+                2.582,
+                9.74
+              ],
+              "ms": {
+                "read": [
+                  2.905,
+                  13.338,
+                  31.737
+                ],
+                "json": [
+                  3.103,
+                  12.62,
+                  29.91
+                ],
+                "upload": [
+                  11.771,
+                  36.208,
+                  47.312
+                ]
+              },
+              "connections_by_worker": [
+                50,
+                50,
+                50,
+                50
+              ],
+              "committed_by_worker": [
+                1300,
+                1300,
+                1300,
+                1300
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 476.42,
+              "cpu_seconds": 18.75,
+              "elapsed_with_audit": 20.062
+            }
+          ]
+        },
+        {
+          "profile": "many",
+          "environment": {
+            "started": "2026-12-14T00:27:08Z",
+            "gateway_cpus": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "origin_cpu": 6,
+            "client_cpus": [
+              7,
+              8
+            ],
+            "python": "3.12.16",
+            "tls": "OpenSSL 3.5.9 29 Sep 2026",
+            "warm": 4,
+            "journal": "WAL",
+            "synchronous": "FULL"
+          },
+          "measurements": [
+            {
+              "workers": 10,
+              "connections": 400,
+              "offered": 400,
+              "seconds": 20,
+              "requests": 8000,
+              "rate": 399.968,
+              "elapsed": 20.001607,
+              "on_time": 7998,
+              "start_lag_ms": [
+                0.7,
+                3.893,
+                19.033
+              ],
+              "ms": {
+                "read": [
+                  2.824,
+                  18.399,
+                  57.657
+                ],
+                "json": [
+                  2.741,
+                  18.438,
+                  50.612
+                ],
+                "upload": [
+                  9.271,
+                  37.219,
+                  144.873
+                ]
+              },
+              "connections_by_worker": [
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40
+              ],
+              "committed_by_worker": [
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 946.7,
+              "cpu_seconds": 26.9,
+              "elapsed_with_audit": 20.063
+            },
+            {
+              "workers": 40,
+              "connections": 400,
+              "offered": 400,
+              "seconds": 20,
+              "requests": 8000,
+              "rate": 399.994,
+              "elapsed": 20.000306,
+              "on_time": 7999,
+              "start_lag_ms": [
+                0.691,
+                2.04,
+                6.255
+              ],
+              "ms": {
+                "read": [
+                  2.689,
+                  9.996,
+                  22.439
+                ],
+                "json": [
+                  2.783,
+                  11.563,
+                  24.419
+                ],
+                "upload": [
+                  9.181,
+                  27.584,
+                  52.928
+                ]
+              },
+              "connections_by_worker": [
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10
+              ],
+              "committed_by_worker": [
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 1982.0,
+              "cpu_seconds": 23.74,
+              "elapsed_with_audit": 20.056
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "series": "C",
+      "revision": "8791833b467de87b126c3315c72607bc964e6831",
+      "trials": [
+        {
+          "profile": "many",
+          "environment": {
+            "started": "2026-12-14T00:28:39Z",
+            "gateway_cpus": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "origin_cpu": 6,
+            "client_cpus": [
+              7,
+              8
+            ],
+            "python": "3.12.16",
+            "tls": "OpenSSL 3.5.9 29 Sep 2026",
+            "warm": 4,
+            "journal": "WAL",
+            "synchronous": "FULL"
+          },
+          "measurements": [
+            {
+              "workers": 10,
+              "connections": 400,
+              "offered": 400,
+              "seconds": 20,
+              "requests": 8000,
+              "rate": 400.0,
+              "elapsed": 20,
+              "on_time": 8000,
+              "start_lag_ms": [
+                0.702,
+                2.65,
+                6.98
+              ],
+              "ms": {
+                "read": [
+                  2.956,
+                  12.08,
+                  24.898
+                ],
+                "json": [
+                  2.864,
+                  10.722,
+                  22.9
+                ],
+                "upload": [
+                  15.206,
+                  34.252,
+                  59.906
+                ]
+              },
+              "connections_by_worker": [
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40,
+                40
+              ],
+              "committed_by_worker": [
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800,
+                800
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 947.16,
+              "cpu_seconds": 26.13,
+              "elapsed_with_audit": 20.054
+            },
+            {
+              "workers": 40,
+              "connections": 400,
+              "offered": 400,
+              "seconds": 20,
+              "requests": 8000,
+              "rate": 399.905,
+              "elapsed": 20.004727,
+              "on_time": 7999,
+              "start_lag_ms": [
+                0.833,
+                15.622,
+                45.757
+              ],
+              "ms": {
+                "read": [
+                  3.936,
+                  57.436,
+                  180.862
+                ],
+                "json": [
+                  4.012,
+                  59.474,
+                  197.162
+                ],
+                "upload": [
+                  12.588,
+                  114.673,
+                  223.296
+                ]
+              },
+              "connections_by_worker": [
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10,
+                10
+              ],
+              "committed_by_worker": [
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200,
+                200
+              ],
+              "write_errors": 0,
+              "gaps": 0,
+              "rejected": 0,
+              "findings": 0,
+              "summed_peak_mib": 1983.42,
+              "cpu_seconds": 37.2,
+              "elapsed_with_audit": 20.066
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

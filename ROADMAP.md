@@ -451,14 +451,14 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 | F5-02 | Container deployment | Publish a least-privilege configuration for supported proxy modes and document networking limits. | 0% / 0% / 0% / 0% |
 | F5-03 | High availability | Test failover, network partitions, policy consistency and service restoration across a redundant pair. | 0% / 0% / 0% / 0% |
 | F5-04 | Disconnected operation | Import signed updates offline, handle key rotation and warn about stale feeds without requiring cloud registration. | 0% / 0% / 0% / 0% |
-| F5-05 | Multi-process VM capacity | Test traffic distribution across isolated gateway processes on a 40+ vCPU VM. Compare scaling, latency, memory, audit durability and policy consistency during worker loss and recovery. | 75% / 50% / 0% / 0% |
+| F5-05 | Multi-process VM capacity | Test traffic distribution across isolated gateway processes on a 40+ vCPU VM. Compare scaling, latency, memory, audit durability and policy consistency during worker loss and recovery. | 100% / 50% / 0% / 0% |
 
 **Exit criterion** · Document supported topologies and recovery times for each tested platform.
 
 ### Evidence for F5
 
-- **F5-05 (development)** [Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py). One admission point, shared budgets and serialized audit commits.
-- **F5-05 (ci)** [Worker checks](scripts/test_pool.py) cover both TLS protocols, worker recovery, global rate limits, certificate rotation, admission and audit failure.
+- **F5-05 (development)** [Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). The 40+ vCPU target check is open.
+- **F5-05 (ci)** [Worker tests](scripts/test_pool.py) cover both TLS protocols, recovery, shared rate limits, certificate rotation, admission, interrupted sessions and audit failure.
 
 [Back to pilot scope](#pilot-scope) · [Later work](#later-work)
 

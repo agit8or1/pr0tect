@@ -27,7 +27,7 @@
     "pr0tect/monitor.py": "bfb4fe25cb07a33942212e61b4369a56b33f79b0e0727d855dec86a500eaa9a3",
     "pr0tect/operations.py": "6b284728f6f1fa8906b315817263d1515d4bef3ed3b0e2499d388438cf8e010b",
     "pr0tect/policy.py": "2ab3ee6c19aa9369f0b99f9a9da77593602b3fb77df37bcf8729c3e493fe0d85",
-    "pr0tect/pool.py": "bbdae7bc143ce5e4ca6eef5a019612c44241d2509bbc38115ee901fe79149672",
+    "pr0tect/pool.py": "e65a0949e41349161ac668b37c8eddcf6622998608d1db5c713400ec25ecf13b",
     "pr0tect/profile.py": "1bf5d6c787a4f5f7006b8b8fbc54c589466aeb4f1a2025d8a19f05151cf01359",
     "pr0tect/publisher.py": "bc0e3f4b8a876ec49d37e6b7eeffc4b4380f47bf15692ba351951a6856a611af",
     "pr0tect/recovery.py": "7ed987b78f2f44de8b1db9eab5cca439823ece2ff58d0db20f70ebc87419c1b3",
@@ -49,17 +49,17 @@
     "pr0tect/ui/index.html": "b9f38a4f50d1ccd66a129f615cfdfb5343d751d331f42e738ea62a5c7573f9de",
     "pr0tect/ui/review.js": "a07e85078023f383c297f8d5d1b68b908cd6261ce26bed90b076d816eacfa5ea",
     "pr0tect/ui/sizing.css": "9ed60b7006bc583e4e265089e18cb7865e3a3f0537bbb9d226b9c04a54c94af6",
-    "pr0tect/ui/sizing.js": "5d5121133c92d124302f8ce217f3eebb3011571b6792812ebce37abdc288f2e5",
+    "pr0tect/ui/sizing.js": "4cd794e07c4dd7b79c6f2947eabd218b42432b5a57b60e500342f3e9dddd1d15",
     "pr0tect/ui/views.css": "9c5b26a2409d5d6feafb9eba53e5b628905f40b49569952edbe9d57b8224297e",
     "pr0tect/validation.py": "eee4c06a2f396f9a75e5ab4d704ac5b67093dd11d966e87919d02f11ee6e63d3",
     "pr0tect/verification.py": "56828251bc510285c75726afe45c531320645aa700f34bb1f247a438198bcd1f",
     "pr0tect/versions.py": "af7d1ec325b032ca52989487e94b43473302e513fec0cc0be46b02dda215ce35",
     "pr0tect/web-rules-v1.json": "ecf6609149a95f35f5b5038590d3559e71746f4b486cebc05e35330bb15dfc1c",
     "pr0tect/web-rules-v2.json": "9a9ddd5075fe5d7298a8e8e2d3fd9003bc10db499caaf1d9f7c308e8f51e3ccd",
-    "pr0tect/worker.py": "9ad9d514225ebe54cd03bc2fd26676a38e6d537fd1712a6958aa2cabc79fbe31",
+    "pr0tect/worker.py": "85c9f2d76d6ce4b72f03118562939485164856186aa95db62b178220be4817ce",
     "requirements.txt": "149381f66f5aee9a5540034164c924f39c5f742c076a8320c69a285b97adcff3"
   },
-  "package_sha256": "c2c7b9a8289f50101b972d750dfefeeee2febf9f592d18d52cc9ff9fdc792050",
+  "package_sha256": "16eaa8c4017a24fc591937112a390b99cefebe1f7bd69b1c31b272f6e4816655",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -68,6 +68,6 @@
     "hpack": "4.1.0",
     "hyperframe": "6.1.0"
   },
-  "revision": "312d3c026e6107a743467d854282100d500d29a4",
+  "revision": "8791833b467de87b126c3315c72607bc964e6831",
   "schema": "pr0tect-reviewed-build-v1"
 }

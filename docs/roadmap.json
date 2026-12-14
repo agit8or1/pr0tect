@@ -1377,15 +1377,15 @@
           "id": "F5-05",
           "name": "Multi-process VM capacity",
           "acceptance": "Test traffic distribution across isolated gateway processes on a 40+ vCPU VM. Compare scaling, latency, memory, audit durability and policy consistency during worker loss and recovery.",
-          "development": 75,
+          "development": 100,
           "ci": true,
           "lab": false,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py). One admission point, shared budgets and serialized audit commits.",
-            "ci": "[Worker checks](scripts/test_pool.py) cover both TLS protocols, worker recovery, global rate limits, certificate rotation, admission and audit failure."
+            "development": "[Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). The 40+ vCPU target check is open.",
+            "ci": "[Worker tests](scripts/test_pool.py) cover both TLS protocols, recovery, shared rate limits, certificate rotation, admission, interrupted sessions and audit failure."
           }
         }
       ]

@@ -33,3 +33,34 @@ Workers send request metadata to one bounded audit writer. The supervisor assign
 A client can receive a reply before its audit commit. A worker lost in that window may leave incomplete evidence. A worker exit records its generation, the number of interrupted connections and whether audit evidence may be missing. These are possible gaps, not a count of lost requests. Other workers continue accepting traffic. Clients on the lost worker must reconnect.
 
 The supervisor watches control channels and worker heartbeats, retries failed workers with increasing delays, and stops the service after more than three failures per slot in 60 seconds. Initial startup requires every worker to confirm readiness. Normal termination stops admission, allows up to 12 seconds for sessions to drain, reaps children and finishes queued audit writes. The supervisor itself remains a single point of failure. Host failover and throughput on a dedicated 40+ vCPU VM remain unverified.
+
+## Shared-host measurements
+
+**All 79,200 measured replies passed verification.** The supervisor counted 79,200 corresponding audit commits, zero rejected connections, zero write errors and zero reported inspection gaps. All workers stayed on their first generation. The test checked cumulative commit counts. Retention still limits the events available for later review.
+
+The [synthetic comparison](../scripts/worker_lab.py) ran on a shared Linux host. All trials assigned **six logical CPUs** to the supervisor and all its workers, one to the origin and two to the clients. The first two series cover the [original implementation](https://github.com/agit8or1/pr0tect/commit/312d3c026e6107a743467d854282100d500d29a4) (A) and the [revised shutdown and rotation handling](https://github.com/agit8or1/pr0tect/commit/bc0c22e66f714cd721567be4f96e6510111bde6b) (B). The [upstream TLS negotiation fix](https://github.com/agit8or1/pr0tect/commit/8791833b467de87b126c3315c72607bc964e6831) was then tested with ten and 40 workers (C). The one-worker control includes the supervisor. The ordinary single-process gateway runs without it.
+
+Each trial used equal numbers of persistent HTTP/1.1 and HTTP/2 connections over loopback TLS. A read on every connection and four seconds of warmup preceded each 20-second measurement. Requests were 80% reads, 15% 8 KiB JSON and 5% 256 KiB uploads. The supervisor used one SQLite writer with WAL and full synchronization.
+
+| Series | Workers | TLS per worker | Target req/s | Actual req/s | Read p99 ms | JSON p99 ms | Upload p99 ms | Peak sum MiB | CPU seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 1 | 200 | 260 | 260.0 | 25.109 | 19.451 | 34.412 | 371.28 | 12.34 |
+| A | 2 | 100 | 260 | 260.0 | 35.207 | 37.185 | 60.089 | 406.58 | 13.72 |
+| A | 4 | 50 | 260 | 259.585 | 59.226 | 50.693 | 140.679 | 476.32 | 20.32 |
+| A | 10 | 40 | 400 | 399.985 | 148.954 | 142.475 | 247.889 | 951.95 | 40.5 |
+| A | 40 | 10 | 400 | 399.986 | 308.335 | 321.77 | 585.472 | 1984.85 | 40.78 |
+| B | 1 | 200 | 260 | 259.963 | 46.225 | 29.862 | 77.483 | 371.89 | 13.91 |
+| B | 2 | 100 | 260 | 259.873 | 32.522 | 26.914 | 71.597 | 407.21 | 13.27 |
+| B | 4 | 50 | 260 | 259.899 | 31.737 | 29.91 | 47.312 | 476.42 | 18.75 |
+| B | 10 | 40 | 400 | 399.968 | 57.657 | 50.612 | 144.873 | 946.7 | 26.9 |
+| B | 40 | 10 | 400 | 399.994 | 22.439 | 24.419 | 52.928 | 1982.0 | 23.74 |
+| C | 10 | 40 | 400 | 400.0 | 24.898 | 22.9 | 59.906 | 947.16 | 26.13 |
+| C | 40 | 10 | 400 | 399.905 | 180.862 | 197.162 | 223.296 | 1983.42 | 37.2 |
+
+[Recorded measurements](worker-capacity.json) include each worker's connection and audit totals, clock times in UTC and p50, p95 and p99 in milliseconds. Latency includes client scheduling delays from the planned start to the verified reply. These values measure the entire exchange. Measuring added inspection latency requires a matching baseline. The actual rate includes late completions. CPU time sums the gateway processes through audit settlement. Adding their individual peak resident sizes can double count shared pages and peaks reached at different times.
+
+The first three rows of A and B share 200 connections and 5,200 requests per trial. The ten-worker and 40-worker trials share 400 connections and 8,000 requests per trial. In all 400-connection trials, ten workers accepted 40 connections each and 40 workers accepted ten each. The 40-worker pool used about twice the summed peak memory of the ten-worker pool. Read p99 was higher with 40 workers in A and C and lower in B. The offered rate was fixed. These trials establish distribution and accounting under load, with no evidence of a throughput gain from oversubscribing the CPU allocation.
+
+## Target VM validation
+
+Run the same workload on a dedicated 40+ vCPU VM with sufficient client and origin capacity outside the gateway allocation. Compare automatic sizing, smaller pools and one worker per vCPU. Raise demand in steps, tracking the highest sustained rate that meets the latency and evidence requirements. Include connection churn, certificate rotation, worker loss and recovery while checking rate budgets and policy revisions. The 40-worker exercise on six logical CPUs leaves this gate open.
