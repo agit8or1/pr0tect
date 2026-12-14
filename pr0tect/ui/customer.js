@@ -6,7 +6,7 @@ function downloadLocal(name,format,content){
  setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
 async function customerRequest(path,body){
- const result=await fetch('/api/'+path,{method:'POST',credentials:'omit',redirect:'error',
+ const result=await fetch('/api/'+path,{method:'POST',credentials:'same-origin',redirect:'error',
   headers:{'X-Pr0tect-Session':data.token,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(10000)});
  if(!result.ok)throw Error('Request refused');
  return await result.json();

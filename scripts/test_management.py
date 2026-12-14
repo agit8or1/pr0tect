@@ -1,0 +1,83 @@
+import asyncio
+from contextlib import closing
+from urllib.parse import urlencode
+from unittest.mock import patch
+from pr0tect import access, operators
+import http.client
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from pr0tect.management import configure, PRIVATE
+from pr0tect.profile import Invalid
+from pr0tect.response import LocalHTTP
+from pr0tect.rd_gateway_lab import contexts
+
+
+class PrivateControl(unittest.IsolatedAsyncioTestCase):
+    async def test_authentication_and_origin(self):
+        class App(LocalHTTP):
+            async def route(self, _message):
+                return 'text/plain', b'ok'
+
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        app = App()
+        (folder / 'clients').write_text('0.0.0.0/0')
+        address = str(PRIVATE[0].network_address + 42)
+        (folder / 'address').write_text(address)
+        with self.assertRaises(Invalid):
+            configure(app, folder)
+        (folder / 'clients').write_text(str(PRIVATE[0]))
+        password = 'a'*48
+        with self.assertRaises(OSError):
+            configure(app, folder)
+        subprocess.run(['openssl','req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:P-256',
+                        '-nodes','-subj','/CN=localhost','-keyout','dashboard.key','-out','dashboard.crt'],
+                       cwd=folder, check=True, stderr=subprocess.DEVNULL)
+        configure(app, folder)
+        self.assertEqual(app.address, address)
+        self.assertEqual(app.clients, (PRIVATE[0],))
+        (folder / 'clients').write_text(str(PRIVATE[0]) + '\n' + str(PRIVATE[1]))
+        configure(app, folder)
+        self.assertEqual(app.clients, PRIVATE[:2])
+        app.address = '127.0.0.1'
+        app.tls_context, trust = contexts()
+        url = await app.start(0)
+        self.addAsyncCleanup(app.close)
+        self.assertTrue(url.startswith('https://'))
+        app.authorization.db = folder / 'operators.sqlite'
+        seed = b'a' * 20
+        with closing(operators.connect(app.authorization.db)) as db, db, patch('pr0tect.access._now',return_value=30):
+            access.register(db, access.Login('management','admin',password,access.totp(seed,1)), seed)
+        def call(path, headers=None, body=None):
+            import socket
+            with socket.create_connection((app.address, app.port), timeout=5) as raw:
+                with trust.wrap_socket(raw, server_hostname='localhost') as sock:
+                    conn = http.client.HTTPConnection(app.address, app.port)
+                    conn.sock = sock
+                    conn.request('POST' if body is not None else 'GET', path, body=body, headers=headers or {})
+                    reply = conn.getresponse()
+                    self.assertEqual(reply.getheader("Referrer-Policy"), "same-origin")
+                    return reply.status, reply.getheader('Set-Cookie'), reply.read()
+        self.assertEqual((await asyncio.to_thread(call, '/', {'Host':'wrong.invalid'}))[0],421)
+        self.assertIn(b'Administrator sign in', (await asyncio.to_thread(call, '/'))[2])
+        self.assertEqual((await asyncio.to_thread(call, '/api/state'))[0],401)
+        headers = {'Content-Type':'application/x-www-form-urlencoded','Origin':url}
+        def login(step):
+            return urlencode(dict(name='admin', password=password, code=access.totp(seed,step)))
+        with patch('pr0tect.access._now',return_value=60):
+            self.assertEqual((await asyncio.to_thread(call, '/login', {}, login(2)))[0],403)
+            status,cookie,_ = await asyncio.to_thread(call, '/login', headers, login(2))
+            self.assertEqual(status,303)
+            self.assertIn('Secure; HttpOnly; SameSite=Strict', cookie)
+            self.assertIsNone((await asyncio.to_thread(call, '/login', headers, login(2)))[1])
+            auth = dict(headers, Cookie=cookie.split(';')[0])
+            self.assertEqual((await asyncio.to_thread(call, '/api/state', auth))[2], b'ok')
+            self.assertEqual((await asyncio.to_thread(call, '/logout', auth, b''))[0],303)
+            self.assertEqual((await asyncio.to_thread(call, '/api/state', auth))[0],401)
+        with patch('pr0tect.access._now',return_value=90):
+            _,cookie,_ = await asyncio.to_thread(call, '/login', headers, login(3))
+            with closing(operators.connect(app.authorization.db)) as db, db:
+                db.execute('UPDATE operators SET enabled=0')
+            self.assertEqual((await asyncio.to_thread(call, '/api/state', dict(headers, Cookie=cookie.split(';')[0])))[0],401)

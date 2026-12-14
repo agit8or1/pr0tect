@@ -37,7 +37,11 @@ class Updates(unittest.TestCase):
         self.enterContext(patch('builtins.print'))
 
     def fetch(self, url, limit):
-        if url == sw.MANIFEST:
+        if url == sw.HEAD:
+            return json.dumps(dict(ref='refs/heads/' + sw.BRANCH, object=dict(sha='c'*40))).encode()
+        if url.startswith(sw.API + '/compare/'):
+            return json.dumps(dict(status=getattr(self,'status','ahead'), merge_base_commit=dict(sha='a'*40))).encode()
+        if url == sw.MANIFEST.format('c'*40):
             return json.dumps(self.doc).encode()
         self.assertEqual(url, sw.ARCHIVE + self.revision)
         blob = io.BytesIO()
@@ -101,3 +105,10 @@ class Updates(unittest.TestCase):
         with self.assertRaises(sw.Invalid):
             sw.unpack(buf.getvalue(), self.revision, self.root / 'dest')
         self.assertFalse((self.root / 'outside').exists())
+
+    def test_stale_manifest_never_becomes_an_update(self):
+        for self.status in ('behind', 'diverged', 'identical'):
+            with self.assertRaises(sw.Invalid):
+                self.up.check('check')
+            self.assertIsNone(self.up.review)
+        self.run_test.assert_not_called()

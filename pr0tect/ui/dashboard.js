@@ -3,6 +3,15 @@
 const $ = id => document.getElementById(id);
 const data = JSON.parse($('initial').textContent);
 const live = Boolean(data.token);
+if(live&&data.managed){
+ const request=window.fetch.bind(window);
+ window.fetch=async(...args)=>{
+  const response=await request(...args);
+  if(response.status===401)window.location.replace('/');
+  return response;
+ };
+ window.addEventListener('pageshow',e=>{if(e.persisted)window.location.reload();});
+}
 const captured = data.runs.flatMap(run => run.items);
 let runs = data.runs.slice(), windowSize = 12, busy = false, toastTimer;
 const icons = {
@@ -65,6 +74,7 @@ const nav = [
 ];
 if(live){
  nav[1].push(['templates','Policy templates','layers'],['response','Traffic controls','ban']);
+ if(data.managed)nav[2].push(['logout','Sign out','lock']);
  nav[2].push(['software','Software updates','download']);
  nav[2].splice(1,0,['client','Client report','clip']);
 }
@@ -327,7 +337,7 @@ async function softwareAction(key){
  }
  softwareResult={state:'busy'};render();
  try{
-  const res=await fetch('/api/software/'+key,{method:'POST',headers,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(150000)});
+  const res=await fetch('/api/software/'+key,{method:'POST',headers,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(150000)});
   if(!res.ok)throw Error();
   softwareResult=await res.json();
  }catch{softwareResult={state:'error'};}
@@ -338,6 +348,9 @@ function action(value){
  if(cmd==='menu')return menu(!$('sidebar').classList.contains('open'));
  menu(false);
  switch(cmd){
+ case 'logout':{
+  const form=document.createElement('form');form.method='post';form.action='/logout';document.body.append(form);form.submit();break;
+ }
  case 'software':softwareAction(key);break;
  case 'wizard':wizardAction(key,...value.split(':').slice(2));break;
  case 'close':$('sheet').close();break;

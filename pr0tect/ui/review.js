@@ -370,7 +370,7 @@ async function feedAction(confirm,recovery=false){
  if(confirm)headers['X-Pr0tect-Review']=feedTicket;
  feedTicket=null;busy=true;
  try{
-  const res=await fetch('/api/updates/'+(recovery?'recovery':confirm?'confirm':'preview'),{method:'POST',headers,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
+  const res=await fetch('/api/updates/'+(recovery?'recovery':confirm?'confirm':'preview'),{method:'POST',headers,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(10000)});
   if(!res.ok)throw Error();
   const result=await res.json();
   if(confirm){hydrate(result);visit('updates');toast('Local feed status updated.');return;}

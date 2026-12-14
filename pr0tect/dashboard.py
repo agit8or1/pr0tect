@@ -390,11 +390,16 @@ async def launch(state, inventory, args):
         from .software import installed
         dashboard.software = installed()
         if os.environ.get('PR0TECT_SYSTEMD') == '1':
+            from .management import configure
+            configure(dashboard, Path('/etc/pr0tect'))
             from .service_state import restore
             dashboard.service_plan = Path.home() / 'services.json'
             await restore(dashboard.services, dashboard.service_plan)
         url = await dashboard.start(args.port)
-        print(f'\n  pr0tect demo   {url}\n  Local session only. Press Ctrl+C to stop.\n', flush=True)
+        if dashboard.service_plan:
+            print(f'pr0tect service ready at {url}', flush=True)
+        else:
+            print(f'\n  pr0tect demo   {url}\n  Local session only. Press Ctrl+C to stop.\n', flush=True)
         stop = asyncio.Event()
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):

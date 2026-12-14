@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'">
+<title>Sign in · pr0tect</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#091525;color:#e5edf9;font:16px/1.55 system-ui,sans-serif}
+main{width:min(420px,94vw);padding:32px;background:#11223b;border:1px solid #284064;border-radius:18px}
+b{font-size:24px;letter-spacing:-1px}b span{color:#5eead4}h1{font-size:22px;margin:24px 0 8px}
+label{display:block;margin:16px 0 5px;font-size:14px}input,button{padding:12px;border:1px solid #48607d;border-radius:8px;background:#091525;color:inherit;width:100%;font:inherit}
+button{background:#2563eb;border:0;font-weight:650;cursor:pointer;margin-top:22px}small{color:#afbfda}p{color:#ffc394}
+</style></head><body><main><b>pr<span>0</span>tect</b><h1>Administrator sign in</h1>
+<small>Private management · Test environment</small>@@ERROR@@
+<form method="post" action="/login">
+<label for="user">Username</label><input id="user" name="name" required autocomplete="username" maxlength="63">
+<label for="password">Password</label><input id="password" type="password" name="password" required autocomplete="current-password" maxlength="256">
+<label for="otp">Authenticator code</label><input id="otp" name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required maxlength="6">
+<button type="submit">Sign in</button></form></main></body></html>

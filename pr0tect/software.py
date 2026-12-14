@@ -20,7 +20,9 @@ from .profile import Invalid, _unique
 
 PROJECT = 'agit8or1/pr0tect'
 BRANCH = 'codex/p1-service-inventory'
-MANIFEST = f'https://raw.githubusercontent.com/{PROJECT}/{BRANCH}/docs/build-subject.json'
+API = f'https://api.github.com/repos/{PROJECT}'
+HEAD = f'{API}/git/ref/heads/{BRANCH}'
+MANIFEST = f'https://raw.githubusercontent.com/{PROJECT}/' + '{}/docs/build-subject.json'
 ARCHIVE = f'https://codeload.github.com/{PROJECT}/zip/'
 LIMIT = 4 * 1024 * 1024
 
@@ -124,11 +126,19 @@ class Software:
         self.review = None
         require(table(self.release / 'app') == self.current['package_sha256'])
         if action == 'check':
-            doc = json.loads(download(MANIFEST, 256 * 1024), object_pairs_hook=_unique)
+            # Resolve the branch once and fetch an immutable manifest, never a cached branch file.
+            ref = json.loads(download(HEAD, 16384), object_pairs_hook=_unique)
+            tip = ref['object']['sha']
+            require(ref['ref'] == 'refs/heads/' + BRANCH and re.fullmatch('[a-f0-9]{40}', tip))
+            doc = json.loads(download(MANIFEST.format(tip), 256 * 1024), object_pairs_hook=_unique)
             require(doc['project'] == PROJECT and doc['schema'] == 'pr0tect-reviewed-build-v1')
             target = identity(doc)
             if target['package_sha256'] == self.current['package_sha256']:
                 return dict(state='current')
+            current = self.current['revision']
+            url = f"{API}/compare/{current}...{target['revision']}?per_page=1"
+            comparison = json.loads(download(url, 8 * 1024 * 1024), object_pairs_hook=_unique)
+            require(comparison['status'] == 'ahead' and comparison['merge_base_commit']['sha'] == current)
         else:
             require(action == 'previous' and self.previous)
             target = identity(metadata(self.previous))
@@ -157,6 +167,9 @@ class Software:
                 if fresh:
                     unpack(download(ARCHIVE + target['revision'], 32 * 1024 * 1024), target['revision'], app)
                     require((app / 'pr0tect/software.py').is_file())
+                    if os.environ.get('PR0TECT_SYSTEMD') == '1':
+                        for file in ('operators.py', 'management.py', 'service_state.py', 'ui/login.html'):
+                            require((app / 'pr0tect' / file).is_file())
                     # Keep the verified runtime. Dependency changes need a fresh installer.
                     require((app / 'requirements.txt').read_bytes() ==
                             (self.release / 'app/requirements.txt').read_bytes())

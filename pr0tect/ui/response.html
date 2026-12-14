@@ -55,7 +55,7 @@ let state, selected, review, busy=false, full=false, logoutTimer;
 const note=msg=>$('note').textContent=msg;
 async function api(method,body={}){
  const res=await fetch('/api/response/'+method,{method:'POST',headers:{'Content-Type':'application/json','X-Pr0tect-Session':session},
-  body:JSON.stringify(body),credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+  body:JSON.stringify(body),credentials:'same-origin',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
  if(res.status===403){lock();throw Error('Access expired or code invalid. Sign in again.');}
  if(res.status===409)throw Error('That action is unavailable. Refresh to check the alert, active pauses and permissions.');
  if(!res.ok)throw Error('Could not verify traffic state. Refresh before trying again.');

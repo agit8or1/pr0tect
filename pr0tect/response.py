@@ -3,6 +3,7 @@ import asyncio
 from collections import OrderedDict
 from datetime import timedelta
 import hmac
+from ipaddress import IPv4Address
 import json
 from pathlib import Path
 import secrets
@@ -44,14 +45,24 @@ def redeem(inv, service, code):
 class LocalHTTP:
     def __init__(self):
         self.connections = set()
+        self.address = ADDRESS
+        self.clients = self.authorization = self.tls_context = None
 
     async def respond(self, reader, writer):
-        _, message = await asyncio.wait_for(read_request(reader, writer, ADDRESS, self.port), 4)
+        _, message = await asyncio.wait_for(read_request(reader, writer, self.address, self.port), 4)
         head = message.head
-        if values(head.headers, b'host') != [f'{ADDRESS}:{self.port}'.encode()]:
+        if values(head.headers, b'host') != [f'{self.address}:{self.port}'.encode()]:
             raise Refused(400)
+        if self.authorization:
+            peer = writer.get_extra_info('peername')[0]
+            if peer != self.address and not any(IPv4Address(peer) in network for network in self.clients):
+                raise Refused(403)
         if head.method == b'POST' and values(head.headers, b'origin') != [self.url.encode()]:
             raise Refused(403)
+        if self.authorization:
+            reply = await self.authorization.guard(message, peer)
+            if reply is not None:
+                return reply
         return await self.route(message)
 
     async def handle(self, reader, writer):
@@ -60,20 +71,35 @@ class LocalHTTP:
             return
         task = asyncio.current_task()
         self.connections.add(task)
+        extra = ""
         try:
             try:
-                content_type, data = await self.respond(reader, writer)
-                status = 200
+                result = await self.respond(reader, writer)
+                if len(result) == 4:
+                    content_type, data, status, extra = result
+                else:
+                    content_type, data = result
+                    status = 200
             except Refused as error:
                 status, content_type, data = error.status, 'text/plain', b'Request refused.'
+                if self.authorization:
+                    data = {
+                        400: b'Invalid management request. Use the exact HTTPS address printed by the installer.',
+                        401: b'Session expired. Open the dashboard root and sign in.',
+                        403: b'Access denied. Check allowed management clients on the VM and use the original HTTPS address for login.',
+                        404: b'Page unavailable. Open the dashboard root.',
+                        421: b'Unknown management host. Use the exact HTTPS address printed by the installer.',
+                        429: b'Too many login attempts. Try again in one minute.'
+                    }.get(status, data)
+                    print('Management request refused', status, flush=True)
             except (h11.ProtocolError, asyncio.TimeoutError, ValueError):
                 status, content_type, data = 400, 'text/plain', b'Invalid lab request.'
             except Exception:
                 status, content_type, data = 503, 'text/plain', b'Local control unavailable.'
             writer.write((f'HTTP/1.1 {status} Response\r\nContent-Length: {len(data)}\r\n'
-                          f'Content-Type: {content_type}\r\nCache-Control: no-store\r\n'
+                          f'{extra}Content-Type: {content_type}\r\nCache-Control: no-store\r\n'
                           'X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n'
-                          'Referrer-Policy: no-referrer\r\nConnection: close\r\n\r\n').encode() + data)
+                          'Referrer-Policy: same-origin\r\nConnection: close\r\n\r\n').encode() + data)
             await asyncio.wait_for(writer.drain(), 4)
         except (OSError, asyncio.TimeoutError):
             pass
@@ -85,11 +111,15 @@ class LocalHTTP:
         if not 0 <= port <= 65535:
             raise Invalid('Choose a port between 0 and 65535.')
         try:
-            self.server = await asyncio.start_server(self.handle, ADDRESS, port, limit=MAX_HEADERS)
+            if self.address != ADDRESS and not (self.tls_context and self.authorization and self.clients):
+                raise Invalid('Private management requires TLS and authentication.')
+            settings = dict(ssl=self.tls_context, ssl_handshake_timeout=5) if self.tls_context else {}
+            self.server = await asyncio.start_server(self.handle, self.address, port, limit=MAX_HEADERS, **settings)
         except OSError:
             raise Invalid('Local control port unavailable.') from None
         self.port = self.server.sockets[0].getsockname()[1]
-        self.url = f'http://{ADDRESS}:{self.port}'
+        scheme = 'https' if self.tls_context else 'http'
+        self.url = f'{scheme}://{self.address}:{self.port}'
         return self.url
 
     async def close(self):

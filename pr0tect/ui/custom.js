@@ -92,7 +92,7 @@ async function customChange(command,remove=null){
   const payload=save?{ticket:customReview}:{revision:data.revision,run:runs.at(-1)?.id??0,remove:remove||editor,add:remove?null:buildCustom()};
   if(!save)customReview=null;
   const res=await fetch('/api/custom/'+command,{method:'POST',headers:{'Content-Type':'application/json','X-Pr0tect-Session':data.token},
-    body:JSON.stringify(payload),credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
+    body:JSON.stringify(payload),credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(10000)});
   if(!res.ok)throw Error(res.status===400?'Check for a duplicate rule, a second JSON contract on the same endpoint, an invalid value or the rule limit.':'The review expired, has no changes or is locked. Refresh to verify the current revision.');
   const info=await res.json();
   if(save){
