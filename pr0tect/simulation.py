@@ -8,6 +8,7 @@ from .coverage import fingerprint
 from .exposure import review
 from .monitor import ruleset
 from .policy import METHODS
+from .offline import INVALID_STATUS
 from .profile import Invalid, _shape, _unique, _utc
 from .reviews import saved
 from .store import stamp, utcnow
@@ -34,7 +35,7 @@ def _context(inventory, service, review_id):
     binding = fresh['coverage']['binding']
     if (evidence['coverage']['binding'] != binding or not binding['policy_digest'] or
             fresh['version_status'] != 'affected' or evidence['version_status'] != 'affected' or
-            any(s['status'] == 'failed' for s in fresh['sources'] if s['kind'] != 'epss')):
+            any(s['status'] in INVALID_STATUS for s in fresh['sources'] if s['kind'] != 'epss')):
         raise Invalid('A current affected-build review with a configured policy is required.')
     return binding
 

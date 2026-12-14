@@ -12,7 +12,7 @@ import webbrowser
 from collections import deque
 from pathlib import Path
 
-from . import client_report, sizing, templates
+from . import client_report, offline, sizing, templates
 from .custom import MAX_RULES, rule_id
 from .access import Login, totp
 from .advisories import refresh
@@ -70,6 +70,7 @@ class Dashboard(LocalHTTP):
                              custom=len(self.base.get('custom_rules', [])))]
         self.workflows = None
         self.intel = None
+        self.updates = None
         # A different ALPN context keeps the decoy HTTP/1.1-only.
         decoy_tls = LabTLS(gateway.tls.folder.parent, gateway.inventory, 'portal')
         self.decoy = Honeypot(gateway.inventory, 'portal', decoy_tls)
@@ -241,7 +242,8 @@ class Dashboard(LocalHTTP):
         allowed = ['GET', 'HEAD', 'POST'] if self.mask & 1 else ['GET', 'HEAD']
         impact = compare_methods(self.gateway.inventory, policy, self.gateway.revision, '/preview', allowed)
         custom = [dict(id=rule_id(r), rule=r) for r in self.base.get('custom_rules', [])]
-        return dict(profileRevision=self.gateway.revision, custom=custom, customLimit=MAX_RULES, controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
+        return dict(signedFeeds=offline.status(self.gateway.inventory),
+                    profileRevision=self.gateway.revision, custom=custom, customLimit=MAX_RULES, controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
                     revision=policy['revision'], routes=policy['policy']['routes'],
                     ruleset=self.gateway.monitor.rules['version'], expires=cert['expires'],
                     fingerprint=cert['sha256'], version=2, options=self.options, mask=self.mask,
@@ -266,6 +268,16 @@ class Dashboard(LocalHTTP):
         if (values(head.headers, b'origin') != [self.url.encode()] or len(auth) != 1
                 or not hmac.compare_digest(auth[0], self.token.encode())):
             raise Refused(403)
+        if self.updates and head.target in (b'/api/updates/preview', b'/api/updates/confirm'):
+            if head.target.endswith(b'/preview'):
+                result = self.updates.review()
+            else:
+                ticket = values(head.headers,b'x-pr0tect-review')
+                if len(ticket) != 1:
+                    raise Refused(400)
+                self.updates.confirm(ticket[0])
+                result = self.snapshot()
+            return 'application/json', json.dumps(result).encode()
         if head.target == b'/api/client-report':
             report = dict(client_report.snapshot(self.gateway.inventory), lab=True)
             return 'application/json', json.dumps(dict(report=report, fragment=client_report.fragment(report),
@@ -308,8 +320,9 @@ async def launch(state, inventory, args):
         await dashboard.check_workflows()
         await dashboard.warmup()
         examples = ASSETS.parents[1] / 'examples'
-        for source, kind in [('atlas-vendor', 'osv'), ('atlas-catalog', 'kev')]:
-            refresh(inventory, source, kind, 'Fictional lab data', examples / f'atlas-{kind}.json')
+        from .update_lab import UpdateLab
+        dashboard.updates = UpdateLab(inventory, (examples / 'atlas-osv.json').read_bytes())
+        refresh(inventory, 'atlas-catalog', 'kev', 'Fictional lab data', examples / 'atlas-kev.json')
         # Date the fictional EPSS sample at capture so the freshness rule also runs offline.
         estimate = state / 'atlas-epss.json'
         estimate.write_text(json.dumps(dict(status='OK', total=1, offset=0, data=[

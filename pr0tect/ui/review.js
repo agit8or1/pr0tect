@@ -6,7 +6,7 @@ const settings=[
 ];
 const bit=(mask,i)=>Boolean(mask&(1<<i));
 const ruleValue=(mask,i)=>settings[i][bit(mask,i)?2:3];
-const currentPage=()=>['service','workflows','traffic','history'].includes(page)?'service':page;
+const currentPage=()=>page==='updates'?'intel':['service','workflows','traffic','history'].includes(page)?'service':page;
 const timeLabel=value=>value.replace('T',' ').replace('Z',' UTC');
 const monitorLabel=()=>'<span class="badge monitor"><span class="dot"></span>Monitor only</span>';
 const headerLink=(action,label)=>`<button class="link" data-action="${action}">${esc(label)}${icon('right')}</button>`;
@@ -208,6 +208,7 @@ function intelPage(){
  <div class="titlebar"><div><div class="headline"><h1>${esc(r.id)}</h1><span class="badge blue">Synthetic advisory</span></div>
  <p>Atlas · ${esc(data.host)} · Review captured ${esc(timeLabel(r.as_of))}</p></div>${button('visit:traffic','Traffic history')}</div>
  <div class="notice">${icon('info')}<span>${esc(r.conclusion)}</span></div>
+ ${data.signedFeeds?.length?`<div class="heading"><span class="badge ${data.signedFeeds.some(s=>s.state!=='current')?'amber':'teal'}">${data.signedFeeds.some(s=>s.state!=='current')?'Signed feed needs attention':'Signed feed verified'} · ${live?'Local status':'At capture'}</span>${headerLink('visit:updates','Offline updates')}</div>`:''}
  <div class="split"><div class="stack"><section class="surface">
  <div class="heading"><h2>Earlier activity</h2><span class="badge amber">${r.leads?'Review needed':'No qualifying lead'}</span></div>
  <p>Retained requests before import, including compatibility tests. This review stays fixed as new traffic arrives.</p>
@@ -255,7 +256,7 @@ function sourceDetail(index){
  const s=data.intel.sources[index];
  show('Advisory source',dl([['Source',s.source],['Format',s.kind.toUpperCase()],['Revision',s.revision],['Result',s.status],
   ['Terms',s.terms],['Issued',timeLabel(s.issued)],['Imported',timeLabel(s.received)],['Checked',timeLabel(s.checked)],
-  ['Age at review',s.age_seconds+' s']])+'<h3>Snapshot SHA-256</h3><div class="box"><code>'+esc(s.sha256)+'</code></div>');
+  ['Age at review',s.age_seconds+' s'],['Trust at review',s.verification?feedName(s.verification.state):'Local file']])+'<h3>Snapshot SHA-256</h3><div class="box"><code>'+esc(s.sha256)+'</code></div>');
 }
 function reviewScope(){
  const w=data.intel.window, date=value=>value?timeLabel(value):'Unavailable';
@@ -303,4 +304,60 @@ function methodReplay(){
   '<p>Other rules may also match. Gaps, missing routes and older revisions stay unevaluable.</p>'+
   '<h3>Workflow checks</h3>'+dl([['False positives',r.false_positives],['Missed cases',r.missed],['Untested',r.untested]])+
   tests+'<h3>By route</h3>'+lines);
+}
+
+let feedTicket=null;
+const feedName=state=>({current:'Verified',recalled:'Recalled',rotated:'Issuer changed',expired:'Expired',clock_error:'Check clock',awaiting:'Awaiting update'}[state]||'Unknown');
+function updatesPage(){
+ const list=data.signedFeeds||[];
+ return `<div class="crumb">${headerLink('intel','Threat intel')}Offline updates</div>
+ <div class="titlebar"><div><h1>Offline updates</h1><p>Atlas · Signed advisory feeds · ${live?'Local exercise':'Captured status'}</p></div>
+ ${button('intel','Advisory review')}</div>
+ <div class="split customLayout"><div class="stack">
+ ${list.map((s,i)=>`<section class="surface">
+ <div class="heading"><h2>${esc(s.source)}</h2><span class="badge ${s.state==='current'?'teal':s.state==='recalled'?'coral':'amber'}">${esc(feedName(s.state))}</span></div>
+ <p>${esc(s.kind.toUpperCase())} · Vendor advisory snapshot</p>
+ <div class="sensorStats"><div><strong>${s.sequence}</strong>Update</div><div><strong>${s.epoch}</strong>Key epoch</div><div><strong>${s.recall_sequence}</strong>Recall list</div></div>
+ ${dl([['Signed on',s.issued?timeLabel(s.issued):'Pending'],['Update expires',s.expires?timeLabel(s.expires):'Pending'],['Issuer expires',timeLabel(s.authority_expires)]])}
+ ${headerLink('feedProof:'+i,'Inspect verification details')}
+ </section>`).join('')||'<div class="notice">No signed feeds configured.</div>'}
+ </div>
+ <section class="surface"><h2>Review before applying</h2>
+ ${!live?'<p>This offline report shows status at capture. Changes require a live local session.</p>':
+ list.map(s=>s.state==='current'?s.sequence===1?
+ '<p>Review a signed replacement for the fictional vendor advisory. The gateway checks the issuer, file digest, expiry and update sequence.</p>'+button('feedPreview','Review update','primary wide'):
+ '<p>The second update is installed. Review a signed notice to withdraw this snapshot from the active catalog.</p>'+button('feedPreview','Review recall','ghost wide'):
+ s.state==='recalled'?'<div class="notice">The vendor snapshot has been withdrawn. The original advisory review remains available as historical evidence.</div>':
+ '<div class="notice">The feed needs attention. A current signed update is required before a new trial.</div>').join('')}
+ <p>These synthetic files stay on this machine. Importing an advisory never enables a blocking rule.</p></section></div>`;
+}
+function feedProof(i){
+ const s=data.signedFeeds[i];
+ const line=(label,v)=>v?`<h3>${label}</h3><div class="box"><code>${esc(v)}</code></div>`:'';
+ show('Feed verification',dl([['Source',s.source],['State',feedName(s.state)],['Feed revision',s.revision||'Pending']])+
+  line('Authorized Ed25519 public key',s.issuer)+line('Snapshot SHA-256',s.sha256)+line('Content ID for recalls',s.content));
+}
+async function feedAction(confirm){
+ if(!live||busy||confirm&&!feedTicket)return;
+ const headers={'X-Pr0tect-Session':data.token};
+ if(confirm)headers['X-Pr0tect-Review']=feedTicket;
+ feedTicket=null;busy=true;
+ try{
+  const res=await fetch('/api/updates/'+(confirm?'confirm':'preview'),{method:'POST',headers,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
+  if(!res.ok)throw Error();
+  const result=await res.json();
+  if(confirm){hydrate(result);visit('updates');toast('Local feed status updated.');return;}
+  if(page!=='updates')return;
+  feedTicket=result.ticket;
+  const recall=result.action==='recall';
+  show(recall?'Review signed recall':'Review signed update',`<h3>${esc(result.source)}</h3><p>${recall?
+   'Withdraw this content from live advisory decisions. Dependent trials suspend on their next check. This recall persists across signing key changes.':
+   'The signature and file digest match the authorized issuer. The captured advisory review remains unchanged.'}</p>`+
+   dl(recall?[['Recall sequence',result.sequence],['Withdrawn snapshots',result.targets.length]]:
+    [['Update sequence',result.sequence],['Records',result.records],['Key epoch',result.epoch],['Expires',timeLabel(result.expires)]])+
+   `<h3>${recall?'Content ID':'File SHA-256'}</h3><div class="box"><code>${esc(recall?result.content:result.sha256)}</code></div>
+   <p>Confirm within 90 seconds. This affects only the disposable lab.</p>`+
+   button('feedConfirm',recall?'Confirm recall':'Apply signed update','primary wide')+button('close','Cancel','ghost wide'));
+ }catch{show('Check the current feed','<p>The preview expired or could not be verified. Refresh before trying again.</p>');}
+ finally{busy=false;}
 }

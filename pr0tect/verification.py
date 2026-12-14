@@ -3,6 +3,7 @@ import asyncio
 import json
 from datetime import timedelta
 
+from .offline import INVALID_STATUS
 from .coverage import endpoint, evaluate, fingerprint, scope_for
 from .exposure import review
 from .profile import Invalid, _utc
@@ -25,11 +26,13 @@ class Verifier:
         token = s.state['bundle']['data']
         policy = inv.show(s.service, policy=True)
         current = inv.show(s.service)
-        actual = scope_for(current, policy, token['rule']['binding']['advisory'])
+        actual = scope_for(current, policy, token['rule']['binding']['advisory'],
+                           signed_inputs=token['rule']['binding'].get('signed_inputs'))
         if (actual['binding'] == token['rule']['binding'] and s.state['mode'] == 'enforce'
                 and not s.state.get('exception')):
             policy['policy'].update(mode='enforce', expires=s.state['until'], rule=token['digest'])
-        return scope_for(current, policy, token['rule']['binding']['advisory'])
+        return scope_for(current, policy, token['rule']['binding']['advisory'],
+                           signed_inputs=token['rule']['binding'].get('signed_inputs'))
 
     def status(self):
         scope = self.scope()
@@ -119,7 +122,7 @@ def retire(stage, original_id, patched_at, restart_required, restarts, retested,
     if (not _utc(token['issued']) <= change <= tested <= now or now-tested > timedelta(minutes=10)
             or latest['version_status'] != 'unaffected' or residual != 'reviewed-clear'
             or latest['profile_revision'] <= initial['profile_revision'] or
-            any(s['status'] == 'failed' for s in latest['sources'])):
+            any(s['status'] in INVALID_STATUS for s in latest['sources'])):
         raise Invalid('Fresh inventory, resolved exposure and a recent passing retest are required.')
     fields = ('instance', 'component', 'ecosystem', 'package')
     expected = {tuple(r.get(k) for k in fields) for r in initial['instances']}

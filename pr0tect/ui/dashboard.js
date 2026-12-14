@@ -137,6 +137,7 @@ function render(){
  $('workspacePage').hidden=page==='dashboard';
  if(page==='dashboard')drawGraph();
  else if(page==='sizing')planner.open();
+ else if(page==='updates')$('workspacePage').innerHTML=updatesPage();
  else if(page==='client')$('workspacePage').innerHTML=clientPage();
  else if(page==='templates')$('workspacePage').innerHTML=templatePage();
  else $('workspacePage').innerHTML=page==='custom'?customPage():page==='intel'?intelPage():page==='certificates'?certificatePage():page==='rules'?reviewPage():page==='honeypot'?decoyPage():servicePage();
@@ -306,6 +307,9 @@ function action(value){
   if($('jsonFields').childElementCount>=16)return toast('A contract can have up to 16 fields.');
   $('jsonFields').insertAdjacentHTML('beforeend',fieldLine());$('jsonFields').lastElementChild.querySelector('input').focus();break;
  case 'intel':visit('intel');break;
+ case 'feedProof':feedProof(Number(key));break;
+ case 'feedPreview':feedAction(false);break;
+ case 'feedConfirm':feedAction(true);break;
  case 'buildEvidence':buildEvidence();break;
  case 'signalEvidence':signalEvidence();break;
  case 'source':sourceDetail(Number(key));break;

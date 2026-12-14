@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from .advisories import feeds, groups
+from .offline import INVALID_STATUS
 from .profile import FRESHNESS, Invalid, _utc
 from .registry import assets
 from .rollout import read_stage
@@ -33,7 +34,7 @@ ACTIONS = {
 def _catalog(inventory, now):
     snapshots = feeds(inventory)
     vendors = [f for f in snapshots if f['kind'] == 'osv']
-    incomplete = any(f['status'] == 'failed' or not f['succeeded'] or
+    incomplete = any(f['status'] in INVALID_STATUS or not f['succeeded'] or
                      not timedelta() <= now - _utc(f['succeeded']) <= CHECK_INTERVAL for f in vendors)
     state = 'unavailable' if not vendors else 'needs review' if incomplete else 'recently checked'
     index = defaultdict(dict)

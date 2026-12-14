@@ -7,6 +7,7 @@ import stat
 import time
 from datetime import date, datetime, timezone
 
+from . import offline
 from .profile import Invalid, _unique, _utc, identifier, note
 from .store import stamp, utcnow
 from .versions import check_range
@@ -147,7 +148,7 @@ def parse(kind, raw, now):
         raise Invalid('Snapshot rejected. Check format, identifiers, count and release dates.') from None
 
 
-def _read(path):
+def _read(path, limit=MAX_BYTES):
     flags = os.O_RDONLY
     if os.name == 'nt':
         # Windows has no O_NOFOLLOW. Reject reparse points and verify the
@@ -164,9 +165,12 @@ def _read(path):
         info = os.fstat(fd)
         if os.name == 'nt' and not os.path.samestat(selected, info):
             raise Invalid('The snapshot changed while opening.')
-        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_BYTES:
-            raise Invalid('Supply a regular snapshot file of at most 16 MiB.')
-        return stream.read(MAX_BYTES + 1)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            raise Invalid('Supply a regular file within the input size limit.')
+        raw = stream.read(limit + 1)
+        if len(raw) > limit:
+            raise Invalid('The input exceeds its size limit.')
+        return raw
 
 
 def _validate_update(kind, before, after):
@@ -196,7 +200,7 @@ def ingest(inventory, source, kind, terms, data):
     return _update(inventory, source, kind, terms, lambda: data)
 
 
-def _update(inventory, source, kind, terms, read):
+def _update(inventory, source, kind, terms, read, *, signed=None, approval=None):
     inventory.require(admin=True)
     identifier(source)
     note(terms)
@@ -214,16 +218,20 @@ def _update(inventory, source, kind, terms, read):
         error = exc
     tenant, db = inventory.tenant, inventory._db
     with inventory._write():
-        db.execute(REVISIONS)
-        db.execute(STATUS)
+        # Signed previews perform no writes, including schema creation.
+        preview = signed is not None and approval is None
+        if not preview:
+            db.execute(REVISIONS)
+            db.execute(STATUS)
         status = db.execute('SELECT * FROM feed_status WHERE tenant=? AND source=?',
-                            (tenant, source)).fetchone()
+                            (tenant, source)).fetchone() if _exists(db) else None
         if status and kind != status['kind']:
             raise Invalid('This source is already assigned to a different adapter.')
         revision = status['revision'] if status else None
         previous = db.execute('SELECT * FROM feed_revisions WHERE tenant=? AND source=? AND revision=?',
-                              (tenant, source, revision)).fetchone()
+                              (tenant, source, revision)).fetchone() if revision else None
         checked = stamp(utcnow())
+        content = offline.content_id(kind, records) if not error and offline._installed(db) else None
         if previous and not error and sha != previous['sha256']:
             try:
                 if kind == 'kev' and issued <= previous['issued']:
@@ -231,6 +239,15 @@ def _update(inventory, source, kind, terms, read):
                 _validate_update(kind, json.loads(previous['records']), records)
             except Invalid as exc:
                 error = exc
+        if error and signed is not None:
+            raise error
+        proof = offline.prepare(inventory, source, kind, signed, None if error else sha,
+                                content, revision, utcnow())
+        if proof:
+            if preview:
+                return dict(proof, records=len(records), applied=False)
+            if approval != proof['approval']:
+                raise Invalid('Preview the exact signed update in this workspace first.')
         if error:
             result = 'failed'
             succeeded = status['succeeded'] if status else None
@@ -239,6 +256,7 @@ def _update(inventory, source, kind, terms, read):
             if (previous and sha == previous['sha256'] and terms == previous['terms']
                     and (kind != 'osv' or all('severity' in r for r in json.loads(previous['records']).values()))):
                 result = 'unchanged'
+                records = json.loads(previous['records'])
             else:
                 result = 'updated'
                 revision = (revision or 0) + 1
@@ -247,6 +265,8 @@ def _update(inventory, source, kind, terms, read):
                 db.execute('INSERT INTO feed_revisions VALUES(?,?,?,?,?,?,?,?,?,?,?)',
                            (tenant, source, revision, kind, inventory.user, terms, checked,
                             issued, event_limit, sha, json.dumps(records, sort_keys=True)))
+        if proof:
+            offline.accept(inventory, source, signed, content, revision, checked, offline.content_id(kind, records))
         db.execute('INSERT OR REPLACE INTO feed_status VALUES(?,?,?,?,?,?,?)',
                    (tenant, source, kind, revision, checked, succeeded, result))
     if error:
@@ -305,6 +325,7 @@ def feeds(inventory):
             item[key + '_age_seconds'] = (max(0, int((now - _utc(item[key])).total_seconds()))
                                          if item[key] else None)
         result.append(item)
+    offline.annotate(inventory,result,now)
     return result
 
 
@@ -324,8 +345,11 @@ def groups(snapshots):
             key = root(row['id'])
             for alias in row['aliases']:
                 links[root(alias)] = key
-            claims.append(dict(row, source=feed['source'], revision=feed['revision'],
-                               kind=feed['kind'], received=feed.get('received'), event_limit=feed['event_limit']))
+            claim = dict(row, source=feed['source'], revision=feed['revision'],
+                         kind=feed['kind'], received=feed.get('received'), event_limit=feed['event_limit'])
+            if feed.get('verification'):
+                claim['verification_state'] = feed['verification']['state']
+            claims.append(claim)
     joined = {}
     for claim in claims:
         joined.setdefault(root(claim['id']), []).append(claim)

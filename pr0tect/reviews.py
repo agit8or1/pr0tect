@@ -3,6 +3,7 @@ import hmac
 import json
 
 from .coverage import fingerprint
+from .offline import INVALID_STATUS
 from .profile import Invalid
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS advisory_reviews (
@@ -15,7 +16,7 @@ MAX_REPORT = 2 * 1024 * 1024
 
 def _key(report):
     # A new clock reading or an identical feed retry does not create another review.
-    sources = [(s['source'], s['revision'], s['sha256'], s['status'] == 'failed')
+    sources = [(s['source'], s['revision'], s['sha256'], s['status'] in INVALID_STATUS)
                for s in report['sources']]
     return fingerprint(dict(
         binding=report['coverage']['binding'], sources=sources, window=report['window'],

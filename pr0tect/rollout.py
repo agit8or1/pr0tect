@@ -4,6 +4,7 @@ import json
 from datetime import timedelta
 
 from .coverage import fingerprint
+from .offline import require_current
 from .profile import Invalid, _utc, identifier
 from .simulation import _context
 from .store import stamp, utcnow
@@ -109,6 +110,7 @@ class Stage:
             if (report['status'] != 'reviewable' or report['digest'] != token['digest']
                     or _context(self.inv, self.service, rule['review_id']) != rule['binding']):
                 raise Invalid('Review no longer current.')
+            require_current(self.inv, rule['binding'], self.clock())
             self.trust.validate(bundle, *self.scope, self.clock(), accept=True)
         except (Invalid, KeyError, TypeError, ValueError):
             self._commit('rejected', self.state, reason='invalid-bundle')
@@ -119,6 +121,7 @@ class Stage:
 
     def _current(self):
         token = self.trust.validate(self.state['bundle'], *self.scope, self.clock())
+        require_current(self.inv, token['rule']['binding'], self.clock())
         if not self.trust.active(token):
             raise Invalid('Superseded bundle.')
         return token

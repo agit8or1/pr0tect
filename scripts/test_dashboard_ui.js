@@ -55,6 +55,11 @@ click('earliest');assert.match($('sheetBody').innerHTML,/example.org\/atlas\/por
 for(const [index,source] of initial.intel.sources.entries()){
  click('source:'+index);assert.ok($('sheetBody').innerHTML.includes(source.sha256));click('close');
 }
+click('visit:updates');
+assert.match($('workspacePage').innerHTML,/Signed advisory feeds/);
+assert.match($('workspacePage').innerHTML,/Verified/);
+assert.doesNotMatch($('workspacePage').innerHTML,/data-action="feedPreview"/);
+click('feedProof:0');assert.match($('sheetBody').innerHTML,/Content ID for recalls/);click('close');
 click('certificates');
 assert.match($('workspacePage').innerHTML,/Inventory only/);
 assert.match($('workspacePage').innerHTML,/Serving HTTPS/);

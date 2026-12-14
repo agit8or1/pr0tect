@@ -110,6 +110,20 @@ def arguments(argv):
         adapter.add_argument('kind', choices=('kev', 'osv', 'epss'))
         adapter.add_argument('file', type=Path)
         adapter.add_argument('--terms', required=True)
+    commands.add_parser('feed-status', help='show signed source trust, expiry and recall counters')
+    authority = commands.add_parser('feed-authority', help='pin or rotate a root-authorized feed issuer')
+    authority.add_argument('source')
+    authority.add_argument('kind', choices=('kev','osv','epss'))
+    authority.add_argument('packet', type=Path)
+    authority.add_argument('--root-key', required=True)
+    for name in ('feed-preview','feed-import','feed-recall'):
+        command = commands.add_parser(name)
+        command.add_argument('source')
+        command.add_argument('packet', type=Path)
+        if name != 'feed-recall':
+            command.add_argument('file', type=Path)
+        if name == 'feed-import':
+            command.add_argument('--approve-sha256',required=True)
     commands.add_parser('advisory-list', help='review feed age, status and grouped identifiers')
     revisions = commands.add_parser('advisory-history')
     revisions.add_argument('source')
@@ -270,6 +284,18 @@ def execute(args, inventory):
         if args.command == 'rule-preview':
             return read_candidate(inventory, args.service, args.file)
         return draft(inventory, args.service, args.review_id, args.route, args.methods, args.expires)
+    if args.command.startswith('feed-'):
+        from . import advisories, offline
+        if args.command == 'feed-status':
+            return offline.status(inventory)
+        inventory.require(admin=True)
+        packet = offline.read_packet(args.packet)
+        if args.command == 'feed-authority':
+            return offline.authorize(inventory,args.source,args.kind,args.root_key,packet)
+        if args.command == 'feed-recall':
+            return offline.recall(inventory,args.source,packet)
+        return offline.update(inventory,args.source,packet,advisories._read(args.file),
+                              approval=getattr(args,'approve_sha256',None))
     if args.command.startswith('advisory-'):
         from . import advisories
         if args.command == 'advisory-history':

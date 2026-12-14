@@ -3,7 +3,7 @@ import json
 from collections import Counter
 
 from .advisories import feeds, groups
-from . import reviews
+from . import offline, reviews
 from .coverage import evaluate, fingerprint, scope_for
 from .profile import Invalid, _utc
 from .versions import assess
@@ -19,7 +19,7 @@ def signals(match, now):
                       at=claim['modified'])
         if claim['kind'] == 'epss':
             age = (now.date() - _utc(claim['modified'][:19] + 'Z').date()).days
-            fresh = 0 <= age <= 7
+            fresh = 0 <= age <= 7 and claim.get('verification_state', 'current') == 'current'
             evidence.append(dict(source, signal='EPSS', value=claim['probability'], fresh=fresh))
             if fresh:
                 scores.add(claim['probability'])
@@ -173,7 +173,8 @@ def _snapshot(inventory, service, identifier, start, end, required):
     involved = {c['source'] for c in match['claims']}
     state = [dict(source=f['source'], kind=f['kind'], status=f['status'], revision=f['revision'],
                   issued=f['issued'], received=f['received'], checked=f['checked'],
-                  age_seconds=f['received_age_seconds'], terms=f['terms'], sha256=f['sha256'])
+                  age_seconds=f['received_age_seconds'], terms=f['terms'], sha256=f['sha256'],
+                  verification=f.get('verification'))
              for f in sources if f['source'] in involved]
     policy = None
     if inventory._db.execute('SELECT 1 FROM policies WHERE tenant=? AND service=? LIMIT 1',
@@ -181,7 +182,9 @@ def _snapshot(inventory, service, identifier, start, end, required):
         policy = inventory.show(service, policy=True)
     identity = fingerprint([match['id'], [(f['source'], f['revision'], f['sha256'])
                                           for f in state if f['kind'] != 'epss']])
-    scope = scope_for(current, policy, identity)
+    inputs = {f['source']:offline.reference(f['verification']) for f in state
+              if f['verification'] and f['kind'] != 'epss'}
+    scope = scope_for(current, policy, identity, signed_inputs=inputs)
     # No trusted enforcement probes exist in this build. Policy configuration alone grants no credit.
     coverage = evaluate(scope, now)
     as_of = stamp(now)

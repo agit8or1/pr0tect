@@ -12,13 +12,15 @@ def fingerprint(value):
     return digest(json.dumps(value, sort_keys=True, separators=(',', ':')).encode())
 
 
-def scope_for(profile, policy, advisory):
+def scope_for(profile, policy, advisory, *, signed_inputs=None):
     """A result for one advisory, inventory or policy revision cannot travel to another."""
     doc = profile['profile']
     binding = dict(tenant=doc['tenant'], service=doc['service'], profile_revision=profile['revision'],
                    inventory=profile['approved_sha256'], advisory=advisory,
                    policy_revision=policy['revision'] if policy else None,
                    policy_digest=fingerprint(policy['policy']) if policy else None)
+    if signed_inputs:
+        binding['signed_inputs'] = signed_inputs
     if policy and any(policy['policy'][k] != binding[k] for k in ('tenant', 'service')):
         raise Invalid('Policy belongs to another service.')
     return dict(binding=binding, listeners=doc['listeners'],
