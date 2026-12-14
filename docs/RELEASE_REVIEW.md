@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/8e64080951ff7d9fe0f1127090f81930cc63c7fc) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/892823e50d738e0578a91821a19f864152b36610) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `10af2cac579dc54c6a32feb946dda4958300aaf92246500a2739fc04c1f4864d` |
-| Canonical review subject | `1d41cffde475c4b1518e9f5ee33a47bdcfba37a2dd663778f3b009a3df28054b` |
+| Package file table | `2547ab7c4c7274f385b24719b5e4351c4a03bbcbe69011ea928c717ba95d3755` |
+| Canonical review subject | `8ef2fff60e1c4692128772da2e6e73db6efe94ce3ce45546104d89c0c6703d2c` |
 
 ## Review scope
 
@@ -15,7 +15,7 @@ Check [automatic monitoring](../pr0tect/health_watch.py) for certificate changes
 
 Review the [service wizard](../pr0tect/onboarding.py) for authorization, temporary certificate handling, destination restrictions, failure handling, review expiry and atomic profile and policy writes. A passing local check establishes no external coverage.
 
-Review the [transport lab](TRANSPORT.md) for session cleanup and resource limits. Review [signed alert intake](CONNECT.md) for connection scope, stale bindings, replay after restore and offline key enrollment. Check the [container configuration](CONTAINER.md) separately from the application digest. Evaluate [recall polling](OFFLINE.md#optional-https-recall-checks) during publisher outages and verify [reviewer independence](HONEYPOT.md#independent-review-of-counts).
+Review the [transport lab](TRANSPORT.md) for session cleanup and resource limits. Review [signed alert intake](CONNECT.md) for connection scope, stale bindings, replay after restore and offline key enrollment. Check the [container configuration](CONTAINER.md) separately from the application digest. Review volume isolation, enrollment, restart validation and the lifetime of lab CA material. Evaluate [recall polling](OFFLINE.md#optional-https-recall-checks) during publisher outages and verify [reviewer independence](HONEYPOT.md#independent-review-of-counts).
 
 Review [signed advisory handling](OFFLINE.md) for independent root enrollment, issuer revocation, clock changes and separation of signed and manual inputs. Assess recall delivery delays, rollback of stored trust state and recovery of suspended trials before deployment.
 

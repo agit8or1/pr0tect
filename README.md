@@ -38,7 +38,7 @@ In the [HTTPS renewal and rollback exercise](docs/TLS_LAB.md#external-renewal-an
 
 [Signed offline updates](docs/OFFLINE.md) let an administrator review a local advisory file, rotate signing keys and withdraw a snapshot at multiple sites. Each gateway suspends dependent trials when it processes a recall or the signed evidence expires. Disconnected sites need a local copy of the notice. Connected sites can [check for signed recalls](docs/OFFLINE.md#optional-https-recall-checks) every five minutes. [Community review](docs/HONEYPOT.md#independent-review-of-counts) requires two independent groups and a local match.
 
-The [TCP and UDP lab](docs/TRANSPORT.md) limits peers and expires idle sessions. [Agit8or Connect intake](docs/CONNECT.md) verifies signed alert files and tracks recovery locally. The [container exercise](docs/CONTAINER.md) runs the HTTPS demo without external networking.
+The [TCP and UDP lab](docs/TRANSPORT.md) limits peers and expires idle sessions. [Agit8or Connect intake](docs/CONNECT.md) verifies signed alert files and tracks recovery locally. The [container exercise](docs/CONTAINER.md) supports disposable and [persistent HTTPS monitors](docs/CONTAINER.md#persistent-monitor) without external networking.
 
 [Phase 4 and Phase 5](docs/TRIAL.md) now cover signed rule review, an isolated HTTPS trial, emergency restrictions, rollback and patch follow-up. Monitoring remains the default.
 

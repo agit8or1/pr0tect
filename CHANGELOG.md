@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added a [persistent container lab](docs/CONTAINER.md#persistent-monitor) with administrator sign-in, a private named volume, fixed loopback endpoints, verified restart and Docker health checks.
+
 - Added [service dependency tracking](docs/SERVICE_WIZARD.md#service-dependencies), direct and indirect health context, circular link checks and a [test readiness report](docs/TEST_READINESS.md).
 
 - Added [scheduled maintenance](docs/SERVICE_WIZARD.md#planned-maintenance) with one bounded UTC window per monitored service, early cancellation, automatic resumption and an administrator CLI. The isolated outage exercise now verifies a service that remains offline after maintenance.
