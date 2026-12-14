@@ -222,6 +222,9 @@ def arguments(argv):
     onboard.add_argument('--ca',type=Path)
     onboard.add_argument('--test-only',action='store_true',help='print results without saving')
     onboard.add_argument('--workflows',action='store_true',help='run six extra checks on an opted-in lab fixture')
+    rdg = commands.add_parser('rd-gateway-demo',help='rehearse isolated HTTPS streams and optional UDP')
+    rdg.add_argument('--seconds',type=int,default=5)
+    rdg.add_argument('--udp',action='store_true')
     commands.add_parser('infrastructure-demo',help='check LDAP, SNMP and MQTT on loopback')
     commands.add_parser('identity-demo',help='check signed identity decisions on a local TCP relay')
     commands.add_parser('mail-demo',help='run disposable SMTP, IMAP and POP3 checks')
@@ -333,6 +336,10 @@ def run(args):
     if args.command == 'dashboard':
         from .dashboard import dashboard
         return dashboard(args)
+    if args.command == 'rd-gateway-demo':
+        import asyncio
+        from .rd_gateway_lab import demo as rd_demo
+        return asyncio.run(rd_demo(args.seconds,args.udp))
     if args.command == 'infrastructure-demo':
         import asyncio
         from .infrastructure_lab import demo as infrastructure_demo
@@ -366,7 +373,7 @@ def run(args):
                 if line.strip() in ('exit', 'quit') or time.monotonic() >= deadline:
                     break
                 command = arguments(shlex.split(line))
-                if command.command in ('infrastructure-demo', 'identity-demo', 'mail-demo', 'dns-demo', 'dns-lab', 'relay-lab', 'advisory-watch', 'feed-sync', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
+                if command.command in ('rd-gateway-demo', 'infrastructure-demo', 'identity-demo', 'mail-demo', 'dns-demo', 'dns-lab', 'relay-lab', 'advisory-watch', 'feed-sync', 'session', 'init', 'upgrade', 'demo', 'gateway-demo', 'dashboard', 'sizing') or command.scope:
                     raise Invalid('Use a separate invocation for this command.')
                 command.state = args.state
                 print(json.dumps(execute(command, inventory), indent=2))
