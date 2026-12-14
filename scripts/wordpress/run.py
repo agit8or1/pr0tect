@@ -10,7 +10,7 @@ import subprocess
 from urllib.parse import urlencode
 
 from lab_support import Account
-from pr0tect.lab import HOST,ORIGIN,profile,request,LabTLS,Gateway,digest,ROOT
+from pr0tect.lab import HOST,ORIGIN,profile,request,LabTLS,Gateway,digest
 
 LOCAL = '127.0.0.1'
 
@@ -130,7 +130,10 @@ async def main():
         server = await asyncio.start_server(backend,LOCAL,0,ssl=tls.context)
         await stack.enter_async_context(server)
         register(HOST,server.sockets[0].getsockname()[1])
-        inv.save_policy((ROOT/'examples/portal-policy.json').read_bytes(),0,'Monitor')
+        routes = [dict(path=path,methods=['GET','POST'],max_bytes=65536,content_types=[])
+                  for path in ('/wp-login.php','/index.php','/wp-admin/admin-ajax.php')]
+        inv.save_policy(json.dumps(dict(tenant='atlas',service='portal',mode='monitor',
+                                        version=1,routes=routes)).encode(),0,'Monitor')
         gateway = Gateway(state,inv,'portal',tls.public_root)
         await gateway.start()
         stack.push_async_callback(gateway.close)

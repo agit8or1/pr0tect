@@ -7,6 +7,15 @@ from .sources import Budget, Sources
 from .profile import MAX_BYTES, Invalid, _shape, _unique, identifier
 
 METHODS = ('GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH')
+# Additional verbs are recognized in monitor policies only. Keep candidate rule scope unchanged.
+MONITOR_METHODS = METHODS + ('PROPFIND','PROPPATCH','MKCOL','COPY','MOVE','LOCK','UNLOCK','REPORT')
+
+
+def literal_path(path):
+    if not isinstance(path,str) or len(path)>128 or not path.startswith('/') or '//' in path:
+        return False
+    return all(re.fullmatch(r'[A-Za-z0-9_-]+(?:[.]php)?',part)
+               for part in path.strip('/').split('/') if part)
 
 
 def load_policy(data, tenant):
@@ -34,12 +43,11 @@ def load_policy(data, tenant):
         if 'rate' in route:
             Budget(route['rate'])
         path = route['path']
-        if (not isinstance(path, str) or not re.fullmatch(r'/[A-Za-z0-9/_-]{0,127}', path)
-                or '//' in path or path in paths):
+        if not literal_path(path) or path in paths:
             raise Invalid('Use unique literal route paths.')
         paths.add(path)
         methods, types = route['methods'], route['content_types']
-        if (not isinstance(methods, list) or not methods or any(m not in METHODS for m in methods)
+        if (not isinstance(methods, list) or not methods or any(m not in MONITOR_METHODS for m in methods)
                 or len(set(methods)) != len(methods)):
             raise Invalid('Invalid HTTP methods.')
         if (not isinstance(types, list) or len(types) > 16 or any(

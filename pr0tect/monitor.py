@@ -5,7 +5,7 @@ import zlib
 from pathlib import Path
 
 from .custom import CustomRules
-from .policy import METHODS
+from .policy import MONITOR_METHODS
 from .profile import Invalid
 from .sources import Budget, Sources
 
@@ -99,7 +99,7 @@ class Monitor:
                 reasons.append(missing)
             if checked:
                 inspection = 'json_contract'
-        verb = next((name for name in METHODS if method == name.encode()), 'other')
+        verb = next((name for name in MONITOR_METHODS if method == name.encode()), 'other')
         bucket = 'empty' if not size else 'small' if size <= 8192 else 'medium' if size <= 65536 else 'large'
         return dict(method=verb, size=bucket, policy_revision=self.revision, mode='monitor', ruleset=self.rules['version'],
                     route=route['path'] if route else None, matches=matches,
