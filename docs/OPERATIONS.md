@@ -43,7 +43,7 @@ Create aliases for the networks and hosts above. Enable logging on the new rules
 | DMZ | GATEWAY | Other inside hosts | Deny by default after required exceptions |
 | Origin host or routed server VLAN | GATEWAY | ORIGIN TCP 443 | Permit the gateway. Remove direct client paths after successful validation |
 
-For Git and application packages allow outbound HTTPS to github.com, raw.githubusercontent.com, codeload.github.com, pypi.org and files.pythonhosted.org. api.github.com is a fallback for update checks. No GitHub credential is required. Use host-aware outbound policy where available. Do not hardcode CDN IPs.
+For Git and application packages allow outbound HTTPS to github.com, raw.githubusercontent.com, codeload.github.com, pypi.org and files.pythonhosted.org. api.github.com is a fallback for update checks. No GitHub credential is required. Git checks honor the HTTPS proxy and no-proxy settings of the systemd service. A proxy in your interactive shell alone does not configure the service. The installer also needs direct access or separately configured network egress for package downloads. Use host-aware outbound policy where available. Do not hardcode CDN IPs.
 
 **OPNsense** — In Firewall → NAT, open Destination NAT or Port Forward depending on version. Add a TCP rule on WAN with source TEST, source port any, destination VIP and destination port 443. Set the redirect address to GATEWAY and port 8443. Use an associated filter rule where available or create a matching inbound permit manually. Inspect the resulting interface rule and counters. [OPNsense NAT documentation](https://docs.opnsense.org/manual/nat.html)
 
