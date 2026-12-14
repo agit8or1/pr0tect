@@ -51,9 +51,9 @@ const icons = {
 const icon = name => `<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[name]}"/></svg></i>`;
 document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon));
 const navGroups=[
- ['Overview',['dashboard','Dashboard','grid'],['alerts','Needs attention','bell'],['traffic','Traffic','flow']],
+ ['Overview',['dashboard','Dashboard','grid'],['alerts','Needs attention','bell'],['traffic','Traffic','flow'],['events','Traffic log','logs']],
  ['Protection',['service','Protected services','server'],['rules','WAF & policies','shield'],['certs','Certificates','lock']],
- ['Administration',['security','Admin security','shield'],['firewall','Firewall & setup','globe'],['sizing','VM sizing','cpu'],['software','Software updates','download']]
+ ['Administration',['history','Admin history','clock'],['security','Admin security','shield'],['firewall','Firewall & setup','globe'],['sizing','VM sizing','cpu'],['software','Software updates','download']]
 ];
 $('navigation').innerHTML=navGroups.map(([title,...links])=>'<h3>'+title+'</h3>'+links.map(([id,label,sym])=>
  '<button class="navItem" data-action="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(sym)+'<span>'+esc(label)+'</span></button>').join('')).join('');
@@ -90,14 +90,14 @@ function overview(){
  const metrics='<section class="metrics">'+counters.map(([label,value,sym,color,link])=>'<button class="metric '+color+'" data-action="'+link+'"><span class="metricLabel">'+icon(sym)+'<span>'+label+'</span></span><span class="metricValue"><b>'+value+'</b></span></button>').join('')+'</section>';
  const note='<small class="muted">Listener totals since start · WAF blocks are included in blocked traffic. Admin visits and origin tests are excluded.</small>';
  if(page==='alerts')return title('Needs attention')+panel('Service warnings','service','Services',issues);
- if(page==='traffic')return title('Traffic')+metrics+note+panel('By service','service','Services',traffic);
+ if(page==='traffic')return title('Traffic')+metrics+note+hourly()+panel('By service','service','Services',traffic);
  if(page==='certs')return title('Certificates')+panel('Listener certificates','service','Manage services',rows.filter(s=>s.fingerprint).map(s=>row(s.name+' · '+s.host,'Expires '+s.expires+' · '+(s.renewal||'Manual'))).join('')||'<p>No TLS certificates configured.</p>');
  if(page==='rules')return title('WAF & policies')+panel('HTTPS inspection','service','Manage services',
- '<p>'+(p.waf?'ModSecurity and OWASP CRS loaded.':'Inspection unavailable.')+' Only HTTPS listeners inspect HTTP content. Stop a service to edit its policy.</p>'+rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),(s.kind==='https'?s.methods+' · '+(s.counts.waf||0)+' WAF blocks':'No HTTP inspection')+' · '+s.rate+'/min per IP')).join(''));
+ '<p>'+(p.waf?'ModSecurity and OWASP CRS loaded.':'Inspection unavailable.')+' Only HTTPS listeners inspect HTTP content. Select a service to edit its live policy.</p>'+rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),(s.kind==='https'?s.methods+' · '+(s.counts.waf||0)+' WAF blocks':'No HTTP inspection')+' · '+s.rate+'/min per IP · Edit','editPolicy:'+s.name)).join(''));
  return title('Dashboard')+metrics+note+'<div class="gatewayGrid">'+
  panel('Needs attention','alerts','View all',issues)+
  panel('Gateway health','software','Build',row('HTTPS inspection',p.waf?'CRS loaded':'Unavailable','rules',p.waf?'teal':'coral')+row('Listeners',listening+' of '+rows.length+' running')+row('Active connections',rows.reduce((n,s)=>n+s.active,0),'traffic'))+
- panel('Service activity','traffic','Traffic',traffic)+
+ hourly()+
  panel('Protected services','service','Manage',rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),s.running?'Listening':'Stopped','service',s.running?'teal':'amber')).join('')||'<p>Start with a website, TLS relay, private TCP or DNS service.</p>'+button('firewall','View firewall instructions','link'))+'</div>';
 }
 async function refresh(){
@@ -114,7 +114,7 @@ async function refresh(){
 }
 setInterval(()=>{if(!document.hidden&&['dashboard','traffic','alerts','certs','rules'].includes(page))refresh();},10000);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false);
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!['liveWizard','security','software','sizing'].includes(page)){
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!['liveWizard','security','software','sizing','policy'].includes(page)){
   e.preventDefault();menu(false);visit('search');
  }});
 function firewall(){
@@ -132,6 +132,12 @@ function firewall(){
 function render(){
  for(const link of document.querySelectorAll('nav button'))link.setAttribute('aria-current',link.dataset.action===(page==='liveWizard'?'service':page)?'page':'false');
  for(const link of document.querySelectorAll('nav button'))link.classList.toggle('active',link.getAttribute('aria-current')==='page');
+ if(page==='history'){showHistory();return;}
+ if(page==='policy'){ $('gatewayView').innerHTML=policyView();return; }
+ if(page==='events'){
+  $('gatewayView').innerHTML=logView();logData=null;logAction('reload');return;
+ }
+ logData=null;
  if(page==='sizing')return planner.open();
  if(page==='search'){
   $('gatewayView').innerHTML='<h1>Search</h1><section class="surface customForm"><label>Service, hostname, port or page<input id="query" type="search" autocomplete="off"></label><div id="results"></div></section>';
@@ -141,7 +147,7 @@ function render(){
  $('gatewayView').innerHTML=page==='service'?totals()+liveServices():page==='liveWizard'?liveWizard():
   page==='security'?securityPage():page==='software'?softwarePage():page==='firewall'?firewall():overview();
 }
-function visit(name){page=name;render();window.scrollTo(0,0);}
+function visit(name){if(page==='events')logData=null;page=name;render();window.scrollTo(0,0);}
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');
  if(!el)return;
@@ -155,6 +161,16 @@ document.addEventListener('click',e=>{
   route?.scrollIntoView({block:'center'});
   return;
  }
+ if(cmd==='editPolicy'){
+  editingPolicy=data.protection.services.find(s=>s.name===key);
+  if(editingPolicy)visit('policy');
+  return;
+ }
+ if(cmd==='applyPolicy')return applyPolicy();
+ if(cmd==='history')return visit('history');
+ if(cmd==='events')return visit('events');
+ if(cmd==='log')return logAction(key);
+ if(cmd==='block'||cmd==='unblock')return logAction(cmd,key,name);
  if(cmd==='refresh')return refresh();
  if(['dashboard','alerts','traffic','rules','certs','sizing'].includes(cmd))visit(cmd);
  if(cmd==='protect')protectAction(key,name);

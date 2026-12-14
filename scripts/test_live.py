@@ -214,3 +214,66 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
             answer = await asyncio.wait_for(loop.sock_recv(cli,1024),3)
             self.assertEqual(answer[:4],bytes.fromhex('12348183'))
             self.assertEqual(item.counts,dict(forwarded=1,blocked=1,waf=0,errors=0))
+
+    async def test_history_private_and_policy_hot_apply(self):
+        await self.enable()
+        self.assertFalse((await self.request('events'))['events'])
+        item=self.routes.items['portal']
+        server=item.server
+        original=item.version
+        req=b'GET /home?private=omit HTTP/1.1\r\nHost: app.example\r\nAuthorization: Bearer omit\r\n\r\n'
+        self.assertIn(b'200',await self.send(req))
+        args=dict(name='portal',client='127.0.0.1',expected=original)
+        with patch.object(self.routes,'save',side_effect=OSError):
+            self.assertIn('error',await self.request('block',**args))
+        self.assertEqual(item.version,original)
+        self.assertEqual(item.deny,())
+        self.assertNotIn('error',await self.request('block',**args))
+        self.assertIn(b'403',await self.send(req))
+        self.assertEqual(len(self.received),1)
+        events=(await self.request('events'))['events']
+        self.assertEqual([e['reason'] for e in events],['Network policy','Origin response'])
+        self.assertNotIn('omit',json.dumps(events))
+        self.assertNotIn('events',self.routes.snapshot())
+        self.assertIn('error',await self.request('unblock',**args))
+        self.assertIs(server,item.server)
+        await self.routes.close()
+        checkpoint=self.routes.activity.path.read_text()
+        for sensitive in ('127.0.0.1','portal','omit'):
+            self.assertNotIn(sensitive,checkpoint)
+        restored=live.Routes(self.routes.bind,self.routes.folder,self.filter)
+        self.addAsyncCleanup(restored.close)
+        await restored.restore()
+        self.assertEqual(sum(h.get('blocked',0) for h in restored.activity.summary()['hours']),1)
+        self.assertFalse(restored.activity.events)
+        self.assertIn(b'403',await self.send(req))
+        args['expected']=restored.items['portal'].version
+        self.assertNotIn('error',await restored.request('unblock',json.dumps(args).encode()))
+        self.assertIn(b'200',await self.send(req))
+
+    async def test_policy_edits_preserve_listener_and_discard_stale_reviews(self):
+        await self.enable()
+        item=self.routes.items['portal']
+        opts=dict(name='portal',expected=item.version,methods='GET POST',allow=item.c['allow'],deny='',rate=4)
+        for bad in (dict(rate=0),dict(allow=''),dict(methods='PATCH'),dict(port=8787)):
+            self.assertIn('error',await self.request('policy',**(opts|bad)))
+        server=item.server
+        self.assertNotIn('error',await self.request('policy',**opts))
+        self.assertIs(item.server,server)
+        self.assertEqual(item.c['rate'],4)
+        self.assertIn('error',await self.request('policy',**opts))
+        await self.request('stop',name='portal')
+        review=await self.request('revise',**self.cfg)
+        opts['expected']=item.version
+        self.assertNotIn('error',await self.request('policy',**opts))
+        self.assertIn('error',await self.request('enable',ticket=review['ticket']))
+
+    async def test_history_bounded_and_hours_expire(self):
+        activity=self.routes.activity
+        with patch.object(live.time,'time',return_value=3600):
+            for _ in range(1001):
+                activity.record(self.cfg,'instance','127.0.0.1','blocked','WAF',403)
+            self.assertEqual(len(activity.events),1000)
+            self.assertEqual(activity.summary()['hours'][-1]['waf'],1001)
+        with patch.object(live.time,'time',return_value=25*3600):
+            self.assertFalse(any('waf' in h for h in activity.summary()['hours']))

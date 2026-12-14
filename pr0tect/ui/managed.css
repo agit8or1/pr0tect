@@ -32,3 +32,12 @@
 #gatewayView .titlebar{flex-wrap:wrap}
 #sidebar{overflow-y:auto}
 @media(max-width:780px){.gatewayGrid{grid-template-columns:1fr}#freshness{display:none}.top .tools{margin-left:auto}}
+.hourKey,.hourScale{display:flex;flex-wrap:wrap;gap:16px;font-size:.9rem}
+.hourScale{justify-content:space-between;color:var(--muted);margin-top:7px;font-size:.8rem}
+.hourBars{height:88px;display:flex;gap:5px;margin-top:14px;border-bottom:1px solid var(--edge);background:linear-gradient(transparent 49%,var(--line) 50%,transparent 51%)}
+.hourBars>div{flex:1;display:flex;flex-direction:column-reverse;background:var(--soft);border-radius:4px 4px 0 0}
+.hourBars .forwarded{background:var(--teal)}.hourBars .blocked{background:var(--coral)}.hourBars .errors{background:var(--amber)}
+.logLine{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr 1.2fr 90px;align-items:center;gap:10px;overflow-wrap:anywhere;padding:12px 0;border-top:1px solid var(--line);font-size:.9rem}
+.logLine time{color:var(--muted)}
+.logLine button,#logBlocks button{color:var(--blue)}
+@media(max-width:1050px){.logLine{grid-template-columns:repeat(2,minmax(0,1fr))}.hourBars{gap:2px}}

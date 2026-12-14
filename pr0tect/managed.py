@@ -9,6 +9,7 @@ import os
 
 
 from .live import Routes
+from .activity import AdminHistory
 from .waf import Firewall
 from .management import configure
 from .response import LocalHTTP
@@ -25,7 +26,7 @@ def document(state):
         return '\n'.join((ASSETS / name).read_text(encoding='utf-8') for name in names)
     return (bundle(['managed.html']).replace('@@NONCE@@',nonce)
             .replace('@@CSS@@',bundle(['dashboard.css','views.css','sizing.css','managed.css']))
-            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','managed.js']))
+            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','activity.js','managed.js']))
             .replace('@@DATA@@',json.dumps(state).replace('<',r'\u003c')).encode())
 
 
@@ -36,6 +37,9 @@ class GatewayAdmin(LocalHTTP):
         configure(self,config)
         self.firewall = Firewall()
         self.listeners = Routes(self.address,storage,self.firewall)
+        self.history = AdminHistory(storage)
+        if self.authorization:
+            self.authorization.history = self.history
         self.software = installed()
         self.restart = None
         if self.software:
@@ -58,12 +62,16 @@ class GatewayAdmin(LocalHTTP):
         if (head.method != b'POST' or values(head.headers,b'origin') != [self.url.encode()]
                 or len(auth)!=1 or not hmac.compare_digest(auth[0],self.token.encode())):
             raise Refused(403)
-        if head.target.startswith(b'/api/live/'):
+        if head.target == b'/api/history' and message.body==b'{}':
+            result = self.history.read()
+        elif head.target.startswith(b'/api/live/'):
             if len(message.body)>131072 or values(head.headers,b'content-type') != [b'application/json']:
                 raise Refused(400)
             action = head.target[10:].decode()
             result = await self.listeners.request(action,message.body)
-            if action in ('start','enable','stop','remove'):
+            if action in ('start','enable','stop','remove','block','unblock','policy'):
+                self.history.record(message.operator,action,result.pop('changed',''),
+                                    'failed' if 'error' in result else 'completed')
                 print('Service operation',action,'failed' if 'error' in result else 'completed',flush=True)
         elif self.software and head.target in UPDATES:
             action = head.target.split(b'/')[-1].decode()
@@ -87,6 +95,9 @@ class GatewayAdmin(LocalHTTP):
                 return message.session_key in self.authorization.sessions
 
             result = await self.software.request(action,ticket,session=message.session_key,verify=verify)
+            if action in ('install','rollback'):
+                self.history.record(message.operator, action, result.get('revision',''),
+                                    'selected' if result.get('revision') else 'not selected')
             if (self.restart and action in ('install','rollback') and result.get('revision')
                     and result['state']=='restart'):
                 result['automatic'] = True
@@ -109,6 +120,7 @@ async def run(port):
         await app.listeners.restore()
         url = await app.start(port)
         try:
+            app.history.record('system','Gateway started',app.gateway_revision)
             print(f'pr0tect service ready at {url}',flush=True)
             renew = asyncio.create_task(app.listeners.renew_loop())
             try:

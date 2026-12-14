@@ -19,6 +19,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from .admin_security import networks
+from .activity import Activity
 from .dns_gateway import DNS, lookup
 from .management import PRIVATE
 from .profile import Invalid, _shape, _unique, identifier
@@ -122,7 +123,10 @@ def permitted(req, methods):
 
 
 class Listener:
-    def __init__(self, c, bind, restoring=False, firewall=None):
+    def __init__(self, c, bind, restoring=False, firewall=None, activity=None):
+        self.activity = activity
+        self.instance = secrets.token_hex(12)
+        self.version = secrets.token_hex(12)
         self.firewall = firewall
         validate(c, bind)
         self.c, self.bind = c, bind
@@ -149,7 +153,7 @@ class Listener:
     def status(self):
         c = self.c
         public = {k:c[k] for k in FIELDS - {'key','cert','ca'}}
-        return dict(public, running=bool(self.server), error=self.error,renewal=self.renewal,
+        return dict(public, instance=self.instance, version=self.version, running=bool(self.server), error=self.error,renewal=self.renewal,
                     fingerprint=self.leaf.fingerprint(hashes.SHA256()).hex() if self.leaf else None,
                     expires=self.leaf.not_valid_after_utc.date().isoformat() if self.leaf else None,
                     counts=dict(self.counts), active=len(self.tasks))
@@ -180,24 +184,34 @@ class Listener:
         check(200 <= code < 400, f'Origin returned HTTP {code}. Choose a health path returning 2xx or 3xx.')
         return f'Origin TLS identity verified · HTTP {code}'
 
+    def record(self, peer, result, reason, status=0):
+        self.counts[result] += 1
+        if reason == 'WAF':
+            self.counts['waf'] += 1
+        if self.activity is not None:
+            self.activity.record(self.c, self.instance, peer, result, reason, status)
+
     def admit(self, peer):
+        return not self.denial(peer)
+
+    def denial(self, peer):
         ip = ipaddress.IPv4Address(peer)
         if any(ip in n for n in self.deny) or not any(ip in n for n in self.allow):
-            return False
+            return 'Network policy'
         now = time.monotonic()
         if len(self.clients) >= 4096:
             self.clients = {k:v for k,v in self.clients.items() if v[0] > now}
         if peer not in self.clients and len(self.clients) >= 4096:
-            return False
+            return 'Client capacity'
         until, used = self.clients.get(peer,(0,0))
         if now >= until:
             until, used = now+60, 0
         self.clients[peer] = until, used+1
-        return used < self.c['rate']
+        return 'Rate limit' if used >= self.c['rate'] else ''
 
     async def relay(self, reader, writer):
         upstream, out = await self.connect()
-        self.counts['forwarded'] += 1
+        self.record(writer.get_extra_info('peername')[0], 'forwarded', 'Origin connected')
         async def copy(src, dst):
             while chunk := await asyncio.wait_for(src.read(32768), 300):
                 dst.write(chunk)
@@ -219,11 +233,12 @@ class Listener:
         if not self.firewall:
             raise Refused(503)
         if await self.firewall.blocked(req,peer,self.bind,self.c['port']):
-            self.counts['waf'] += 1
-            raise Refused(403)
+            denied = Refused(403)
+            denied.reason = 'WAF'
+            raise denied
         response = await self.web(req,peer)
         send_response(writer,conn,response)
-        self.counts['forwarded'] += 1
+        self.record(peer, 'forwarded', 'Origin response', response.head.status_code)
         await writer.drain()
 
     async def handle(self, reader, writer):
@@ -233,8 +248,10 @@ class Listener:
             return
         web = self.c['kind'] == 'https'
         status = 0
+        peer = writer.get_extra_info('peername')[0]
+        reason = 'Capacity' if len(self.tasks) >= 64 else self.denial(peer)
         try:
-            if len(self.tasks) >= 64 or not self.admit(writer.get_extra_info('peername')[0]):
+            if reason:
                 raise Refused(403)
             self.tasks.add(task)
             if web:
@@ -243,11 +260,14 @@ class Listener:
                 await asyncio.wait_for(self.relay(reader,writer), 3600)
         except Refused as exc:
             status = exc.status
+            reason = reason or getattr(exc, 'reason', None) or {
+                403:'Request policy', 413:'Size limit', 421:'Host mismatch', 503:'Inspection unavailable'
+            }.get(status, 'Gateway error' if status >= 500 else 'Invalid request')
         except (OSError, h11.ProtocolError, ValueError):
-            status = 502
+            status, reason = 502, 'Connection or protocol error'
         finally:
             if status:
-                self.counts['blocked' if status < 500 else 'errors'] += 1
+                self.record(peer, 'blocked' if status < 500 else 'errors', reason, status if web else 0)
                 if web and not writer.is_closing():
                     writer.write(f'HTTP/1.1 {status} Refused\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'.encode())
             self.tasks.discard(task)
@@ -283,6 +303,7 @@ class Routes:
         self.bind = bind
         self.folder = folder
         folder.mkdir(mode=0o700, exist_ok=True)
+        self.activity = Activity(folder)
         self.items = {}
         self.lock = asyncio.Lock()
         self.pending = {}
@@ -290,7 +311,7 @@ class Routes:
         self.renewed = Path('/etc/pr0tect/renewed')
 
     def snapshot(self):
-        return dict(bind=self.bind, waf=bool(self.firewall and self.firewall.available), services=[s.status() for s in self.items.values()], failed=self.failed)
+        return dict(bind=self.bind, activity=self.activity.summary(), waf=bool(self.firewall and self.firewall.available), services=[s.status() for s in self.items.values()], failed=self.failed)
 
     def save(self, item, enabled):
         dest = self.folder / (item.c['name']+'.json')
@@ -345,6 +366,7 @@ class Routes:
     async def renew_loop(self):
         while True:
             await asyncio.sleep(60)
+            await self.activity.flush()
             async with self.lock:
                 for item in self.items.values():
                     self.refresh_certificate(item,bool(item.server))
@@ -355,7 +377,7 @@ class Routes:
                 check(not path.is_symlink() and path.stat().st_size < 512*1024, 'Invalid service file.')
                 doc = json.loads(path.read_bytes(), object_pairs_hook=_unique)
                 check(path.stem == doc['config']['name'], 'Service name mismatch.')
-                item = Listener(doc['config'],self.bind,restoring=True,firewall=self.firewall)
+                item = Listener(doc['config'],self.bind,restoring=True,firewall=self.firewall,activity=self.activity)
                 self.items[path.stem] = item
                 self.refresh_certificate(item,doc['enabled'] is True)
                 if item.leaf and not item.leaf.not_valid_before_utc <= datetime.now(timezone.utc) < item.leaf.not_valid_after_utc:
@@ -371,6 +393,7 @@ class Routes:
     async def close(self):
         for item in self.items.values():
             await item.stop()
+        await self.activity.flush()
 
     async def request(self, action, raw):
         if self.lock.locked():
@@ -396,6 +419,49 @@ class Routes:
 
     async def change(self, action, data):
         self.pending = {k:v for k,v in self.pending.items() if v[0] > time.monotonic()}
+        if action == 'events':
+            _shape(data,set())
+            return dict(events=list(self.activity.events), **self.snapshot())
+        if action in ('block','unblock','policy'):
+            fields = {'allow','deny','methods','rate'}
+            _shape(data,{'name','expected'} | (fields if action=='policy' else {'client'}))
+            name = identifier(data['name'])
+            item = self.items.get(name)
+            check(item and data['expected']==item.version, 'Policy changed. Refresh before editing.')
+            if action == 'policy':
+                check(item.c['kind']=='https' or data['methods']==item.c['methods'],
+                      'HTTP methods apply only to HTTPS services.')
+                changes = {k:data[k] for k in fields}
+            else:
+                check(type(data['client']) is str, 'Enter a single IPv4 address.')
+                ip = ipaddress.IPv4Address(data['client'])
+                single = ipaddress.IPv4Network(str(ip))
+                denied = list(item.deny)
+                if action == 'block':
+                    check(not any(ip in net for net in denied), 'Already blocked by network policy.')
+                    check(len(denied)<256, 'Deny list is full.')
+                    denied.append(single)
+                else:
+                    check(single in denied, 'Only an individual address can be unblocked here.')
+                    denied = [net for net in denied if net != single]
+                    check(not any(ip in net for net in denied), 'A broader network rule still blocks this address.')
+                changes = dict(deny=', '.join(map(str,denied)))
+            candidate = dict(item.c, **changes)
+            validate(candidate,self.bind)
+            allow, deny = networks(candidate['allow']), networks(candidate['deny'])
+            previous = item.c
+            item.c = candidate
+            try:
+                self.save(item,bool(item.server))
+            except BaseException:
+                item.c = previous
+                raise
+            item.allow, item.deny = allow, deny
+            item.version = secrets.token_hex(12)
+            self.pending = {k:v for k,v in self.pending.items() if v[2] is not item}
+            if action == 'policy':
+                return dict(changed=name, **self.snapshot())
+            return dict(changed=name, events=list(self.activity.events), **self.snapshot())
         if action in ('test','revise'):
             check(len(self.pending)<16, 'Pending test limit reached. Wait three minutes.')
             _shape(data,FIELDS)
@@ -410,7 +476,7 @@ class Routes:
                     data['ca'] = prior.c['ca']
             else:
                 check(len(self.items)<32 and not (self.folder / (name+'.json')).exists(), 'Choose a unique name. Maximum 32 services.')
-            item = Listener(data,self.bind,firewall=self.firewall)
+            item = Listener(data,self.bind,firewall=self.firewall,activity=self.activity)
             check(all(x is prior or x.c['port'] != data['port'] for x in self.items.values()), 'Port already assigned.')
             if item.leaf and (self.renewed / (name+'.pem')).exists():
                 # Preview the actual deployed identity without persisting a draft.
@@ -469,4 +535,4 @@ class Routes:
                 return dict(pem=item.leaf.public_bytes(PEM).decode())
             else:
                 raise Invalid('Unknown service action.')
-        return self.snapshot()
+        return self.snapshot() if action=='status' else dict(changed=name, **self.snapshot())

@@ -55,16 +55,17 @@ class DNS(asyncio.DatagramProtocol):
 
     def datagram_received(self,data,peer):
         item = self.listener
-        if len(item.tasks)>=64 or not item.admit(peer[0]) or not question(data):
-            item.counts['blocked'] += 1
+        reason = 'Capacity' if len(item.tasks)>=64 else item.denial(peer[0])
+        if reason or not question(data):
+            item.record(peer[0], 'blocked', reason or 'Invalid DNS query')
             return
         async def relay():
             try:
                 answer = await lookup(item.c,data)
                 self.transport.sendto(answer,peer)
-                item.counts['forwarded'] += 1
+                item.record(peer[0], 'forwarded', 'DNS response')
             except (OSError,asyncio.TimeoutError):
-                item.counts['errors'] += 1
+                item.record(peer[0], 'errors', 'DNS origin error')
         task = asyncio.create_task(relay())
         item.tasks.add(task)
         task.add_done_callback(item.tasks.discard)

@@ -55,6 +55,7 @@ class Sessions:
         self.attempts = []
         self.security = None
         self.csrf = None
+        self.history = None
 
     def verify(self, login):
         with closing(operators.connect(self.db)) as db:
@@ -108,6 +109,8 @@ class Sessions:
                     del self.sessions[next(iter(self.sessions))]
                 token = secrets.token_urlsafe(32)
                 self.sessions[hashlib.sha256(token.encode()).digest()] = (user, peer, now, now)
+                if self.history:
+                    self.history.record(user,'Sign in' if head.target==b'/login' else 'Enrollment')
                 print('Management sign-in accepted', user, flush=True)
                 return redirect(token)
         session = self.sessions.get(key)
@@ -119,9 +122,12 @@ class Sessions:
             if enabled:
                 if head.method == b'POST' and head.target == b'/logout':
                     self.sessions.pop(key)
+                    if self.history:
+                        self.history.record(user,'Sign out')
                     return redirect('')
-                if head.target not in (b'/api/service/status', b'/api/live/status'):
+                if head.target not in (b'/api/service/status', b'/api/live/status', b'/api/live/events', b'/api/state'):
                     self.sessions[key] = (*session[:3], now)
+                message.operator = user
                 if head.target.startswith(b'/api/software/'):
                     message.session_key = key
                 if head.target.startswith(b'/api/security/'):
@@ -149,9 +155,13 @@ class Sessions:
             data = json.loads(message.body,object_pairs_hook=_unique)
             if head.target == b'/api/security/save':
                 security.apply(data,peer)
+                if self.history:
+                    self.history.record(user,'Admin security policy')
                 print('Management policy updated by',user,flush=True)
             elif head.target == b'/api/security/revoke' and data == {}:
                 self.sessions = {key:self.sessions[key]}
+                if self.history:
+                    self.history.record(user,'Revoke other sessions')
                 print('Other sessions revoked by',user,flush=True)
             elif head.target != b'/api/security/status' or data != {}:
                 raise Refused(400)

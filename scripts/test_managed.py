@@ -39,7 +39,7 @@ class ManagedTests(unittest.IsolatedAsyncioTestCase):
         headers = [(b'origin',self.app.url.encode()),(b'x-pr0tect-session',self.app.token.encode()),
                    (b'content-type',b'application/json')]
         head=SimpleNamespace(method=b'POST',target=b'/api/software/install',headers=headers)
-        message=SimpleNamespace(head=head,body=b'{"ticket":"review"}',session_key=b'admin')
+        message=SimpleNamespace(head=head,body=b'{"ticket":"review"}',session_key=b'admin',operator='admin')
         self.app.authorization=SimpleNamespace(sessions={b'admin':True})
         self.app.restart=Mock()
         async def submit(action,ticket,*,session,verify):
@@ -50,6 +50,9 @@ class ManagedTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(managed.asyncio.get_running_loop(),'call_later') as schedule:
             result=json.loads((await self.app.route(message))[1])
             self.assertTrue(result['automatic'])
+            history = self.app.history.read()
+            self.assertEqual(history['changes'][0]['outcome'],'selected')
+            self.assertNotIn('review',json.dumps(history))
             schedule.assert_called_once_with(1,self.app.restart)
             message.body=b'{}'
             with self.assertRaises(Refused):
@@ -77,3 +80,20 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(dashboard.dashboard(SimpleNamespace(port=8787)),{'gateway':'stopped'})
             run.assert_awaited_once_with(8787)
             lab.assert_not_called()
+
+class HistoryTests(unittest.TestCase):
+    def test_private_bounded_restart_history_and_storage_failure(self):
+        folder=Path(self.enterContext(TemporaryDirectory()))
+        history=managed.AdminHistory(folder)
+        from contextlib import closing
+        with closing(history._open()) as db, db:
+            db.executemany('INSERT INTO changes(stamp,actor,operation) VALUES(?,?,?)',
+                           ((i,'admin','policy') for i in range(501)))
+        history.record('admin','enable','site')
+        restored=managed.AdminHistory(folder).read()['changes']
+        self.assertEqual(len(restored),500)
+        self.assertEqual(restored[0]['subject'],'site')
+        self.assertEqual(history.path.stat().st_mode & 0o777,0o600)
+        with patch.object(history,'_open',side_effect=OSError):
+            history.record('admin','stop','site')
+            self.assertTrue(history.read()['warning'])
