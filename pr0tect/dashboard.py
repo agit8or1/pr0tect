@@ -22,6 +22,7 @@ from .certificates import LabTLS, PEM
 from .identity import assets, describe, health, track
 from .honeypot import Honeypot
 from .monitor import Monitor
+from .onboarding import DemoServices
 from .simulation import compare as compare_methods
 from .review import CASES, DEFAULT, MAX_REVISIONS, MIX, candidate, options_for
 from .lab import HOST, ORIGIN, rehearsal, request
@@ -44,6 +45,7 @@ def document(snapshot, token=''):
             .replace('@@JS@@', (ASSETS / 'dashboard.js').read_text(encoding='utf-8'))
             .replace('/*@@SIZING@@*/', sizing.asset('sizing.js'))
             .replace('/*@@CUSTOMER@@*/', (ASSETS / 'customer.js').read_text(encoding='utf-8'))
+            .replace('/*@@WIZARD@@*/', (ASSETS / 'wizard.js').read_text(encoding='utf-8'))
             .replace('/*@@CUSTOM@@*/', (ASSETS / 'custom.js').read_text(encoding='utf-8'))
             .replace('/*@@REVIEW@@*/', (ASSETS / 'review.js').read_text(encoding='utf-8'))
             .replace('@@VIEWS@@', (ASSETS / 'views.css').read_text(encoding='utf-8')
@@ -56,6 +58,7 @@ class Dashboard(LocalHTTP):
     def __init__(self, gateway, *, disposable=False):
         super().__init__()
         self.gateway = gateway
+        self.services = DemoServices(gateway) if disposable else None
         self.token = secrets.token_urlsafe(32)
         self.runs = deque(maxlen=24)
         self.number = 0
@@ -251,7 +254,8 @@ class Dashboard(LocalHTTP):
         allowed = ['GET', 'HEAD', 'POST'] if self.mask & 1 else ['GET', 'HEAD']
         impact = compare_methods(self.gateway.inventory, policy, self.gateway.revision, '/preview', allowed)
         custom = [dict(id=rule_id(r), rule=r) for r in self.base.get('custom_rules', [])]
-        return dict(signedFeeds=offline.status(self.gateway.inventory),
+        return dict(services=self.services.snapshot() if self.services else None,
+                    signedFeeds=offline.status(self.gateway.inventory),
                     profileRevision=self.gateway.revision, custom=custom, customLimit=MAX_RULES, controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
                     revision=policy['revision'], routes=policy['policy']['routes'],
                     ruleset=self.gateway.monitor.rules['version'], expires=cert['expires'],
@@ -265,7 +269,9 @@ class Dashboard(LocalHTTP):
             return await self.response.route(message)
         custom = head.target in (b'/api/custom/preview', b'/api/custom/confirm')
         plan = head.target == b'/api/template-preview'
-        if message.body and not (custom or plan):
+        wizard = self.services and head.target in (b'/api/service/test',b'/api/service/save',
+            b'/api/service/cancel',b'/api/service/start',b'/api/service/stop',b'/api/service/retest')
+        if message.body and not (custom or plan or wizard):
             raise Refused(400)
         if head.method == b'GET' and head.target == b'/':
             return 'text/html; charset=utf-8', document(self.snapshot(), self.token)
@@ -291,8 +297,19 @@ class Dashboard(LocalHTTP):
             report = dict(client_report.snapshot(self.gateway.inventory), lab=True)
             return 'application/json', json.dumps(dict(report=report, fragment=client_report.fragment(report),
                                                         html=client_report.document(report))).encode()
-        if (custom or plan) and values(head.headers, b'content-type') != [b'application/json']:
+        if (custom or plan or wizard) and values(head.headers, b'content-type') != [b'application/json']:
             raise Refused(400)
+        if wizard:
+            if len(message.body)>4096:
+                raise Refused(413)
+            try:
+                obj = json.loads(message.body.decode(),object_pairs_hook=_unique)
+                result = await self.services.action(head.target.split(b'/')[-1].decode(),obj)
+            except Invalid as error:
+                result = dict(error=str(error))
+            except (ValueError,RecursionError):
+                raise Refused(400) from None
+            return 'application/json',json.dumps(result).encode()
         if plan:
             return 'application/json', json.dumps(templates.preview(self.gateway.inventory, message.body)).encode()
         if custom:
@@ -318,6 +335,8 @@ class Dashboard(LocalHTTP):
 
     async def close(self):
         await super().close()
+        if self.services:
+            await self.services.close()
         await self.decoy.stop()
         if self.community:
             self.community[0].db.close()

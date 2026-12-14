@@ -190,25 +190,32 @@ class Inventory:
         return self._save(load_policy(data, self.tenant), expected, reason, None)
 
     def _save(self, document, expected, reason, approved):
+        with self._write():
+            revision = self._insert_revision(document, expected, reason, approved)
+        return self.show(document['service'], revision, policy=approved is None)
+
+    def _insert_revision(self, document, expected, reason, approved):
+        """Append inside the caller's administrator transaction."""
+        if not self._db.in_transaction:
+            raise Invalid('Revision requires a transaction.')
         note(reason)
         service = document['service']
         policy = approved is None
         table = 'policies' if policy else 'revisions'
-        with self._write():
-            if policy:
-                self.show(service)
-            current = self._db.execute(
-                f'SELECT COALESCE(MAX(revision), 0) FROM {table} WHERE tenant=? AND service=?',
-                (self.tenant, service)).fetchone()[0]
-            if type(expected) is not int or expected != current:
-                raise Invalid(f'Revision conflict. Read revision {current} before saving.')
-            values = (self.tenant, service, current + 1, stamp(utcnow()), self.user, reason,
-                      json.dumps(document, sort_keys=True))
-            if policy:
-                self._db.execute('INSERT INTO policies VALUES (?,?,?,?,?,?,?)', values)
-            else:
-                self._db.execute('INSERT INTO revisions VALUES (?,?,?,?,?,?,?,?)', (*values, approved))
-        return self.show(service, current + 1, policy=policy)
+        if policy:
+            self.show(service)
+        current = self._db.execute(
+            f'SELECT COALESCE(MAX(revision), 0) FROM {table} WHERE tenant=? AND service=?',
+            (self.tenant, service)).fetchone()[0]
+        if type(expected) is not int or expected != current:
+            raise Invalid(f'Revision conflict. Read revision {current} before saving.')
+        values = (self.tenant, service, current + 1, stamp(utcnow()), self.user, reason,
+                  json.dumps(document, sort_keys=True))
+        if policy:
+            self._db.execute('INSERT INTO policies VALUES (?,?,?,?,?,?,?)', values)
+        else:
+            self._db.execute('INSERT INTO revisions VALUES (?,?,?,?,?,?,?,?)', (*values, approved))
+        return current + 1
 
     @staticmethod
     def _metadata(row):

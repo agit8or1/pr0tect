@@ -112,3 +112,18 @@ pre.box { white-space:pre-wrap; overflow-wrap:anywhere }
 #planResult { color:var(--muted); overflow-wrap:anywhere }
 #planResult :is(h3,b,dd){ color:var(--text) }
 #planResult .wide { margin-top:.75em }
+.wizSteps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.6rem; color:var(--muted) }
+.wizSteps span { padding:.65rem 0; border-top:3px solid var(--edge); font-weight:600 }
+.wizSteps .reached { border-color:var(--blue); color:var(--text) }
+.wizActions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.65rem }
+.onboard .customForm>.wizActions { padding-top:1.2rem }
+.onboard :is(label,code,dd,.setting,summary) { overflow-wrap:anywhere; min-width:0 }
+.onboard .customForm>.setting { padding:.8rem 0 }
+.onboard summary { cursor:pointer; color:var(--blue); margin:.75rem 0 }
+.onboard #wizStatus:not(:empty) { margin-top:1rem }
+@media(max-width:620px){
+ .onboard .setting { flex-wrap:wrap }
+ .onboard .customPair { grid-template-columns:1fr }
+ .onboard .setting .wizActions { width:100% }
+ .onboard .wizActions button { flex:auto }
+}

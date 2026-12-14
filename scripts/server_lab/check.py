@@ -27,6 +27,7 @@ from pr0tect.reviews import saved
 from pr0tect.certificates import PEM, _issue, _read
 from pr0tect.compatibility import WORKFLOWS, compare
 from pr0tect.gateway import Gateway
+from pr0tect.onboarding import Wizard
 from pr0tect.lab import HOST, ORIGIN, ROOT, echo, profile, request
 from pr0tect.store import BASE, UPGRADE, Inventory, digest, stamp, utcnow
 
@@ -70,7 +71,7 @@ class TemporaryTLS:
         await asyncio.Event().wait()
 
 
-def prepare(db, product, upstream):
+def prepare(db, product, upstream, *, empty=False):
     db.row_factory = sqlite3.Row
     db.executescript(BASE + UPGRADE)
     seed = secrets.token_bytes(20)
@@ -80,6 +81,8 @@ def prepare(db, product, upstream):
         access.register(db, access.Login('atlas', 'lab', secrets.token_hex(24),
                                          access.totp(seed, int(time.time()) // 30)), seed)
     inventory = Inventory(db, 'atlas', 'lab')
+    if empty:
+        return inventory
     doc = json.loads(profile(HOST, upstream))
     doc['product'] = doc['observations'][0]['product'] = product
     data = json.dumps(doc).encode()
@@ -237,6 +240,18 @@ async def main(product):
                         if attempt == 44:
                             raise
                     await asyncio.sleep(.4)
+                # Give the preview its own inventory. The CI TLS adapter serves HOST.
+                with contextlib.closing(sqlite3.connect(':memory:')) as wizard_db:
+                    trial = prepare(wizard_db,product,upstream,empty=True)
+                    wizard = Wizard(trial,f'https://{ORIGIN}:{upstream}',ca)
+                    fields = dict(service='onboard',owner='CI lab',hostname=HOST,product=product,
+                                  build='test-fixture',path='/_pr0tect_lab/ready')
+                    with patch('pr0tect.gateway.LabTLS', lambda directory, inv, name: TemporaryTLS(folder,inv,name)):
+                        tested = await wizard.test(fields,workflows=True)
+                    saved = wizard.save(tested['ticket'])
+                    if len(saved['workflows'])!=6 or trial.show('onboard',policy=True)['policy']['mode']!='monitor':
+                        raise RuntimeError('Wizard failed to verify the configured origin.')
+                    print('WIZARD_RESULTS',product,saved['status'],saved['refused'],len(saved['workflows']),flush=True)
                 with patch('pr0tect.gateway.LabTLS', TemporaryTLS):
                     gateway = Gateway(folder, inventory, 'portal', ca)
                 await gateway.start()

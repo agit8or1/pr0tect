@@ -137,6 +137,7 @@ function render(){
  $('workspacePage').hidden=page==='dashboard';
  if(page==='dashboard')drawGraph();
  else if(page==='sizing')planner.open();
+ else if(page==='addService')$('workspacePage').innerHTML=wizardPage();
  else if(page==='updates')$('workspacePage').innerHTML=updatesPage();
  else if(page==='client')$('workspacePage').innerHTML=clientPage();
  else if(page==='templates')$('workspacePage').innerHTML=templatePage();
@@ -291,6 +292,7 @@ function action(value){
  if(cmd==='menu')return menu(!$('sidebar').classList.contains('open'));
  menu(false);
  switch(cmd){
+ case 'wizard':wizardAction(key,value.split(':')[2]);break;
  case 'close':$('sheet').close();break;
  case 'client':loadClient();break;
  case 'clientSave':if(clientCopy)downloadLocal('client-report',key,clientCopy[key==='html'?'html':'report']);break;
@@ -368,6 +370,7 @@ function action(value){
 /*@@SIZING@@*/
 const planner=sizingWizard($('workspacePage'),data.machine);
 /*@@REVIEW@@*/
+/*@@WIZARD@@*/
 /*@@CUSTOM@@*/
 /*@@CUSTOMER@@*/
 document.addEventListener('click',event=>{

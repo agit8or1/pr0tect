@@ -176,6 +176,12 @@ def arguments(argv):
         feed.add_argument('--' + key, required=True)
     feed.add_argument('--approve-sha256')
     feed.add_argument('--reason')
+    onboard = commands.add_parser('add-service', help='test and optionally save a new HTTPS monitor')
+    for field in ('service','owner','hostname','product','build','upstream','path'):
+        onboard.add_argument('--'+field)
+    onboard.add_argument('--ca',type=Path)
+    onboard.add_argument('--test-only',action='store_true',help='print results without saving')
+    onboard.add_argument('--workflows',action='store_true',help='run six extra checks on an opted-in lab fixture')
     relay = commands.add_parser('relay-lab', help='run an isolated IPv4 loopback TCP or UDP relay')
     relay.add_argument('protocol', choices=('tcp','udp'))
     relay.add_argument('upstream', type=int)
@@ -389,6 +395,10 @@ def execute(args, inventory):
         if not sys.stdout.isatty():
             raise Invalid('Response authorization requires an interactive terminal.')
         return dict(code=issue(inventory, args.service), valid_seconds=120)
+    if args.command == 'add-service':
+        import asyncio
+        from .onboarding import interactive
+        return asyncio.run(interactive(inventory,args))
     if args.command == 'relay-lab':
         import asyncio
         from .relay import serve

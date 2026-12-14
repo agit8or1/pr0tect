@@ -6,7 +6,7 @@ const settings=[
 ];
 const bit=(mask,i)=>Boolean(mask&(1<<i));
 const ruleValue=(mask,i)=>settings[i][bit(mask,i)?2:3];
-const currentPage=()=>page==='updates'?'intel':['service','workflows','traffic','history'].includes(page)?'service':page;
+const currentPage=()=>page==='updates'?'intel':['service','workflows','traffic','history','addService'].includes(page)?'service':page;
 const timeLabel=value=>value.replace('T',' ').replace('Z',' UTC');
 const monitorLabel=()=>'<span class="badge monitor"><span class="dot"></span>Monitor only</span>';
 const headerLink=(action,label)=>`<button class="link" data-action="${action}">${esc(label)}${icon('right')}</button>`;
@@ -23,6 +23,7 @@ function servicePage(){
  const recent=selected().map(batch=>groupCount(batch.items,2));
  const tabs=[['service','Overview'],['workflows','Compatibility'],['traffic','Traffic'],['history','History']];
  const title=`<div class="crumb">${headerLink('dashboard','Dashboard')}Services</div>
+ ${page==='service'&&live&&data.services?serviceList():''}
  <div class="titlebar"><div><div class="headline"><h1>IIS portal</h1>${monitorLabel()}</div>
  <p>${esc(data.host)} · Atlas</p></div><div class="actions">${button('policy','Current policy')}
  ${button('rules',changed?'Review changes':'Rule review','primary')}</div></div>
