@@ -2,21 +2,28 @@
 
 Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, correct time and outbound HTTPS. The service runs the **test dashboard**. The gateway and sample origins remain on loopback and use synthetic data. The management page is available from your private network. Do not expose it to the internet. [Full acceptance status](TEST_READINESS.md)
 
-## Existing installation · Request refused before sign-in
+## Existing installation · Upgrade to browser setup
 
-If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this on the VM to replace the subnet-restricted build. It never asks for the workstation address.
+If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to update the service and enable browser setup. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/6182ad49cef86f57bf67b470bbd7afaaaca7c0a1/scripts/install-service.sh -o "$f"; echo "06566f51500b61338867540aaac55dfd6e6b82b546e92d0990317730f197df48  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/354badefbda581d0204f259fac4654617165ccf3/scripts/install-service.sh -o "$f"; echo "e493f73a77c6ba393f98b7573195c78ecd17a88750ae7ab022213cbbd87c854f  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
-The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
+The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
 
-## No authenticator or forgotten username
+## First administrator
 
-A successful repair confirms the server is reachable. Dashboard credentials are separate from the VM account. The original first-install command selects the username `admin`. A password alone cannot complete enrollment.
+1. Check the certificate fingerprint against the VM console. Open the **full private link** ending in `/#setup=…` on your workstation. Keep it private. Anyone with this link and network access could claim an empty installation. The link expires in one hour. If it expires or is lost, rerun repair to replace it.
+2. Choose your dashboard username and a unique password of 15–256 characters in the browser. These are separate from your Ubuntu credentials.
+3. Add an account in your authenticator app. Scan the QR code in the browser or expand **Enter a setup key instead**. Enter the six digits the app now shows and select **Create account and sign in**. This opens the dashboard immediately.
+4. Bookmark the plain HTTPS address without the setup fragment. Future sign-ins require your password and a fresh authenticator code.
 
-If you never enrolled or lost access to the authenticator, create a separate administrator from the VM console. No reinstall is required.
+If there is already an account, repair preserves it and leaves setup closed, even if it is disabled. Never share setup links, QR images, keys or codes.
+
+## Lost access to an existing account
+
+If you lost access to an enrolled account, create a separate administrator from the VM console. No reinstall is required.
 
 ```bash
 sudo /usr/local/sbin/pr0tect-admin add administrator
@@ -29,12 +36,12 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/6182ad49cef86f57bf67b470bbd7afaaaca7c0a1/scripts/install-service.sh -o "$f"; echo "06566f51500b61338867540aaac55dfd6e6b82b546e92d0990317730f197df48  $f" | sha256sum -c -; sudo bash "$f"; sudo /usr/local/sbin/pr0tect-admin add admin)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/354badefbda581d0204f259fac4654617165ccf3/scripts/install-service.sh -o "$f"; echo "e493f73a77c6ba393f98b7573195c78ecd17a88750ae7ab022213cbbd87c854f  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin → Security**.
 
-Choose a unique password of 15–256 characters. Add the terminal's secret key to an authenticator app using time-based codes, SHA1, six digits and 30 seconds. Confirm enrollment with the current code. Keep the key private. Wait for the **next** code before signing in. If enrollment fails after installation, repeat just the admin command.
+Follow [First administrator](#first-administrator) above. All initial account and authenticator setup happens in the browser.
 
 From your workstation open the HTTPS URL printed by the installer. The one-year certificate is self-signed. Compare its SHA-256 fingerprint to the one printed on the VM before entering credentials. For a mismatch, stop. The service requires HTTPS. A browser on the VM and an SSH tunnel are unnecessary.
 
