@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=443d564805d8">
-  <img src="docs/dev-status.svg?v=443d564805d8" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=7a74857158a2">
+  <img src="docs/dev-status.svg?v=7a74857158a2" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
 </picture></a>
 
 <sub>[Progress by track](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -25,6 +25,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 </div>
 
 ## Development preview
+
+Try **Services → + Add service** in the [service wizard](docs/SERVICE_WIZARD.md). Test the origin certificate, routing, audit trail and six application workflows before starting a separate local monitor. Use `add-service` to save a tested configuration in an enrolled workspace.
 
 The [inventory](docs/INVENTORY.md#linux-acceptance) and [two-worker gateway](docs/GATEWAY.md#two-worker-acceptance) exercises verified workspace isolation, certificate renewal, routing, inspection limits and baseline reviews. The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#workflow-compatibility) on IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. The [certificate inventory](docs/TLS_LAB.md#certificate-inventory) also tracks public X.509 certificates for other services.
 
@@ -128,9 +130,9 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (102 items)** | **74%** | **73%** | **0%** | **0%** |
-| **Web pilot (65 items)** | **99%** | **98%** | **0%** | **0%** |
-| [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
+| **Full project (103 items)** | **74%** | **73%** | **0%** | **0%** |
+| **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
+| [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |

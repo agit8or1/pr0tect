@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added the [service wizard](docs/SERVICE_WIZARD.md) as P1-10, bringing the roadmap to 103 criteria and the web pilot to 66. A disposable dashboard can manage additional local monitors. The CLI saves an approved profile, policy and test record together after successful HTTPS checks.
+
 - Added [TCP and UDP loopback listeners](docs/TRANSPORT.md) with peer restrictions, session caps and idle expiry. Added an [isolated container exercise](docs/CONTAINER.md) for the HTTPS monitor.
 - Added [signed alert imports](docs/CONNECT.md) with per-service bindings, durable duplicate checks, local recovery records and revocation. Interactive pairing and live integrations remain open.
 - Added [optional HTTPS recall checks](docs/OFFLINE.md#optional-https-recall-checks) and [independent review of anonymous reports](docs/HONEYPOT.md#independent-review-of-counts). A signed dispute prevents a positive review.

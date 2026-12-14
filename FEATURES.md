@@ -1,5 +1,7 @@
 # pr0tect feature plan
 
+The [Add service wizard](docs/SERVICE_WIZARD.md) tests HTTPS connectivity and monitor behavior before a service is saved. Browser and terminal workflows are available for isolated labs.
+
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md)
 
 **The [local inventory](docs/INVENTORY.md) and [HTTPS lab](docs/GATEWAY.md) support one local service with monitoring by default. The lab also supports separately approved traffic pauses and isolated enforcement trials.** The first pilot will ask whether an operator can protect a web service temporarily, measure the impact and remove the protection safely after patching.

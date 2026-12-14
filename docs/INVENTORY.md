@@ -6,6 +6,8 @@ The inventory records a service owner's evidence about an application. Four fict
 
 ## Access and revisions
 
+Use the [service wizard](SERVICE_WIZARD.md) for a guided HTTPS check and atomic first save. Use the file importer for drafts or later revisions.
+
 The workspace belongs to one tenant and opens no network listener. Each administrator login consumes a 30-second authenticator code. Five failed attempts lock the account for a minute. Viewers can read service and policy records. Only an administrator can submit changes or queue reviews.
 
 Profile approval binds the reviewed input to a SHA-256 digest. Each policy or profile revision records its author, reason, predecessor and UTC timestamp. An outdated revision cannot replace a newer one. Corrections append a new revision. Legacy workspaces require enrollment by the OS owner.

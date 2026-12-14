@@ -8,7 +8,7 @@
     "Production use"
   ],
   "project": {
-    "items": 102,
+    "items": 103,
     "percentages": [
       74,
       73,
@@ -18,7 +18,7 @@
     "blocked": 2
   },
   "pilot": {
-    "items": 65,
+    "items": 66,
     "percentages": [
       99,
       98,
@@ -85,6 +85,17 @@
     "F8": "Certificate management across services"
   },
   "features": {
+    "P1-10": {
+      "name": "Add service wizard",
+      "items": 1,
+      "percentages": [
+        100,
+        100,
+        0,
+        0
+      ],
+      "blocked": 0
+    },
     "P2-11": {
       "name": "Custom monitor rules",
       "items": 1,
@@ -297,7 +308,7 @@
   },
   "phases": {
     "P1": {
-      "items": 9,
+      "items": 10,
       "percentages": [
         100,
         100,

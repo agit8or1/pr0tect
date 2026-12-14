@@ -151,6 +151,22 @@
             "ci": "[Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence).",
             "lab": "[Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Failed renewal retained the valid identity and a near-expiry fixture caused a new certificate to be issued."
           }
+        },
+        {
+          "id": "P1-10",
+          "name": "Add service wizard",
+          "acceptance": "Guide an operator through HTTPS setup, test trust, routing and monitoring before save, reject stale approvals and verify local startup, retest and stop.",
+          "development": 100,
+          "ci": true,
+          "lab": true,
+          "pilotApproved": false,
+          "production": false,
+          "blocked": false,
+          "evidence": {
+            "development": "[Dashboard and administrator CLI](docs/SERVICE_WIZARD.md) use one staged gateway and a single transaction for the approved records.",
+            "ci": "[Eight tests](scripts/test_onboarding.py) cover monitor startup, rollback, conflicts, failed checks, cancellation and expired or revoked approvals.",
+            "lab": "[Loopback verification](docs/SERVICE_WIZARD.md#verification) exercised desktop and mobile flows plus a saved CLI configuration."
+          }
         }
       ]
     },

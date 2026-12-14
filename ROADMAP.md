@@ -14,9 +14,9 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (102 items)** | **74%** | **73%** | **0%** | **0%** |
-| **Web pilot (65 items)** | **99%** | **98%** | **0%** | **0%** |
-| [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
+| **Full project (103 items)** | **74%** | **73%** | **0%** | **0%** |
+| **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
+| [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
@@ -70,6 +70,7 @@ Agree on what the pilot can see and change before it handles traffic.
 | P1-07 | Tenant isolation | Bind services, users, jobs, signing scope, caches, events and exports to one tenant. Reject cross-tenant requests and missing scope using two isolated fixtures. | 100% / 100% / 0% / 0% |
 | P1-08 | Service fingerprinting | Import approved inventory and configuration snapshots. Reconcile product, component, build, source and observation time. Flag stale or conflicting evidence for review. | 100% / 100% / 0% / 0% |
 | P1-09 | Certificate lifecycle | Automate issuance and renewal with a test issuer. Alert on impending expiry, failed renewal or upstream identity mismatch. Retain the last valid certificate when replacement fails. | 100% / 100% / 0% / 0% |
+| P1-10 | Add service wizard | Guide an operator through HTTPS setup, test trust, routing and monitoring before save, reject stale approvals and verify local startup, retest and stop. | 100% / 100% / 0% / 0% |
 
 **Exit criterion** · A second operator can reproduce the service profile, verify its ownership and demonstrate that a second test tenant cannot read or change it.
 
@@ -102,6 +103,9 @@ Agree on what the pilot can see and change before it handles traffic.
 - **P1-09 (development)** [Certificate lifecycle](docs/TLS_LAB.md) includes automatic private issuance, renewal and verified hot reload of externally issued PEM chains with separate upstream trust.
 - **P1-09 (ci)** [Loopback TLS and recovery checks](docs/TLS_LAB.md#evidence).
 - **P1-09 (lab)** [Linux acceptance](docs/INVENTORY.md#linux-acceptance) · Failed renewal retained the valid identity and a near-expiry fixture caused a new certificate to be issued.
+- **P1-10 (development)** [Dashboard and administrator CLI](docs/SERVICE_WIZARD.md) use one staged gateway and a single transaction for the approved records.
+- **P1-10 (ci)** [Eight tests](scripts/test_onboarding.py) cover monitor startup, rollback, conflicts, failed checks, cancellation and expired or revoked approvals.
+- **P1-10 (lab)** [Loopback verification](docs/SERVICE_WIZARD.md#verification) exercised desktop and mobile flows plus a saved CLI configuration.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
 

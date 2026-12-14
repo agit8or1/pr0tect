@@ -37,6 +37,8 @@ A December 13, 2026 Linux integration test used a verified source archive and lo
 
 ## Latest validation record
 
+The [Add service wizard](SERVICE_WIZARD.md#verification) adds P1-10. On December 14, 2026 the wizard passed the six workflow comparisons on each of IIS, Apache and Nginx. Browser tests exercised desktop and mobile setup, while the CLI test saved a local configuration without starting a persistent listener. External routing and production coverage remain unverified.
+
 On December 14, 2026 the [application build](https://github.com/agit8or1/pr0tect/commit/eba0d4403997104763ee1684864139303c649c53) passed 230 local Python tests, the private upgrade and reversal cycle, and dashboard checks in two themes at widths of 390, 1024 and 1440 pixels. [Origin checks](https://github.com/agit8or1/pr0tect/actions/runs/49296276260) passed on Apache, Nginx and IIS. The [transport lab](TRANSPORT.md#verification) covers loopback peers only. [Connect](CONNECT.md) earns partial development credit for offline webhook handling. The container recipe is tested separately from the application files.
 
 On December 14, 2026, the [two-site recall exercise](OFFLINE.md#lab-verification) verified F5-04 and F6-03. [Eleven automated tests](../scripts/test_offline.py) cover disconnected import, issuer changes, expiry, recovery from interrupted writes and suspension of dependent trials. The [application verification run](https://github.com/agit8or1/pr0tect/actions/runs/49280142608) covers the same files. Sites can now [retrieve signed notices](OFFLINE.md#optional-https-recall-checks) through an opt-in watcher or import a local file. The results add no pilot approval or production credit.

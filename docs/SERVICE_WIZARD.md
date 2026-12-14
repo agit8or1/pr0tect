@@ -1,0 +1,79 @@
+# Add a service and test the route
+
+[Inventory](INVENTORY.md) · [Gateway](GATEWAY.md) · [Automated checks](../scripts/test_onboarding.py)
+
+Use **Services → + Add service** in the live dashboard to try a complete setup. For a saved workspace, run the **add-service** command as an enrolled administrator. Both paths test one HTTPS service on IPv4 loopback. They never change public DNS, network routes, firewall rules or enforcement.
+
+## Try it in the dashboard
+
+From a Linux checkout with the dependencies in requirements.txt installed, run the following command.
+
+```sh
+python -m pr0tect dashboard --open
+```
+
+1. Under **Services**, select **+ Add service**. Enter a unique service ID, owner, gateway hostname, server profile and observed build. Select a stable health path. The default example works without any external server.
+2. Select **Continue**, review the proposed route and select **Run tests**. To see how a failure is handled, select `/redirect` first. The wizard reports HTTP 302 and withholds the save action. Go back and select `/preview` to retry.
+3. Review the results. Expand the workflow details to inspect the origin certificate fingerprint. Choose **Save & start monitor** within two minutes. The wizard starts a separate listener on an automatically assigned local port and checks the saved route again.
+4. Under **Service monitors**, use **Test again**, **Stop** or **Start & test**. A failed live check leaves the configuration available with its listener stopped. The existing IIS portal keeps its own settings.
+
+The dashboard allows up to eight additional services. They survive page reloads and disappear when the demo exits. The dashboard uses the same synthetic origin for all three product labels. The offline replay cannot create listeners.
+
+![Service details in the running dashboard](images/wizard/details.png)
+
+## Save to an enrolled workspace
+
+An administrator can select a dedicated loopback origin and a trusted CA file. Use a real lab hostname under `.test` or `.example`, or `localhost`. The origin and gateway names must differ. The origin name is used for TLS verification. Connections go to 127.0.0.1 even when a DNS name is supplied.
+
+```sh
+python -m pr0tect --state ./lab --as atlas/operator add-service
+```
+
+The wizard prompts for missing fields. The following example shows a dry run. Substitute your lab values. Use a stable GET endpoint that returns a 2xx response without credentials, redirects or changing content.
+
+```sh
+python -m pr0tect --state ./lab --as atlas/operator add-service \
+  --service billing --owner "Web operations" --hostname billing.test \
+  --product Nginx --build 1.24.0 --path /health \
+  --upstream https://origin.test:8443 --ca ./origin-ca.pem --test-only
+```
+
+Remove `--test-only` and type `SAVE` at the final prompt to create the inventory record, first monitor policy and test evidence together. Press Enter to cancel. The CLI leaves the saved listener stopped. Start it separately after reviewing the selected port and CA.
+
+```sh
+python -m pr0tect --state ./lab --as atlas/operator serve billing --ca ./origin-ca.pem --port 9443
+```
+
+Supply `--workflows` only for a dedicated fixture implementing the [compatibility contract](GATEWAY.md#workflow-compatibility). It adds authentication challenge, redirect, cookies, delayed reply, 256 KiB upload and JSON API comparisons. The origin must opt in before those requests run.
+
+## What a pass means
+
+| Check | Required evidence |
+| --- | --- |
+| Identity and connection | A trusted HTTPS handshake for the origin and a valid temporary gateway identity |
+| Health route | Direct and proxied GET requests return the same 2xx status and identical response bytes |
+| Host routing | A request with an unrelated Host header receives HTTP 421 |
+| Monitoring | Both fresh audit entries are present, the selected route has no matches or inspection gaps, and no events were lost |
+| Save | Administrator access still holds, the review is current and unused, and neither the ID nor hostname conflicts with a current record |
+
+The starter policy covers GET and HEAD on the selected path. Only GET is exercised by the health check. The build is operator supplied. Public listener coverage remains unknown. No production traffic is redirected. The check does not assess exploit resistance or verify that every application path is covered.
+
+[View the mobile review screen](images/wizard/review-mobile.png)
+
+## Planned extensions
+
+- **Before cutover** — verify DNS and certificate deployment from a separately authorized test client, check for alternate paths, and preserve a rollback plan.
+- **Protocol-specific setup** — offer appropriate checks for SSH, RDP, RD Gateway, mail and DNS as their adapters pass compatibility testing. Keep encrypted session contents and unobserved authentication results explicitly unknown.
+- **After cutover** — compare scheduled health checks with the approved result, record configuration drift and notify the operator of failure and recovery. Require separate approval for blocking.
+
+## Verification
+
+On December 14, 2026 Chromium exercised the live dashboard at 1440 × 900 and 390 × 900. Both layouts rejected a redirect, accepted the corrected path, discarded an earlier review after editing, tested all six workflows, started a monitor, rechecked it, stopped and restarted it, retained it on reload and canceled a second setup. The separate [Python checks](../scripts/test_onboarding.py) reopened a saved workspace and verified that a failed audit write left no profile or policy behind.
+
+The [three-server run](https://github.com/agit8or1/pr0tect/actions/runs/49308182380) tested each server independently. The CI adapter used an ephemeral gateway certificate. Each fixture opted into the workflow contract. The mismatch test kept the correct TLS server name and changed only the HTTP Host header.
+
+| Server | Health route | Unrelated host | Matched workflows |
+| --- | --- | --- | --- |
+| [IIS on Windows Server](https://github.com/agit8or1/pr0tect/actions/runs/49308182380/job/151718231733) | 200 | 421 | 6 of 6 |
+| [Apache on Ubuntu](https://github.com/agit8or1/pr0tect/actions/runs/49308182380/job/151718231850) | 200 | 421 | 6 of 6 |
+| [Nginx on Ubuntu](https://github.com/agit8or1/pr0tect/actions/runs/49308182380/job/151718231974) | 200 | 421 | 6 of 6 |

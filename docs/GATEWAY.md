@@ -10,6 +10,8 @@ The [traffic controls](TRAFFIC.md) are separate from the monitor policy. A local
 
 ## Interactive dashboard
 
+The [service wizard](SERVICE_WIZARD.md) adds up to eight isolated monitors alongside the original portal. Each new listener has its own service identity and route policy. All use the same synthetic origin in the demo. The existing traffic charts and policy editor remain scoped to the original portal.
+
 A local browser dashboard shows measured HTTPS results from a temporary gateway and synthetic origin. The initial 12 batches contain 134 requests. Of those, 113 matched no rule, 15 matched a rule and reached the origin, and six had an unknown hostname. Request details include the captured decision, policy revision and TLS round-trip time.
 
 The dashboard retains at most 24 batches. Redacted reports exclude session credentials. The offline replay handles captured records without network access. All services are private to loopback. Local OS users with loopback access can exercise the lab. It has no public management interface.
