@@ -192,6 +192,7 @@ def arguments(argv):
     serve = commands.add_parser('serve', help='start the loopback HTTPS lab with monitoring by default')
     serve.add_argument('service')
     serve.add_argument('--health-interval', type=int, help='check wizard route every 30 to 3600 seconds')
+    commands.add_parser('health-report',help='summarize saved health checks across the workspace')
     commands.add_parser('health-status',help='last saved automatic health check').add_argument('service')
     commands.add_parser('response-code', help='authorize a local response browser session').add_argument('service')
     serve.add_argument('--response-port', type=int, help='optional local administrator response app port')
@@ -405,6 +406,9 @@ def execute(args, inventory):
         import asyncio
         from .relay import serve
         return asyncio.run(serve(inventory,args))
+    if args.command == 'health-report':
+        from .health_watch import report
+        return report(inventory)
     if args.command == 'health-status':
         from .health_watch import latest, view
         return view(latest(inventory,args.service))

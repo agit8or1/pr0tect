@@ -203,6 +203,23 @@ class DemoServices:
                      port=self.active[key].port if key in self.active else None)
                 for key,report in self.records.items()]
 
+    @staticmethod
+    def interval(seconds):
+        if type(seconds) is not int or seconds not in (0,30,60,300):
+            raise Invalid('Choose an available check interval.')
+        return seconds
+
+    async def schedule(self,key,seconds):
+        await self.stop_watch(key)
+        self.records[key].pop('schedule_error',None)
+        if seconds:
+            try:
+                watch = Watch(self.active[key],seconds)
+                await watch.start()
+                self.watches[key] = watch
+            except (Invalid,sqlite3.Error,OSError):
+                self.records[key]['schedule_error'] = 'Monitor running. Automatic checks could not start.'
+
     async def stop_watch(self,key):
         watch = self.watches.pop(key,None)
         if watch:
@@ -233,14 +250,7 @@ class DemoServices:
                 if key not in self.active:
                     raise Invalid('Start a monitor before scheduling checks.')
                 if command == 'schedule':
-                    seconds = obj['seconds']
-                    if type(seconds) is not int or seconds not in (0,30,60,300):
-                        raise Invalid('Choose an available check interval.')
-                    await self.stop_watch(key)
-                    if seconds:
-                        watch = Watch(self.active[key],seconds)
-                        await watch.start()
-                        self.watches[key] = watch
+                    await self.schedule(key,self.interval(obj['seconds']))
                 elif key in self.watches:
                     await self.watches[key].check()
                 else:
@@ -259,8 +269,10 @@ class DemoServices:
                         self.wizard.pending[0],obj['ticket'].encode()):
                     self.wizard.pending = None
                 return dict(cancelled=True)
+            seconds = 0
             if command == 'save':
-                _shape(obj,{'ticket'})
+                _shape(obj,{'ticket'},{'seconds'})
+                seconds = self.interval(obj.get('seconds',0))
                 report = self.wizard.save(obj['ticket'])
                 key = report['service']
                 self.records[key] = report
@@ -270,6 +282,7 @@ class DemoServices:
                 if key not in self.records or command not in ('start','stop','retest'):
                     raise Invalid('Unknown service action.')
             if command == 'stop':
+                self.records[key].pop('schedule_error',None)
                 await self.stop_watch(key)
                 if key in self.active:
                     await self.active.pop(key).close()
@@ -292,6 +305,8 @@ class DemoServices:
                 self.records[key].update(proof)
                 self.records[key].pop('error',None)
                 self.active[key] = gateway
+                if seconds:
+                    await self.schedule(key,seconds)
             except (Invalid,OSError,http.client.HTTPException,asyncio.TimeoutError,sqlite3.Error):
                 self.records[key]['error'] = 'Saved but stopped. Check the origin, certificate and health path.'
                 await self.stop_watch(key)

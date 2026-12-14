@@ -63,13 +63,59 @@ def latest(inv, service):
     return json.loads(row[0])
 
 
+GUIDANCE = {
+    'origin_tls': 'Verify the origin hostname, trust chain and certificate dates.',
+    'origin_unavailable': 'Check that the origin listener is running on its configured port.',
+    'certificate_changed': 'Verify the certificate replacement with the owner before approving a new fingerprint.',
+    'origin_status': 'Check the approved path for a redirect, sign-in requirement or application error.',
+    'gateway_tls': 'Check the gateway certificate, hostname and local trust store.',
+    'gateway_unavailable': 'Check the gateway listener and connection limits.',
+    'response_changed': 'Compare both responses using the same stable, read-only path.',
+    'policy_mismatch': 'Review the active route and monitor decision for this path.',
+    'paused': 'Review the traffic hold before resuming checks.',
+    'configuration_changed': 'Review the changed profile and policy before testing again.',
+    'timeout': 'Check origin latency and gateway load, then retry.',
+    'check_unavailable': 'Check administrator access and workspace storage.',
+    'stale': 'Check the scheduler and system clock. The last result is out of date.',
+}
+
+
 def view(record):
     if not record:
         return dict(state='unchecked',history=[])
-    age = utcnow()-_utc(record['checked'])
+    result = dict(record)
+    now = utcnow()
+    age = now-_utc(record['checked'])
     if record['state'] != 'stopped' and not timedelta() <= age <= timedelta(seconds=2*record['interval']+DEADLINE):
-        return dict(record,state='stale')
-    return dict(record)
+        result['state'] = 'stale'
+    if record.get('expires'):
+        remaining = _utc(record['expires'])-now
+        result['certificate'] = ('expired' if remaining <= timedelta() else
+                                 'renew_soon' if remaining <= timedelta(days=14) else 'current')
+    reason = 'stale' if result['state']=='stale' else record['reason']
+    if reason in GUIDANCE:
+        result['guidance'] = GUIDANCE[reason]
+    result['attention'] = (result['state'] in ('stale','unknown','down','failing','paused')
+                           or result.get('certificate') in ('renew_soon','expired'))
+    samples = record.get('samples',[])
+    result['recent'] = dict(passed=sum(samples),total=len(samples))
+    return result
+
+
+def report(inv):
+    """Summarize enrolled services without making requests or exposing configuration."""
+    inv.require(admin=True)
+    services = []
+    for entry in inv.snapshot()['services']:
+        service = entry['profile']['service']
+        item = view(latest(inv,service))
+        fields = ('state','checked','last_good','reason','failures','failure_since',
+                  'last_recovery_seconds','recent','expires','certificate','guidance')
+        services.append(dict(service=service,attention=item.get('attention',False),
+                             **{key:item[key] for key in fields if key in item}))
+    services.sort(key=lambda row:(not row['attention'],row['service']))
+    return dict(as_of=stamp(utcnow()),total=len(services),
+                attention=sum(s['attention'] for s in services),services=services)
 
 
 async def probe(gateway, proof):
@@ -146,18 +192,33 @@ class Watch:
 
     def _store(self, reason, ms):
         prior = self.record or {}
-        previous = prior.get('state')
-        failures = 0 if reason in ('ok','stopped','paused') else prior.get('failures',0)+1
+        # Never join incidents across a stale scheduler, a clock jump or a gap in evidence.
+        previous = view(prior)['state']
+        continuous = previous in ('failing','down')
+        failures = 0 if reason in ('ok','stopped','paused') else (prior.get('failures',0)+1 if continuous else 1)
         state = {'ok':'healthy','stopped':'stopped','paused':'paused'}.get(reason,
                  'failing' if failures == 1 else 'down')
         event = None
         if state != previous:
-            event = 'recovered' if state=='healthy' and previous in ('down','failing') else state
+            event = 'recovered' if state=='healthy' and continuous else state
         now = stamp(utcnow())
+        # Count only completed comparisons. Pauses and disabled checks are gaps.
+        samples = deque(prior.get('samples',[]),maxlen=30)
+        if reason not in ('stopped','paused','configuration_changed'):
+            samples.append(int(reason=='ok'))
+        since = prior.get('failure_since') if continuous else None
+        duration = prior.get('last_recovery_seconds')
+        if event == 'recovered':
+            elapsed = (_utc(now)-_utc(since)).total_seconds() if since else -1
+            duration = int(elapsed) if elapsed >= 0 else None
         history = deque(prior.get('history',[]),maxlen=12)
         if event:
             history.appendleft(dict(at=now,event=event,reason=reason))
-        result = dict(state=state,reason=reason,checked=now,interval=self.interval,
+            if event=='recovered':
+                history[0]['seconds'] = duration
+        result = dict(samples=list(samples),expires=self.proof['expires'],
+                      failure_since=(since or now) if failures else None,
+                      last_recovery_seconds=duration,state=state,reason=reason,checked=now,interval=self.interval,
                       last_good=now if state=='healthy' else prior.get('last_good'),failures=failures,
                       history=list(history),ms=ms,service=self.service)
         body = json.dumps(result,sort_keys=True)

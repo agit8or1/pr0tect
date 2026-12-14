@@ -125,3 +125,86 @@ class HealthTests(unittest.IsolatedAsyncioTestCase):
         await demo.action('schedule',dict(key,seconds=0))
         self.assertFalse(demo.watches)
         self.assertTrue(self.gw.server.is_serving())
+
+    async def test_observed_recovery_and_samples(self):
+        start = health.utcnow()
+        for seconds,reason in [(0,'ok'),(30,'timeout'),(60,'origin_unavailable'),(90,'ok')]:
+            with patch.object(health,'utcnow',return_value=start+timedelta(seconds=seconds)):
+                self.watch._store(reason,10)
+                result = self.watch.snapshot()
+                if seconds == 60:
+                    self.assertTrue(result['attention'])
+                    self.assertIn('listener',result['guidance'])
+                    self.assertEqual(result['failure_since'],health.stamp(start+timedelta(seconds=30)))
+        self.assertEqual(result['recent'],dict(passed=2,total=4))
+        self.assertEqual(result['last_recovery_seconds'],60)
+        self.assertIsNone(result['failure_since'])
+        self.assertFalse(result['attention'])
+        self.assertEqual(self.events[-1]['seconds'],60)
+
+    async def test_window_and_interrupted_observation(self):
+        for _ in range(31):
+            self.watch._store('ok',1)
+        for reason in ['timeout','paused','configuration_changed','stopped','ok']:
+            self.watch._store(reason,1)
+        result = self.watch.snapshot()
+        self.assertEqual(result['recent'],dict(passed=29,total=30))
+        self.assertIsNone(result['last_recovery_seconds'])
+
+    async def test_certificate_window_and_old_summary(self):
+        self.watch._store('ok',5)
+        now = health.utcnow()
+        with patch.object(health,'utcnow',return_value=now):
+            for days,label in [(15,'current'),(14,'renew_soon'),(0,'expired')]:
+                record = dict(self.watch.record,expires=health.stamp(now+timedelta(days=days)))
+                result = health.view(record)
+                self.assertEqual(result['certificate'],label)
+                self.assertEqual(result['attention'],days<=14)
+                self.assertEqual(result['state'],'healthy')
+        for key in ('expires','failure_since','samples','last_recovery_seconds'):
+            del record[key]
+        self.assertEqual(health.view(record)['recent']['total'],0)
+        self.assertNotIn('certificate',health.view(record))
+
+    async def test_report_is_read_only_and_scoped(self):
+        self.watch._store('origin_unavailable',12)
+        with patch.object(health,'probe') as probe:
+            report = execute(arguments(['health-report']),self.inv)
+            probe.assert_not_called()
+        self.assertEqual(report['attention'],1)
+        self.assertGreaterEqual(report['total'],2)
+        first = report['services'][0]
+        self.assertEqual(first['service'],'billing')
+        self.assertTrue(first['attention'])
+        self.assertFalse(set(first)&{'history','hostname','upstream','path','fingerprint','samples'})
+        self.assertEqual(report['services'][1]['state'],'unchecked')
+        with self.inv._db:
+            self.inv._db.execute("UPDATE service_health SET body='{}'")
+        with self.assertRaises(Invalid):
+            health.report(self.inv)
+        with self.inv._db:
+            self.inv._db.execute('UPDATE operators SET enabled=0')
+        with self.assertRaises(Invalid):
+            health.report(self.inv)
+
+    async def test_stale_gap_cannot_confirm_outage_or_recovery(self):
+        self.watch._store('timeout',10)
+        later = health.utcnow()+timedelta(hours=1)
+        with patch.object(health,'utcnow',return_value=later):
+            self.watch._store('timeout',10)
+            self.assertEqual(self.watch.snapshot()['failures'],1)
+            self.assertEqual(self.watch.snapshot()['failure_since'],health.stamp(later))
+        with patch.object(health,'utcnow',return_value=later+timedelta(hours=1)):
+            self.watch._store('ok',1)
+            self.assertEqual(self.events[-1]['event'],'healthy')
+            self.assertIsNone(self.watch.snapshot()['last_recovery_seconds'])
+
+    async def test_schedule_failure_preserves_listener(self):
+        demo = DemoServices(self.base)
+        demo.records['billing'] = dict(service='billing')
+        demo.active['billing'] = self.gw
+        with patch('pr0tect.onboarding.Watch',side_effect=Invalid('unavailable')):
+            result = await demo.action('schedule',dict(service='billing',seconds=60))
+        self.assertIn('schedule_error',result['services'][0])
+        self.assertTrue(self.gw.server.is_serving())
+        self.assertFalse(demo.watches)

@@ -136,3 +136,12 @@ pre.box { white-space:pre-wrap; overflow-wrap:anywhere }
  #monitorList .setting { flex-wrap:wrap }
  #monitorList .wizActions { max-width:100%; width:100% }
 }
+.monitorTools { display:flex; flex-wrap:wrap; gap:.5rem; margin:.7rem 0 }
+#monitorList .monitorTools button { padding:0 .8rem; min-width:0; margin:0 }
+#monitorList .monitorTools button:last-child { margin-left:auto }
+#sheetBody .healthAdvice, #sheetBody .certNotice, #monitorList .certNotice {
+ border-left:3px solid var(--amber); padding:.6rem .75rem; color:var(--text); background:var(--soft)
+}
+@media(max-width:620px){
+ #monitorList .monitorTools button { flex:auto }
+}

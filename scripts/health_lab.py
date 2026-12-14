@@ -49,6 +49,11 @@ async def exercise(state, inv, base):
                 await expect('down')
                 server = await listen(port)
                 await expect('recovered')
+                summary = watch.snapshot()
+                if (summary['recent'] != dict(passed=2,total=4)
+                        or (summary['last_recovery_seconds'] or 0) < 59
+                        or summary['attention']):
+                    raise RuntimeError('Recovery summary did not match the outage.')
                 if not gw.server.is_serving():
                     raise RuntimeError('Monitor stopped during outage.')
                 if any(r['kind']=='request' for r in inv.events('billing')['events']):

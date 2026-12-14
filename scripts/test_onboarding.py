@@ -148,11 +148,18 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('error',await asyncio.to_thread(post,'save',ticket))
         self.absent()
         result = await asyncio.to_thread(post,'test',FIELDS)
-        active = await asyncio.to_thread(post,'save',dict(ticket=result['ticket']))
+        for value in (True,1,31,'60'):
+            invalid = await asyncio.to_thread(post,'save',dict(ticket=result['ticket'],seconds=value))
+            self.assertIn('error',invalid)
+            self.absent()
+        active = await asyncio.to_thread(post,'save',dict(ticket=result['ticket'],seconds=60))
+        self.assertEqual(active['services'][0]['health']['interval'],60)
+        self.assertEqual(active['services'][0]['health']['state'],'healthy')
         self.assertTrue(active['services'][0]['port'])
         for command,expected in [('retest',True),('stop',False),('start',True)]:
             state = await asyncio.to_thread(post,command,dict(service='billing'))
             self.assertEqual(bool(state['services'][0]['port']),expected)
+        self.assertIsNone(state['services'][0]['health'])
         self.assertIn('error',await asyncio.to_thread(post,'stop',dict(service='portal')))
         self.assertTrue(self.gw.server.is_serving())
         with patch('pr0tect.onboarding.check_route',side_effect=Invalid('mismatch')):
