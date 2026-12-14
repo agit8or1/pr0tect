@@ -83,23 +83,29 @@ def browser(password,trust):
                 msg = entry['message'].split('?')[0]
                 print('Nextcloud resource',entry['source'],msg[:95] if msg.startswith(URL) else 'page')
             raise RuntimeError('Login form unavailable')
+        def confirmed():
+            return driver(path+'/execute/async',{'script':"""const done=arguments[0];
+                fetch('/index.php/session-state',{cache:'no-store',credentials:'same-origin',
+                    headers:{'requesttoken':document.head.dataset.requesttoken}}).then(r=>r.json())
+                    .then(d=>done(d.signedIn===true)).catch(()=>done(null));""",'args':[]})
+        require(confirmed() is False,'Unexpected initial browser identity')
         for selector,value in (('input#user,input[name=user],input[autocomplete=username],input[type=text]','lab'),('input[type=password]',password)):
             element = driver(path+'/element',dict(using='css selector',value=selector))
             eid = next(iter(element.values()))
             driver(path+'/element/'+eid+'/value',dict(text=value))
-        button = driver(path+'/element',dict(using='css selector',value='button[type=submit],input[type=submit]'))
-        driver(path+'/element/'+next(iter(button.values()))+'/click',{})
-        for _ in range(100):
-            if js("return document.head.dataset.user === 'lab'"):
-                print('Nextcloud browser signed in')
-                return
-            time.sleep(.2)
-        result = driver(path+'/execute/async',{'script':"""const done=arguments[0];
-            fetch('/ocs/v2.php/cloud/user?format=json',{headers:{'OCS-APIRequest':'true',
-             'requesttoken':document.head.dataset.requesttoken}}).then(r=>r.json())
-            .then(d=>done(d.ocs.data.id==='lab')).catch(()=>done(false));""",'args':[]})
-        require(result is True,'Browser session missing')
-        print('Nextcloud browser identity confirmed')
+        require(js("return document.querySelector('input[type=password]').value === arguments[0]",password),
+                'Password field not ready')
+        driver(path+'/element/'+eid+'/value',dict(text=chr(0xe007)))
+        for _ in range(50):
+            time.sleep(.25)
+            if js("return location.pathname !== '/index.php/login'"):
+                break
+        print('Nextcloud browser path',js("return location.pathname").split('?')[0][:75])
+        if confirmed() is not True:
+            print('Nextcloud form controls',js("""return [...document.querySelectorAll('form input, form button')]
+                .map(n=>[n.type,n.name,n.disabled]).slice(-12)"""))
+            raise RuntimeError('Browser session missing')
+        print('Nextcloud browser identity confirmed by server after interactive login')
     finally:
         driver(path,method='DELETE')
 
@@ -230,6 +236,10 @@ async def main():
                         pass
                 print('Nextcloud',test.__name__,type(exc).__name__,str(exc)[:125] if type(exc)==RuntimeError else '')
                 errors.append(test.__name__)
+        if errors:
+            print('Nextcloud login statuses',[(r['metadata'].get('method'),r['metadata'].get('status'))
+                  for r in inv.events('portal')['events'] if r['kind']=='request'
+                  and r['metadata'].get('route')=='/index.php/login'])
         if errors and Path('/tmp/nc.log').exists():
             for line in Path('/tmp/nc.log').read_text().splitlines()[-5:]:
                 try:
