@@ -167,13 +167,14 @@
           "acceptance": "Route only configured hostnames to approved upstreams. Reject unknown hosts and validate upstream TLS identities.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "The [loopback proxy](pr0tect/gateway.py) requires a configured host and a verified HTTPS origin.",
-            "ci": "[Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset."
+            "ci": "[Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.",
+            "lab": "[Two-worker acceptance](docs/GATEWAY.md#two-worker-acceptance) · An unrelated CA caused a 502 with no application request forwarded. A different hostname returned 421."
           }
         },
         {
@@ -198,13 +199,14 @@
           "acceptance": "Test HTTP/1.1 and HTTP/2 handling. Reject ambiguous requests consistently and document unsupported upgrades.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[HTTP/2 over TLS](pr0tect/http2.py) and [HTTP/1.1](pr0tect/transport.py) share authority, method, path and request limits. Single exchange per connection. Unsupported upgrades are rejected.",
-            "ci": "[Protocol tests](scripts/test_gateway.py) cover ambiguous lengths, unsupported methods, independent TLS negotiation, response cookies, upload flow control and rotation."
+            "ci": "[Protocol tests](scripts/test_gateway.py) cover ambiguous lengths, unsupported methods, independent TLS negotiation, response cookies, upload flow control and rotation.",
+            "lab": "[Two-worker acceptance](docs/GATEWAY.md#two-worker-acceptance) · HTTP/1.1 and HTTP/2 duplicate length checks returned 400. An unsupported upgrade was rejected."
           }
         },
         {
@@ -213,13 +215,14 @@
           "acceptance": "Load a pinned web ruleset, record its version and show the rule ID and service for each match.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "The [monitor](pr0tect/monitor.py) checks the pinned ruleset digest and records its version and matched IDs per service. Rules cover metadata only.",
-            "ci": "[Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset."
+            "ci": "[Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.",
+            "lab": "[Two-worker acceptance](docs/GATEWAY.md#two-worker-acceptance) · Checked the pinned ruleset digest, service, revision and matching WEB rule identifiers."
           }
         },
         {
@@ -228,13 +231,14 @@
           "acceptance": "Apply method, route, body size and content type policies independently to two API endpoints.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "The [two example API routes](examples/portal-policy.json) have independent method, size and media type decisions in monitor mode.",
-            "ci": "[Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset."
+            "ci": "[Automated loopback tests](docs/GATEWAY.md#automated-evidence) on the supported HTTP/1.1 subset.",
+            "lab": "[Two-worker acceptance](docs/GATEWAY.md#two-worker-acceptance) · Method, size and media checks were isolated across preview and publish routes."
           }
         },
         {
@@ -243,13 +247,14 @@
           "acceptance": "Bound body buffering, decompression, parsing time and concurrency. Report skipped inspection without declaring it clean.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Inspection limits](docs/GATEWAY.md#scope-and-limits) cap input, gzip expansion, concurrency and exchange time. Skipped checks remain visible. Sustained load testing is pending.",
-            "ci": "[Gateway checks](scripts/test_gateway.py) cover size boundaries, incomplete gzip, wire fidelity, timeouts, overload and explicit gaps."
+            "ci": "[Gateway checks](scripts/test_gateway.py) cover size boundaries, incomplete gzip, wire fidelity, timeouts, overload and explicit gaps.",
+            "lab": "[Two-worker acceptance](docs/GATEWAY.md#two-worker-acceptance) · Request, expansion, deadline and admission limits held. A new request succeeded after saturation."
           }
         },
         {
@@ -258,13 +263,14 @@
           "acceptance": "Test trusted proxy handling, IPv4 and IPv6 allowlists, reputation feeds, country restrictions and unknown locations.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Reviewed reputation imports](pr0tect/sources.py) bind IP/CIDR snapshots to their source, scope, digest, policy revision and expiry. Stale inputs produce an inspection gap.",
-            "ci": "[Source policy tests](scripts/test_sources.py) cover feed parsing, expiry, stale approvals, both address families, trusted chains and unknown countries."
+            "ci": "[Source policy tests](scripts/test_sources.py) cover feed parsing, expiry, stale approvals, both address families, trusted chains and unknown countries.",
+            "lab": "[Two-worker acceptance](docs/GATEWAY.md#two-worker-acceptance) · Trusted and untrusted peer cases exercised two address families, an approved reputation list, country rules and unknown-location handling."
           }
         },
         {
@@ -273,13 +279,14 @@
           "acceptance": "Verify service and route limits with bursty legitimate traffic and clients sharing a public IP.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Aggregate service and route budgets](docs/GATEWAY.md#source-and-rate-checks) record bursts without denying traffic or penalizing a shared address.",
-            "ci": "[Offline source checks](scripts/test_sources.py) and [gateway observations](scripts/test_gateway.py)."
+            "ci": "[Offline source checks](scripts/test_sources.py) and [gateway observations](scripts/test_gateway.py).",
+            "lab": "[Two-worker acceptance](docs/GATEWAY.md#two-worker-acceptance) · One shared client address reached the route limit across both workers. Other routes retained their service allowance."
           }
         },
         {
@@ -288,13 +295,14 @@
           "acceptance": "Learn route, method, size and request rate distributions from an approved window per service. Flag low sample counts and behavior changes. Require review before replacing a baseline.",
           "development": 100,
           "ci": true,
-          "lab": false,
+          "lab": true,
           "pilotApproved": false,
           "production": false,
           "blocked": false,
           "evidence": {
             "development": "[Application baselines](pr0tect/baseline.py) compare approved per-service windows and flag changes to route, method, size and request rate distributions.",
-            "ci": "[Window and approval tests](scripts/test_baseline.py) cover sample limits, reapproval, evidence loss and permissions."
+            "ci": "[Window and approval tests](scripts/test_baseline.py) cover sample limits, reapproval, evidence loss and permissions.",
+            "lab": "[Two-worker acceptance](docs/GATEWAY.md#two-worker-acceptance) · 58 exchanges across two TLS protocols showed all four distribution changes. Low evidence and the wrong approval were refused."
           }
         },
         {

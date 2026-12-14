@@ -4,6 +4,8 @@ This log tracks changes to the project. There are no gateway releases yet.
 
 ## Unreleased
 
+- Added [two-worker acceptance](docs/GATEWAY.md#two-worker-acceptance) for gateway routing, protocols, rule decisions, limits and baseline reviews. Linux test discovery includes the inventory and gateway exercises.
+
 - Added a [worker history filter and recovery timing](docs/WORKERS.md#recovery-history). A possible evidence gap prevents baseline approval. Recorded [inventory acceptance](docs/INVENTORY.md#linux-acceptance) and recovery after a single worker exited with 400 TLS connections open across the pool.
 
 - Expanded the progress graphics, README and roadmap to cover every product track. The full project, web pilot and remaining tracks now have separate totals. Active features and blocked items are visible within their tracks.

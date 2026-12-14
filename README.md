@@ -16,8 +16,8 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=0851ff14e05b">
-  <img src="docs/dev-status.svg?v=0851ff14e05b" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=8021114477f9">
+  <img src="docs/dev-status.svg?v=8021114477f9" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
 </picture></a>
 
 <sub>[Progress by track](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -26,7 +26,7 @@ When a vulnerability is announced, pr0tect will help you find exposed web and ne
 
 ## Development preview
 
-The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#workflow-compatibility) on IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. The [certificate inventory](docs/TLS_LAB.md#certificate-inventory) also tracks public X.509 certificates for other services.
+The [inventory](docs/INVENTORY.md#linux-acceptance) and [two-worker gateway](docs/GATEWAY.md#two-worker-acceptance) exercises verified workspace isolation, certificate renewal, routing, inspection limits and baseline reviews. The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#workflow-compatibility) on IIS 10.0, Apache 2.4.58 and Nginx 1.24.0. The [certificate inventory](docs/TLS_LAB.md#certificate-inventory) also tracks public X.509 certificates for other services.
 
 [Phase 3](docs/ADVISORIES.md) links advisory revisions with earlier requests, build evidence and gaps. A [three-server review](docs/ADVISORIES.md#web-server-evidence) preserved the original findings across a backport and a withdrawal. The [final three-server checks](docs/ADVISORIES.md#phase-3-acceptance) verified refresh recovery, revision conflicts and listener coverage.
 
@@ -34,7 +34,7 @@ The monitor-only gateway passed [six web workflows per server](docs/GATEWAY.md#w
 
 [Phase 6 operations](docs/OPERATIONS.md) cover incident evidence, isolated restore, private package reversal and separate honeypot opt-ins. The [200-connection test](docs/CAPACITY.md) verified 93,600 responses across HTTP/1.1 and HTTP/2. Every short run sustained at least 250 requests per second. Five of six comparisons exceeded a latency limit. Dedicated testing and [independent review](docs/RELEASE_REVIEW.md) remain open. No public beta has been approved.
 
-The [VM sizing wizard](docs/SIZING.md) estimates CPU, RAM, bandwidth and external log storage from active users or measured traffic. Compare small VMs with 40+ vCPU examples, substitute a local benchmark and save a test plan. The [compact workload](docs/SIZING.md#compact-workload-evidence) verified 12,480 responses. The [Linux worker pool](docs/WORKERS.md) now distributes TLS connections across processes with shared rate limits and audit history. [Tests with 1–40 workers](docs/WORKERS.md#shared-host-measurements) verified 79,200 responses and matching audit commits on six gateway CPUs. Performance on a dedicated 40+ vCPU host remains unverified.
+The [VM sizing wizard](docs/SIZING.md) estimates CPU, RAM, bandwidth and external log storage from active users or measured traffic. Compare small VMs with 40+ vCPU examples, substitute a local benchmark and save a test plan. The [compact workload](docs/SIZING.md#compact-workload-evidence) verified 12,480 responses. The [Linux worker pool](docs/WORKERS.md) now distributes TLS connections across processes with shared rate limits and audit history. [Tests with 1–40 workers](docs/WORKERS.md#shared-host-measurements) verified 79,200 responses and matching audit commits on six gateway CPUs. In a [separate recovery test](docs/WORKERS.md#recovery-exercise), 390 of 400 open TLS connections stayed usable after a worker stopped. Performance on a dedicated 40+ vCPU host remains unverified.
 
 ## Interface mockups
 
@@ -116,10 +116,10 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (99 items)** | **66%** | **60%** | **0%** | **0%** |
-| **Web pilot (62 items)** | **99%** | **91%** | **0%** | **0%** |
+| **Full project (99 items)** | **66%** | **64%** | **0%** | **0%** |
+| **Web pilot (62 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (9) | 100% | 100% | 0% | 0% |
-| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 60% | 0% | 0% |
+| [P2](ROADMAP.md#p2) · Web gateway and service policies (10) | 100% | 100% | 0% | 0% |
 | [P3](ROADMAP.md#p3) · Threat intelligence and exposure history (8) | 100% | 100% | 0% | 0% |
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (10) | 100% | 100% | 0% | 0% |

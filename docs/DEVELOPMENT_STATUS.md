@@ -37,6 +37,8 @@ A December 13, 2026 Linux integration test used a verified source archive and lo
 
 ## Latest validation record
 
+The [gateway acceptance exercise](GATEWAY.md#two-worker-acceptance) adds the eight remaining P2 lab results. P2-02 and P2-10 retain the separate server evidence below.
+
 The [Linux inventory and certificate exercise](INVENTORY.md#linux-acceptance) covers the nine P1 criteria. The [40-worker recovery exercise](WORKERS.md#recovery-exercise) checked 400 open TLS sessions and retained recovery events. It used a shared host and earns no dedicated VM credit.
 
 The [worker pool](WORKERS.md) has its own F5-05 row on both graphics. The row counts once under F5 in the full project and stays outside the pilot subtotal. Implementation is complete for the loopback monitor. Automated checks earn 50% validation. [Three synthetic series](WORKERS.md#shared-host-measurements) covered 1, 2, 4, 10 and 40 workers sharing six gateway CPUs. The target-hardware requirement still calls for a dedicated VM with at least 40 vCPUs.
