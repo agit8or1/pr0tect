@@ -13,7 +13,7 @@ import ssl
 import time
 from urllib.parse import parse_qs
 
-from . import access, operators
+from . import access, operators, enrollment
 from .profile import Invalid
 from .transport import Refused, values
 
@@ -50,6 +50,7 @@ class Sessions:
     def __init__(self, db):
         self.db = db
         self.sessions = {}
+        self.enrollment = enrollment.Enrollment()
         self.lock = asyncio.Lock()
         self.attempts = []
         self.security = None
@@ -71,22 +72,27 @@ class Sessions:
         tokens = [part.strip().split(b'=',1)[1] for value in values(head.headers,b'cookie')
                   for part in value.split(b';') if part.strip().startswith(COOKIE.encode()+b'=')]
         key = hashlib.sha256(tokens[0]).digest() if len(tokens) == 1 else None
-        if head.target == b'/login' and head.method == b'POST':
+        if head.target in (b'/login', b'/setup/start', b'/setup/finish') and head.method == b'POST':
             if (values(head.headers, b'content-type') != [b'application/x-www-form-urlencoded']
-                    or len(message.body) > 4096):
+                    or len(message.body) > 8192):
                 raise Refused(400)
             self.attempts = [t for t in self.attempts if t > now-60]
             if self.lock.locked() or len(self.attempts) >= 30:
                 raise Refused(429)
             self.attempts.append(now)
             async with self.lock:
-                try:
-                    data = parse_qs(message.body.decode(), strict_parsing=True, max_num_fields=3)
-                    login = access.Login(operators.TENANT, data['name'][0], data['password'][0], data['code'][0])
-                    user = await asyncio.to_thread(self.verify, login)
-                except (ValueError, KeyError):
-                    print('Management sign-in denied', flush=True)
-                    return login_page(True)
+                if head.target != b'/login':
+                    user = await asyncio.to_thread(self.enrollment.submit, self.db, head.target, message.body, peer)
+                    if not isinstance(user, str):
+                        return user
+                else:
+                    try:
+                        data = parse_qs(message.body.decode(), strict_parsing=True, max_num_fields=3)
+                        login = access.Login(operators.TENANT, data['name'][0], data['password'][0], data['code'][0])
+                        user = await asyncio.to_thread(self.verify, login)
+                    except (ValueError, KeyError):
+                        print('Management sign-in denied', flush=True)
+                        return login_page(True)
                 self.sessions.pop(key, None)
                 if len(self.sessions) >= 32:
                     del self.sessions[next(iter(self.sessions))]
@@ -111,6 +117,9 @@ class Sessions:
                 return None
             self.sessions.pop(key)
         if head.method == b'GET' and head.target in (b'/', b'/login'):
+            with closing(operators.connect(self.db)) as db:
+                if not enrollment.occupied(db):
+                    return enrollment.page()
             return login_page()
         raise Refused(401)
 

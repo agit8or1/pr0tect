@@ -1,3 +1,7 @@
+import base64
+import hashlib
+import re
+import secrets
 import asyncio
 from contextlib import closing
 from urllib.parse import urlencode
@@ -44,9 +48,6 @@ class PrivateControl(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(app.close)
         self.assertTrue(url.startswith('https://'))
         app.authorization.db = folder / 'operators.sqlite'
-        seed = b'a' * 20
-        with closing(operators.connect(app.authorization.db)) as db, db, patch('pr0tect.access._now',return_value=30):
-            access.register(db, access.Login('management','admin',password,access.totp(seed,1)), seed)
         def call(path, headers=None, body=None):
             import socket
             with socket.create_connection((app.address, app.port), timeout=5) as raw:
@@ -58,6 +59,39 @@ class PrivateControl(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(reply.getheader("Referrer-Policy"), "same-origin")
                     return reply.status, reply.getheader('Set-Cookie'), reply.read()
         self.assertEqual((await asyncio.to_thread(call, '/', {'Host':'wrong.invalid'}))[0],421)
+        first = (await asyncio.to_thread(call, '/'))[2]
+        self.assertIn(b'Set up pr0tect', first)
+        self.assertNotIn(b'name="code"', first)
+        headers = {'Content-Type':'application/x-www-form-urlencoded','Origin':url}
+        claim = secrets.token_urlsafe(32)
+        body = urlencode(dict(claim=claim))
+        with closing(operators.connect(app.authorization.db)) as db, db:
+            db.execute('INSERT INTO setup VALUES (?,0)', (hashlib.sha256(claim.encode()).digest(),))
+        async def start(data):
+            return (await asyncio.to_thread(call, '/setup/start', headers, data))[2]
+        self.assertNotIn(b'<code>',await start(body))
+        with closing(operators.connect(app.authorization.db)) as db, db:
+            db.execute('UPDATE setup SET expires=9999999999')
+        self.assertNotIn(b'<code>',await start('claim=wrong'))
+        self.assertEqual((await asyncio.to_thread(call, '/setup/start', {}, body))[0],403)
+        form = await start(body)
+        self.assertIn(b'data:image/svg+xml;base64,',form)
+        seed = base64.b32decode(re.search(b'<code>(.*?)</code>',form)[1])
+        ticket = re.search(b'name="ticket" value="(.*?)"',form)[1].decode()
+        async def finish(code, confirm=password):
+            fields = dict(name='admin',password=password,confirm=confirm,ticket=ticket,code=code)
+            return await asyncio.to_thread(call, '/setup/finish', headers, urlencode(fields))
+        with patch('pr0tect.access._now',return_value=30):
+            code = access.totp(seed,1)
+            self.assertIn(b'Passwords do not match',(await finish(code,'wrong'))[2])
+            self.assertIn(base64.b32encode(seed),(await finish('invalid'))[2])
+            status,cookie,_ = await finish(code)
+            self.assertEqual(status,303)
+            auth = dict(headers,Cookie=cookie.split(';')[0])
+            self.assertEqual((await asyncio.to_thread(call, '/api/state',auth))[2],b'ok')
+            self.assertEqual((await finish(code))[0],403)
+            self.assertEqual((await asyncio.to_thread(call, '/setup/start',headers,body))[0],403)
+            self.assertEqual((await asyncio.to_thread(call, '/logout',auth,b''))[0],303)
         self.assertIn(b'Administrator sign in', (await asyncio.to_thread(call, '/'))[2])
         self.assertEqual((await asyncio.to_thread(call, '/api/state'))[0],401)
         headers = {'Content-Type':'application/x-www-form-urlencoded','Origin':url}
@@ -81,3 +115,5 @@ class PrivateControl(unittest.IsolatedAsyncioTestCase):
             with closing(operators.connect(app.authorization.db)) as db, db:
                 db.execute('UPDATE operators SET enabled=0')
             self.assertEqual((await asyncio.to_thread(call, '/api/state', dict(headers, Cookie=cookie.split(';')[0])))[0],401)
+            self.assertIn(b'Administrator sign in',(await asyncio.to_thread(call, '/'))[2])
+            self.assertEqual((await finish(code))[0],403)

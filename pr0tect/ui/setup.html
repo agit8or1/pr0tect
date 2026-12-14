@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'nonce-@@NONCE@@'; form-action 'self'; base-uri 'none'">
+<title>Set up pr0tect</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#091525;color:#e5edf9;font:16px/1.45 system-ui,sans-serif}
+main{width:min(760px,96vw);padding:clamp(18px,4vw,36px);background:#11223b;border:1px solid #284064;border-radius:18px}
+b{font-size:24px;letter-spacing:-1px}b span,summary{color:#5eead4}h1{font-size:24px;margin:12px 0}h2{font-size:18px;margin:8px 0}
+label{display:block;margin-top:12px;font-size:14px}input,button{display:block;padding:10px;border:1px solid #48607d;border-radius:8px;background:#091525;color:inherit;width:100%;font:inherit;margin-top:5px}
+button{background:#2563eb;border:0;font-weight:650;cursor:pointer;margin-top:18px}small{color:#bfcee5}p[role]{color:#ffc394}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px}
+img{display:block;width:205px;max-width:100%;margin:10px auto}summary{cursor:pointer;font-size:14px}code{overflow-wrap:anywhere}
+</style></head><body><main><b>pr<span>0</span>tect</b>
+<p role="alert">@@ERROR@@</p>
+<!-- start -->
+<h1>Set up pr0tect</h1>
+<p>Open the private setup link printed by the installer on your VM. You’ll create your administrator account and connect your authenticator here.</p>
+<form method="post" action="/setup/start" autocomplete="off">
+<label>Or paste the part after #setup=<input type="password" name="claim" required autocomplete="off"></label>
+<button>Continue setup</button></form>
+<script nonce="@@NONCE@@">
+function openSetup() {
+const match = location.hash.match(/^#setup=([A-Za-z0-9_-]{43})$/);
+if (match) {
+  history.replaceState(null, '', '/');
+  document.forms[0].elements.claim.value = match[1];
+  document.forms[0].requestSubmit();
+}
+}
+addEventListener('hashchange', openSetup);
+openSetup();
+</script>
+<!-- enroll -->
+<h1>Create your administrator account</h1>
+<form method="post" action="/setup/finish">
+<input type="hidden" name="ticket" value="@@TICKET@@">
+<section><div>
+<h2>1. Choose your login</h2>
+<label>Username<input name="name" autocomplete="username" maxlength="63" required></label>
+<small>Use lowercase letters, numbers, hyphens or underscores. Start with a letter or number.</small>
+<label>Password<input type="password" name="password" required autocomplete="new-password" minlength="15" maxlength="256"></label>
+<small>Use at least 15 characters.</small>
+<label>Confirm password<input type="password" name="confirm" required autocomplete="new-password" minlength="15" maxlength="256"></label>
+</div><div>
+<h2>2. Connect your authenticator</h2>
+<small>In your authenticator app, add an account and scan this private QR code.</small>
+<img src="data:image/svg+xml;base64,@@QR@@" alt="Authenticator enrollment QR code">
+<details><summary>Enter a setup key instead</summary><code>@@KEY@@</code><br><small>Time-based, SHA1, 6 digits, 30 seconds</small></details>
+<label>Enter the code your app now shows<input name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required maxlength="6"></label>
+</div></section>
+<button>Create account and sign in</button></form>
+<!-- end -->
+</main></body></html>

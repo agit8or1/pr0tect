@@ -20,6 +20,7 @@ def connect(path):
         db.execute('CREATE TABLE IF NOT EXISTS workspace(tenant TEXT PRIMARY KEY)')
         db.execute("INSERT OR IGNORE INTO workspace VALUES(?)", (TENANT,))
         db.execute(access.SCHEMA.replace('CREATE TABLE operators', 'CREATE TABLE IF NOT EXISTS operators'))
+        db.execute("CREATE TABLE IF NOT EXISTS setup(digest BLOB NOT NULL, expires INTEGER NOT NULL)")
     return db
 
 
