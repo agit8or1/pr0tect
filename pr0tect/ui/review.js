@@ -23,7 +23,7 @@ function servicePage(){
  const recent=selected().map(batch=>groupCount(batch.items,2));
  const tabs=[['service','Overview'],['workflows','Compatibility'],['traffic','Traffic'],['history','History']];
  const title=`<div class="crumb">${headerLink('dashboard','Dashboard')}Services</div>
- ${page==='service'&&live&&data.services?serviceList():''}
+ ${(page==='service'||page==='labServices')&&live&&data.services?serviceList():''}
  <div class="titlebar"><div><div class="headline"><h1>IIS portal</h1>${monitorLabel()}</div>
  <p>${esc(data.host)} · Atlas</p></div><div class="actions">${button('policy','Current policy')}
  ${button('rules',changed?'Review changes':'Rule review','primary')}</div></div>

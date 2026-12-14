@@ -72,6 +72,13 @@ const nav = [
  ['Protection',['intel','Threat intel','globe'],['alerts','Findings','alert'],['rules','Rule review','clip'],['custom','Custom rules','code'],['policy','Policies','shield']],
  ['Operations',['honeypot','Honeypot','safe'],['requests','Request log','logs'],['test','Test traffic','flow'],['export','Export report','download']]
 ];
+if(live&&data.protection){
+ nav[0][1][1]='Lab dashboard';
+ nav[0][3][1]='Lab gateways';
+ nav[0][5][1]='Lab certificates';
+ nav[1][0]='Lab protection';
+ nav[2][0]='Lab operations';
+}
 if(live){
  nav[1].push(['templates','Policy templates','layers'],['response','Traffic controls','ban']);
  if(data.managed)nav.push(['Admin',['security','Security','shield'],['software','Software updates','download'],['logout','Sign out','lock']]);
@@ -120,14 +127,14 @@ function findingRows(list){
 }
 function render(){
  if(live){
-   $('trafficControl').hidden=false;
+   $('trafficControl').hidden=Boolean(data.protection)&&['service','liveWizard'].includes(page);
    $('modeLabel').textContent=controlLabel();
    $('modeLabel').parentElement.classList.toggle('coral',Boolean(data.controls?.paused));
  }
  const all=rows(), batches=selected(), counts=groups.map((_,i)=>groupCount(all,i));
  const active=findings.filter(([key])=>all.some(row=>findingMatch(row,key))).length;
  $('navigation').innerHTML=nav.map(([heading,...links])=>`<h3>${heading}</h3>`+links.map(([action,title,sym])=>`<button title="${title}" aria-label="${title}" class="navItem ${action===currentPage()?'active':''}" data-action="${action}">${icon(sym)}<span>${title}</span>${action==='alerts'&&active?'<'+'small>'+active+'</small>':''}</button>`).join('')).join('');
- $('sessionKind').textContent=data.managed?'Service · Local lab':live?'Local HTTPS lab':'Offline replay';
+ $('sessionKind').textContent=data.protection?'Managed gateway':data.managed?'Service · Local lab':live?'Local HTTPS lab':'Offline replay';
  $('testBtn').querySelector('span').textContent=live?'Run test':'Replay test';
  document.querySelector('.notify').classList.toggle('lit',active>0);
  $('metrics').innerHTML=groups.map((key,i)=>`<button class="metric ${colors[i]}" data-action="log:${key}"><span class="metricLabel">${icon(symbols[i])}<span>${labels[i]}</span></span><span class="metricValue"><b>${counts[i]}${i===4?'<small>ms</small>':''}</b>${spark(batches.map(b=>groupCount(b.items,i)),i)}</span></button>`).join('');
@@ -147,6 +154,8 @@ function render(){
  $('dashboard').hidden=page!=='dashboard';
  $('workspacePage').hidden=page==='dashboard';
  if(page==='dashboard')drawGraph();
+ else if(page==='service'&&data.protection)$('workspacePage').innerHTML=liveServices();
+ else if(page==='liveWizard')$('workspacePage').innerHTML=liveWizard();
  else if(page==='sizing')planner.open();
  else if(page==='addService')$('workspacePage').innerHTML=wizardPage();
  else if(page==='security')$('workspacePage').innerHTML=securityPage();
@@ -406,6 +415,7 @@ function action(value){
  case 'logout':{
   const form=document.createElement('form');form.method='post';form.action='/logout';document.body.append(form);form.submit();break;
  }
+ case 'protect':protectAction(key,value.split(':')[2]);break;
  case 'software':softwareAction(key);break;
  case 'wizard':wizardAction(key,...value.split(':').slice(2));break;
  case 'close':$('sheet').close();break;
@@ -501,6 +511,10 @@ document.addEventListener('keydown',event=>{
  if(event.key==='Escape')menu(false);
 });
 $('range').addEventListener('change',e=>{windowSize=Number(e.target.value);render();});
+if(data.protection){
+ page='service';
+ document.querySelector('.tenant').textContent='Protected services';
+}
 render();
 if(window.ResizeObserver)new ResizeObserver(drawGraph).observe($('graph'));
 else window.addEventListener('resize',drawGraph);

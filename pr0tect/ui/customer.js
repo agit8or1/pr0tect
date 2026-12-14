@@ -1,8 +1,8 @@
 let reviewedPlan=null, clientCopy=null, clientFailure=false, clientRequest=0, templateReview=null, planRequest=0;
 function downloadLocal(name,format,content){
- const html=format==='html';
- const url=URL.createObjectURL(new Blob([html?content:JSON.stringify(content,null,2)],{type:html?'text/html':'application/json'}));
- const a=document.createElement('a');a.href=url;a.download='pr0tect-'+name+(html?'.html':'.json');a.click();
+ const html=format==='html',pem=format==='pem';
+ const url=URL.createObjectURL(new Blob([html||pem?content:JSON.stringify(content,null,2)],{type:html?'text/html':pem?'application/x-pem-file':'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='pr0tect-'+name+(html?'.html':pem?'.pem':'.json');a.click();
  setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
 async function customerRequest(path,body){

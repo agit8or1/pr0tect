@@ -132,14 +132,15 @@ class OriginSession:
             self.close()
 
 
-async def forward(message, origin, tls, *, verified=None, session=None, authorize=None, connected=None):
-    """Always dial loopback and authenticate the configured DNS name. Never follow redirects."""
+async def forward(message, origin, tls, *, verified=None, session=None, authorize=None, connected=None,
+                  address=None, public_host=None, client_ip=None):
+    """Use loopback for lab traffic or an explicitly pinned live address. Never follow redirects."""
     reused = session.acquire(origin, tls) if session else None
     if reused:
         reader, writer, conn = reused
     else:
         reader, writer = await asyncio.open_connection(
-            '127.0.0.1', origin.port or 443, ssl=tls, server_hostname=origin.hostname, limit=MAX_HEADERS)
+            address or '127.0.0.1', origin.port or 443, ssl=tls, server_hostname=origin.hostname, limit=MAX_HEADERS)
         conn = h11.Connection(h11.CLIENT, MAX_HEADERS)
     kept = False
     try:
@@ -154,7 +155,9 @@ async def forward(message, origin, tls, *, verified=None, session=None, authoriz
         headers = [(k, v) for k, v in _outgoing(head.headers) if k not in
                    (b'host', b'expect', b'forwarded', b'content-length', b'x-real-ip')
                    and not k.startswith(b'x-forwarded-')]
-        headers.append((b'host', origin.netloc.encode()))
+        headers.append((b'host', (public_host or origin.netloc).encode()))
+        if client_ip:
+            headers.extend([(b'x-forwarded-for',client_ip.encode()),(b'x-forwarded-proto',b'https')])
         if not session:
             headers.append((b'connection', b'close'))
         if message.body or values(head.headers, b'content-length') or values(head.headers, b'transfer-encoding'):
