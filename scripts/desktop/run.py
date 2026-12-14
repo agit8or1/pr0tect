@@ -76,18 +76,41 @@ async def run():
         finally:
             writer.close()
             await writer.wait_closed()
+        colors = ('#ff0000', '#00ff00', '#0000ff')
+        async def connect(channel):
+            paint(colors[channel])
+            process = await spawn(':42','xfreerdp',f'/v:{LOCAL}:{port}','/sec:tls',
+                                  f'/cert:name:{os.uname().nodename},tofu','/u:fixture','/p:',
+                                  '/size:1024x768','-clipboard','/log-level:ERROR')
+            await wait_for('fresh frame',lambda:seen(channel),children)
+            return process
+
+        async def disconnect(process):
+            await stop(process)
+            children.remove(process)
+            await wait_for('session cleanup',lambda:not relay.sessions,children)
+
+        client = await connect(0)
         start = time.monotonic()
-        client = await spawn(':42','xfreerdp',f'/v:{LOCAL}:{port}','/sec:tls',f'/cert:name:{os.uname().nodename},tofu',
-                             '/u:fixture','/p:','/size:1024x768','-clipboard','/log-level:ERROR')
-        await wait_for('first frame',lambda:seen(0),children)
-        paint('#0000ff')
-        await wait_for('second frame',lambda:seen(2),children)
-        report = summary(relay,time.monotonic()-start)
-        if report['active']!=1 or report['admitted']!=1 or relay.stats['errors']:
-            raise RuntimeError('Unexpected session counters')
-        await stop(client)
-        await wait_for('session cleanup',lambda:not relay.sessions,children[:-1])
-        print('RDP two colors and interrupted session cleanup verified',report)
+        # Require fresh pixels throughout the same connection, including after one minute.
+        for step in range(1,13):
+            await asyncio.sleep(5)
+            channel = 2 if step % 2 else 0
+            paint(colors[channel])
+            await wait_for('updated frame',lambda:seen(channel),children)
+            if len(relay.sessions)!=1 or relay.stats['admitted']!=1 or relay.stats['errors']:
+                raise RuntimeError('Unexpected session counters')
+        first = summary(relay,time.monotonic()-start)
+        await disconnect(client)
+        # Green was never sent to the first client. A stale image cannot pass this check.
+        client = await connect(1)
+        paint(colors[2])
+        await wait_for('post-reconnect update',lambda:seen(2),children)
+        if len(relay.sessions)!=1 or relay.stats['admitted']!=2 or relay.stats['denied']!=1:
+            raise RuntimeError('Unexpected reconnect counters')
+        await disconnect(client)
+        print('RDP continuity and fresh client reconnect passed',first,
+              'updates=12 final_active=0 rd_gateway=uncovered udp=untested')
 
 
 if __name__=='__main__':

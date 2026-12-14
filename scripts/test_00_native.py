@@ -73,7 +73,7 @@ class Native(unittest.TestCase):
     @unittest.skipUnless(selected('rdp'),'Opt-in native RDP lab')
     def test_rdp(self):
         native('rdp',{'scripts/desktop/Dockerfile':'Dockerfile','scripts/desktop/run.py':'run.py',
-                      **{'pr0tect/'+f:'pr0tect/'+f for f in ('__init__.py','profile.py','relay.py')}})
+                      **{'pr0tect/'+f:'pr0tect/'+f for f in ('__init__.py','profile.py','relay.py')}},timeout=150)
 
     @unittest.skipUnless(selected('wordpress'),'Opt-in WordPress lab')
     def test_wordpress(self):

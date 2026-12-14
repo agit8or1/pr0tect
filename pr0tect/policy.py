@@ -14,6 +14,10 @@ MONITOR_METHODS = METHODS + ('PROPFIND','PROPPATCH','MKCOL','COPY','MOVE','LOCK'
 def literal_path(path):
     if not isinstance(path,str) or len(path)>128 or not path.startswith('/') or '//' in path:
         return False
+    # Allow only these literal Exchange endpoints, never arbitrary file extensions.
+    if path in ('/Autodiscover/Autodiscover.xml', '/autodiscover/autodiscover.xml',
+                '/owa/auth/logon.aspx', '/owa/auth.owa'):
+        return True
     return all(re.fullmatch(r'[A-Za-z0-9_-]+(?:[.]php)?',part)
                for part in path.strip('/').split('/') if part)
 
