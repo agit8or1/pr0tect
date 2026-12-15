@@ -412,6 +412,7 @@ async def launch(state, inventory, args):
             from .web_services import WebServices
             dashboard.web = WebServices(Path.home() / 'web-services', dashboard.address)
             await dashboard.web.restore()
+            dashboard.web.watcher = asyncio.create_task(dashboard.web.watch_renewals())
             from .service_state import restore
             dashboard.service_plan = Path.home() / 'services.json'
             await restore(dashboard.services, dashboard.service_plan)

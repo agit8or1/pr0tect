@@ -55,7 +55,7 @@ During review and on the service card, the gateway certificate warning begins 30
 
 ## Limits and recovery
 
-Both modes reject unsupported protocol upgrades, malformed requests, oversized headers and requests above 1 MiB. Responses are buffered up to 4 MiB. The listener handles one request per TLS connection, with a 12-second exchange limit and up to 16 active exchanges per service. There are 16 service slots. Streaming, WebSockets, automatic certificate renewal and HTTP/2 are outside this wizard's scope.
+Both modes reject unsupported protocol upgrades, malformed requests, oversized headers and requests above 1 MiB. Responses are buffered up to 4 MiB. The listener handles one request per TLS connection, with a 12-second exchange limit and up to 16 active exchanges per service. There are 16 service slots. Streaming, WebSockets, direct certificate issuance and HTTP/2 are outside this wizard's scope.
 
 Configuration and unencrypted TLS keys persist in the service account's private directory at /var/lib/pr0tect/web-services. Restrict access to the VM and its backups. Restart restores listeners and resets counters. **Server status unknown** means there has been no connection check since that restart. Choose **Check server**. This tests the destination only. **Last client request** records a request reaching the listener even if it was blocked. Check the snapshot time and choose **Refresh** to see newer results.
 
@@ -69,6 +69,20 @@ If a saved listener cannot restart because its port is occupied, resolve the con
 4. If the listener failed to restore at startup, saving the replacement leaves it stopped. Resolve any port conflict and choose **Retry start**.
 
 The gateway checks the DNS name, validity dates and key pair before saving. A failed validation or database write leaves the prior identity in place. Verify client trust separately. To reverse a change, upload the previous valid pair from secure storage. The gateway does not retain a certificate history or contact an issuer for renewal.
+
+## Automate renewed certificate delivery
+
+A local issuer client can run the following deploy hook after it obtains a renewal. The gateway does not register an ACME account or contact a CA. No external issuer is required for manual replacement.
+
+1. Open **Replace certificate** on the HTTPS listener and copy its route ID. Set `ROUTE_DIR` to the private service directory containing `routes.sqlite`. Use a matching build that has started once to create the renewal queue.
+2. Run the hook as the service account in the matching Python environment. Provide regular PEM files with no symbolic links. Keep the key owner-only and the route directory private. The hook reads paths, never key material from command arguments.
+3. Check the exit status. A zero exit means the pair was queued. Refresh the dashboard after one minute and verify the leaf certificate on a fresh TLS connection. If the listener was already stopped, review the reason and choose **Retry start** when ready.
+
+```sh
+python -m pr0tect.web_renew "$ROUTE_DIR" "$ROUTE_ID" "$CHAIN_FILE" "$KEY_FILE"
+```
+
+The pair must match the saved DNS name, be valid now and extend the previous expiry. A listener can have one pending delivery. The queue contains an unencrypted private key in private service storage. Route backups exclude pending deliveries. The gateway checks the queue before restoring listeners and once per minute while running. It applies the replacement and removes the queued pair in one transaction. Invalid deliveries leave the current identity intact. A manual replacement or route removal clears pending delivery. Renewal notices are local to the current process.
 
 ## Back up live HTTPS routes
 

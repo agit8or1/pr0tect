@@ -330,7 +330,7 @@ function webCertificate(r,asOf){
  if(days<0||r.problem?.startsWith('Gateway certificate expired'))return '<strong role="alert">Gateway certificate expired '+date+' UTC.</strong>';
  if(days>30)return label;
  const when=days===0?'today':days===1?'tomorrow':'in '+days+' days';
- return '<strong>'+label+' ('+when+').</strong> Renewal is manual. Use Replace certificate on the saved service before expiry.';
+ return '<strong>'+label+' ('+when+').</strong> Check issuer delivery or use Replace certificate before expiry.';
 }
 function webHealth(r){
  const checked=r.checked_at?' · '+esc(timeLabel(r.checked_at)):'';
@@ -372,6 +372,7 @@ function webRulePanel(r){
 function webReplacement(id){
  const key=esc(id);
  return `<details class="customForm"><summary>Replace certificate</summary>
+ <p>Issuer hook route ID <code>${key}</code>. The gateway checks for queued renewals every minute.</p>
  <p>Choose a new PEM chain for this website and its matching unencrypted private key. New connections will use the replacement. A stopped listener stays stopped until you retry it.</p>
  <div class="customPair"><label>New certificate chain<input type="file" id="chain-${key}"></label>
  <label>New private key<input type="file" id="key-${key}"></label></div>
@@ -393,6 +394,7 @@ function webHome(){
  <p>Have the website name and private server IP ready. HTTPS also requires a certificate chain and private key.</p></section>`:''}
  ${Object.entries(failed).map(([id,reason])=>`<section class="surface"><h2>Stopped · Blocking inactive</h2><p>${esc(reason)}</p>
  <p>Retry checks the server and reopens the saved port with the same settings. Remove deletes the settings and key.</p>
+ ${data.web.renewals?.[id]?'<p>'+esc(data.web.renewals[id])+'</p>':''}
  ${data.web.failed_http?.includes(id)?'HTTP · Unencrypted':webReplacement(id)}
  <div class="wizActions">${button('web:retry:'+esc(id),'Retry start','primary')}${button('web:remove:'+esc(id),'Remove')}</div></section>`).join('')}
  ${routes.map(r=>`<section class="surface onboard"><div class="heading"><h2>${esc(r.host)}</h2>
@@ -403,6 +405,7 @@ function webHome(){
  ${webHealth(r)}
  ${dl([['Forwarded',r.delivered],['Policy matches',r.matches+' · Method '+r.reasons.method+' · Size '+r.reasons.size],['Blocked by policy',r.blocked],['Other errors',r.errors]])}
  ${webRulePanel(r)}
+ ${data.web.renewals?.[r.id]?'<p>'+esc(data.web.renewals[r.id])+'</p>':''}
  ${r.protocol==='http'?'':webReplacement(r.id)}
  <div class="wizActions">${button('web:check:'+r.id,'Check server')}${button('web:remove:'+r.id,'Remove')}${button('web:'+(r.mode==='block'?'monitor':'block')+':'+r.id,r.mode==='block'?'Switch to monitoring':'Enable blocking','primary')}</div></section>`).join('')}`;
 }

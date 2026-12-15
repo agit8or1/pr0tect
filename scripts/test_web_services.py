@@ -1,6 +1,6 @@
 """Real TLS sockets with two loopback addresses, no connection outside the fixture."""
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import ipaddress
 import json
 from pathlib import Path
@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from cryptography.exceptions import InvalidTag
 
-from pr0tect import web_backup
+from pr0tect import web_backup, web_renew
 from pr0tect.certificates import _issue, _read, PEM
 from pr0tect.lab import echo
 from pr0tect.profile import Invalid
@@ -384,3 +384,60 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(b'403 Refused', await self.plain_request(cfg, 'POST'))
             await self.web.action('monitor', dict(id=row['id']))
             self.assertIn(b'200 OK', await self.plain_request(cfg, 'POST'))
+
+    async def test_issuer_delivery_rotates_live_and_on_restart(self):
+        with self.isolated():
+            result = await self.web.action('test', self.cfg)
+            state = await self.web.action('apply', dict(id=result['ticket']))
+            identity = state['routes'][0]['id']
+            directory = self.root / 'state'
+            chain, key = self.root / 'chain.pem', self.root / 'renew.key'
+
+            def issue(offset):
+                host = self.cfg['host']
+                pem = _issue(datetime.now(timezone.utc) + timedelta(seconds=offset), host,
+                             issuer=self.issuer, hostname=host)
+                key.write_bytes(pem[pem.index(b'-----BEGIN PRIVATE KEY'):])
+                key.chmod(0o600)
+                chain.write_bytes(_read(pem)[0].public_bytes(PEM))
+                return ssl.PEM_cert_to_DER_cert(chain.read_text())
+
+            initial = await self.presented()
+            issue(-10)
+            with self.assertRaises(ValueError):
+                web_renew.stage(directory, identity, chain, key)
+            self.assertEqual(initial, await self.presented())
+            renewed = issue(15)
+            subprocess.run([sys.executable, '-m', 'pr0tect.web_renew', directory, identity, chain, key],
+                           capture_output=True, check=True)
+            self.assertEqual(initial, await self.presented())
+            listener = self.web.routes[identity].server
+            self.web.watcher = asyncio.create_task(self.web.watch_renewals(0.01))
+            async with asyncio.timeout(5):
+                while identity not in self.web.renewal_status:
+                    await asyncio.sleep(0.01)
+            self.assertIs(listener, self.web.routes[identity].server)
+            self.assertEqual(renewed, await self.presented())
+            self.assertNotIn('-----BEGIN', json.dumps(self.web.snapshot()))
+            self.assertIn(b'403 Refused', await self.request('POST'))
+            await self.web.close()
+            latest = issue(35)
+            web_renew.stage(directory, identity, chain, key)
+            self.web = WebServices(directory, '127.0.0.1')
+            await self.web.restore()
+            self.assertEqual(latest, await self.presented())
+            self.assertFalse(self.web.db.execute('SELECT 1 FROM renewals').fetchone())
+
+    async def test_invalid_renewal_preserves_current_listener(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            state = await self.web.action('apply', dict(id=review['ticket']))
+            identity = state['routes'][0]['id']
+            original = await self.presented()
+            with self.web.db:
+                self.web.db.execute('INSERT INTO renewals VALUES (?,?,?)',
+                                    (identity, self.cfg['cert'], 'not a key'))
+            await self.web.process_renewals()
+            self.assertIn('rejected', self.web.snapshot()['renewals'][identity])
+            self.assertEqual(original, await self.presented())
+            self.assertFalse(self.web.db.execute('SELECT 1 FROM renewals').fetchone())

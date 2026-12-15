@@ -1,6 +1,6 @@
 # Headless VM installation
 
-Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, correct time and outbound HTTPS. The installed dashboard opens on **HTTPS services**. Only the separate Atlas demo uses synthetic traffic and loopback listeners. [Wizard scope and verification](WEB_SERVICES.md) The management page is available from your private network. Do not expose it to the internet. [Full acceptance status](TEST_READINESS.md)
+Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, correct time and outbound HTTPS. The installed dashboard opens on **Web services**. Only the separate Atlas demo uses synthetic traffic and loopback listeners. [Wizard scope and verification](WEB_SERVICES.md) The management page is available from your private network. Do not expose it to the internet. [Full acceptance status](TEST_READINESS.md)
 
 ## Existing installation · Upgrade to the service wizard
 

@@ -33,7 +33,7 @@ class Wizard(fixtures.WebTests):
             db.execute('INSERT INTO setup VALUES (?,?)', (hashlib.sha256(claim.encode()).digest(), time.time()+120))
         state = self.root / 'atlas'
         with Account(state).open() as inventory, self.isolated():
-            async with rehearsal(state, inventory) as gateway, async_playwright() as pw:
+            async with asyncio.timeout(90), rehearsal(state, inventory) as gateway, async_playwright() as pw:
                 app = Dashboard(gateway, disposable=True)
                 app.web = self.web
                 identity = _issue(datetime.now(timezone.utc), 'Temporary dashboard')
@@ -174,9 +174,9 @@ class Wizard(fixtures.WebTests):
                     self.assertIn(b'403 Refused', await self.plain_request(plain, 'POST'))
                     self.assertFalse(errors, errors)
                 finally:
-                    await browser.close()
+                    await asyncio.wait_for(browser.close(), 10)
                     app.web = None
-                    await app.close()
+                    await asyncio.wait_for(app.close(), 10)
 
 
 if __name__ == '__main__':

@@ -243,6 +243,9 @@ class WebServices:
         self.db = sqlite3.connect(directory / 'routes.sqlite')
         self.db.execute('PRAGMA secure_delete=ON')
         self.db.execute('CREATE TABLE IF NOT EXISTS routes (id TEXT PRIMARY KEY, config TEXT NOT NULL)')
+        self.db.execute('CREATE TABLE IF NOT EXISTS renewals (id TEXT PRIMARY KEY, cert TEXT NOT NULL, secret TEXT NOT NULL)')
+        self.renewal_status = {}
+        self.watcher = None
         self.address = address
         self.routes = {}
         self.failed = {}
@@ -267,7 +270,33 @@ class WebServices:
         self.failed.pop(key, None)
         self.failed_http.discard(key)
 
+    async def process_renewals(self, *, startup=False):
+        async with self.lock:
+            rows = self.db.execute('SELECT id,cert,secret FROM renewals LIMIT 16').fetchall()
+            for key, cert, secret in rows:
+                try:
+                    self.replace_certificate(key, dict(id=key, cert=cert, key=secret),
+                                             renewal=True, startup=startup)
+                except (Invalid, ValueError, TypeError, KeyError, OSError):
+                    # An invalid issuer delivery must not prevent startup or
+                    # replace the current identity. Never log PEM data.
+                    self.renewal_status[key] = 'Renewal rejected. Check the issuer output and submit a new pair.'
+                    with self.db:
+                        self.db.execute('DELETE FROM renewals WHERE id=?', (key,))
+                else:
+                    self.renewal_status[key] = 'Renewal applied. Verify the certificate with a fresh connection.'
+
+    async def watch_renewals(self, interval=60):
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                await self.process_renewals()
+            except sqlite3.Error:
+                # A failed transaction leaves the delivery queued for retry.
+                continue
+
     async def restore(self):
+        await self.process_renewals(startup=True)
         for key, raw in self.db.execute('SELECT id,config FROM routes'):
             if key in self.routes:
                 continue
@@ -288,7 +317,8 @@ class WebServices:
     def snapshot(self):
         return dict(address=self.address, as_of=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                     routes=[dict(id=k, **r.status()) for k, r in self.routes.items()],
-                    failed=self.failed.copy(), failed_http=sorted(self.failed_http))
+                    failed=self.failed.copy(), failed_http=sorted(self.failed_http),
+                    renewals=self.renewal_status.copy())
 
     async def action(self, command, obj):
         if type(obj) is not dict:
@@ -301,12 +331,12 @@ class WebServices:
             except sqlite3.Error:
                 raise Invalid('Could not save the change. Check service storage, then refresh.') from None
 
-    def replace_certificate(self, key, obj):
+    def replace_certificate(self, key, obj, *, renewal=False, startup=False):
         if (type(key) is not str or set(obj) != {'id', 'cert', 'key'} or
                 any(type(obj[f]) is not str or not 0 < len(obj[f]) <= 20000 for f in ('cert', 'key'))):
             raise Invalid('Choose a PEM chain and matching private key, each up to 20 KB.')
         route = self.routes.get(key)
-        if not route and key not in self.failed:
+        if not startup and not route and key not in self.failed:
             raise Invalid('Service unavailable. Refresh and try again.')
         row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
         if not row:
@@ -318,9 +348,13 @@ class WebServices:
             raise Invalid('Check the saved service settings before replacing the certificate.') from None
         if cfg.get('protocol') == 'http':
             raise Invalid('HTTP services cannot use certificate files.')
+        if renewal:
+            previous = x509.load_pem_x509_certificate(cfg['cert'].encode()).not_valid_after_utc
         cfg.update(cert=obj['cert'], key=obj['key'])
         web_rules(cfg.get('rules', []))
         front, _, expiry = contexts(cfg)
+        if renewal and expiry <= previous:
+            raise Invalid('Renewal must extend the current validity period.')
         # Commit first. The event loop cannot run another handshake between
         # this transaction and the synchronous context switch.
         with self.db:
@@ -328,9 +362,11 @@ class WebServices:
                                       (json.dumps(cfg), key, row[0]))
             if changed.rowcount != 1:
                 raise Invalid('Service changed. Refresh before replacing its certificate.')
+            self.db.execute('DELETE FROM renewals WHERE id=?', (key,))
+        self.renewal_status.pop(key, None)
         if route:
             route.cfg, route.front, route.expiry = cfg, front, expiry
-        else:
+        elif not startup:
             self.failed[key] = f"{cfg['host']} · Certificate saved. Choose Retry start to check the server and reopen the listener."
 
     async def change(self, command, obj):
@@ -406,6 +442,8 @@ class WebServices:
         elif command == 'remove' and (key in self.routes or key in self.failed):
             with self.db:
                 self.db.execute('DELETE FROM routes WHERE id=?', (key,))
+                self.db.execute('DELETE FROM renewals WHERE id=?', (key,))
+            self.renewal_status.pop(key, None)
             if key in self.routes:
                 await self.routes.pop(key).stop()
             self.failed.pop(key, None)
@@ -431,6 +469,10 @@ class WebServices:
         return self.snapshot()
 
     async def close(self):
+        if self.watcher:
+            self.watcher.cancel()
+            await asyncio.gather(self.watcher, return_exceptions=True)
+            self.watcher = None
         for route in self.routes.values():
             await route.stop()
         self.pending.clear()
