@@ -12,7 +12,7 @@ import webbrowser
 from collections import deque
 from pathlib import Path
 
-from . import client_report, offline, sizing, templates
+from . import RELEASES, client_report, offline, sizing, templates
 from .custom import MAX_RULES, rule_id
 from .access import Login, totp
 from .advisories import refresh
@@ -39,7 +39,7 @@ def document(snapshot, token=''):
     """The downloadable variant carries the same UI and a redacted trace, with no network access."""
     template = (ASSETS / 'index.html').read_text(encoding='utf-8')
     nonce = secrets.token_hex(18)
-    data = json.dumps(dict(snapshot, token=token, machine=sizing.hardware() if token else None), separators=(',', ':')).replace('<', r'\u003c')
+    data = json.dumps(dict(snapshot, releases=RELEASES, token=token, machine=sizing.hardware() if token else None), separators=(',', ':')).replace('<', r'\u003c')
     return (template.replace('@@CSS@@', (ASSETS / 'dashboard.css').read_text(encoding='utf-8'))
             .replace('@@SIZING_CSS@@', sizing.asset('sizing.css'))
             .replace('@@JS@@', (ASSETS / 'dashboard.js').read_text(encoding='utf-8'))
@@ -76,6 +76,7 @@ class Dashboard(LocalHTTP):
         self.intel = None
         self.updates = None
         self.software = None
+        self.web = None
         self.service_plan = None
         self.community = None
         # A different ALPN context keeps the decoy HTTP/1.1-only.
@@ -257,7 +258,7 @@ class Dashboard(LocalHTTP):
         allowed = ['GET', 'HEAD', 'POST'] if self.mask & 1 else ['GET', 'HEAD']
         impact = compare_methods(self.gateway.inventory, policy, self.gateway.revision, '/preview', allowed)
         custom = [dict(id=rule_id(r), rule=r) for r in self.base.get('custom_rules', [])]
-        return dict(managed=bool(self.service_plan), software=self.software.status() if self.software else None,
+        return dict(web=self.web.snapshot() if self.web else None, managed=bool(self.service_plan), software=self.software.status() if self.software else None,
                     services=self.services.snapshot() if self.services else None,
                     signedFeeds=offline.status(self.gateway.inventory),
                     profileRevision=self.gateway.revision, custom=custom, customLimit=MAX_RULES, controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
@@ -276,7 +277,8 @@ class Dashboard(LocalHTTP):
         wizard = self.services and head.target in (b'/api/service/mail',b'/api/service/dns',b'/api/service/test',b'/api/service/save',
             b'/api/service/dependencies',b'/api/service/maintenance',b'/api/service/check',b'/api/service/status',b'/api/service/schedule',
             b'/api/service/cancel',b'/api/service/start',b'/api/service/stop',b'/api/service/retest')
-        if message.body and not (custom or plan or wizard):
+        web = self.web and self.authorization and head.target.startswith(b'/api/web/')
+        if message.body and not (custom or plan or wizard or web):
             raise Refused(400)
         if head.method == b'GET' and head.target == b'/':
             return 'text/html; charset=utf-8', document(self.snapshot(), self.token)
@@ -288,6 +290,19 @@ class Dashboard(LocalHTTP):
         if (values(head.headers, b'origin') != [self.url.encode()] or len(auth) != 1
                 or not hmac.compare_digest(auth[0], self.token.encode())):
             raise Refused(403)
+        if web:
+            if len(message.body) > 65536 or values(head.headers, b'content-type') != [b'application/json']:
+                raise Refused(400)
+            try:
+                obj = json.loads(message.body.decode(), object_pairs_hook=_unique)
+                result = await self.web.action(head.target[9:].decode(), obj)
+            except Invalid as error:
+                result = dict(error=str(error), field=getattr(error, 'field', None))
+                if head.target == b'/api/web/check':
+                    result['status'] = self.web.snapshot()
+            except (ValueError, RecursionError):
+                raise Refused(400) from None
+            return 'application/json', json.dumps(result).encode()
         if self.software and head.target in (b'/api/software/check', b'/api/software/previous',
                                              b'/api/software/install', b'/api/software/rollback'):
             code = values(head.headers, b'x-pr0tect-code')
@@ -354,6 +369,8 @@ class Dashboard(LocalHTTP):
 
     async def close(self):
         await super().close()
+        if self.web:
+            await self.web.close()
         if self.services:
             await self.services.close()
         await self.decoy.stop()
@@ -388,7 +405,7 @@ async def launch(state, inventory, args):
             with os.fdopen(os.open(args.export, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600), 'wb') as output:
                 output.write(data)
             return {'report': str(args.export.absolute())}
-        from .software import installed
+        from .software import accept_trial, installed
         dashboard.software = installed()
         url = await dashboard.start(args.port)
         print(f'\n  pr0tect demo   {url}\n  Local session only. Press Ctrl+C to stop.\n', flush=True)

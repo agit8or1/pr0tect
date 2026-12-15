@@ -72,6 +72,14 @@ Each operator has administrator rights. Use `sudo /usr/local/sbin/pr0tect-admin 
 
 The service starts at boot. Account state, listener settings and private keys are under `/var/lib/pr0tect`. Protect this directory and `/etc/pr0tect`. The active gateway restores enabled listeners. Legacy synthetic monitors are left on disk and never loaded. See [backup and recovery](OPERATIONS.md#back-up-and-restore).
 
+## Version and revision history
+
+Select the version below the pr0tect name in the navigation menu. The panel lists the application version, installed Git revision and package SHA-256 when available, the rollback target, local update activity and version notes. On a small screen open the menu first. `python -m pr0tect --version` prints the same version from the matching Python environment.
+
+An update or rollback is **staged** when the next launcher is selected. Activation is recorded only after the candidate starts. If another build starts instead, history shows the revision that actually started. Normal restarts of the same revision do not create duplicate records. The first release with tracking cannot reconstruct earlier installations. Builds predating this feature do not write events.
+
+The service keeps the latest 100 local events in `build-history.sqlite` beside the launcher, outside the replaceable packages. Entries contain UTC time, operation, version when available, revision and package digest. This local operational record is separate from the signed policy history. Source previews and offline exports can show bundled revision notes without an installation record.
+
 ## GitHub software updates
 
 In **Software updates → Check GitHub**, review the revision and package SHA-256 before you proceed. Schedule downtime. Restarting disconnects clients, resets listener counters and ends admin sessions.

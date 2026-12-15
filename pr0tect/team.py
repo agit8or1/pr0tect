@@ -12,11 +12,12 @@ from .transport import Refused
 
 
 def form(error='', invite=None):
-    kind, html = enrollment.page(error, invite['ticket'] if invite else '', invite['seed'] if invite else None)
+    kind, html = enrollment.page(error, invite['ticket'] if invite else '', invite['seed'] if invite else None,
+                                 invite['name'] if invite else '')
     html = html.replace(b'/setup', b'/invite').replace(b'Set up pr0tect', b'Join pr0tect')
     html = html.replace(b'printed by the installer on your VM', b'from your administrator')
     if invite:
-        html = html.replace(b'name="name"', b'name="name" readonly value="'+invite['name'].encode()+b'"')
+        html = html.replace(b'name="name"', b'name="name" readonly')
     return kind, html
 
 

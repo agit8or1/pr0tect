@@ -14,7 +14,7 @@ img{display:block;width:205px;max-width:100%;margin:10px auto}summary{cursor:poi
 <p role="alert">@@ERROR@@</p>
 <!-- start -->
 <h1>Set up pr0tect</h1>
-<p>Open the private setup link printed by the installer on your VM. You’ll create your administrator account and connect your authenticator here.</p>
+<p>Open the private setup link printed by the installer on your VM. Have an authenticator app ready. You’ll choose your own username and password here. Keep the link private.</p>
 <form method="post" action="/setup/start" autocomplete="off">
 <label>Or paste the part after #setup=<input type="password" name="claim" required autocomplete="off"></label>
 <button>Continue setup</button></form>
@@ -36,14 +36,14 @@ openSetup();
 <input type="hidden" name="ticket" value="@@TICKET@@">
 <section><div>
 <h2>1. Choose your login</h2>
-<label>Username<input name="name" autocomplete="username" maxlength="63" required></label>
+<label>Username<input name="name" value="@@NAME@@" autocomplete="username" maxlength="63" required></label>
 <small>Use lowercase letters, numbers, hyphens or underscores. Start with a letter or number.</small>
 <label>Password<input type="password" name="password" required autocomplete="new-password" minlength="15" maxlength="256"></label>
 <small>Use at least 15 characters.</small>
 <label>Confirm password<input type="password" name="confirm" required autocomplete="new-password" minlength="15" maxlength="256"></label>
 </div><div>
 <h2>2. Connect your authenticator</h2>
-<small>In your authenticator app, add an account and scan this private QR code.</small>
+<small>Add an account in your authenticator app and scan this private QR code once. If you retry, use the current six-digit code from that same entry.</small>
 <img src="data:image/svg+xml;base64,@@QR@@" alt="Authenticator enrollment QR code">
 <details><summary>Enter a setup key instead</summary><code>@@KEY@@</code><br><small>Time-based, SHA1, 6 digits, 30 seconds</small></details>
 <label>Enter the code your app now shows<input name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required maxlength="6"></label>

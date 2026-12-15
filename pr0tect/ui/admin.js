@@ -85,7 +85,9 @@ function softwarePage(){
  return title+`<section class="surface softwarePanel"><h2>Running build · ${esc(s.current.slice(0,12))}</h2>
  <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
  <p>${s.trust==='blocked'?'Updates blocked. Check the local release policy.':s.trust==='required'?'Updates and rollbacks require publisher and reviewer signatures. '+(s.running_review?'Running build review verified · '+esc(s.running_review)+'.':'Running build has no verified review under this policy.'):'Development channel. Updates trust GitHub without independent release signatures.'} New system packages require a VM administrator.</p></section>
- <section class="surface softwarePanel">${panel}</section>`;
+ <section class="surface softwarePanel">${panel}</section>
+ <section class="surface softwarePanel"><h2>Installation history</h2>
+ ${s.history_error?'History unavailable. Check storage permissions.':(s.history||[]).map(i=>'<p>'+esc(i.at)+' · '+esc(i.action)+' · '+esc(i.version||'Unversioned')+' · <code>'+esc(i.revision.slice(0,12))+'</code></p>').join('')||'No events recorded.'}</section>`;
 }
 async function softwareAction(key){
  if(!live||softwareResult?.state==='busy')return;

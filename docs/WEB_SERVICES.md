@@ -1,0 +1,133 @@
+# Add an HTTPS service
+
+HTTPS is the default for both HTTP/1.1 connections. Use an isolated network with a test site while the [release hold](TEST_READINESS.md) remains in place. The authenticated systemd dashboard opens on **Web services**. The foreground demo and exported report have no live setup controls.
+
+On a new installation, open the private setup link to choose an administrator username and password. Scan the QR code once. If the form reports an error, check the highlighted message, enter both passwords again and use the current code from the same authenticator entry. The username stays in the form. Keep the setup link and enrollment key private.
+
+1. Choose **Add service**. Enter the site's DNS name and the private IPv4 address of a separate web server. The DNS name is used for both TLS verification and the HTTP Host header. The gateway dials the supplied address directly.
+2. Start with **Monitor only**. Choose **Read only** for GET and HEAD or **Forms** to also allow POST. A request outside that list or a body over 64 KiB counts as a match. **Block violations** rejects a match with HTTP 403 before contacting the server. The base policies do not detect attack signatures. Configure live request rules on the saved service. Lab rules, reports and emergency controls apply only to Atlas.
+3. Verify the management connection before uploading the gateway's PEM chain and matching unencrypted private key. Use an isolated test identity. Under **Advanced**, change the server port (443) or private listener port (8443) or add a private issuer for server verification. Each listener needs its own port from 1024 to 65535, excluding management port 8787.
+4. **Check connection** sends HEAD / without credentials and never follows redirects. Review the HTTP status. A login challenge or a redirect can mean TLS succeeded while the application still needs a separate functional test. The review expires in two minutes. If the connection fails, correct the indicated setting, then choose **Check connection** again. The form retains your choices while it stays open.
+5. Review the addresses and policy, then start the listener. This saves the route and opens the selected port on the VM's private address. No DNS or firewall changes are made. Requests sent directly to the server bypass the gateway.
+6. From an isolated client, send a normal request to the gateway using the configured hostname and port. Select **Refresh** and confirm the forwarded count increases. Test the site's normal workflows before switching modes. **Switch to monitoring** keeps forwarding. **Remove** ends active connections and deletes the saved route. Restore client routing first.
+
+## Add an isolated HTTP service
+
+Choose **Add service** and explicitly select **HTTP on both connections (unencrypted)**. Use only an isolated private network with synthetic data. Anyone with access to either network path may read or modify traffic. Never use this mode for passwords, session cookies or sensitive data. The administration dashboard continues to require HTTPS.
+
+The server and listener ports default to 80 and 8080. Review both under **Advanced**. Switching to HTTP clears selected certificate files. Check the destination, confirm the plaintext warning and start monitoring. Send a normal request and a policy violation through the listener before enabling blocking. HTTP supports the same request checks, saved rules and traffic counters as HTTPS. The protocol persists through restart and route backup. HTTPS checks never retry over plaintext.
+
+For a refused connection, verify the destination process and port. For a timeout, check routing, firewall rules and server response time. For a TLS error, check server identity, trust, protocol and port before retrying.
+
+## Restrict client networks and countries
+
+Open **Source controls** on a monitoring listener. Enter one IPv4 network in CIDR format per line in **Allowed IPv4 networks** or **Reputation deny list**. The first list limits who may connect when filled. A reputation match still counts even when a network appears on both lists.
+
+For offline GeoIP filtering, enter one network and a two-letter code per line separated by a comma. More specific mappings take precedence. Enter allowed codes on separate lines. A nonempty country list treats unmapped clients as violations. Empty country and network allow lists impose no restriction. Each field accepts up to 256 entries. Keep the mappings and reputation list current. No external lookup runs.
+
+Choose **Save source controls**, send test traffic from allowed and restricted clients and refresh. Inspect the counters under **Source controls**. A request can match multiple categories but increments the overall match count once. Blocking refuses a match before forwarding. Clear all four fields and save in monitoring mode to remove the controls. Editing requires monitoring, which suspends blocking for the entire service.
+
+The listener uses the direct socket peer. A load balancer or upstream proxy can make many users appear as one address. Forwarding headers do not change this decision. These settings apply to the selected listener only. The management access policy is separate.
+
+## Protect a specific endpoint
+
+Open **Request rules** on a monitoring listener. Choose the path and method. Select **Add rule**. Up to 16 rules can be saved per service.
+
+- **All GET requests**, **All HEAD requests** and **All POST requests** match every request with that method at the exact path. Use this as a temporary restriction while repairing an endpoint. GET and HEAD need separate rules.
+- On a **Forms** listener, choose the JSON option for POST and enter a required field name such as `order_id`. The rule matches non-JSON media, malformed JSON, duplicate names, missing fields and values of the wrong type. The body must be a UTF-8 JSON object with a string at that field. Other fields are allowed. Encoded bodies or bodies larger than 64 KiB count as unavailable for inspection.
+
+Send allowed and disallowed test requests through the listener. Refresh to check the rule counters. Choose **Enable blocking** only after verifying the expected matches. Blocking refuses matches and unavailable JSON bodies with HTTP 403 before forwarding. Each counter covers the listener lifetime, including earlier rules. To edit or remove rules, switch to monitoring first. This suspends policy blocking for the entire listener.
+
+Paths are case-sensitive and exclude the query string. Matching uses the path as received without decoding or rewriting. A server that accepts alternate paths may still expose the same resource. These rules cannot establish comprehensive attack coverage. Builds without live rule support may refuse to restore a listener with saved rules. Test rollback separately.
+
+## Read the live dashboard
+
+**Live web totals** uses the saved web listeners. A new installation starts at zero. **Listening** counts active listeners, **Stopped** includes failed starts and **Enforcing policy** counts only running listeners in blocking mode. Choose **Refresh** after sending a client request. A successful **Check server** alone leaves the traffic counters unchanged.
+
+- **Responses relayed** counts forwarded server responses, including upstream errors. Check the response itself to confirm application success.
+- **Matched policy** counts a request once even when both method and size match. A monitored match can also be forwarded. **Denied by policy** counts policy refusals. Do not add these three totals together.
+- **Request errors** includes protocol and exchange failures. Review the individual listener and check the destination before changing policy.
+
+Totals cover each listener since its latest start. Removal discards that listener's counters. Restart clears all counts. The separate demo lab cannot populate this view.
+
+## Interpret a connection check
+
+| Result | Next check |
+| --- | --- |
+| Redirect | Verify the intended destination from an isolated browser. The probe stops at the first response. |
+| 401 or 403 | Confirm the site requires authentication and test sign-in separately. The probe sends no credentials. |
+| 404 | Verify the public name and open the application's normal path. The probe only checks the root path. |
+| 405 | Test GET in a browser. The server may reject HEAD. |
+| 429 | Wait before retrying and check server rate limits. |
+| 5xx | Check the destination application's health before starting the listener. |
+
+During review and on the service card, the gateway certificate warning begins 30 UTC calendar days before expiry. Refresh for current information. Check the certificate's exact expiry time before scheduling maintenance. The warning does not perform renewal.
+
+## Limits and recovery
+
+Both modes reject unsupported protocol upgrades, malformed requests, oversized headers and requests above 1 MiB. Responses are buffered up to 4 MiB. Each service allows 16 active connections. A request has a 12-second exchange limit. Clients explicitly sending Connection: keep-alive can make up to 32 sequential requests, with five seconds to submit each subsequent request. Every request uses the current policy. Denials close the connection. HTTPS can reuse a verified, length-delimited upstream session only within the same client connection. Requests are never retried automatically. There are 16 service slots. Streaming, WebSockets, direct certificate issuance and HTTP/2 are outside this wizard's scope.
+
+Configuration and unencrypted TLS keys persist in the service account's private directory at /var/lib/pr0tect/web-services. Restrict access to the VM and its backups. Restart restores listeners and resets counters. **Server status unknown** means there has been no connection check since that restart. Choose **Check server**. This tests the destination only. **Last client request** records a request reaching the listener even if it was blocked. Check the snapshot time and choose **Refresh** to see newer results.
+
+If a saved listener cannot restart because its port is occupied, resolve the conflict and choose **Retry start**. This checks the destination again and reopens the saved port with the original policy. A failed retry preserves the settings and key. **Remove** deletes both. Rolling back to a build without the wizard stops these listeners.
+
+## Replace a gateway certificate
+
+1. Obtain a renewed PEM certificate chain and matching unencrypted key through your issuer. Keep each file under 20 KB. Use a trusted management session.
+2. Expand **Replace certificate** on the correct service. Choose both files and confirm **Save certificate**. Check the name and expiry on the refreshed service card.
+3. Use a fresh client connection to verify the certificate and test an allowed request. Confirm the policy and counters are intact. Existing TLS sessions can finish with the previous certificate.
+4. If the listener failed to restore at startup, saving the replacement leaves it stopped. Resolve any port conflict and choose **Retry start**.
+
+The gateway checks the DNS name, validity dates and key pair before saving. A failed validation or database write leaves the prior identity in place. Verify client trust separately. To reverse a change, upload the previous valid pair from secure storage. The gateway does not retain a certificate history or contact an issuer for renewal.
+
+## Automate renewed certificate delivery
+
+A local issuer client can run the following deploy hook after it obtains a renewal. The gateway does not register an ACME account or contact a CA. No external issuer is required for manual replacement.
+
+1. Open **Replace certificate** on the HTTPS listener and copy its route ID. Set `ROUTE_DIR` to the private service directory containing `routes.sqlite`. Use a matching build that has started once to create the renewal queue.
+2. Run the hook as the service account in the matching Python environment. Provide regular PEM files with no symbolic links. Keep the key owner-only and the route directory private. The hook reads paths, never key material from command arguments.
+3. Check the exit status. A zero exit means the pair was queued. Refresh the dashboard after one minute and verify the leaf certificate on a fresh TLS connection. If the listener was already stopped, review the reason and choose **Retry start** when ready.
+
+```sh
+python -m pr0tect.web_renew "$ROUTE_DIR" "$ROUTE_ID" "$CHAIN_FILE" "$KEY_FILE"
+```
+
+The pair must match the saved DNS name, be valid now and extend the previous expiry. A listener can have one pending delivery. The queue contains an unencrypted private key in private service storage. Route backups exclude pending deliveries. The gateway checks the queue before restoring listeners and once per minute while running. It applies the replacement and removes the queued pair in one transaction. Invalid deliveries leave the current identity intact. A manual replacement or route removal clears pending delivery. Renewal notices are local to the current process.
+
+## Back up live HTTPS routes
+
+Run the following from the matching source checkout with its Python environment as the account that owns the private test data. Set `KEY_FILE` to a new file in a private key store, `ARCHIVE` to a new backup filename on separate storage, `ROUTE_DIR` to the test directory containing `routes.sqlite` and `STAGING_DIR` to a new offline directory. Use local filesystems supporting hard links. Prepare parent directories with owner-only access.
+
+```sh
+# Once per backup key
+python -m pr0tect.web_backup keygen "$KEY_FILE"
+
+# Choose a new archive name for each snapshot
+python -m pr0tect.web_backup save "$KEY_FILE" "$ARCHIVE" "$ROUTE_DIR"
+
+# Rehearse recovery without activating any listener
+python -m pr0tect.web_backup restore "$KEY_FILE" "$ARCHIVE" "$STAGING_DIR"
+```
+
+The read-only snapshot includes saved routes, rule settings, issuer certificates and unencrypted gateway keys **inside the encrypted archive**. It excludes operators, MFA, session state, counters, lab policies and application binaries. Keep the AES-256-GCM key separately and retain it for the lifetime of the backups. Losing it prevents recovery. Do not upload either file to support channels.
+
+Restore authenticates the archive, checks the settings and writes an inactive database under an owner-only directory. Existing destinations are refused. The restored database contains plaintext key material. Secure or dispose of the staging directory after testing. Verify the expected route count, certificate validity, server trust, ports and matching application revision on an isolated recovery VM before considering activation. Restoring an older archive can also restore old policy or revoked credentials. This command never starts a service or replaces an installation.
+
+## Reproduce the checks
+
+Run from the checkout with the pinned runtime dependencies. The browser test additionally uses Playwright and Chromium. Set CHROME_BIN if needed.
+
+```sh
+python -m unittest discover -s scripts -p test_web_services.py
+PYTHONPATH=. python scripts/check_web_wizard.py Wizard.test_browser
+```
+
+Tests use separate loopback addresses and disposable certificates. The Chromium fixture pins a temporary dashboard key and uses the actual enrollment and session handlers. It checks password correction, a time-based code, the empty dashboard, narrow-screen layout, failed connection and correction, a port conflict at activation, zero initial counts, monitoring, blocking and loss of contact with the server. Separate socket tests cover restoring a stopped listener without deleting it.
+
+These are automated checks. Human review should confirm that a new administrator can distinguish the public name from the destination, choose the right certificate files and tell when a client has actually used the gateway. Private LAN routing, production trust and authenticator app scanning still need separate verification.
+
+## Measure the live HTTPS listener
+
+Use `PYTHONPATH=. python scripts/web_listener_smoke.py ListenerSmoke.test_listener` with the test dependencies on an isolated Linux runner. The listener, eight concurrent clients and echo server share an event loop and disposable state. The first run opens fresh TLS connections. The second uses explicit keep-alive with 12 requests per client connection. After 96 warm-up requests per run, clients send 640 reads, 240 valid 8 KiB JSON requests and 80 invalid submissions. The test checks response status and body, origin call count, listener counters and upstream TLS connections (880 fresh or 80 reused per measured run). It prints only aggregate performance measurements.
+
+Timings start before client connection setup and end after response validation. The rate includes client shutdown. Percentiles use nearest rank within each request type. This short closed-loop sample has no inspection-off baseline, separate machines or sustained load. Do not use it for the 200-connection capacity decision.

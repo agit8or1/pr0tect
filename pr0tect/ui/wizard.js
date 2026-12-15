@@ -171,7 +171,7 @@ function serviceList(){
  const queue=data.services.filter(needsReview);
  const rows=attentionOnly?queue:[...queue,...data.services.filter(r=>!needsReview(r))];
  return `<section class="surface onboard" id="monitorList"><div class="heading monitorHeading"><h2>Service monitors</h2>
- <div class="wizActions">${button('wizard:mail','Test mail')}${button('wizard:dns','Test DNS')}${button('wizard:new','+ Add service','primary')}</div></div>
+ <div class="wizActions">${button('wizard:mail','Test mail')}${button('wizard:dns','Test DNS')}${button('wizard:new',data.web?'+ Add lab monitor':'+ Add service','primary')}</div></div>
  <p id="monitorMessage" role="status">Atlas · Local HTTPS lab · Additional monitors last until this demo closes.</p>
  ${data.services.length?`<div class="monitorTools">
  ${button('wizard:all','All · '+data.services.length,attentionOnly?'ghost':'primary')}
@@ -307,4 +307,264 @@ async function wizardAction(action,id,seconds){
   busy=false;if(w)w.waiting=false;
   if(page==='service'||page==='addService')render();
  }
+}
+
+// Installed Web services have their own routes, counts and actions.
+let webTicket=null, webBusy=false;
+const webMethods=r=>r.profile==='forms'?'GET, HEAD and POST':'GET and HEAD';
+const webPolicy=r=>webMethods(r)+' · Up to 64 KiB per request body'+(r.rules?.length?' · '+r.rules.length+' request rules':'')+(r.sources?' · Source controls active':'');
+function webProbeAdvice(status){
+ if(status<300)return '';
+ if([301,302,303,307,308].includes(status))return 'Redirect received. The check did not follow it. Verify the destination in a browser.';
+ if(status===401||status===403)return 'Access restricted. The check sent no credentials. Test an authorized sign-in.';
+ if(status===404)return 'No page at /. Verify the site name and test the intended application path.';
+ if(status===405)return 'The server may not support HEAD. Test GET / in a browser.';
+ if(status===429)return 'Rate limited. Wait before checking again and review server limits.';
+ return 'Check the site name and server logs before directing clients here.';
+}
+function webCertificate(r,asOf){
+ const date=esc(r.expires);
+ const days=(Date.parse(r.expires)-Date.parse(asOf.slice(0,10)))/86400000;
+ const label='Gateway certificate expires '+date+' UTC';
+ if(!Number.isFinite(days))return 'Check the gateway certificate expiry manually.';
+ if(days<0||r.problem?.startsWith('Gateway certificate expired'))return '<strong role="alert">Gateway certificate expired '+date+' UTC.</strong>';
+ if(days>30)return label;
+ const when=days===0?'today':days===1?'tomorrow':'in '+days+' days';
+ return '<strong>'+label+' ('+when+').</strong> Check issuer delivery or use Replace certificate before expiry.';
+}
+function webHealth(r){
+ const checked=r.checked_at?' · '+esc(timeLabel(r.checked_at)):'';
+ const result=r.check_error?'Check failed · '+esc(r.check_error):r.checked?
+  'Last check · HTTP '+esc(r.checked)+(r.checked>=300?' · '+webProbeAdvice(r.checked):''):
+  'Server status unknown. Choose Check server to test the connection.';
+ const traffic=r.last?'Last client request · '+esc(timeLabel(r.last)):
+  r.running?'No client requests seen. Send a request through the gateway, then choose Refresh.':'Client traffic unknown. Restore the listener first.';
+ return `<p>${result}${checked}</p><p>${traffic}</p>`;
+}
+function webTotals({routes,failed}){
+ const total=key=>routes.reduce((sum,r)=>sum+r[key],0);
+ const running=routes.filter(r=>r.running);
+ return [
+  ['Listening',running.length],
+  ['Stopped',routes.length-running.length+Object.keys(failed).length],
+  ['Enforcing policy',running.filter(r=>r.mode==='block').length],
+  ['Responses relayed',total('delivered')],
+  ['Matched policy',total('matches')],
+  ['Denied by policy',total('blocked')],
+  ['Request errors',total('errors')]
+ ];
+}
+function webSourcePanel(r){
+ const config=r.sources||{allow:[],reputation:[],countries:{},allow_countries:[]};
+ const editing=r.mode==='monitor', id=esc(r.id), reason=r.reasons;
+ const field=(key,label,lines)=>`<label>${label}<textarea id="source-${key}-${id}" rows="3" spellcheck="false" ${editing?'':'readonly'}>${esc(lines.join('\n'))}</textarea></label>`;
+ return `<details class="customForm"><summary>Source controls · ${r.sources?'Configured':'Off'}</summary>
+ <p>Uses the connecting IPv4 address. Forwarded headers are ignored. Behind a proxy these controls apply to the proxy. Use one entry per line, up to 256 per field.</p>
+ ${field('allow','Allowed IPv4 networks in CIDR format (empty allows all)',config.allow)}
+ ${field('reputation','Reputation deny list in CIDR format',config.reputation)}
+ ${field('map','Local GeoIP mappings (CIDR, two-letter country code)',Object.entries(config.countries).map(([net,country])=>net+','+country))}
+ ${field('codes','Allowed country codes (empty disables country filtering)',config.allow_countries)}
+ <p>A country list also matches unmapped clients. A reputation match takes precedence over a network allow entry. In blocking mode any match is refused.</p>
+ <p>Since startup · Outside allowed networks ${esc(reason.source_allow??0)} · Reputation ${esc(reason.source_reputation??0)} · Country ${esc(reason.source_country??0)} · Unmapped ${esc(reason.unmapped??0)}</p>
+ ${editing?button('web:sources:'+id,'Save source controls','primary'):'<p>Switch to monitoring to edit source controls.</p>'}</details>`;
+}
+function webSourceInput(id){
+ const lines=key=>$('source-'+key+'-'+id).value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ const countries=Object.create(null);
+ for(const line of lines('map')){
+  const pair=line.split(',').map(value=>value.trim());
+  if(pair.length!==2||!pair[0]||!pair[1]||pair[0] in countries)throw Error('Use one distinct network and country code per mapping, separated by a comma.');
+  countries[pair[0]]=pair[1].toUpperCase();
+ }
+ return {allow:lines('allow'),reputation:lines('reputation'),countries,allow_countries:lines('codes').map(code=>code.toUpperCase())};
+}
+function webRulePanel(r){
+ const id=esc(r.id), editable=r.mode==='monitor';
+ const rules=r.rules||[];
+ return `<details class="customForm"><summary>Request rules (${rules.length})</summary>
+ <p>Rules use the exact, case-sensitive path before the query string. Alternate spellings and encoded paths need separate protection. Test normal requests before enabling blocking.</p>
+ ${rules.map(rule=>`<p><b>${esc(rule.method)} ${esc(rule.path)}</b> · ${rule.kind==='json'?'Require JSON with a string field named '+esc(rule.required[0]):'Match every request'}
+ ${editable?button('web:remove-rule:'+id+'~'+esc(rule.id),'Remove rule'):''}</p>`).join('')}
+ <p>Since listener start · Requests matching a rule: ${esc(r.reasons.rule??0)} · JSON bodies unavailable for inspection: ${esc(r.reasons.uninspected??0)}. Blocking refuses both.</p>
+ ${editable?`<label>Exact path<input id="path-${id}" maxlength="128" placeholder="/orders"></label>
+ <label>Match<select id="kind-${id}"><option value="GET">All GET requests</option><option value="HEAD">All HEAD requests</option>
+ ${r.profile==='forms'?'<option value="POST">All POST requests</option><option value="json">POST with missing or invalid JSON field</option>':''}</select></label>
+ ${r.profile==='forms'?`<label>Required string field for JSON only<input id="field-${id}" maxlength="48" placeholder="order_id"></label>
+ <p>JSON requires application/json and an uncompressed object up to 64 KiB. Extra fields are allowed.</p>`:''}
+ ${button('web:add-rule:'+id,'Add rule','primary')}`:'<p>Switch to monitoring to edit rules.</p>'}</details>`;
+}
+function webReplacement(id){
+ const key=esc(id);
+ return `<details class="customForm"><summary>Replace certificate</summary>
+ <p>Issuer hook route ID <code>${key}</code>. The gateway checks for queued renewals every minute.</p>
+ <p>Choose a new PEM chain for this website and its matching unencrypted private key. New connections will use the replacement. A stopped listener stays stopped until you retry it.</p>
+ <div class="customPair"><label>New certificate chain<input type="file" id="chain-${key}"></label>
+ <label>New private key<input type="file" id="key-${key}"></label></div>
+ ${button('web:replace:'+key,'Save certificate','primary')}</details>`;
+}
+function webHome(){
+ const {routes,failed,address,as_of}=data.web;
+ return `<div class="titlebar"><div><h1>Web services</h1>
+ <p>Gateway ${esc(address)} · Snapshot ${esc(timeLabel(as_of))}</p>
+ <p>Choose Refresh for current results. Lab traffic, decoys and connection checks are excluded.</p></div>
+ <div class="wizActions">${button('web:status','Refresh')}${button('web:new','+ Add service','primary')}</div></div>
+ <div role="status" id="webMessage"></div>
+ <section class="surface onboard" aria-label="Live web totals">
+ <h2>Live web totals</h2>
+ ${dl(webTotals(data.web))}
+ <p>Each listener counts from its latest start. Removing a listener removes its counts. Policy matches include both monitored and blocked requests.</p></section>
+ ${!routes.length&&!Object.keys(failed).length?`<section class="surface"><h2>No services connected</h2>
+ <p>Choose Add service to check your first website. Start in monitoring mode to see what would be blocked. You control when clients reach the gateway.</p>
+ <p>Have the website name and private server IP ready. HTTPS also requires a certificate chain and private key.</p></section>`:''}
+ ${Object.entries(failed).map(([id,reason])=>`<section class="surface"><h2>Stopped · Blocking inactive</h2><p>${esc(reason)}</p>
+ <p>Retry checks the server and reopens the saved port with the same settings. Remove deletes the settings and key.</p>
+ ${data.web.renewals?.[id]?'<p>'+esc(data.web.renewals[id])+'</p>':''}
+ ${data.web.failed_http?.includes(id)?'HTTP · Unencrypted':webReplacement(id)}
+ <div class="wizActions">${button('web:retry:'+esc(id),'Retry start','primary')}${button('web:remove:'+esc(id),'Remove')}</div></section>`).join('')}
+ ${routes.map(r=>`<section class="surface onboard"><div class="heading"><h2>${esc(r.host)}</h2>
+ <span class="badge ${r.running&&r.mode==='block'?'teal':'amber'}">${!r.running?'Stopped':r.mode==='block'?'Blocking':'Monitoring only'}</span></div>
+ <p>${esc(address)}:${esc(r.listen)} → ${esc(r.address)}:${esc(r.port)} · ${r.protocol==='http'?'HTTP · Unencrypted on both connections':'HTTPS · '+webCertificate(r,as_of)}</p>
+ <p>${esc(webPolicy(r))}. ${!r.running?'Blocking inactive. Restore the service before directing clients here.':r.mode==='block'?'Requests outside this policy are refused.':'Requests that break this policy are counted and forwarded. Policy blocking is off.'}</p>
+ ${r.problem?'<strong role="alert">'+(r.running?'Last traffic warning · ':'')+esc(r.problem)+'</strong>':''}
+ ${webHealth(r)}
+ ${dl([['Forwarded',r.delivered],['Policy matches',r.matches+' · Method '+r.reasons.method+' · Size '+r.reasons.size],['Blocked by policy',r.blocked],['Other errors',r.errors]])}
+ ${webSourcePanel(r)}
+ ${webRulePanel(r)}
+ ${data.web.renewals?.[r.id]?'<p>'+esc(data.web.renewals[r.id])+'</p>':''}
+ ${r.protocol==='http'?'':webReplacement(r.id)}
+ <div class="wizActions">${button('web:check:'+r.id,'Check server')}${button('web:remove:'+r.id,'Remove')}${button('web:'+(r.mode==='block'?'monitor':'block')+':'+r.id,r.mode==='block'?'Switch to monitoring':'Enable blocking','primary')}</div></section>`).join('')}`;
+}
+document.addEventListener('change',event=>{
+ if(event.target.id!=='wProtocol')return;
+ const plain=event.target.value==='http';
+ $('wIdentity').hidden=plain;
+ $('wIssuer').hidden=plain;
+ $('wWarning').hidden=!plain;
+ $('wProbe').textContent=plain?'Check connection sends an unencrypted HEAD request to / on the private server.':'Check connection verifies TLS and sends one HEAD request to / on the destination.';
+ if(plain)for(const field of ['wCert','wKey','wCA'])$(field).value='';
+ if($('wPort').value===(plain?'443':'80'))$('wPort').value=plain?'80':'443';
+ if($('wListen').value===(plain?'8443':'8080'))$('wListen').value=plain?'8080':'8443';
+});
+function webForm(){
+ return `<div class="crumb">${headerLink('web:home','Web services')}Add service</div>
+ <div class="titlebar"><div><h1>Add web service</h1><p>1. Public address &nbsp; → &nbsp; 2. Destination &nbsp; → &nbsp; 3. Check connection &nbsp; → &nbsp; 4. Review</p></div></div>
+ <section class="surface onboard"><div id="webFields" class="customForm">
+ <h2>Connect your website</h2><p>Enter the public name people use, such as app.example.com. For the destination, enter the private IPv4 address of the server hosting the site, such as 10.0.0.20. For HTTPS the server certificate must cover the public name.</p>
+ <label>Connection protocol<select id="wProtocol"><option value="https">HTTPS on both connections</option><option value="http">HTTP on both connections (unencrypted)</option></select></label>
+ <p id="wWarning" role="alert" hidden>HTTP exposes traffic between clients, the gateway and the server. Use only for isolated tests without passwords, session cookies or sensitive data.</p>
+ <div class="customPair"><label>Public DNS name<input id="wHost" placeholder="app.example.com" autocomplete="off"></label>
+ <label>Private server IP<input id="wAddress" placeholder="10.0.0.20" autocomplete="off"></label></div>
+ <h2>What should pr0tect do?</h2>
+ <div class="customPair"><label>Mode<select id="wMode"><option value="monitor">Monitor only (recommended first)</option><option value="block">Block violations</option></select></label>
+ <label>Allowed requests<select id="wProfile"><option value="read">Read only (GET, HEAD)</option><option value="forms">Forms (GET, HEAD, POST)</option></select></label></div>
+ <p>Monitoring forwards requests and counts which ones blocking would refuse. Blocking refuses other methods and bodies over 64 KiB. Both modes reject invalid requests, upgrades and requests over 1 MiB. Responses are limited to 4 MiB.</p>
+ <div id="wIdentity"><h2>Gateway certificate</h2><p>Use PEM files. The gateway saves the unencrypted key in private service storage. Only upload it over a trusted management connection.</p>
+ <div class="customPair"><label>Certificate chain<input type="file" id="wCert"></label><label>Matching private key<input type="file" id="wKey"></label></div></div>
+ <details><summary>Advanced · Ports and private certificate authority</summary>
+ <div class="customPair"><label>Server port<input id="wPort" value="443"></label><label>Gateway port<input id="wListen" value="8443"></label></div>
+ <label id="wIssuer">Private CA for server verification (optional)<input type="file" id="wCA"></label></details>
+ <p id="wProbe">Check connection verifies TLS and sends one HEAD request to / on the destination.</p>
+ <div class="wizActions">${button('web:home','Cancel')}${button('web:test','Check connection','primary')}</div></div>
+ <div id="webReview" hidden></div><p id="webMessage" role="status"></p></section>`;
+}
+async function webFile(id,optional=false){
+ const f=$(id).files[0];
+ if(!f&&optional)return '';
+ if(!f||!f.size||f.size>20000)throw Object.assign(Error('Choose a nonempty PEM file up to 20 KB for '+$(id).parentElement.textContent.trim()+'.'),{input:id});
+ return f.text();
+}
+async function webAction(command,id){
+ if(!data.web||webBusy)return;
+ if(command==='new'||command==='home'){webTicket=null;visit(command==='new'?'webAdd':'web');return;}
+ let notice=$('webMessage');
+ if(!notice)return;
+ if(command==='back'){$('webFields').hidden=false;$('webReview').hidden=true;notice.textContent='';webTicket=null;return;}
+ let ruleId;
+ if(command==='remove-rule')[id,ruleId]=id.split('~');
+ const r=data.web.routes.find(row=>row.id===id);
+ if(command==='remove-rule'&&(!r||!confirm('Remove this rule from '+r.host+'?')))return;
+ if(command==='remove'&&!confirm('Stop '+(r?.host||id)+' and delete its configuration and key? Clients using this listener will lose access.'))return;
+ if(command==='block'&&(!r||!confirm('Block requests outside this policy for '+r.host+'? '+webPolicy(r))))return;
+ if(command==='monitor'&&(!r||!confirm('Stop blocking policy violations for '+r.host+'? Requests will still be checked.')))return;
+ if(command==='test'){
+  for(const field of $('webFields').querySelectorAll('[aria-invalid]')){
+   field.removeAttribute('aria-invalid');field.removeAttribute('aria-describedby');
+  }
+ }
+ webBusy=true;
+ notice.textContent=command==='apply'?'Starting listener…':'Checking…';
+ try{
+  let body=id?{id}:{};
+  if(command==='test'){
+   const plain=$('wProtocol').value==='http';
+   body={...(plain?{protocol:'http'}:{}),host:$('wHost').value.trim().toLowerCase(),address:$('wAddress').value.trim(),
+    mode:$('wMode').value,profile:$('wProfile').value,listen:$('wListen').value.trim(),port:$('wPort').value.trim(),
+    cert:plain?'':await webFile('wCert'),key:plain?'':await webFile('wKey'),ca:plain?'':await webFile('wCA',true)};
+  }
+  if(command==='sources')body={id,sources:webSourceInput(id)};
+  if(command==='remove-rule')body={id,rule:ruleId};
+  if(command==='add-rule'){
+   const kind=$('kind-'+id).value;
+   body={id,path:$('path-'+id).value.trim(),kind:kind==='json'?'json':'request',
+    method:kind==='json'?'POST':kind,field:kind==='json'?$('field-'+id).value.trim():''};
+  }
+  if(command==='replace'){
+   for(const input of [$('chain-'+id),$('key-'+id)]){
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+   }
+   body={id,cert:await webFile('chain-'+id),key:await webFile('key-'+id)};
+   if(!confirm('Replace the gateway certificate for '+(r?.host||data.web.failed[id])+'?')){notice.textContent='';return;}
+   notice.textContent='Saving certificate…';
+  }
+  if(command==='apply')body={id:webTicket};
+  const result=await customerRequest('web/'+command,JSON.stringify(body));
+  if(result.error){
+   if(result.status&&notice.isConnected){
+    data.web=result.status;
+    visit('web');notice=$('webMessage');
+   }
+   const input=command==='replace'?'chain-'+id:{host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',cert:'wCert',ca:'wCA'}[result.field];
+   throw Object.assign(Error(result.error),{input});
+  }
+  if(command==='test'){
+   if(!notice.isConnected)return;
+   webTicket=result.ticket;
+   const row=result.review;
+   $('webFields').hidden=true;
+   $('webReview').hidden=false;
+   $('webReview').innerHTML=`<h2>Review · Server reached · HTTP ${row.checked}</h2>
+    <p>${row.protocol==='http'?'<strong>HTTP is unencrypted on both connections. Do not send secrets.</strong>':'Server TLS verified.'} ${webProbeAdvice(row.checked)} Starting checks the server again, then opens a private listener and saves the route across restarts. DNS and firewall settings stay unchanged.</p>
+    ${dl([['Website',row.host],['Listen on',data.web.address+':'+row.listen],['Send to',row.address+':'+row.port],['Policy',webPolicy(row)],['Action',row.mode==='block'?'Block violations':'Record violations only']])}
+    ${row.protocol==='http'?'':'<p>'+webCertificate(row,row.checked_at)+'</p>'}
+    <p>Only traffic routed through this listener is checked. This policy does not inspect attack signatures.</p>
+    <div class="wizActions">${button('web:back','Edit settings')}${button('web:apply',row.mode==='block'?'Start blocking':'Start monitoring','primary')}</div>`;
+   notice.textContent='Review expires in two minutes.';
+   $('webReview').scrollIntoView({block:'start'});
+  }else{
+   data.web=result;webTicket=null;
+   if(!notice.isConnected)return;
+   visit('web');
+   $('webMessage').textContent=command==='sources'?'Source controls saved. Test allowed and restricted clients before blocking.':
+    command==='add-rule'?'Rule saved. Test it in monitoring mode.':
+    command==='remove-rule'?'Rule removed.':command==='replace'?
+    (result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):
+    command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Verify client traffic below.':'Services refreshed.';
+  }
+ }catch(e){
+  if(command==='apply'&&notice.isConnected){$('webFields').hidden=false;$('webReview').hidden=true;webTicket=null;}
+  if(!notice.isConnected)return;
+  const field=e.input&&$(e.input);
+  if(field){
+   field.closest('details')?.setAttribute('open','');
+   field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby','webMessage');
+   field.focus();
+  }
+  notice.textContent=e.message==='Request refused'||e.name==='TimeoutError'||e.name==='TypeError'?'Could not confirm the result. Refresh services before retrying.':e.message;
+  if(command==='test'||command==='apply'){
+   notice.textContent=(command==='test'?'Connection check failed. ':field?'Listener did not start. ':'Start unconfirmed. ')+notice.textContent;
+   if(field)notice.textContent+=' Choose Check connection to retry.';
+  }
+  notice.scrollIntoView({block:'nearest'});
+ }finally{webBusy=false;}
 }

@@ -3,6 +3,35 @@
 const $ = id => document.getElementById(id);
 const data = JSON.parse($('initial').textContent);
 const live = Boolean(data.token);
+function versionPanel(){
+ const s=data.software;
+ const history=s?.history||[];
+ const names={started:'Build started',install:'Update staged',rollback:'Rollback staged',
+  updated:'Update activated',reverted:'Rollback activated',different:'Started a different build than staged'};
+ const build=(rev,digest)=>`<small>Git revision</small><code>${esc(rev)}</code>
+  ${digest?'<small>Package SHA-256</small><code>'+esc(digest)+'</code>':''}`;
+ const events=history.map(item=>`<details><summary><small>${esc(item.at)} · ${esc(item.version?'v'+item.version:'Unversioned')}</small>
+  ${esc(names[item.action]||'Build event')} · <code>${esc(item.revision.slice(0,12))}</code></summary>
+  ${build(item.revision,item.digest)}</details>`).join('');
+ const releases=data.releases.versions.map((item,index)=>`<details ${index===0?'open':''}>
+  <summary><small>${esc(item.date)}</small><b>v${esc(item.version)}</b> · ${esc(item.title)}</summary>
+  <ul>${item.changes.map(change=>'<li>'+esc(change)+'</li>').join('')}</ul></details>`).join('');
+ const commits=data.releases.revisions.map(item=>`<details><summary><small>${esc(item.at)} · <code>${esc(item.sha.slice(0,12))}</code></small>
+  ${esc(item.title)}</summary>${build(item.sha)}</details>`).join('');
+ return `<div class="versionLog">
+  <div class="buildId"><small>${live?'Running version':'Exported version'}</small>
+  <b>pr0tect v${esc(appVersion)}</b>
+  ${s?build(s.current,s.digest):'<small>Installed revision unavailable in this view.</small>'}
+  ${s?.rollback?'<small>Rollback target · '+esc(s.previous_version?'v'+s.previous_version:'Unversioned')+'</small><code>'+esc(s.rollback)+'</code>':''}
+  </div>
+  <h3>Installation history</h3>
+  ${s?.history_error?'<p role="alert">History storage unavailable. The list may be incomplete.</p>':''}
+  ${events||'<p>No installation events recorded in this view.</p>'}
+  <h3>Version notes</h3>${releases}
+  <h3>Earlier Git revisions</h3><p>Selected changes before version numbering began.</p>${commits}</div>`;
+}
+const appVersion=data.releases.versions[0].version;
+$('versionNumber').textContent='v'+appVersion;
 if(live&&data.managed){
  const request=window.fetch.bind(window);
  window.fetch=async(...args)=>{
@@ -78,6 +107,14 @@ if(live){
  else nav[2].push(['software','Software updates','download']);
  nav[2].splice(1,0,['client','Client report','clip']);
 }
+if(data.web){
+ nav[0][0]='Demo lab';
+ nav[0][1][1]='Lab dashboard';
+ nav[0][2][1]='Lab services';
+ nav[1][0]='Lab protection';
+ nav[2][0]='Lab operations';
+ nav.unshift(['Live',['web:home','Web services','shield']]);
+}
 const controlLabel = () => data.controls?.stopped?'Inbound stopped':data.controls?.paused?'Traffic paused':data.controls?.armed?'Response armed':'Monitor only';
 const respond = row => live&&row?.finding?button('response:'+row.finding,'Respond to alert','primary'):'';
 const groups = ['all','passed','matched','refused','latency'];
@@ -146,7 +183,14 @@ function render(){
  $('period').textContent=batches.length+(live?' test runs':' recorded runs');
  $('dashboard').hidden=page!=='dashboard';
  $('workspacePage').hidden=page==='dashboard';
- if(page==='dashboard')drawGraph();
+ if(data.web){
+   const managedPage=['web','webAdd','security','software'].includes(page);
+   document.querySelectorAll('.tenant,.search,.notify,.avatar,#trafficControl').forEach(el=>el.hidden=managedPage);
+   $('sessionKind').textContent=managedPage?'Private gateway':'Demo lab · Test traffic';
+ }
+ if(page==='web')$('workspacePage').innerHTML=webHome();
+ else if(page==='webAdd')$('workspacePage').innerHTML=webForm();
+ else if(page==='dashboard')drawGraph();
  else if(page==='sizing')planner.open();
  else if(page==='addService')$('workspacePage').innerHTML=wizardPage();
  else if(page==='security')$('workspacePage').innerHTML=securityPage();
@@ -311,6 +355,7 @@ function action(value){
   const form=document.createElement('form');form.method='post';form.action='/logout';document.body.append(form);form.submit();break;
  }
  case 'software':softwareAction(key);break;
+ case 'web':webAction(key,value.split(':')[2]);break;
  case 'wizard':wizardAction(key,...value.split(':').slice(2));break;
  case 'close':$('sheet').close();break;
  case 'client':loadClient();break;
@@ -382,6 +427,7 @@ function action(value){
    show('Request outcomes','<p>Each request contributes to exactly one category. Monitor rules record matches. An administrator can pause forwarding separately.</p>'+
      ['No route rule matched. The origin received the request.','One or more rules matched. The request was forwarded.','The host was outside the service or an administrator paused the request.'].map((desc,i)=>lineItem('log:'+groups[i+1],icon(symbols[i+1]),labels[i+1]+' · '+groupCount(rows(),i+1),desc)).join('')+
      (rows().some(r=>kind(r)==='gap')?button('log:gap','Inspection gaps'):''));break;
+ case 'versions':show('Version and revision history',versionPanel());break;
  case 'about':
    show('About this demo',`<p>${live?'This local demo sends fixed HTTPS requests through pr0tect to a private test origin. Stop it with Ctrl+C in your terminal.':'This self-contained preview uses recorded results from the pr0tect loopback lab. Replaying a scenario reuses its captured result and timing. Reload the file to reset.'}</p><p>Atlas is a fictional customer. The charts show requests per test run. Each card opens the underlying records, and the activity legend toggles individual series.</p><p>Optional JSON contracts check fields on selected endpoints. A successful request does not establish protection against a vulnerability.</p>`+button('test',live?'Run test':'Replay test','primary'));break;
  }
@@ -401,10 +447,15 @@ $('sheet').addEventListener('click',event=>{
  if(event.target===$('sheet')&&event.clientX<$('sheet').getBoundingClientRect().left)$('sheet').close();
 });
 document.addEventListener('keydown',event=>{
- if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();search();}
+ if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'&&!['web','webAdd'].includes(page)){event.preventDefault();search();}
  if(event.key==='Escape')menu(false);
 });
 $('range').addEventListener('change',e=>{windowSize=Number(e.target.value);render();});
+if(data.web){
+ page='web';
+ $('dashboard').querySelector('h1').textContent='Demo lab';
+ $('navigation').setAttribute('aria-label','Navigation');
+}
 render();
 if(window.ResizeObserver)new ResizeObserver(drawGraph).observe($('graph'));
 else window.addEventListener('resize',drawGraph);

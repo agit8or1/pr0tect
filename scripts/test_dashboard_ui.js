@@ -20,8 +20,44 @@ const $=id=>{if(!fields.has(id))fields.set(id,new Element());return fields.get(i
 const document=new Element();document.getElementById=$;document.createElement=()=>new Element();document.documentElement=new Element();document.documentElement.dataset.theme='dark';
 $('initial').textContent=JSON.stringify(initial);$('graph').clientWidth=658;$('graph').clientHeight=192;
 const context={document,window:{addEventListener(){},scrollTo(){}},console,setTimeout(){},clearTimeout(){},URL,Blob};
-vm.runInNewContext(source,context);
+// Expose the live service helpers only inside this test's VM.
+vm.runInNewContext(source.replace('function webHealth(r){',
+ 'window.live={webCertificate,webProbeAdvice,webHealth,webTotals,webRulePanel};function webHealth(r){'),context);
+
+// Gateway snapshots use UTC. A review result has a check time but no running listener.
+const live=context.window.live;
+const listenerCounts=(routes,failed={})=>Array.from(live.webTotals({routes,failed}),pair=>pair[1]);
+assert.deepEqual(listenerCounts([]),[0,0,0,0,0,0,0]);
+const activeRoute={running:true,mode:'block',delivered:3,matches:2,blocked:1,errors:0};
+assert.deepEqual(listenerCounts([activeRoute,{...activeRoute,mode:'monitor',blocked:0,errors:1},
+ {...activeRoute,running:false}],{saved:'Port busy'}),[2,2,1,9,6,2,1]);
+assert.deepEqual(listenerCounts([],{saved:'Unavailable'}),[0,1,0,0,0,0,0]);
+const ruleCard={...activeRoute,profile:'forms',id:'fixture',reasons:{rule:0,uninspected:0},
+ rules:[{id:'example',method:'POST',path:'/orders',kind:'json',required:['order_id']}]};
+assert.match(live.webRulePanel(ruleCard),/order_id/);
+assert.doesNotMatch(live.webRulePanel(ruleCard),/Add rule|Remove rule/);
+assert.match(live.webRulePanel({...ruleCard,mode:'monitor'}),/web:remove-rule:fixture~example/);
+const snapshot='2026-12-15T23:59:59+00:00';
+const expiry=expires=>live.webCertificate({expires},snapshot);
+assert.match(expiry('2026-12-14'),/expired/);
+assert.match(expiry('2026-12-15'),/today/);
+assert.match(expiry('2026-12-16'),/tomorrow/);
+assert.match(expiry('2027-01-14'),/30 days/);
+assert.doesNotMatch(expiry('2027-01-15'),/manual/);
+assert.doesNotMatch(expiry('<unsafe>'),/<unsafe>/);
+assert.equal(live.webProbeAdvice(200),'');
+for(const [checked,expected] of [[302,/did not follow/],[401,/credentials/],[403,/sign-in/],
+ [404,/application path/],[405,/HEAD/],[429,/Rate limited/],[400,/server logs/]]){
+ assert.match(live.webHealth({checked,running:true}),expected);
+}
+assert.doesNotMatch(live.webHealth({check_error:'Unavailable',checked:302}),/Redirect/);
+
 const click=action=>document.events.click({target:{closest(){return {dataset:{action}}}}});
+assert.equal($('versionNumber').textContent,'v'+initial.releases.versions[0].version);
+click('versions');
+assert.match($('sheetBody').innerHTML,/Earlier Git revisions/);
+assert.match($('sheetBody').innerHTML,/Exported version/);
+click('close');
 assert.match($('metrics').innerHTML,/<b>134</);
 assert.match($('outcomes').innerHTML,/<b>113</);
 assert.match($('outcomes').innerHTML,/<b>15</);
@@ -157,7 +193,7 @@ assert.doesNotMatch($('navigation').innerHTML,/Software updates/);
 context.window.setInterval=()=>0;
 $("modeLabel").parentElement=new Element();
 initial.token='test-session';
-initial.software={current:'a'.repeat(40),channel:'codex/p1-service-inventory',rollback:'b'.repeat(40)};
+initial.software={history:[{action:'install',at:'2026-12-15',version:'<unsafe>',revision:'c'.repeat(40)}],current:'a'.repeat(40),channel:'codex/p1-service-inventory',rollback:'b'.repeat(40)};
 $('initial').textContent=JSON.stringify(initial);
 vm.runInNewContext(source,context);
 click('software');

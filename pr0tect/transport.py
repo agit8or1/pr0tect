@@ -133,14 +133,20 @@ class OriginSession:
 
 
 async def forward(message, origin, tls, *, verified=None, session=None, authorize=None, connected=None,
-                  address=None, public_host=None, client_ip=None):
+                  address=None, public_host=None, client_ip=None, authority=None):
     """Use loopback for lab traffic or an explicitly pinned live address. Never follow redirects."""
+    plain = origin.scheme == 'http'
+    if plain:
+        if tls is not None or session or verified or not authority or public_host or client_ip:
+            raise Refused(502)
+    elif origin.scheme != 'https' or not tls:
+        raise Refused(502)
     reused = session.acquire(origin, tls) if session else None
     if reused:
         reader, writer, conn = reused
     else:
         reader, writer = await asyncio.open_connection(
-            address or '127.0.0.1', origin.port or 443, ssl=tls, server_hostname=origin.hostname, limit=MAX_HEADERS)
+            address or '127.0.0.1', origin.port or (80 if plain else 443), ssl=tls, server_hostname=None if plain else origin.hostname, limit=MAX_HEADERS)
         conn = h11.Connection(h11.CLIENT, MAX_HEADERS)
     kept = False
     try:
@@ -155,7 +161,7 @@ async def forward(message, origin, tls, *, verified=None, session=None, authoriz
         headers = [(k, v) for k, v in _outgoing(head.headers) if k not in
                    (b'host', b'expect', b'forwarded', b'content-length', b'x-real-ip')
                    and not k.startswith(b'x-forwarded-')]
-        headers.append((b'host', (public_host or origin.netloc).encode()))
+        headers.append((b'host', (public_host or authority or origin.netloc).encode()))
         if client_ip:
             headers.extend([(b'x-forwarded-for',client_ip.encode()),(b'x-forwarded-proto',b'https')])
         if not session:
@@ -204,5 +210,7 @@ def send_response(writer, conn, message, *, reuse=False):
     if message.body:
         chunks.append(conn.send(h11.Data(data=message.body)))
     chunks.append(conn.send(h11.EndOfMessage()))
-    writer.writelines(chunks)
+    # EndOfMessage can produce an empty buffer. A zero-length tail must
+    # never keep a plain socket's write queue open after the response.
+    writer.writelines([chunk for chunk in chunks if chunk])
     return reuse and conn.our_state is h11.DONE and conn.their_state is h11.DONE

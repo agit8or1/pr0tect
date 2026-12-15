@@ -15,7 +15,8 @@ from .activity import AdminHistory
 from .waf import Firewall
 from .management import configure
 from .response import LocalHTTP
-from .software import installed
+from .software import accept_trial, installed
+from . import __version__
 from .sizing import hardware
 from .transport import Refused, values
 
@@ -56,7 +57,7 @@ class GatewayAdmin(LocalHTTP):
         self.gateway_revision = self.software.current['revision'] if self.software else 'source'
 
     def state(self):
-        return dict(managed=True,signatures=self.settings.stats(),machine=self.machine,protection=self.listeners.snapshot(),
+        return dict(managed=True,version=__version__,signatures=self.settings.stats(),machine=self.machine,protection=self.listeners.snapshot(),
                     software=dict(self.software.status(), browser=True, automatic=bool(self.restart)) if self.software else None)
 
     async def route(self,message):
@@ -74,7 +75,7 @@ class GatewayAdmin(LocalHTTP):
         if head.target.startswith(b'/api/settings/'):
             if len(message.body)>8192 or values(head.headers,b'content-type') != [b'application/json']:
                 raise Refused(400)
-            action = head.target[14:].decode()
+            action = head.target[14:].decode('ascii','replace')
             try:
                 data = json.loads(message.body,object_pairs_hook=_unique)
                 if action in ('users','invite','cancel','disable','enable','revoke'):
@@ -149,6 +150,9 @@ async def run(port):
         await app.listeners.restore()
         url = await app.start(port)
         try:
+            accept_trial(app.software,app.server,app.listeners)
+            if app.software:
+                app.software.record_start()
             app.history.record('system','Gateway started',app.gateway_revision)
             print(f'pr0tect service ready at {url}',flush=True)
             renew = asyncio.create_task(app.listeners.renew_loop())

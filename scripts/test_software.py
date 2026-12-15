@@ -1,6 +1,9 @@
 """Exercise update review and atomic switch without external network access."""
 import asyncio
 import io
+import os
+import sys
+from types import SimpleNamespace
 import json
 from pathlib import Path
 import subprocess
@@ -150,6 +153,38 @@ class Updates(unittest.TestCase):
         self.assertNotIn(code, json.dumps(result))
         return code.encode()
 
+    def test_persistent_build_history_matches_actual_start(self):
+        self.up.record_start()
+        self.up.record_start()
+        code = self.review()
+        self.up.select('install', code)
+        new = sw.Software(self.link.resolve().parent)
+        new.record_start()
+        result = new.status()['history']
+        self.assertEqual([r['action'] for r in result], ['updated', 'install', 'started'])
+        self.assertNotIn(code.decode(), json.dumps(result))
+        self.assertEqual(result[0]['revision'], self.revision)
+        new.check('previous')
+        new.select('rollback', new.review[2].encode())
+        old = sw.Software(self.link.resolve().parent)
+        old.record_start()
+        self.assertEqual([r['action'] for r in old.status()['history'][:2]], ['reverted', 'rollback'])
+        self.assertEqual(old.status()['history'][0]['revision'], self.up.current['revision'])
+
+    def test_failed_start_is_not_reported_as_success(self):
+        self.up.record_start()
+        self.up.record('install', self.doc, None)
+        restarted = sw.Software(self.base)
+        restarted.record_start()
+        self.assertEqual(restarted.status()['history'][0]['action'], 'different')
+        self.assertFalse(restarted.status()['history_error'])
+
+    def test_history_storage_error_does_not_prevent_start(self):
+        (self.root / 'build-history.sqlite').mkdir()
+        self.up.record_start()
+        self.assertTrue(self.up.status()['history_error'])
+        self.assertEqual(self.up.status()['history'], [])
+
     def test_install_restart_and_rollback(self):
         self.up.select('install', self.review())
         self.assertTrue(self.up.status()['restart'])
@@ -159,6 +194,22 @@ class Updates(unittest.TestCase):
         new.select('rollback', new.review[2].encode())
         self.assertEqual(self.link.resolve(), self.base / 'run')
         self.assertEqual(self.run_test.call_count, 2)
+
+    def test_systemd_selects_trial_only_for_capable_candidate(self):
+        module = self.app / 'pr0tect'
+        (module / 'ui').mkdir()
+        for name in ('operators.py', 'management.py', 'service_state.py', 'live.py', 'managed.py', 'ui/managed.html', 'ui/managed.js', 'ui/admin.js', 'ui/listeners.js', 'ui/login.html'):
+            (module / name).write_text('fixture')
+        with patch.dict(os.environ, PR0TECT_SYSTEMD='1'):
+            self.doc['package_sha256'] = sw.table(self.app)
+            with self.assertRaises(sw.Invalid):
+                self.up.select('install', self.review())
+            self.assertEqual(self.link.resolve(), self.base / 'run')
+            (module / 'software.py').write_text('def accept_trial(): pass')
+            self.doc['package_sha256'] = sw.table(self.app)
+            self.up.select('install', self.review())
+            self.assertEqual(self.link.resolve().name, 'trial')
+            self.assertTrue(self.up.status()['restart'])
 
     def test_wrong_expired_replayed_and_wrong_operation(self):
         code = self.review()
@@ -321,3 +372,57 @@ class Network(unittest.TestCase):
             response.__enter__.return_value.read.return_value = b'ok'
             opener.return_value.open.side_effect = [TimeoutError(),response]
             self.assertEqual(sw.download(sw.HEAD, 100), b'ok')
+
+
+@unittest.skipUnless(sys.platform.startswith('linux'), 'The service launcher requires Linux.')
+class TrialLaunch(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.previous = self.root / 'previous'
+        self.previous.mkdir()
+        (self.previous / 'run').write_text('echo previous')
+        self.dest = self.root / 'candidate'
+        (self.dest / 'env/bin').mkdir(parents=True)
+        (self.dest / 'env/bin/python').symlink_to(sys.executable)
+        (self.dest / 'app').mkdir()
+        (self.dest / 'app/file').write_text('fixed')
+        (self.dest / 'build.json').write_text(json.dumps(dict(previous=self.previous.name,
+            revision='b'*40, package_sha256=sw.table(self.dest / 'app'))))
+        self.link = self.root / 'start'
+        self.link.symlink_to(sw.trial_launcher(self.dest, self.previous))
+        self.env = dict(os.environ, PR0TECT_SYSTEMD='1')
+        self.server = SimpleNamespace(is_serving=lambda: True)
+        self.web = SimpleNamespace(failed={}, routes={})
+
+    def launch(self):
+        return subprocess.run(['/bin/bash', self.link], env=self.env, timeout=8,
+                              capture_output=True, text=True)
+
+    def test_crash_rearms_previous_before_candidate_runs(self):
+        (self.dest / 'run').write_text('test "$PR0TECT_TRIAL" = "$1" || exit 73\nexit 19\n')
+        failed = subprocess.run(['/bin/bash', self.link, self.dest], env=self.env,
+                                capture_output=True, timeout=8)
+        self.assertEqual(failed.returncode, 19)
+        self.assertEqual(self.link.resolve(), self.previous / 'run')
+        self.assertEqual(self.launch().stdout.strip(), 'previous')
+
+    def test_only_healthy_unchanged_candidate_can_commit(self):
+        (self.dest / 'run').write_text('echo trial')
+        self.assertEqual(self.launch().stdout.strip(), 'trial')
+        manager = sw.Software(self.dest)
+        with patch.dict(os.environ, PR0TECT_SYSTEMD='1', PR0TECT_TRIAL=str(self.dest)):
+            self.web.failed = {'route': 'unavailable'}
+            with self.assertRaises(sw.Invalid):
+                sw.accept_trial(manager, self.server, self.web)
+            self.assertEqual(self.link.resolve(), self.previous / 'run')
+            self.web.failed.clear()
+            (self.dest / 'app/file').write_text('changed')
+            with self.assertRaises(sw.Invalid):
+                sw.accept_trial(manager, self.server, self.web)
+            self.assertEqual(self.link.resolve(), self.previous / 'run')
+            (self.dest / 'app/file').write_text('fixed')
+            with patch('signal.alarm') as alarm:
+                sw.accept_trial(manager, self.server, self.web)
+                alarm.assert_called_once_with(0)
+            self.assertEqual(self.link.resolve(), self.dest / 'run')
+            self.assertNotIn('PR0TECT_TRIAL', os.environ)

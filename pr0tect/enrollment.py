@@ -3,6 +3,7 @@ import base64
 from contextlib import closing
 import hashlib
 import hmac
+from html import escape
 from pathlib import Path
 import secrets
 import time
@@ -19,7 +20,7 @@ def occupied(db):
     return db.execute('SELECT 1 FROM operators WHERE tenant=? LIMIT 1', (operators.TENANT,)).fetchone()
 
 
-def page(error='', ticket='', seed=None):
+def page(error='', ticket='', seed=None, name=''):
     html = FORM.read_text()
     if seed:
         import qrcode
@@ -33,6 +34,8 @@ def page(error='', ticket='', seed=None):
     enroll, end = rest.split('<!-- end -->')
     html = start + (enroll if seed else claim) + end
     html = html.replace('@@ERROR@@', error).replace('@@TICKET@@', ticket).replace('@@NONCE@@', secrets.token_hex(16))
+    # Substitute submitted text last so template markers cannot be expanded.
+    html = html.replace('@@NAME@@', escape(name[:63], quote=True))
     return 'text/html; charset=utf-8', html.encode()
 
 
@@ -71,12 +74,12 @@ class Enrollment:
                 return page(expired)
             ticket, seed = self.pending[2:]
             if data['password'] != data['confirm']:
-                return page('Passwords do not match.', ticket, seed)
+                return page('Passwords do not match. Re-enter both passwords and the current code.', ticket, seed, data['name'])
             login = access.Login(operators.TENANT, data['name'], data['password'], data['code'])
             try:
                 access.register(db, login, seed)
             except Invalid as exc:
-                return page(str(exc), ticket, seed)
+                return page(str(exc), ticket, seed, data['name'])
             db.execute('DELETE FROM setup')
             self.pending = None
             return login.name

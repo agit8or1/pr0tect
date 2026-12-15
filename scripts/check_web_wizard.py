@@ -1,0 +1,230 @@
+"""Optional Chromium integration test. Requires Playwright and system Chromium."""
+import asyncio
+import base64
+from contextlib import closing
+from datetime import datetime, timezone
+import hashlib
+import os
+import secrets
+import shutil
+import ssl
+import time
+import unittest
+from unittest.mock import patch
+
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from playwright.async_api import async_playwright, expect
+
+from lab_support import Account
+from pr0tect import __version__, access, operators
+from pr0tect.admin_security import Security
+from pr0tect.dashboard import Dashboard
+from pr0tect.management import Sessions
+from pr0tect.certificates import _issue, _read
+from pr0tect.lab import rehearsal
+import test_web_services as fixtures
+
+
+class Wizard(fixtures.WebTests):
+    async def test_browser(self):
+        # Emit only the stalled source line numbers. Browser objects and form
+        # values may contain disposable authentication or certificate data.
+        async def progress():
+            while True:
+                await asyncio.sleep(3)
+                for task in asyncio.all_tasks():
+                    frame = task.get_coro()
+                    while frame is not None:
+                        code = getattr(frame, 'cr_code', None)
+                        current = getattr(frame, 'cr_frame', None)
+                        if code and current and code.co_filename.endswith(('check_web_wizard.py', 'test_web_services.py', 'web_services.py', 'transport.py', 'lab.py')):
+                            print('wizard wait line', current.f_lineno, flush=True)
+                        frame = getattr(frame, 'cr_await', None)
+        diagnostic = asyncio.create_task(progress())
+        self.addCleanup(diagnostic.cancel)
+        await self.exercise_browser()
+
+    async def exercise_browser(self):
+        claim = secrets.token_urlsafe(32)
+        db_path = self.root / 'operators.sqlite'
+        with closing(operators.connect(db_path)) as db, db:
+            db.execute('INSERT INTO setup VALUES (?,?)', (hashlib.sha256(claim.encode()).digest(), time.time()+120))
+        state = self.root / 'atlas'
+        with Account(state).open() as inventory, self.isolated():
+            async with asyncio.timeout(90), rehearsal(state, inventory) as gateway, async_playwright() as pw:
+                app = Dashboard(gateway, disposable=True)
+                app.web = self.web
+                identity = _issue(datetime.now(timezone.utc), 'Temporary dashboard')
+                pem = self.root / 'dashboard.pem'
+                pem.write_bytes(identity)
+                app.tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                app.tls_context.load_cert_chain(pem)
+                pub = _read(identity)[0].public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+                pin = base64.b64encode(hashlib.sha256(pub).digest()).decode()
+                app.authorization = Sessions(db_path)
+                app.authorization.security = Security(self.root / 'security.json')
+                app.authorization.csrf = app.token
+                app.service_plan = self.root / 'services.json'
+                await app.warmup()
+                await app.start(0)
+                browser = await pw.chromium.launch(
+                    executable_path=os.getenv("CHROME_BIN") or shutil.which("google-chrome") or shutil.which("chromium"),
+                    args=['--ignore-certificate-errors-spki-list=' + pin])
+                try:
+                    page = await browser.new_page()
+                    await page.route('**/*', lambda route: route.continue_()
+                                     if route.request.url.startswith(app.url + '/') else route.abort())
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.set_default_timeout(8000)
+                    await page.goto(app.url)
+                    await expect(page.get_by_role('heading', name='Set up pr0tect')).to_be_visible()
+                    await page.goto(app.url + '/setup#setup=' + claim)
+                    await expect(page.locator('[name=name]')).to_be_visible()
+                    self.assertFalse('#' in page.url)
+                    await page.locator('[name=name]').fill('fixture')
+                    seed = base64.b32decode(await page.locator('code').text_content())
+                    password = secrets.token_urlsafe(24)
+                    with patch('pr0tect.access._now', return_value=90):
+                        for attempt in range(2):
+                            await page.locator('[name=password]').fill(password)
+                            await page.locator('[name=confirm]').fill(password if attempt else password+'x')
+                            await page.locator('[name=code]').fill(access.totp(seed, 3))
+                            await page.get_by_text('Create account and sign in').click()
+                            if not attempt:
+                                await expect(page.get_by_role('alert')).to_contain_text('Passwords do not match')
+                                await expect(page.locator('[name=name]')).to_have_value('fixture')
+                                for field in ('password','confirm','code'):
+                                    self.assertFalse(await page.locator(f'[name={field}]').input_value())
+                        await expect(page.get_by_text('No services connected')).to_be_visible()
+                    self.assertFalse(errors, errors)
+                    await expect(page.locator('#versionNumber')).to_have_text('v' + __version__)
+                    await page.locator('[data-action="versions"]').first.click()
+                    await expect(page.locator('#sheetTitle')).to_have_text('Version and revision history')
+                    await expect(page.locator('#sheetBody')).to_contain_text('Earlier Git revisions')
+                    await expect(page.locator('#sheetBody')).to_contain_text('v' + __version__)
+                    await page.get_by_role('button', name='Close panel').click()
+                    await page.get_by_text('+ Add service', exact=True).click()
+                    await page.set_viewport_size(dict(width=390,height=844))
+                    self.assertTrue(await page.locator('#workspacePage').evaluate('e=>e.scrollWidth<=e.clientWidth+1'))
+                    await expect(page.locator('#wMode')).to_have_value('monitor')
+                    self.assertFalse(await page.locator('#wPort').is_visible())
+                    for name in ['Host', 'Address', 'Listen']:
+                        if name == 'Listen':
+                            await page.locator('#webFields summary').click()
+                        await page.locator('#w'+name).fill(self.cfg[name.lower()])
+                    for name in ['Cert', 'Key', 'CA']:
+                        await page.locator('#w'+name).set_input_files(dict(name=name+'.pem',
+                            mimeType='text/plain', buffer=self.cfg[name.lower()].encode()))
+                    await page.locator('#wPort').fill(fixtures.free_port())
+                    await page.locator('#webFields summary').click()
+                    self.assertFalse(await page.locator('#wPort').is_visible())
+                    await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('Could not reach')
+                    await expect(page.locator('#wPort')).to_have_attribute('aria-invalid','true')
+                    await expect(page.locator('#wPort')).to_be_visible()
+                    await expect(page.locator('#wMode')).to_have_value('monitor')
+                    for name in ('Host','Address','Listen'):
+                        await expect(page.locator('#w'+name)).to_have_value(self.cfg[name.lower()])
+                    self.assertFalse(self.web.routes)
+                    await page.locator('#wPort').fill(self.cfg['port'])
+                    await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
+                    # A port can become unavailable between review and activation.
+                    conflict = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
+                    async with conflict:
+                        await page.get_by_text('Start monitoring', exact=True).click()
+                        await expect(page.locator('#webMessage')).to_contain_text('Listener unavailable')
+                        await expect(page.locator('#wListen')).to_have_attribute('aria-invalid','true')
+                        await expect(page.locator('#wPort')).to_have_value(self.cfg['port'])
+                        self.assertFalse(self.web.routes)
+                    await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
+                    await page.set_viewport_size(dict(width=1280,height=800))
+                    await page.get_by_text('Start monitoring', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('Listener started')
+                    await expect(page.get_by_text('No client requests seen.', exact=False)).to_be_visible()
+                    for label in ('Forwarded','Blocked by policy','Other errors'):
+                        await expect(page.locator('dt', has_text=label).locator('..').locator('dd')).to_have_text('0')
+                    await expect(page.get_by_text('Monitoring only', exact=True)).to_be_visible()
+                    self.assertIn(b'200 OK', await self.request('POST'))
+                    page.once('dialog', lambda dialog: dialog.accept())
+                    await page.get_by_text('Source controls · Off', exact=True).click()
+                    await page.get_by_label('Allowed IPv4 networks', exact=False).fill('127.0.0.1/32')
+                    await page.get_by_text('Save source controls', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('Source controls saved')
+                    await expect(page.get_by_text('Source controls · Configured', exact=True)).to_be_visible()
+                    await page.get_by_text('Request rules (0)', exact=True).click()
+                    await page.get_by_label('Exact path').fill('/maintenance')
+                    await page.get_by_text('Add rule', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('Rule saved')
+                    await page.get_by_text('Enable blocking', exact=True).click()
+                    await expect(page.get_by_text('Blocking', exact=True)).to_be_visible()
+                    self.assertIn(b'200 OK', await self.request())
+                    self.assertIn(b'403 Refused', await self.request('POST'))
+                    await page.get_by_text('Refresh', exact=True).click()
+                    await expect(page.locator('dt', has_text='Blocked by policy').locator('..').locator('dd')).to_have_text('1')
+                    await expect(page.get_by_text('Last client request', exact=False)).to_be_visible()
+                    await page.reload()
+                    await expect(page.get_by_text('Blocking', exact=True)).to_be_visible()
+                    change = self.replacement(next(iter(self.web.routes)))
+                    await page.get_by_text('Replace certificate', exact=True).click()
+                    for label, field in [('New certificate chain', 'cert'), ('New private key', 'key')]:
+                        await page.get_by_label(label).set_input_files(dict(name=field+'.pem',
+                            mimeType='text/plain', buffer=change[field].encode()))
+                    page.once('dialog', lambda dialog: dialog.accept())
+                    await page.get_by_text('Save certificate', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('Certificate saved')
+                    self.assertEqual(ssl.PEM_cert_to_DER_cert(change['cert']), await self.presented())
+                    self.assertIn(b'403 Refused', await self.request('POST'))
+                    self.assertIn(b'403 Refused', await self.request(path='/maintenance?test=1'))
+                    self.origin.close()
+                    await self.origin.wait_closed()
+                    await page.get_by_text('Check server', exact=True).click()
+                    await expect(page.get_by_text('Check failed ·', exact=False)).to_be_visible()
+                    await expect(page.get_by_text('Last check · HTTP 200', exact=False)).to_have_count(0)
+                    plain = await self.plain_origin()
+                    await page.get_by_text('+ Add service', exact=True).click()
+                    await expect(page.locator('#wProtocol')).to_have_value('https')
+                    await page.locator('#wProtocol').select_option('http')
+                    await expect(page.locator('#wIdentity')).to_be_hidden()
+                    await expect(page.locator('#wWarning')).to_be_visible()
+                    await page.locator('#webFields summary').click()
+                    await expect(page.locator('#wPort')).to_have_value('80')
+                    await expect(page.locator('#wListen')).to_have_value('8080')
+                    for name in ['Host', 'Address', 'Port', 'Listen']:
+                        await page.locator('#w'+name).fill(plain[name.lower()])
+                    await page.locator('#wMode').select_option('block')
+                    await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webReview')).to_contain_text('HTTP is unencrypted')
+                    await page.get_by_text('Start blocking', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('Listener started')
+                    self.assertIn(b'200 OK', await self.plain_request(plain))
+                    self.assertIn(b'403 Refused', await self.plain_request(plain, 'POST'))
+                    await page.get_by_role('button', name='Sign out', exact=True).click()
+                    await expect(page.get_by_role('heading', name='Administrator sign in')).to_be_visible()
+                    self.assertFalse(app.authorization.sessions)
+                    await page.goto(app.url + '/login')
+                    for step in (3, 4):
+                        with patch('pr0tect.access._now', return_value=step * 30):
+                            await page.get_by_label('Username').fill('fixture')
+                            await page.get_by_label('Password').fill(password)
+                            await page.get_by_label('Authenticator code').fill(access.totp(seed, step))
+                            await page.get_by_role('button', name='Sign in', exact=True).click()
+                            if step == 3:
+                                await expect(page.get_by_role('alert')).to_contain_text('Sign-in failed')
+                                self.assertFalse(app.authorization.sessions)
+                            else:
+                                await expect(page.get_by_role('heading', name='Web services', exact=True)).to_be_visible()
+                    await page.goto(app.url + '/login')
+                    await expect(page).to_have_url(app.url + '/')
+                    await expect(page.get_by_text('Blocking', exact=True)).to_have_count(2)
+                    self.assertFalse(errors, errors)
+                finally:
+                    await asyncio.wait_for(browser.close(), 10)
+                    app.web = None
+                    await asyncio.wait_for(app.close(), 10)
+
+
+if __name__ == '__main__':
+    unittest.main()

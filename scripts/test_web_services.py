@@ -1,0 +1,585 @@
+"""Real TLS sockets with two loopback addresses, no connection outside the fixture."""
+import asyncio
+from datetime import datetime, timedelta, timezone
+import ipaddress
+import json
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import ssl
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from cryptography.exceptions import InvalidTag
+
+from pr0tect import web_backup, web_renew
+from pr0tect.certificates import _issue, _read, PEM
+from pr0tect.lab import echo
+from pr0tect.profile import Invalid
+from pr0tect.web_services import WebServices
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return str(sock.getsockname()[1])
+
+
+class WebTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        now = datetime.now(timezone.utc)
+        self.issuer = ca = _read(_issue(now, 'Test CA'))
+        host = 'app.example.test'
+        pem = _issue(now, host, issuer=ca, hostname=host)
+        chain = self.root / 'server.pem'
+        chain.write_bytes(pem)
+        server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        server.load_cert_chain(chain)
+        self.calls = 0
+
+        async def count(reader, writer):
+            self.calls += 1
+            await echo(reader, writer)
+
+        self.origin = await asyncio.start_server(count, '127.0.0.2', 0, ssl=server)
+        self.addAsyncCleanup(self.origin.wait_closed)
+        self.addCleanup(self.origin.close)
+        self.cfg = dict(host=host, port=str(self.origin.sockets[0].getsockname()[1]),
+                        listen=free_port(), address='127.0.0.2', mode='block', profile='read',
+                        ca=ca[0].public_bytes(PEM).decode(), cert=_read(pem)[0].public_bytes(PEM).decode(),
+                        key=pem[pem.index(b'-----BEGIN PRIVATE KEY'):].decode())
+        self.web = WebServices(self.root / 'state', '127.0.0.1')
+        self.addAsyncCleanup(self.cleanup)
+
+    async def cleanup(self):
+        await asyncio.wait_for(self.web.close(), 10)
+
+    def isolated(self):
+        return patch('pr0tect.web_services.PRIVATE', (ipaddress.ip_network('127.0.0.2/32'),))
+
+    async def request(self, method='GET', host=None, body=b'', path='/headers', headers=''):
+        ctx = ssl.create_default_context(cadata=self.cfg['ca'])
+        reader, writer = await asyncio.open_connection('127.0.0.1', int(self.cfg['listen']),
+            ssl=ctx, server_hostname=self.cfg['host'])
+        writer.write((f"{method} {path} HTTP/1.1\r\nHost: {host or self.cfg['host']}\r\n"
+                      f"{headers}Content-Length: {len(body)}\r\nConnection: close\r\n\r\n").encode() + body)
+        result = await asyncio.wait_for(reader.read(), 5)
+        writer.close()
+        return result
+
+    async def test_restrictions(self):
+        for address in ['127.0.0.2', '169.254.169.254', '8.8.8.8', 'example.org', '::1']:
+            with self.assertRaises(Invalid):
+                await self.web.action('test', dict(self.cfg, address=address))
+        with self.isolated():
+            for change in [dict(listen='8787'), dict(host='wrong.test'), dict(key=''), dict(ca='')]:
+                with self.assertRaises(Invalid):
+                    await self.web.action('test', dict(self.cfg, **change))
+        self.assertFalse(self.web.routes)
+
+    async def test_check_apply_enforce_restart_remove(self):
+        with self.isolated():
+            with self.assertRaisesRegex(Invalid, 'reach HTTPS'):
+                await self.web.action('test', dict(self.cfg, port=free_port()))
+            result = await self.web.action('test', self.cfg)
+            self.assertFalse(self.web.routes)
+            ticket = dict(id=result['ticket'])
+            saved = await self.web.action('apply', ticket)
+            self.assertNotIn('PRIVATE KEY', json.dumps([result, saved]))
+            with self.assertRaises(Invalid):
+                await self.web.action('apply', ticket)
+            key = dict(id=saved['routes'][0]['id'])
+            self.assertIn(b'app.example.test', await self.request())
+            before = self.calls
+            self.assertIn(b'403 Refused', await self.request('POST'))
+            self.assertIn(b'403 Refused', await self.request(body=b'x'*65537))
+            self.assertIn(b'421 Refused', await self.request(host='wrong.example.test'))
+            self.assertEqual(before, self.calls)
+            await self.web.action('monitor', key)
+            self.assertIn(b'200 OK', await self.request('POST'))
+            status = self.web.snapshot()['routes'][0]
+            self.assertEqual((status['matches'], status['blocked'], status['delivered']), (3, 2, 2))
+            await self.web.action('block', key)
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            await self.web.restore()
+            restarted = self.web.snapshot()['routes'][0]
+            for field in ('last', 'checked', 'checked_at'):
+                self.assertIsNone(restarted[field])
+            self.assertEqual(restarted['delivered'], 0)
+            self.assertIn(b'403 Refused', await self.request('POST'))
+            await self.web.action('remove', key)
+            await self.web.restore()
+            self.assertFalse(self.web.routes)
+
+
+    async def test_resume_saved_route_after_port_conflict(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            key = active['routes'][0]['id']
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            conflict = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
+            async with conflict:
+                await self.web.restore()
+                self.assertIn(self.cfg['host'], self.web.failed[key])
+                with self.assertRaisesRegex(Invalid, 'Listener unavailable'):
+                    await self.web.action('retry', dict(id=key))
+                self.assertFalse(self.web.routes)
+                self.assertNotIn('PRIVATE KEY', json.dumps(self.web.snapshot()))
+            restarted = await self.web.action('retry', dict(id=key))
+            self.assertEqual(restarted['failed'], {})
+            self.assertEqual(len(restarted['routes']), 1)
+            route = restarted['routes'][0]
+            self.assertEqual((route['id'], route['mode'], route['checked']), (key, 'block', 200))
+            self.assertIsNone(route['last'])
+            with self.assertRaises(Invalid):
+                await self.web.action('retry', dict(id=key))
+            self.assertIn(b'403 Refused', await self.request('POST'))
+
+    async def test_check_failure_and_recovery_do_not_count_as_traffic(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            key = active['routes'][0]['id']
+            route = self.web.routes[key]
+            with patch.object(route, 'upstream', side_effect=ConnectionRefusedError):
+                with self.assertRaisesRegex(Invalid, 'Could not reach'):
+                    await self.web.action('check', dict(id=key))
+            self.assertIsNone(route.checked)
+            self.assertIn('Could not reach', route.check_error)
+            self.assertTrue(route.checked_at)
+            recovered = (await self.web.action('check', dict(id=key)))['routes'][0]
+            self.assertEqual((recovered['checked'], recovered['check_error']), (200, ''))
+            self.assertIsNone(recovered['last'])
+            self.assertFalse(any(recovered[k] for k in ('matches', 'delivered', 'blocked', 'errors')))
+
+    def replacement(self, key):
+        host = self.cfg['host']
+        pem = _issue(datetime.now(timezone.utc), host, issuer=self.issuer, hostname=host)
+        return dict(id=key, cert=_read(pem)[0].public_bytes(PEM).decode(),
+                    key=pem[pem.index(b'-----BEGIN PRIVATE KEY'):].decode())
+
+    async def presented(self):
+        ctx = ssl.create_default_context(cadata=self.cfg['ca'])
+        reader, writer = await asyncio.open_connection('127.0.0.1', int(self.cfg['listen']),
+            ssl=ctx, server_hostname=self.cfg['host'])
+        try:
+            peer = writer.get_extra_info('ssl_object').getpeercert(binary_form=True)
+            writer.write(f"GET /headers HTTP/1.1\r\nHost: {self.cfg['host']}\r\nConnection: close\r\n\r\n".encode())
+            self.assertIn(b'200 OK', await asyncio.wait_for(reader.read(), 5))
+            return peer
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async def test_replace_certificate_in_place_and_restore(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            key = active['routes'][0]['id']
+            listener = self.web.routes[key].server
+            self.assertIn(b'403 Refused', await self.request('POST'))
+            old = await self.presented()
+            change = self.replacement(key)
+            new = ssl.PEM_cert_to_DER_cert(change['cert'])
+            self.assertNotEqual(old, new)
+            with self.assertRaises(Invalid):
+                await self.web.action('replace', dict(change, key=self.cfg['key']))
+            with self.assertRaises(Invalid):
+                await self.web.action('replace', dict(change, mode='monitor'))
+            self.assertEqual(old, await self.presented())
+            self.web.db.execute('PRAGMA query_only=ON')
+            try:
+                with self.assertRaisesRegex(Invalid, 'storage'):
+                    await self.web.action('replace', change)
+            finally:
+                self.web.db.execute('PRAGMA query_only=OFF')
+            self.assertEqual(old, await self.presented())
+            saved = await self.web.action('replace', change)
+            self.assertNotIn('-----BEGIN', json.dumps(saved))
+            self.assertIs(listener, self.web.routes[key].server)
+            self.assertEqual(saved['routes'][0]['blocked'], 1)
+            self.assertEqual(new, await self.presented())
+            self.assertIn(b'200 OK', await self.request())
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            await self.web.restore()
+            self.assertEqual(new, await self.presented())
+            self.assertIn(b'403 Refused', await self.request('POST'))
+
+    async def test_replace_on_failed_restore_requires_explicit_retry(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            key = active['routes'][0]['id']
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            with self.web.db:
+                self.web.db.execute('UPDATE routes SET config=? WHERE id=?',
+                                    (json.dumps(dict(self.cfg, cert='invalid')), key))
+            await self.web.restore()
+            self.assertIn(key, self.web.failed)
+            change = self.replacement(key)
+            saved = await self.web.action('replace', change)
+            self.assertFalse(saved['routes'])
+            self.assertIn(key, saved['failed'])
+            await self.web.action('retry', dict(id=key))
+            self.assertEqual(ssl.PEM_cert_to_DER_cert(change['cert']), await self.presented())
+
+    async def test_live_rules_monitor_enforce_restore_and_remove(self):
+        with self.isolated():
+            cfg = dict(self.cfg, mode='monitor', profile='forms')
+            review = await self.web.action('test', cfg)
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            key = active['routes'][0]['id']
+            patch_rule = dict(id=key, path='/headers', method='GET', kind='request', field='')
+            contract = dict(id=key, path='/headers', method='POST', kind='json', field='order_id')
+            with self.assertRaises(Invalid):
+                await self.web.action('add-rule', dict(patch_rule, path='/headers?x=1'))
+            await self.web.action('add-rule', patch_rule)
+            saved = await self.web.action('add-rule', contract)
+            with self.assertRaises(Invalid):
+                await self.web.action('add-rule', contract)
+            self.assertEqual(len(saved['routes'][0]['rules']), 2)
+            self.assertIn(b'200 OK', await self.request())
+            self.assertIn(b'200 OK', await self.request('POST', body=b'{}'))
+            stats = self.web.snapshot()['routes'][0]
+            self.assertEqual((stats['reasons']['rule'], stats['blocked']), (2, 0))
+            await self.web.action('block', dict(id=key))
+            remove = dict(id=key, rule=stats['rules'][0]['id'])
+            with self.assertRaises(Invalid):
+                await self.web.action('remove-rule', remove)
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            await self.web.restore()
+            before = self.calls
+            self.assertIn(b'403 Refused', await self.request(path='/headers?view=short'))
+            media = 'Content-Type: application/json\r\n'
+            for body in (b'{}', b'{', b'{"order_id":1}', b'{"order_id":"a","order_id":"b"}'):
+                self.assertIn(b'403 Refused', await self.request('POST', body=body, headers=media))
+            good = b'{"order_id":"a"}'
+            self.assertIn(b'403 Refused', await self.request('POST', body=good,
+                          headers=media+'Content-Encoding: gzip\r\n'))
+            self.assertEqual(before, self.calls)
+            stats = self.web.snapshot()['routes'][0]
+            self.assertEqual((stats['blocked'], stats['reasons']['uninspected']), (6, 1))
+            self.assertIn(b'200 OK', await self.request('POST', body=good, headers=media))
+            await self.web.action('monitor', dict(id=key))
+            await self.web.action('remove-rule', remove)
+            await self.web.action('block', dict(id=key))
+            self.assertIn(b'200 OK', await self.request())
+
+    async def test_encrypted_offline_listener_recovery(self):
+        with self.isolated():
+            result = await self.web.action('test', dict(self.cfg, mode='monitor'))
+            active = await self.web.action('apply', dict(id=result['ticket']))
+            identity = active['routes'][0]['id']
+            await self.web.action('add-rule', dict(id=identity, method='GET',
+                                  path='/headers', kind='request', field=''))
+            await self.web.action('block', dict(id=identity))
+            change = self.replacement(identity)
+            await self.web.action('replace', change)
+            key, archive = self.root / 'backup.key', self.root / 'routes.enc'
+            target = self.root / 'recovered'
+            cli = [sys.executable, '-m', 'pr0tect.web_backup']
+            subprocess.run([*cli, 'keygen', key], check=True, capture_output=True)
+            self.assertEqual(key.stat().st_mode & 0o077, 0)
+            self.assertEqual(web_backup.save(self.root / 'state', key, archive), 1)
+            sealed = archive.read_bytes()
+            self.assertFalse(any(value in sealed for value in
+                                 (b'PRIVATE KEY', self.cfg['host'].encode(), identity.encode())))
+            with self.assertRaises(FileExistsError):
+                web_backup.save(self.root / 'state', key, archive)
+            damaged = self.root / 'damaged'
+            damaged.write_bytes(sealed[:-1] + bytes([sealed[-1] ^ 1]))
+            with self.assertRaises(InvalidTag):
+                web_backup.restore(damaged, key, target)
+            other = self.root / 'other.key'
+            subprocess.run([*cli, 'keygen', other], check=True, capture_output=True)
+            with self.assertRaises(InvalidTag):
+                web_backup.restore(archive, other, target)
+            self.assertFalse(target.exists())
+            key.chmod(0o644)
+            with self.assertRaises(ValueError):
+                web_backup.restore(archive, key, target)
+            key.chmod(0o600)
+            with self.assertRaises(FileExistsError):
+                web_backup.restore(archive, key, self.root / 'state')
+            self.assertEqual(web_backup.restore(archive, key, target), 1)
+            self.assertEqual(target.stat().st_mode & 0o077, 0)
+            self.assertEqual((target / 'routes.sqlite').stat().st_mode & 0o077, 0)
+            self.assertTrue(self.web.routes[identity].server.is_serving())
+            await self.web.close()
+            self.web = WebServices(target, '127.0.0.1')
+            self.assertFalse(self.web.routes)
+            await self.web.restore()
+            self.assertEqual(self.web.routes[identity].status()['blocked'], 0)
+            self.assertIn(b'403 Refused', await self.request())
+            self.assertIn(b'200 OK', await self.request(path='/'))
+
+    async def test_empty_backup_cli_does_not_create_routes(self):
+        key, archive = self.root / 'routes.key', self.root / 'empty.enc'
+        target = self.root / 'inactive'
+        cli = [sys.executable, '-m', 'pr0tect.web_backup']
+        for args in [('keygen', key), ('save', key, archive, self.root / 'state'),
+                     ('restore', key, archive, target)]:
+            subprocess.run([*cli, *args], check=True, capture_output=True)
+        restored = WebServices(target, '127.0.0.1')
+        self.addAsyncCleanup(restored.close)
+        await restored.restore()
+        self.assertEqual(restored.snapshot()['routes'], [])
+
+    async def plain_origin(self):
+        async def count(reader, writer):
+            self.calls += 1
+            await echo(reader, writer)
+
+        server = await asyncio.start_server(count, '127.0.0.2', 0)
+        async def closed():
+            await asyncio.wait_for(server.wait_closed(), 5)
+
+        self.addAsyncCleanup(closed)
+        self.addCleanup(server.close)
+        return dict(self.cfg, protocol='http', port=str(server.sockets[0].getsockname()[1]),
+                    listen=free_port(), cert='', key='', ca='')
+
+    async def plain_request(self, cfg, method='GET'):
+        reader, writer = await asyncio.open_connection('127.0.0.1', int(cfg['listen']))
+        try:
+            writer.write(f"{method} /headers HTTP/1.1\r\nHost: {cfg['host']}\r\nConnection: close\r\n\r\n".encode())
+            await writer.drain()
+            return await asyncio.wait_for(reader.read(), 5)
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async def test_explicit_http_with_policy_and_restart(self):
+        with self.isolated():
+            cfg = await self.plain_origin()
+            for change in (dict(protocol='auto'), dict(key=self.cfg['key']), dict(ca=self.cfg['ca'])):
+                with self.assertRaises(Invalid):
+                    await self.web.action('test', dict(cfg, **change))
+            with self.assertRaises(Invalid):
+                await self.web.action('test', dict(self.cfg, port=cfg['port']))
+            review = await self.web.action('test', cfg)
+            self.assertEqual(review['review']['protocol'], 'http')
+            state = await self.web.action('apply', dict(id=review['ticket']))
+            row = state['routes'][0]
+            self.assertIsNone(row['expires'])
+            self.assertEqual(row['delivered'], 0)
+            self.assertIn(b'200 OK', await self.plain_request(cfg))
+            before = self.calls
+            self.assertIn(b'403 Refused', await self.plain_request(cfg, 'POST'))
+            self.assertEqual(self.calls, before)
+            with self.assertRaises(Invalid):
+                await self.web.action('replace', self.replacement(row['id']))
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            await self.web.restore()
+            restored = self.web.snapshot()['routes'][0]
+            self.assertEqual((restored['protocol'], restored['mode']), ('http', 'block'))
+            self.assertIn(b'403 Refused', await self.plain_request(cfg, 'POST'))
+            await self.web.action('monitor', dict(id=row['id']))
+            self.assertIn(b'200 OK', await self.plain_request(cfg, 'POST'))
+
+    async def test_issuer_delivery_rotates_live_and_on_restart(self):
+        with self.isolated():
+            result = await self.web.action('test', self.cfg)
+            state = await self.web.action('apply', dict(id=result['ticket']))
+            identity = state['routes'][0]['id']
+            directory = self.root / 'state'
+            chain, key = self.root / 'chain.pem', self.root / 'renew.key'
+
+            def issue(offset):
+                host = self.cfg['host']
+                pem = _issue(datetime.now(timezone.utc) + timedelta(seconds=offset), host,
+                             issuer=self.issuer, hostname=host)
+                key.write_bytes(pem[pem.index(b'-----BEGIN PRIVATE KEY'):])
+                key.chmod(0o600)
+                chain.write_bytes(_read(pem)[0].public_bytes(PEM))
+                return ssl.PEM_cert_to_DER_cert(chain.read_text())
+
+            initial = await self.presented()
+            issue(-10)
+            with self.assertRaises(ValueError):
+                web_renew.stage(directory, identity, chain, key)
+            self.assertEqual(initial, await self.presented())
+            renewed = issue(15)
+            subprocess.run([sys.executable, '-m', 'pr0tect.web_renew', directory, identity, chain, key],
+                           capture_output=True, check=True)
+            self.assertEqual(initial, await self.presented())
+            listener = self.web.routes[identity].server
+            self.web.watcher = asyncio.create_task(self.web.watch_renewals(0.01))
+            async with asyncio.timeout(5):
+                while identity not in self.web.renewal_status:
+                    await asyncio.sleep(0.01)
+            self.assertIs(listener, self.web.routes[identity].server)
+            self.assertEqual(renewed, await self.presented())
+            self.assertNotIn('-----BEGIN', json.dumps(self.web.snapshot()))
+            self.assertIn(b'403 Refused', await self.request('POST'))
+            await self.web.close()
+            latest = issue(35)
+            web_renew.stage(directory, identity, chain, key)
+            self.web = WebServices(directory, '127.0.0.1')
+            await self.web.restore()
+            self.assertEqual(latest, await self.presented())
+            self.assertFalse(self.web.db.execute('SELECT 1 FROM renewals').fetchone())
+
+    async def test_invalid_renewal_preserves_current_listener(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            state = await self.web.action('apply', dict(id=review['ticket']))
+            identity = state['routes'][0]['id']
+            original = await self.presented()
+            with self.web.db:
+                self.web.db.execute('INSERT INTO renewals VALUES (?,?,?)',
+                                    (identity, self.cfg['cert'], 'not a key'))
+            await self.web.process_renewals()
+            self.assertIn('rejected', self.web.snapshot()['renewals'][identity])
+            self.assertEqual(original, await self.presented())
+            self.assertFalse(self.web.db.execute('SELECT 1 FROM renewals').fetchone())
+
+    async def test_source_controls_persist_and_use_socket_peer(self):
+        with self.isolated():
+            review = await self.web.action('test', dict(self.cfg, mode='monitor'))
+            state = await self.web.action('apply', dict(id=review['ticket']))
+            identity = state['routes'][0]['id']
+            key = dict(id=identity)
+            local = '127.0.0.1/32'
+            other = '192.0.2.0/24'
+            empty = dict(allow=[], reputation=[], countries={}, allow_countries=[])
+
+            async def configure(**changes):
+                return await self.web.action('sources', dict(key, sources=dict(empty, **changes)))
+
+            with self.assertRaises(Invalid):
+                await configure(allow_countries=['US'])
+            with self.assertRaises(Invalid):
+                await configure(allow=['not a network'])
+            await configure(allow=[local], reputation=[local])
+            self.assertIn(b'200 OK', await self.request())
+            self.assertEqual(self.web.snapshot()['routes'][0]['reasons']['source_reputation'], 1)
+            await self.web.action('block', key)
+            with self.assertRaises(Invalid):
+                await configure()
+            before = self.calls
+            self.assertIn(b'403 Refused', await self.request(headers='X-Forwarded-For: 192.0.2.1\r\n'))
+            self.assertEqual(before, self.calls)
+            await self.web.action('monitor', key)
+            await configure(countries={'127.0.0.0/8': 'US', local: 'CA'}, allow_countries=['US'])
+            await self.web.action('block', key)
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            await self.web.restore()
+            self.assertIn(b'403 Refused', await self.request())
+            self.assertEqual(self.web.snapshot()['routes'][0]['reasons']['source_country'], 1)
+            await self.web.action('monitor', key)
+            await configure(allow=[other], countries={other: 'US'}, allow_countries=['US'])
+            await self.web.action('block', key)
+            self.assertIn(b'403 Refused', await self.request())
+            row = self.web.snapshot()['routes'][0]
+            self.assertEqual((row['reasons']['unmapped'], row['reasons']['source_allow'], row['matches']), (1, 1, 2))
+            await self.web.action('monitor', key)
+            cleared = await configure()
+            self.assertIsNone(cleared['routes'][0]['sources'])
+            await self.web.action('block', key)
+            self.assertIn(b'200 OK', await self.request())
+
+    async def persistent_origin(self):
+        """A disposable TLS origin for sequential, length-delimited requests."""
+        server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        server.load_cert_chain(self.root / 'server.pem')
+        self.origin_connections = 0
+        self.origin_requests = 0
+
+        async def serve(reader, writer):
+            self.origin_connections += 1
+            try:
+                while True:
+                    head = await asyncio.wait_for(reader.readuntil(b'\r\n\r\n'), 8)
+                    size = next((int(line.split(b':', 1)[1]) for line in head.split(b'\r\n')
+                                 if line.lower().startswith(b'content-length:')), 0)
+                    if not 0 <= size <= 8192:
+                        return
+                    data = await asyncio.wait_for(reader.readexactly(size), 5)
+                    self.origin_requests += 1
+                    body = data or b'lab response'
+                    writer.write(b'HTTP/1.1 200 OK\r\nContent-Length: ' + str(len(body)).encode()
+                                 + b'\r\n\r\n')
+                    if not head.startswith(b'HEAD '):
+                        writer.write(body)
+                    await writer.drain()
+                    if b'connection: close' in head.lower():
+                        return
+            except (asyncio.TimeoutError, asyncio.IncompleteReadError, OSError):
+                pass
+            finally:
+                writer.close()
+
+        origin = await asyncio.start_server(serve, '127.0.0.2', 0, ssl=server)
+        self.addCleanup(origin.close)
+        return str(origin.sockets[0].getsockname()[1])
+
+    async def test_keep_alive_rechecks_policy_and_reuses_only_one_client_session(self):
+        with self.isolated(), self.subTest(transport='https'):
+            port = await self.persistent_origin()
+            review = await self.web.action('test', dict(self.cfg, port=port, mode='monitor'))
+            state = await self.web.action('apply', dict(id=review['ticket']))
+            key = state['routes'][0]['id']
+            ctx = ssl.create_default_context(cadata=self.cfg['ca'])
+            connections = self.origin_connections
+            async with asyncio.timeout(10):
+                for client in range(2):
+                    reader, writer = await asyncio.open_connection('127.0.0.1', int(self.cfg['listen']),
+                        ssl=ctx, server_hostname=self.cfg['host'])
+                    try:
+                        for method in ('GET', 'GET', 'POST'):
+                            if method == 'POST':
+                                await self.web.action('block', dict(id=key))
+                            writer.write(f"{method} / HTTP/1.1\r\nHost: {self.cfg['host']}\r\nConnection: keep-alive\r\nContent-Length: 0\r\n\r\n".encode())
+                            await writer.drain()
+                            head = await reader.readuntil(b'\r\n\r\n')
+                            if method == 'GET':
+                                self.assertIn(b'200 OK', head)
+                                self.assertEqual(await reader.readexactly(12), b'lab response')
+                            else:
+                                self.assertIn(b'403 Refused', head)
+                                self.assertEqual(await reader.read(), b'')
+                        self.assertEqual(self.origin_connections, connections + client + 1)
+                    finally:
+                        writer.close()
+                        await writer.wait_closed()
+            row = self.web.snapshot()['routes'][0]
+            self.assertEqual((row['delivered'], row['blocked'], row['errors']), (4, 2, 0))
+
+    async def test_http_session_cap_and_idle_close(self):
+        with self.isolated():
+            cfg = await self.plain_origin()
+            review = await self.web.action('test', cfg)
+            await self.web.action('apply', dict(id=review['ticket']))
+            async with asyncio.timeout(10):
+                for idle in (False, True):
+                    with patch('pr0tect.web_services.SESSION_REQUESTS', 2), \
+                            patch('pr0tect.web_services.NEXT_REQUEST_TIMEOUT', 0.2):
+                        reader, writer = await asyncio.open_connection('127.0.0.1', int(cfg['listen']))
+                        try:
+                            for index in range(1 if idle else 2):
+                                writer.write(f"GET / HTTP/1.1\r\nHost: {cfg['host']}\r\nConnection: keep-alive\r\n\r\n".encode())
+                                await writer.drain()
+                                head = await reader.readuntil(b'\r\n\r\n')
+                                self.assertIn(b'200 OK', head)
+                                self.assertEqual(b'connection: close' in head.lower(), index == 1)
+                                self.assertEqual(await reader.readexactly(12), b'lab response')
+                            self.assertEqual(await reader.read(), b'')
+                        finally:
+                            writer.close()
+                            await writer.wait_closed()
+            row = self.web.snapshot()['routes'][0]
+            self.assertEqual((row['delivered'], row['errors']), (3, 0))

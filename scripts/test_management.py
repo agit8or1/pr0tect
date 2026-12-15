@@ -20,6 +20,27 @@ from pr0tect.rd_gateway_lab import contexts
 
 
 class PrivateControl(unittest.IsolatedAsyncioTestCase):
+    def test_url_command_reads_only_private_address(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch('sys.argv', ['pr0tect-admin', 'url']))
+        self.enterContext(patch('pr0tect.operators.Path', return_value=folder))
+        output = self.enterContext(patch('builtins.print'))
+        db = self.enterContext(patch('pr0tect.operators.connect'))
+        with self.assertRaises(Invalid):
+            operators.main()
+        for bad in ('0.0.0.0', '127.0.0.1', '192.0.2.1', '::1', 'invalid', 'invalid\nextra'):
+            (folder / 'address').write_text(bad)
+            with self.assertRaises(Invalid):
+                operators.main()
+        output.assert_not_called()
+        for network in PRIVATE:
+            address = str(network.network_address + 42)
+            (folder / 'address').write_text(address + '\n')
+            operators.main()
+            output.assert_called_once_with(f'https://{address}:8787/')
+            output.reset_mock()
+        db.assert_not_called()
+
     async def test_authentication_and_origin(self):
         class App(LocalHTTP):
             async def route(self, _message):
@@ -82,12 +103,18 @@ class PrivateControl(unittest.IsolatedAsyncioTestCase):
         self.assertIn(b'data:image/svg+xml;base64,',form)
         seed = base64.b32decode(re.search(b'<code>(.*?)</code>',form)[1])
         ticket = re.search(b'name="ticket" value="(.*?)"',form)[1].decode()
-        async def finish(code, confirm=password):
-            fields = dict(name='admin',password=password,confirm=confirm,ticket=ticket,code=code)
+        async def finish(code, confirm=password, name='admin'):
+            fields = dict(name=name,password=password,confirm=confirm,ticket=ticket,code=code)
             return await asyncio.to_thread(call, '/setup/finish', headers, urlencode(fields))
         with patch('pr0tect.access._now',return_value=30):
             code = access.totp(seed,1)
-            self.assertIn(b'Passwords do not match',(await finish(code,'wrong'))[2])
+            mismatch = (await finish(code,'wrong'))[2]
+            self.assertIn(b'Passwords do not match', mismatch)
+            self.assertIn(b'name="name" value="admin"', mismatch)
+            self.assertNotIn(password.encode(), mismatch)
+            invalid = (await finish(code, name='bad"><tag>'))[2]
+            self.assertNotIn(b'<tag>', invalid)
+            self.assertIn(b'bad&quot;&gt;&lt;tag&gt;', invalid)
             self.assertIn(base64.b32encode(seed),(await finish('invalid'))[2])
             status,cookie,_ = await finish(code)
             self.assertEqual(status,303)

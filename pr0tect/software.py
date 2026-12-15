@@ -1,5 +1,8 @@
 """Explicit updates of the standalone Linux preview. No arbitrary repositories or shell input."""
 import asyncio
+from contextlib import closing
+from datetime import datetime, timezone
+import sqlite3
 import hashlib
 import hmac
 import io
@@ -21,7 +24,7 @@ import ssl
 import http.client
 import zipfile
 
-from . import release_trust
+from . import __version__, release_trust
 from .profile import Invalid, _unique
 
 PROJECT = 'agit8or1/pr0tect'
@@ -194,6 +197,72 @@ def prepare_environment(dest, release):
         raise UpdateError('Could not prepare Python packages. Check package access and disk space. Nothing switched.') from None
 
 
+def trial_launcher(dest, previous):
+    """Arm the last known launcher before executing a one-shot systemd candidate."""
+    require(dest.parent == previous.parent and dest != previous)
+    require(re.fullmatch('[a-zA-Z0-9_-][a-zA-Z0-9._-]*', previous.name))
+    path = dest / 'trial'
+    with path.open('x') as out:
+        out.write("""#!/bin/bash
+set -euo pipefail
+umask 077
+trial="$(readlink -f "$0")"
+dir="$(dirname "$trial")"
+root="$(dirname "$dir")"
+previous="$root/@PREVIOUS@/run"
+[[ -f "$previous" && ! -L "$previous" && "$root/start" -ef "$trial" ]]
+tmp="$(mktemp -d "$root/.fallback.XXXXXXXX")"
+trap 'rm -f -- "$tmp/start"; rmdir -- "$tmp"' EXIT
+ln -s -- "$previous" "$tmp/start"
+mv -Tf -- "$tmp/start" "$root/start"
+rmdir -- "$tmp"
+trap - EXIT
+export PR0TECT_TRIAL="$dir"
+exec "$dir/env/bin/python" -I -c 'import os,signal,sys;signal.alarm(120);os.execv("/bin/bash",["bash",*sys.argv[1:]])' "$dir/run" "$@"
+""".replace('@PREVIOUS@', previous.name))
+        out.flush()
+        os.fsync(out.fileno())
+    path.chmod(0o700)
+    return path
+
+
+def accept_trial(manager, server, web):
+    """Commit the launcher only after the authenticated service binds its listeners."""
+    import signal
+    trial = os.environ.get('PR0TECT_TRIAL')
+    if not trial:
+        return
+    require(os.environ.get('PR0TECT_SYSTEMD') == '1' and manager and str(manager.release) == trial)
+    require(manager.previous and manager.link.is_symlink() and
+            manager.link.resolve() == manager.previous / 'run')
+    require(server.is_serving() and web is not None and not web.failed)
+    if hasattr(web,'items'):
+        require(not any(route.error for route in web.items.values()))
+    else:
+        require(all(route.server and route.server.is_serving() for route in web.routes.values()))
+    require(table(manager.release / 'app') == manager.current['package_sha256'])
+    with tempfile.TemporaryDirectory(dir=manager.root) as temp:
+        link = Path(temp) / 'start'
+        link.symlink_to(manager.release / 'run')
+        os.replace(link, manager.link)
+    signal.alarm(0)
+    os.environ.pop('PR0TECT_TRIAL', None)
+
+
+def version_of(release):
+    """Legacy builds may predate numbered versions."""
+    try:
+        manifest = release / 'app/pr0tect/releases.json'
+        if manifest.is_symlink() or manifest.stat().st_size > 262144:
+            return None
+        value = json.loads(manifest.read_bytes())['versions'][0]['version']
+        if isinstance(value, str) and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9a-z.-]+)?', value):
+            return value
+    except (OSError, ValueError, KeyError, TypeError, IndexError, RecursionError):
+        pass
+    return None
+
+
 class Software:
     trust_path = None
     browser = False
@@ -214,6 +283,42 @@ class Software:
             self.previous = self.root / name
         self.lock = asyncio.Lock()
         self.review = None
+        self.history = []
+        self.history_error = False
+
+    def record(self, action, build, version):
+        # Keep operational history outside replaceable application packages.
+        # Failure here must not undo a completed launcher switch.
+        try:
+            path = self.root / 'build-history.sqlite'
+            if path.is_symlink():
+                raise OSError
+            with closing(sqlite3.connect(path, timeout=1)) as db, db:
+                db.row_factory = sqlite3.Row
+                db.execute('PRAGMA trusted_schema=OFF')
+                db.execute('CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at TEXT, '
+                           'action TEXT, version TEXT, revision TEXT, digest TEXT)')
+                last = db.execute('SELECT action, revision FROM events ORDER BY id DESC LIMIT 1').fetchone()
+                if action == 'started' and last and last['action'] in ('install', 'rollback'):
+                    if last['revision'] != build['revision']:
+                        action = 'different'
+                    else:
+                        action = 'updated' if last['action'] == 'install' else 'reverted'
+                if not (action == 'started' and last and last['revision'] == build['revision']
+                        and last['action'] in ('started', 'updated', 'reverted', 'different')):
+                    db.execute('INSERT INTO events(at,action,version,revision,digest) VALUES(?,?,?,?,?)',
+                               (datetime.now(timezone.utc).isoformat(timespec='seconds'), action,
+                                version, build['revision'], build['package_sha256']))
+                    db.execute('DELETE FROM events WHERE id <= (SELECT max(id)-100 FROM events)')
+                rows = [dict(row) for row in db.execute(
+                    'SELECT at,action,version,revision,digest FROM events ORDER BY id DESC LIMIT 100')]
+            self.history = rows
+            self.history_error = False
+        except (sqlite3.Error, OSError):
+            self.history_error = True
+
+    def record_start(self):
+        self.record('started', self.current, __version__)
 
     def trust(self):
         try:
@@ -251,6 +356,8 @@ class Software:
                 except UpdateError:
                     pass
         return dict(current=self.current['revision'], channel=BRANCH, trust=mode, running_review=running_review,
+                    digest=self.current['package_sha256'], history=self.history, history_error=self.history_error,
+                    previous_version=version_of(self.previous) if self.previous else None,
                     rollback=identity(metadata(self.previous))['revision'] if self.previous else None,
                     restart=self.link.resolve() != self.release / 'run')
 
@@ -368,19 +475,24 @@ class Software:
                                    timeout=45, check=True, stdin=subprocess.DEVNULL,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 require(table(app) == target['package_sha256'])
+                candidate = dest / 'run'
+                if fresh and os.environ.get('PR0TECT_SYSTEMD') == '1':
+                    require(b'def accept_trial(' in (app / 'pr0tect/software.py').read_bytes())
+                    candidate = trial_launcher(dest, self.release)
                 with tempfile.TemporaryDirectory(dir=self.root) as temp:
                     link = Path(temp) / 'start'
-                    link.symlink_to(dest / 'run')
+                    link.symlink_to(candidate)
                     require(record == metadata(dest))
                     self.authorize(evidence, target, config)
                     os.replace(link, self.link)
+                self.record(operation, target, version_of(dest))
             except BaseException:
-                if fresh and self.link.resolve() != dest / 'run':
+                if fresh and self.link.resolve().parent != dest:
                     shutil.rmtree(dest)
                 raise
         finally:
             os.close(fd)
-        return dict(state='restart', revision=target['revision'])
+        return dict(state='restart', revision=target['revision'], history=self.history, history_error=self.history_error)
 
     async def request(self, action, code, *, session=None, verify=None):
         if self.lock.locked():
