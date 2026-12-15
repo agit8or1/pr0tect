@@ -122,3 +122,9 @@ Source 27f65da3942ae4add678a76bff4e1148bf7f8091 adds the read-only pr0tect-admin
 ## December 15 · Sequential HTTP/1.1 connections
 
 Source 51ad56f722cad5d31d58fccf16878e0b7d776c2e adds opt-in keep-alive with bounded requests, per-request inspection, idle cleanup and per-client upstream TLS reuse. The listener smoke run now records both fresh and persistent modes. Compare actual response counts, denied requests, handshake counts and latency before drawing conclusions. Hosted measurements cannot satisfy P6-05.
+
+## December 15 · Versioned development builds
+
+Source 0ffa941cb1664e294292473e7821a912af76ec6f introduces v0.1.0-dev.1. The menu and CLI use the same bundled version. The [version panel](TEST_INSTALL.md#version-and-revision-history) includes nine earlier unversioned Git revisions and separates version notes from actual installation events. The local record distinguishes staging, activation and starting a different revision. No local deployment or production approval.
+
+The hosted Chrome smoke job on [run 160](https://github.com/agit8or1/pr0tect/actions/runs/49601338654) recorded 960 expected responses in each mode, with 880 upstream TLS connections in fresh mode and 80 using sequential reuse. It measured 272.77 and 1188.32 requests/s respectively. These short closed-loop runs cannot establish dedicated capacity or inspection overhead.
