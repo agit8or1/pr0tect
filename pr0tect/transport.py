@@ -135,12 +135,19 @@ class OriginSession:
 async def forward(message, origin, tls, *, verified=None, session=None, authorize=None, connected=None,
                   address="127.0.0.1", authority=None):
     """Dial a fixed address (loopback by default) and authenticate the configured DNS name. Never follow redirects."""
+    plain = origin.scheme == 'http'
+    if plain:
+        if tls is not None or session or verified or not authority:
+            raise Refused(502)
+    elif origin.scheme != 'https' or not tls:
+        raise Refused(502)
     reused = session.acquire(origin, tls) if session else None
     if reused:
         reader, writer, conn = reused
     else:
         reader, writer = await asyncio.open_connection(
-            address, origin.port or 443, ssl=tls, server_hostname=origin.hostname, limit=MAX_HEADERS)
+            address, origin.port or (80 if plain else 443), ssl=tls,
+            server_hostname=None if plain else origin.hostname, limit=MAX_HEADERS)
         conn = h11.Connection(h11.CLIENT, MAX_HEADERS)
     kept = False
     try:

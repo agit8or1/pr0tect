@@ -84,7 +84,7 @@ if(data.web){
  nav[0][2][1]='Lab services';
  nav[1][0]='Lab protection';
  nav[2][0]='Lab operations';
- nav.unshift(['Live',['web:home','HTTPS services','shield']]);
+ nav.unshift(['Live',['web:home','Web services','shield']]);
 }
 const controlLabel = () => data.controls?.stopped?'Inbound stopped':data.controls?.paused?'Traffic paused':data.controls?.armed?'Response armed':'Monitor only';
 const respond = row => live&&row?.finding?button('response:'+row.finding,'Respond to alert','primary'):'';

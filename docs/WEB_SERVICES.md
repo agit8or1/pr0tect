@@ -1,6 +1,6 @@
 # Add an HTTPS service
 
-This development build handles real HTTP/1.1 traffic over TLS. Use an isolated network with a test site while the [release hold](TEST_READINESS.md) remains in place. The authenticated systemd dashboard opens on **HTTPS services**. The foreground demo and exported report have no live setup controls.
+HTTPS is the default for both HTTP/1.1 connections. Use an isolated network with a test site while the [release hold](TEST_READINESS.md) remains in place. The authenticated systemd dashboard opens on **Web services**. The foreground demo and exported report have no live setup controls.
 
 On a new installation, open the private setup link to choose an administrator username and password. Scan the QR code once. If the form reports an error, check the highlighted message, enter both passwords again and use the current code from the same authenticator entry. The username stays in the form. Keep the setup link and enrollment key private.
 
@@ -10,6 +10,14 @@ On a new installation, open the private setup link to choose an administrator us
 4. **Check connection** sends HEAD / without credentials and never follows redirects. Review the HTTP status. A login challenge or a redirect can mean TLS succeeded while the application still needs a separate functional test. The review expires in two minutes. If the connection fails, correct the indicated setting, then choose **Check connection** again. The form retains your choices while it stays open.
 5. Review the addresses and policy, then start the listener. This saves the route and opens the selected port on the VM's private address. No DNS or firewall changes are made. Requests sent directly to the server bypass the gateway.
 6. From an isolated client, send a normal request to the gateway using the configured hostname and port. Select **Refresh** and confirm the forwarded count increases. Test the site's normal workflows before switching modes. **Switch to monitoring** keeps forwarding. **Remove** ends active connections and deletes the saved route. Restore client routing first.
+
+## Add an isolated HTTP service
+
+Choose **Add service** and explicitly select **HTTP on both connections (unencrypted)**. Use only an isolated private network with synthetic data. Anyone with access to either network path may read or modify traffic. Never use this mode for passwords, session cookies or sensitive data. The administration dashboard continues to require HTTPS.
+
+The server and listener ports default to 80 and 8080. Review both under **Advanced**. Switching to HTTP clears selected certificate files. Check the destination, confirm the plaintext warning and start monitoring. Send a normal request and a policy violation through the listener before enabling blocking. HTTP supports the same request checks, saved rules and traffic counters as HTTPS. The protocol persists through restart and route backup. HTTPS checks never retry over plaintext.
+
+For a refused connection, verify the destination process and port. For a timeout, check routing, firewall rules and server response time. For a TLS error, check server identity, trust, protocol and port before retrying.
 
 ## Protect a specific endpoint
 
@@ -24,7 +32,7 @@ Paths are case-sensitive and exclude the query string. Matching uses the path as
 
 ## Read the live dashboard
 
-**Live HTTPS totals** uses the saved web listeners. A new installation starts at zero. **Listening** counts active listeners, **Stopped** includes failed starts and **Enforcing policy** counts only running listeners in blocking mode. Choose **Refresh** after sending a client request. A successful **Check server** alone leaves the traffic counters unchanged.
+**Live web totals** uses the saved web listeners. A new installation starts at zero. **Listening** counts active listeners, **Stopped** includes failed starts and **Enforcing policy** counts only running listeners in blocking mode. Choose **Refresh** after sending a client request. A successful **Check server** alone leaves the traffic counters unchanged.
 
 - **Responses relayed** counts forwarded server responses, including upstream errors. Check the response itself to confirm application success.
 - **Matched policy** counts a request once even when both method and size match. A monitored match can also be forwarded. **Denied by policy** counts policy refusals. Do not add these three totals together.

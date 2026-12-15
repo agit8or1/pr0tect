@@ -309,7 +309,7 @@ async function wizardAction(action,id,seconds){
  }
 }
 
-// Installed HTTPS services have their own routes, counts and actions.
+// Installed Web services have their own routes, counts and actions.
 let webTicket=null, webBusy=false;
 const webMethods=r=>r.profile==='forms'?'GET, HEAD and POST':'GET and HEAD';
 const webPolicy=r=>webMethods(r)+' · Up to 64 KiB per request body'+(r.rules?.length?' · '+r.rules.length+' request rules':'');
@@ -379,50 +379,63 @@ function webReplacement(id){
 }
 function webHome(){
  const {routes,failed,address,as_of}=data.web;
- return `<div class="titlebar"><div><h1>HTTPS services</h1>
+ return `<div class="titlebar"><div><h1>Web services</h1>
  <p>Gateway ${esc(address)} · Snapshot ${esc(timeLabel(as_of))}</p>
  <p>Choose Refresh for current results. Lab traffic, decoys and connection checks are excluded.</p></div>
  <div class="wizActions">${button('web:status','Refresh')}${button('web:new','+ Add service','primary')}</div></div>
  <div role="status" id="webMessage"></div>
- <section class="surface onboard" aria-label="Live HTTPS totals">
- <h2>Live HTTPS totals</h2>
+ <section class="surface onboard" aria-label="Live web totals">
+ <h2>Live web totals</h2>
  ${dl(webTotals(data.web))}
  <p>Each listener counts from its latest start. Removing a listener removes its counts. Policy matches include both monitored and blocked requests.</p></section>
  ${!routes.length&&!Object.keys(failed).length?`<section class="surface"><h2>No services connected</h2>
  <p>Choose Add service to check your first website. Start in monitoring mode to see what would be blocked. You control when clients reach the gateway.</p>
- <p>Have the website name, private server IP, certificate chain and private key ready.</p></section>`:''}
+ <p>Have the website name and private server IP ready. HTTPS also requires a certificate chain and private key.</p></section>`:''}
  ${Object.entries(failed).map(([id,reason])=>`<section class="surface"><h2>Stopped · Blocking inactive</h2><p>${esc(reason)}</p>
  <p>Retry checks the server and reopens the saved port with the same settings. Remove deletes the settings and key.</p>
- ${webReplacement(id)}
+ ${data.web.failed_http?.includes(id)?'HTTP · Unencrypted':webReplacement(id)}
  <div class="wizActions">${button('web:retry:'+esc(id),'Retry start','primary')}${button('web:remove:'+esc(id),'Remove')}</div></section>`).join('')}
  ${routes.map(r=>`<section class="surface onboard"><div class="heading"><h2>${esc(r.host)}</h2>
  <span class="badge ${r.running&&r.mode==='block'?'teal':'amber'}">${!r.running?'Stopped':r.mode==='block'?'Blocking':'Monitoring only'}</span></div>
- <p>${esc(address)}:${esc(r.listen)} → ${esc(r.address)}:${esc(r.port)} · ${webCertificate(r,as_of)}</p>
+ <p>${esc(address)}:${esc(r.listen)} → ${esc(r.address)}:${esc(r.port)} · ${r.protocol==='http'?'HTTP · Unencrypted on both connections':'HTTPS · '+webCertificate(r,as_of)}</p>
  <p>${esc(webPolicy(r))}. ${!r.running?'Blocking inactive. Restore the service before directing clients here.':r.mode==='block'?'Requests outside this policy are refused.':'Requests that break this policy are counted and forwarded. Policy blocking is off.'}</p>
  ${r.problem?'<strong role="alert">'+(r.running?'Last traffic warning · ':'')+esc(r.problem)+'</strong>':''}
  ${webHealth(r)}
  ${dl([['Forwarded',r.delivered],['Policy matches',r.matches+' · Method '+r.reasons.method+' · Size '+r.reasons.size],['Blocked by policy',r.blocked],['Other errors',r.errors]])}
  ${webRulePanel(r)}
- ${webReplacement(r.id)}
+ ${r.protocol==='http'?'':webReplacement(r.id)}
  <div class="wizActions">${button('web:check:'+r.id,'Check server')}${button('web:remove:'+r.id,'Remove')}${button('web:'+(r.mode==='block'?'monitor':'block')+':'+r.id,r.mode==='block'?'Switch to monitoring':'Enable blocking','primary')}</div></section>`).join('')}`;
 }
+document.addEventListener('change',event=>{
+ if(event.target.id!=='wProtocol')return;
+ const plain=event.target.value==='http';
+ $('wIdentity').hidden=plain;
+ $('wIssuer').hidden=plain;
+ $('wWarning').hidden=!plain;
+ $('wProbe').textContent=plain?'Check connection sends an unencrypted HEAD request to / on the private server.':'Check connection verifies TLS and sends one HEAD request to / on the destination.';
+ if(plain)for(const field of ['wCert','wKey','wCA'])$(field).value='';
+ if($('wPort').value===(plain?'443':'80'))$('wPort').value=plain?'80':'443';
+ if($('wListen').value===(plain?'8443':'8080'))$('wListen').value=plain?'8080':'8443';
+});
 function webForm(){
- return `<div class="crumb">${headerLink('web:home','HTTPS services')}Add service</div>
- <div class="titlebar"><div><h1>Add HTTPS service</h1><p>1. Public address &nbsp; → &nbsp; 2. Destination &nbsp; → &nbsp; 3. Check connection &nbsp; → &nbsp; 4. Review</p></div></div>
+ return `<div class="crumb">${headerLink('web:home','Web services')}Add service</div>
+ <div class="titlebar"><div><h1>Add web service</h1><p>1. Public address &nbsp; → &nbsp; 2. Destination &nbsp; → &nbsp; 3. Check connection &nbsp; → &nbsp; 4. Review</p></div></div>
  <section class="surface onboard"><div id="webFields" class="customForm">
- <h2>Connect your website</h2><p>Enter the public name people use, such as app.example.com. For the destination, enter the private IPv4 address of the server hosting the site, such as 10.0.0.20. Its HTTPS certificate must cover the public name.</p>
+ <h2>Connect your website</h2><p>Enter the public name people use, such as app.example.com. For the destination, enter the private IPv4 address of the server hosting the site, such as 10.0.0.20. For HTTPS the server certificate must cover the public name.</p>
+ <label>Connection protocol<select id="wProtocol"><option value="https">HTTPS on both connections</option><option value="http">HTTP on both connections (unencrypted)</option></select></label>
+ <p id="wWarning" role="alert" hidden>HTTP exposes traffic between clients, the gateway and the server. Use only for isolated tests without passwords, session cookies or sensitive data.</p>
  <div class="customPair"><label>Public DNS name<input id="wHost" placeholder="app.example.com" autocomplete="off"></label>
  <label>Private server IP<input id="wAddress" placeholder="10.0.0.20" autocomplete="off"></label></div>
  <h2>What should pr0tect do?</h2>
  <div class="customPair"><label>Mode<select id="wMode"><option value="monitor">Monitor only (recommended first)</option><option value="block">Block violations</option></select></label>
  <label>Allowed requests<select id="wProfile"><option value="read">Read only (GET, HEAD)</option><option value="forms">Forms (GET, HEAD, POST)</option></select></label></div>
  <p>Monitoring forwards requests and counts which ones blocking would refuse. Blocking refuses other methods and bodies over 64 KiB. Both modes reject invalid requests, upgrades and requests over 1 MiB. Responses are limited to 4 MiB.</p>
- <h2>Gateway certificate</h2><p>Use PEM files. The gateway saves the unencrypted key in private service storage. Only upload it over a trusted management connection.</p>
- <div class="customPair"><label>Certificate chain<input type="file" id="wCert"></label><label>Matching private key<input type="file" id="wKey"></label></div>
+ <div id="wIdentity"><h2>Gateway certificate</h2><p>Use PEM files. The gateway saves the unencrypted key in private service storage. Only upload it over a trusted management connection.</p>
+ <div class="customPair"><label>Certificate chain<input type="file" id="wCert"></label><label>Matching private key<input type="file" id="wKey"></label></div></div>
  <details><summary>Advanced · Ports and private certificate authority</summary>
  <div class="customPair"><label>Server port<input id="wPort" value="443"></label><label>Gateway port<input id="wListen" value="8443"></label></div>
- <label>Private CA for server verification (optional)<input type="file" id="wCA"></label></details>
- <p>Check connection verifies TLS and sends one HEAD request to / on the destination. It does not open a port or change routing.</p>
+ <label id="wIssuer">Private CA for server verification (optional)<input type="file" id="wCA"></label></details>
+ <p id="wProbe">Check connection verifies TLS and sends one HEAD request to / on the destination.</p>
  <div class="wizActions">${button('web:home','Cancel')}${button('web:test','Check connection','primary')}</div></div>
  <div id="webReview" hidden></div><p id="webMessage" role="status"></p></section>`;
 }
@@ -455,9 +468,10 @@ async function webAction(command,id){
  try{
   let body=id?{id}:{};
   if(command==='test'){
-   body={host:$('wHost').value.trim().toLowerCase(),address:$('wAddress').value.trim(),
+   const plain=$('wProtocol').value==='http';
+   body={...(plain?{protocol:'http'}:{}),host:$('wHost').value.trim().toLowerCase(),address:$('wAddress').value.trim(),
     mode:$('wMode').value,profile:$('wProfile').value,listen:$('wListen').value.trim(),port:$('wPort').value.trim(),
-    cert:await webFile('wCert'),key:await webFile('wKey'),ca:await webFile('wCA',true)};
+    cert:plain?'':await webFile('wCert'),key:plain?'':await webFile('wKey'),ca:plain?'':await webFile('wCA',true)};
   }
   if(command==='remove-rule')body={id,rule:ruleId};
   if(command==='add-rule'){
@@ -491,9 +505,9 @@ async function webAction(command,id){
    $('webFields').hidden=true;
    $('webReview').hidden=false;
    $('webReview').innerHTML=`<h2>Review · Server reached · HTTP ${row.checked}</h2>
-    <p>Server TLS verified. ${webProbeAdvice(row.checked)} Starting checks the server again, then opens a private listener and saves the route across restarts. DNS and firewall settings stay unchanged.</p>
+    <p>${row.protocol==='http'?'<strong>HTTP is unencrypted on both connections. Do not send secrets.</strong>':'Server TLS verified.'} ${webProbeAdvice(row.checked)} Starting checks the server again, then opens a private listener and saves the route across restarts. DNS and firewall settings stay unchanged.</p>
     ${dl([['Website',row.host],['Listen on',data.web.address+':'+row.listen],['Send to',row.address+':'+row.port],['Policy',webPolicy(row)],['Action',row.mode==='block'?'Block violations':'Record violations only']])}
-    <p>${webCertificate(row,row.checked_at)}</p>
+    ${row.protocol==='http'?'':'<p>'+webCertificate(row,row.checked_at)+'</p>'}
     <p>Only traffic routed through this listener is checked. This policy does not inspect attack signatures.</p>
     <div class="wizActions">${button('web:back','Edit settings')}${button('web:apply',row.mode==='block'?'Start blocking':'Start monitoring','primary')}</div>`;
    notice.textContent='Review expires in two minutes.';

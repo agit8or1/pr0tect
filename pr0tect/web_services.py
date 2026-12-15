@@ -1,4 +1,4 @@
-"""Explicit HTTPS routes for the authenticated installation. Independent of Atlas."""
+"""Explicit HTTP and HTTPS routes for the authenticated installation. Independent of Atlas."""
 import asyncio
 import ipaddress
 import json
@@ -45,9 +45,13 @@ def web_rules(rules):
 
 
 def validate(cfg, local):
-    if (type(cfg) is not dict or set(cfg) - {'rules'} != FIELDS or
+    if (type(cfg) is not dict or set(cfg) - {'rules', 'protocol'} != FIELDS or
             any(type(cfg[k]) is not str for k in FIELDS)):
         raise Invalid('Complete all service fields.')
+    if cfg.get('protocol', 'https') not in ('https', 'http'):
+        raise Invalid('Choose HTTP or HTTPS.')
+    if cfg.get('protocol') == 'http' and any(cfg[k] for k in ('cert', 'key', 'ca')):
+        raise Invalid('HTTP services cannot use certificate files.')
     host = cfg['host']
     if len(host) > 253 or not re.fullmatch(rf'(?:{LABEL}\.)+{LABEL}', host) or host.split('.')[-1].isdigit():
         raise FieldError('host', 'Enter a DNS name such as app.example.com without https:// or a path.')
@@ -101,8 +105,9 @@ class WebService:
         validate(cfg, local)
         self.cfg, self.local = cfg, local
         self.rules = web_rules(cfg.get('rules', []))
-        self.front, self.trust, self.expiry = contexts(cfg)
-        self.origin = urlsplit(f"https://{cfg['host']}:{cfg['port']}")
+        self.protocol = cfg.get('protocol', 'https')
+        self.front, self.trust, self.expiry = contexts(cfg) if self.protocol == 'https' else (None, None, None)
+        self.origin = urlsplit(f"{self.protocol}://{cfg['host']}:{cfg['port']}")
         self.server = None
         self.tasks = set()
         self.matches = self.blocked = self.delivered = self.errors = 0
@@ -134,8 +139,16 @@ class WebService:
                 raise Invalid(f'Server returned HTTP {response.head.status_code}. Check the application and retry.')
         except ssl.SSLCertVerificationError:
             raise FieldError('ca', 'Server identity failed. Check the DNS name, expiry and issuing CA.') from None
-        except (OSError, asyncio.TimeoutError, Refused, h11.ProtocolError):
-            raise FieldError('port', 'Could not reach HTTPS. Check the private IP, port and firewall, then retry.') from None
+        except ConnectionRefusedError:
+            raise FieldError('port', f'Could not reach {self.protocol.upper()}. Connection refused. Check that the server is listening on this port.') from None
+        except asyncio.TimeoutError:
+            raise FieldError('port', f'Could not reach {self.protocol.upper()} within four seconds. Check routing, firewall rules and server response time.') from None
+        except ssl.SSLError:
+            raise FieldError('port', 'TLS handshake failed. Verify this is an HTTPS port and the server supports TLS 1.2 or newer.') from None
+        except (Refused, h11.ProtocolError):
+            raise FieldError('port', 'Invalid HTTP response. Verify the port, protocol and support for HTTP/1.1 HEAD requests.') from None
+        except OSError:
+            raise FieldError('port', f'Could not reach {self.protocol.upper()}. Check the private IP, port and firewall, then retry.') from None
         return response.head.status_code
 
     def select_identity(self, connection, name, initial):
@@ -144,12 +157,15 @@ class WebService:
         connection.context = self.front
 
     async def start(self):
-        dispatcher = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        dispatcher.minimum_version = ssl.TLSVersion.TLSv1_2
-        dispatcher.sni_callback = self.select_identity
+        options = {}
+        if self.protocol == 'https':
+            dispatcher = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            dispatcher.minimum_version = ssl.TLSVersion.TLSv1_2
+            dispatcher.sni_callback = self.select_identity
+            options = dict(ssl=dispatcher, ssl_handshake_timeout=5)
         try:
             self.server = await asyncio.start_server(self.handle, self.local, int(self.cfg['listen']),
-                ssl=dispatcher, ssl_handshake_timeout=5, limit=MAX_HEADERS, start_serving=False)
+                limit=MAX_HEADERS, start_serving=False, **options)
         except OSError:
             raise FieldError('listen', 'Listener unavailable. Free the gateway port or choose another one and retry.') from None
 
@@ -191,7 +207,7 @@ class WebService:
     async def handle(self, reader, writer):
         task = asyncio.current_task()
         try:
-            if len(self.tasks) >= 16 or datetime.now(timezone.utc) >= self.expiry:
+            if len(self.tasks) >= 16 or (self.expiry and datetime.now(timezone.utc) >= self.expiry):
                 raise Refused(503)
             self.tasks.add(task)
             await asyncio.wait_for(self.exchange(reader, writer), 12)
@@ -207,12 +223,13 @@ class WebService:
             self.tasks.discard(task)
 
     def status(self):
-        expired = datetime.now(timezone.utc) >= self.expiry
+        expired = self.expiry is not None and datetime.now(timezone.utc) >= self.expiry
         return dict({k: self.cfg[k] for k in FIELDS - {'cert', 'key', 'ca'}},
                     rules=[dict(id=rule_id(r), method=r['method'], path=r['route'], kind=r['kind'],
                                 required=r.get('schema', {}).get('required', []))
                            for r in self.cfg.get('rules', [])],
-                    running=bool(not expired and self.server and self.server.is_serving()), expires=self.expiry.date().isoformat(),
+                    running=bool(not expired and self.server and self.server.is_serving()),
+                    protocol=self.protocol, expires=self.expiry.date().isoformat() if self.expiry else None,
                     delivered=self.delivered, matches=self.matches, blocked=self.blocked, errors=self.errors,
                     last=self.last, checked=self.checked, reasons=self.reasons.copy(),
                     checked_at=self.checked_at, check_error=self.check_error,
@@ -229,6 +246,7 @@ class WebServices:
         self.address = address
         self.routes = {}
         self.failed = {}
+        self.failed_http = set()
         self.pending = {}
         self.lock = asyncio.Lock()
 
@@ -247,6 +265,7 @@ class WebServices:
             raise
         self.routes[key] = route
         self.failed.pop(key, None)
+        self.failed_http.discard(key)
 
     async def restore(self):
         for key, raw in self.db.execute('SELECT id,config FROM routes'):
@@ -259,6 +278,8 @@ class WebServices:
                 try:
                     cfg = json.loads(raw)
                     validate(cfg, self.address)
+                    if cfg.get('protocol') == 'http':
+                        self.failed_http.add(key)
                     problem = f"{cfg['host']} · {cfg['mode']} · {self.address}:{cfg['listen']} → {cfg['address']}:{cfg['port']}. {problem}"
                 except (ValueError, TypeError, RecursionError):
                     pass
@@ -267,7 +288,7 @@ class WebServices:
     def snapshot(self):
         return dict(address=self.address, as_of=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                     routes=[dict(id=k, **r.status()) for k, r in self.routes.items()],
-                    failed=self.failed.copy())
+                    failed=self.failed.copy(), failed_http=sorted(self.failed_http))
 
     async def action(self, command, obj):
         if type(obj) is not dict:
@@ -295,6 +316,8 @@ class WebServices:
             validate(cfg, self.address)
         except (ValueError, TypeError, RecursionError):
             raise Invalid('Check the saved service settings before replacing the certificate.') from None
+        if cfg.get('protocol') == 'http':
+            raise Invalid('HTTP services cannot use certificate files.')
         cfg.update(cert=obj['cert'], key=obj['key'])
         web_rules(cfg.get('rules', []))
         front, _, expiry = contexts(cfg)
@@ -386,6 +409,7 @@ class WebServices:
             if key in self.routes:
                 await self.routes.pop(key).stop()
             self.failed.pop(key, None)
+            self.failed_http.discard(key)
         elif command == 'retry' and key in self.failed:
             row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
             if not row:

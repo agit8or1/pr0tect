@@ -335,3 +335,52 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(restored.close)
         await restored.restore()
         self.assertEqual(restored.snapshot()['routes'], [])
+
+    async def plain_origin(self):
+        async def count(reader, writer):
+            self.calls += 1
+            await echo(reader, writer)
+
+        server = await asyncio.start_server(count, '127.0.0.2', 0)
+        self.addAsyncCleanup(server.wait_closed)
+        self.addCleanup(server.close)
+        return dict(self.cfg, protocol='http', port=str(server.sockets[0].getsockname()[1]),
+                    listen=free_port(), cert='', key='', ca='')
+
+    async def plain_request(self, cfg, method='GET'):
+        reader, writer = await asyncio.open_connection('127.0.0.1', int(cfg['listen']))
+        try:
+            writer.write(f"{method} /headers HTTP/1.1\r\nHost: {cfg['host']}\r\nConnection: close\r\n\r\n".encode())
+            return await asyncio.wait_for(reader.read(), 5)
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async def test_explicit_http_with_policy_and_restart(self):
+        with self.isolated():
+            cfg = await self.plain_origin()
+            for change in (dict(protocol='auto'), dict(key=self.cfg['key']), dict(ca=self.cfg['ca'])):
+                with self.assertRaises(Invalid):
+                    await self.web.action('test', dict(cfg, **change))
+            with self.assertRaises(Invalid):
+                await self.web.action('test', dict(self.cfg, port=cfg['port']))
+            review = await self.web.action('test', cfg)
+            self.assertEqual(review['review']['protocol'], 'http')
+            state = await self.web.action('apply', dict(id=review['ticket']))
+            row = state['routes'][0]
+            self.assertIsNone(row['expires'])
+            self.assertEqual(row['delivered'], 0)
+            self.assertIn(b'200 OK', await self.plain_request(cfg))
+            before = self.calls
+            self.assertIn(b'403 Refused', await self.plain_request(cfg, 'POST'))
+            self.assertEqual(self.calls, before)
+            with self.assertRaises(Invalid):
+                await self.web.action('replace', self.replacement(row['id']))
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            await self.web.restore()
+            restored = self.web.snapshot()['routes'][0]
+            self.assertEqual((restored['protocol'], restored['mode']), ('http', 'block'))
+            self.assertIn(b'403 Refused', await self.plain_request(cfg, 'POST'))
+            await self.web.action('monitor', dict(id=row['id']))
+            self.assertIn(b'200 OK', await self.plain_request(cfg, 'POST'))
