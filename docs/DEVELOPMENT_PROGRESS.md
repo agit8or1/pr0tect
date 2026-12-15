@@ -53,3 +53,11 @@ V8 checks covered cancellation, failed validation feedback and the replacement r
 Source 08d8f9dfda886179538ee1928080e250290721c2 connects the live HTTPS listener to the existing custom rule engine. Operators can match a literal method and path or require a named JSON string field on a Forms POST. Changes are limited to monitoring mode. See [rule semantics and limitations](WEB_SERVICES.md#protect-a-specific-endpoint). These rules do not provide general signature detection or server-specific URL normalization.
 
 V8 passed 21 dashboard assertions. A new loopback test covers monitoring, enforcement before forwarding, unavailable bodies, persistence and rule removal. Confirm hosted results on the corresponding package pin commit. Browser checks now cover the rule panel, replacement and continued blocking. Record live wizard testing separately from the exported dashboard checks. Installation remains on hold.
+
+## 2026-12-15 · Browser evidence and live route backup
+
+[Run 145](https://github.com/agit8or1/pr0tect/actions/runs/49588540370) passed the certificate revision with 373 Python passes and 7 skips. [Run 148](https://github.com/agit8or1/pr0tect/actions/runs/49589390493) passed the live Chrome job at 4f58bf3. The isolated browser completed MFA enrollment, connection correction, listener activation, adding a request rule, blocking, certificate replacement and loss of origin connectivity. This is hosted evidence. The dedicated VM remains uninspected.
+
+Source 1217f7176098b55da2658f47b2036bc6fb272f61 adds an [encrypted live route backup and offline restore](WEB_SERVICES.md#back-up-live-https-routes). This is separate from the existing configuration snapshot. It excludes administrator accounts and MFA. The new tests verify recovery of a blocking route and a fresh empty database, altered ciphertext, wrong keys, insecure key permissions and existing destinations. Verify the corresponding pin run before giving test credit.
+
+Continue with isolated host recovery, renewal through an authorized issuer, automatic upgrade reversal, HTTP support, live traffic performance and the eight open criteria. No production approval.
