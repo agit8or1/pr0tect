@@ -93,3 +93,9 @@ PYTHONPATH=. python scripts/check_web_wizard.py Wizard.test_browser
 Tests use separate loopback addresses and disposable certificates. The Chromium fixture pins a temporary dashboard key and uses the actual enrollment and session handlers. It checks password correction, a time-based code, the empty dashboard, narrow-screen layout, failed connection and correction, a port conflict at activation, zero initial counts, monitoring, blocking and loss of contact with the server. Separate socket tests cover restoring a stopped listener without deleting it.
 
 These are automated checks. Human review should confirm that a new administrator can distinguish the public name from the destination, choose the right certificate files and tell when a client has actually used the gateway. Private LAN routing, production trust and authenticator app scanning still need separate verification.
+
+## Measure the live HTTPS listener
+
+Use `PYTHONPATH=. python scripts/web_listener_smoke.py ListenerSmoke.test_listener` with the test dependencies on an isolated Linux runner. The listener, eight concurrent clients and echo server share an event loop and disposable state. Each request uses a new verified TLS connection. After 96 warm-up requests, clients send 640 reads, 240 valid 8 KiB JSON requests and 80 invalid submissions. The test checks response status and body, origin call count and listener counters. It prints only aggregate performance measurements.
+
+Timings start before client connection setup and end after response validation. The rate includes client shutdown. Percentiles use nearest rank within each request type. This short closed-loop sample has no inspection-off baseline, separate machines or sustained load. Do not use it for the 200-connection capacity decision.

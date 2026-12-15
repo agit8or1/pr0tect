@@ -37,6 +37,18 @@ jobs:
           fi
           echo 'Live wizard browser exercise passed.'
 
+      - name: Measure isolated HTTPS listener responses
+        run: |
+          umask 077
+          report="$(mktemp)"
+          trap 'rm -f "$report"' EXIT
+          if ! PYTHONPATH=. python scripts/web_listener_smoke.py ListenerSmoke.test_listener >"$report" 2>&1; then
+            grep -Eo 'web_listener_smoke[.]py", line [0-9]+' "$report" || true
+            echo 'HTTPS listener smoke check failed.'
+            exit 1
+          fi
+          grep '^HTTPS_LISTENER_SMOKE ' "$report"
+
   checks:
     outputs:
       synthetic: ${{ steps.fixture.outputs.synthetic }}
