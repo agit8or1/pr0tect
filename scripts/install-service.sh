@@ -70,8 +70,8 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git "$
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 \
- https://raw.githubusercontent.com/agit8or1/pr0tect/28ac17d23e9a9632155512da018b72c216b2a6cb/scripts/lab_package.sh -o "$tmp/package"
-echo '3f9952b5aaeb4b9f6dd8662fae711d511f32dfaeed2d01001f926a5f5dec105a  '"$tmp/package" | sha256sum -c -
+ https://raw.githubusercontent.com/agit8or1/pr0tect/d4dd97655b1013d59a52df05d40f1153daa2aa87/scripts/lab_package.sh -o "$tmp/package"
+echo 'fd28941c617cb48d5359f70ca021cd0a834cc228e74c64aaa9fcfba0d2bc9436  '"$tmp/package" | sha256sum -c -
 if ((repair)); then
     old=$(runuser -u pr0tect -- readlink -f "$home/.local/share/pr0tect-demo/start")
     [[ $old == "$home"/.local/share/pr0tect-demo/*/run ]] || die 'Unexpected prior launcher.'
@@ -217,7 +217,7 @@ with sqlite3.connect(Path.home() / 'operators.sqlite') as db:
         print('Keep it private. Create your username, password and authenticator in the browser.')
         print(sys.argv[1] + '/setup#setup=' + claim)
     else:
-        print('Run --repair from an interactive VM terminal to receive a private setup link.')
+        print('Use sudo /usr/local/sbin/pr0tect-admin setup-link on the private interactive VM console.')
 ENROLLMENT
         exit 0
     fi
