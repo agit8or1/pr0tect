@@ -8,12 +8,12 @@ For new cloud-image guests, see [headless VM provisioning and reboot checks](APP
 
 ## Existing installation · Upgrade to live service protection
 
-**Try [Software updates](#github-software-updates) first.** Use the repair command only for migration, missing system packages or recovery. Build `aabeff24ba` adds [Exchange and RD Gateway client observations](MANAGED_ROADMAP.md#observe-client-traffic). See [signed updates](RELEASE_REVIEW.md#signed-web-updates), [service presets and migration](MANAGED_ROADMAP.md) and [traffic history and live policies](PROTECTION.md#investigate-traffic). From build `7cc9d2d63a` use **Check GitHub → Install & restart**.
+**Beta.2 uses main.** If Software updates shows `main`, use [Check GitHub](#github-software-updates). If the installed build still follows the previous wizard branch, use the pinned repair command below once to migrate. Back up the VM first, verify management access restrictions, retain console access and schedule downtime. The gateway process restarts. After signing in check for v0.1.0-beta.2 and gateway revision `794e13e364`. See [Settings](SETTINGS.md) for users, signatures and certificate management.
 
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to install the live gateway branch and retain existing accounts. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/4ab8e31bbfd6fbdf1c311e8fa05145a2706de57c/scripts/install-service.sh -o "$f"; echo "12b52d98ef6b8ecc1067dec8bcce0eca111dbd2cb26918a6520ca9e4f995dd3f  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/cc82f55e1d51f3cfcc129f85a42ada50584883e3/scripts/install-service.sh -o "$f"; echo "77537113f13c3aab7279b2d6d454e72edb16f6a2521d079b09577f297d998204  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -42,7 +42,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/4ab8e31bbfd6fbdf1c311e8fa05145a2706de57c/scripts/install-service.sh -o "$f"; echo "12b52d98ef6b8ecc1067dec8bcce0eca111dbd2cb26918a6520ca9e4f995dd3f  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/cc82f55e1d51f3cfcc129f85a42ada50584883e3/scripts/install-service.sh -o "$f"; echo "77537113f13c3aab7279b2d6d454e72edb16f6a2521d079b09577f297d998204  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin security**.
@@ -74,7 +74,7 @@ The service starts at boot. Account state, listener settings and private keys ar
 
 ## Version and revision history
 
-Select the version below the pr0tect name in the navigation menu. The panel lists the application version, installed Git revision and package SHA-256 when available, the rollback target, local update activity and version notes. On a small screen open the menu first. `python -m pr0tect --version` prints the same version from the matching Python environment.
+The managed dashboard shows the version in the sidebar. Open **Software updates** for the running revision and installation history. In the separate lab, the version button opens release notes.
 
 An update or rollback is **staged** when the next launcher is selected. Activation is recorded only after the candidate starts. If another build starts instead, history shows the revision that actually started. Normal restarts of the same revision do not create duplicate records. The first release with tracking cannot reconstruct earlier installations. Builds predating this feature do not write events.
 
@@ -96,8 +96,16 @@ sudo journalctl -u pr0tect -n 30 --no-pager -o cat | grep 'one-time code' | tail
 
 The updater checks github.com via Git HTTPS first. If both Git and the GitHub API are unavailable, the updater can compare the published manifest. A cached match cannot establish the latest revision or authorize installation. For DNS, TLS or connectivity errors, check the VM's access to api.github.com, raw.githubusercontent.com and codeload.github.com over HTTPS. For a local integrity mismatch, inspect unexpected changes before repairing. A new review invalidates earlier confirmation codes.
 
-Only the pr0tect `codex/live-service-wizard` branch is queried, on demand. The installer pins a fixed build. By default, subsequent updates trust GitHub and the pinned file table. [Signed web updates](RELEASE_REVIEW.md#signed-web-updates) can require separate publisher and reviewer signatures. No independently signed release is available yet. Changed pinned Python wheels are staged in a separate environment. New host packages or migration from another channel require the VM installer. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
+Only the pr0tect `main` branch is queried, on demand. The installer pins a fixed build. By default, subsequent updates trust GitHub and the pinned file table. [Signed web updates](RELEASE_REVIEW.md#signed-web-updates) can require separate publisher and reviewer signatures. No independently signed release is available yet. Changed pinned Python wheels are staged in a separate environment. New host packages or migration from another channel require the VM installer. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
 
 ## Two-guest recovery rehearsal
 
 For the offline exercises and foreground demo only, see the [separate lab instructions](FOREGROUND_LAB.md#two-guest-recovery-rehearsal). For the installed service use [backup and restore](OPERATIONS.md#back-up-and-restore).
+
+## Startup fallback on systemd
+
+Starting with beta.2, a newly staged systemd update uses a trial launcher. It selects the previous launcher before attempting the candidate. The candidate has 120 seconds to start the authenticated dashboard, restore listeners without reported errors and verify its package. Only then does it select its own launcher for the next start. A failed candidate leaves the previous launcher selected for the next service start. Check service status and admin history from the private console. This does not revert settings or replace a VM backup. Keep the console available throughout upgrades.
+
+## Find the login page
+
+On the installed beta.2 VM run `sudo pr0tect-admin url` to display the management URL. Use a private network and verify the management certificate before signing in.

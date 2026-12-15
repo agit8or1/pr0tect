@@ -2,7 +2,7 @@
 
 [Inbound WAF, private TCP, UDP DNS, metrics and automatic certificate renewal](PROTECTION.md)
 
-Use this guide for the standalone systemd service on the `codex/live-service-wizard` branch. The [separate pilot evidence](PILOT_OPERATIONS.md) describes lab experiments. Public production approval, load validation and independent release signing are still pending. Start with one noncritical service and a restricted test source.
+Use this guide for the standalone systemd service on the `main` branch. The [separate pilot evidence](PILOT_OPERATIONS.md) describes lab experiments. Public production approval, load validation and independent release signing are still pending. Start with one noncritical service and a restricted test source.
 
 [Install or upgrade](TEST_INSTALL.md) · [Listener field reference](LIVE_SERVICES.md) · [Firewall](#configure-the-firewall) · [Backups](#back-up-and-restore) · [Troubleshooting](#troubleshooting)
 

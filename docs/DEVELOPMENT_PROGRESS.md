@@ -1,6 +1,10 @@
 # Standalone development handoff
 
-## Current checkpoint · 2026-12-15
+## Beta.2 on main
+
+The managed gateway and web lab histories are merged. The [beta guide](../BETA.md) describes the current test build, installation and remaining limits. The sections below record the earlier web lab handoff.
+
+## Earlier checkpoint · 2026-12-15
 
 **Hold installation.** The roadmap still records 95/103. See the eight open items below. The next testing checkpoint is December 21. VM commands failed during sandbox loopback initialization. No installed service, logs or VM resources were inspected. No local deployment or reboot was attempted.
 

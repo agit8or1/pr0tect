@@ -2,7 +2,7 @@
 
 [Managed features and remaining field work](MANAGED_ROADMAP.md)
 
-**Hold installation.** The target for December 21, 2026 is an isolated web rehearsal with a report of every unfinished roadmap item. Full functionality remains the installation criterion. A web rehearsal alone cannot meet that criterion.
+**Beta.2 is available for isolated testing. Production remains on hold.** See the [beta guide](../BETA.md) and [managed settings](SETTINGS.md). The December 21 checkpoint remains a target for field evidence. Local checks cannot close the eight remaining criteria.
 
 ## Evidence as of December 15
 

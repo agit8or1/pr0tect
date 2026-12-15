@@ -1,5 +1,7 @@
 # Add an HTTPS service
 
+**Web wizard lab.** The standalone systemd service uses the [managed gateway](LIVE_SERVICES.md) and [Settings](SETTINGS.md). This page describes the separate wizard rehearsal.
+
 HTTPS is the default for both HTTP/1.1 connections. Use an isolated network with a test site while the [release hold](TEST_READINESS.md) remains in place. The authenticated systemd dashboard opens on **Web services**. The foreground demo and exported report have no live setup controls.
 
 On a new installation, open the private setup link to choose an administrator username and password. Scan the QR code once. If the form reports an error, check the highlighted message, enter both passwords again and use the current code from the same authenticator entry. The username stays in the form. Keep the setup link and enrollment key private.

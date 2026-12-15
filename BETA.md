@@ -1,6 +1,8 @@
-# pr0tect v0.1.0-beta.1
+# pr0tect v0.1.0-beta.2
 
-This beta invites testing on isolated systems. The gateway remains pinned to `aabeff24ba7c0e6729f75ca548157e9473cc6827`. The new tools ship in this source archive. The dashboard updater will not install them. Existing installations on that revision can stay in place.
+**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/794e13e3646915c6b197f12c547282af89f54f16) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Existing beta.1 guests need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
+
+The pinned package SHA-256 is `9d58c805d108efb01bcf5e2703a2072d2a7ee1b733b2c671ee34bed80443821c`. The package revision precedes the installer and documentation commits by design.
 
 ## Start testing
 
@@ -18,6 +20,9 @@ PYTHONPATH=. python3 scripts/client_review.py --help
 
 ## Test priorities
 
+- **Managed gateway** — Verify the displayed build, RCE catalog and seven-day counts. Create a disabled exact-path rule, enable and disable it on an isolated HTTPS service and check the origin log. Rotate a test certificate and verify both TLS connections.
+- **Administration** — Invite a second test administrator. Verify MFA, session revocation and disablement. Use disposable credentials with the opt-in AI and webhook tools.
+
 - **Exchange and RD Gateway** — [Compare direct and proxied outcomes](docs/MANAGED_ROADMAP.md#compare-client-results-with-traffic-counts). Check mailbox readback, discovery and both sync stages. Check reconnect, sessions over one hour and optional UDP separately. Counts alone cannot establish native compatibility.
 - **Appliance restore** — [Compare the stopped source and destination](docs/APPLIANCE.md#compare-listener-definitions-during-encrypted-transfer) on Proxmox, Hyper-V or VMware. Verify that restored listeners remain disabled.
 - **Firewall leases** — Use isolated OPNsense and pfSense test appliances with dedicated tables. Check rejection, expiry and rollback. [An uncertain addition](docs/MANAGED_ROADMAP.md#uncertain-firewall-additions) can leave an active entry requiring manual review.
@@ -25,4 +30,6 @@ PYTHONPATH=. python3 scripts/client_review.py --help
 
 ## Known limits
 
-The local regression run passed 439 tests and skipped eight opt-in or disposable-host checks. A subsequent focused run passed 36 tests. Local relay and worker recovery exercises do not establish native interoperability or multi-host capacity. A worker interruption may leave an audit gap. Independent release review, platform field checks, separate-host capacity testing and a 40-vCPU trial remain outstanding. Production use is unapproved.
+The downloaded package installed in a temporary VM home and rendered the managed dashboard. Local Chrome checks exercised Settings and the web wizard. API and webhook checks used simulated providers. No paid request or external alert was sent. Verify your provider separately.
+
+Native interoperability, appliance behavior, dedicated capacity testing and independent assessment remain open. See [test readiness](docs/TEST_READINESS.md). Production use is unapproved.

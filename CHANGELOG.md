@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.2
+
+- Consolidated gateway and web lab development on `main`. New managed builds check that branch for updates.
+- Added RCE and signature inventory, local blocking rules, AI reviews, webhook alerts, administrator invitations, session controls and live TLS certificate replacement. See [Settings](docs/SETTINGS.md).
+- Added version history and startup fallback for subsequent systemd updates. Preserved the separate web wizard rehearsal, transfer checks and capacity records.
+
 ## v0.1.0-beta.1
 
 - [Beta testing guide](BETA.md) for the pinned live gateway and its companion tools.
