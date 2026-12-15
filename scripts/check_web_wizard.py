@@ -27,6 +27,24 @@ import test_web_services as fixtures
 
 class Wizard(fixtures.WebTests):
     async def test_browser(self):
+        # Emit only the stalled source line numbers. Browser objects and form
+        # values may contain disposable authentication or certificate data.
+        async def progress():
+            while True:
+                await asyncio.sleep(15)
+                for task in asyncio.all_tasks():
+                    frame = task.get_coro()
+                    while frame is not None:
+                        code = getattr(frame, 'cr_code', None)
+                        current = getattr(frame, 'cr_frame', None)
+                        if code and current and code.co_filename.endswith(('check_web_wizard.py', 'test_web_services.py')):
+                            print('wizard wait line', current.f_lineno, flush=True)
+                        frame = getattr(frame, 'cr_await', None)
+        diagnostic = asyncio.create_task(progress())
+        self.addCleanup(diagnostic.cancel)
+        await self.exercise_browser()
+
+    async def exercise_browser(self):
         claim = secrets.token_urlsafe(32)
         db_path = self.root / 'operators.sqlite'
         with closing(operators.connect(db_path)) as db, db:

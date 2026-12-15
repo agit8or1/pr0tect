@@ -29,9 +29,9 @@ jobs:
           trap 'rm -f "$report"' EXIT
           export CHROME_BIN="$(command -v google-chrome)"
           test -x "$CHROME_BIN"
-          if ! PYTHONPATH=. python scripts/check_web_wizard.py Wizard.test_browser >"$report" 2>&1; then
+          if ! PYTHONPATH=. timeout -k 10 120 python scripts/check_web_wizard.py Wizard.test_browser >"$report" 2>&1; then
             # Never publish browser traces, enrollment details or form values.
-            grep -Eo 'check_web_wizard[.]py", line [0-9]+' "$report" || true
+            grep -Eo 'check_web_wizard[.]py", line [0-9]+|wizard wait line [0-9]+' "$report" || true
             echo 'Live wizard failed. Reproduce with the isolated browser fixture.'
             exit 1
           fi
