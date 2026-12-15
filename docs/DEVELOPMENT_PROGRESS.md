@@ -88,3 +88,9 @@ V8 passed 21 dashboard assertions. A new loopback test covers monitoring, enforc
 Source 1217f7176098b55da2658f47b2036bc6fb272f61 adds an [encrypted live route backup and offline restore](WEB_SERVICES.md#back-up-live-https-routes). This is separate from the existing configuration snapshot. It excludes administrator accounts and MFA. The new tests verify recovery of a blocking route and a fresh empty database, altered ciphertext, wrong keys, insecure key permissions and existing destinations. Verify the corresponding pin run before giving test credit.
 
 Continue with isolated host recovery, renewal through an authorized issuer, automatic upgrade reversal, HTTP support, live traffic performance and the eight open criteria. No production approval.
+
+## December 15 · Explicit HTTP services
+
+Source fffb2f65cdb5a7eb9a826f7ce82beb0af302f7de adds private HTTP/1.1 from client to gateway and gateway to origin. HTTPS remains the default for existing and new routes. The management listener remains HTTPS. See the [operator procedure](WEB_SERVICES.md#add-an-isolated-http-service). Browser and loopback regression cases cover HTTP selection, policy enforcement and persistence. Check the package pin run for executed results.
+
+The dedicated VM command sandbox still fails before execution. The installation hold and the eight open criteria remain in effect.
