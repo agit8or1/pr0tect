@@ -17,8 +17,11 @@ from review_build import ROOT, subject
 def summary(rows, full):
     results=[]
     for label,baseline,observed,deltas in compare(rows, full=full):
-        limits = dict(latency=within(deltas),throughput=observed['rate']>=250,
-                      memory=observed['peak_mib']<=4096,cpu=observed['cpu_pct_of_four']<=75)
+        # A slow or resource-starved baseline can hide an excessive inspection cost.
+        pair = (baseline, observed)
+        limits = dict(latency=within(deltas), throughput=all(row['rate'] >= 250 for row in pair),
+                      memory=all(row['peak_mib'] <= 4096 for row in pair),
+                      cpu=all(0 <= row['cpu_pct_of_four'] <= 75 for row in pair))
         results.append(dict(pair=label,limits=limits,added_ms=list(map(str,deltas)),met=all(limits.values())))
     return dict(pairs=results,all_pairs_met=all(x['met'] for x in results))
 

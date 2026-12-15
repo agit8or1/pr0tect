@@ -274,13 +274,14 @@ async def traffic(clients, seconds, shape, *, trace=None):
                 start_lag_ms=quantiles(late), ms={k: quantiles(v) for k,v in elapsed.items()})
 
 
-async def trial(port, ca, channel, protocol, enabled, warm, seconds, shape):
+async def trial(port, ca, channel, protocol, enabled, warm, seconds, shape, *, connect=None):
+    connect = connect or Client.connect
     context = ssl.create_default_context(cafile=ca)
     context.set_alpn_protocols([protocol])
     clients = []
     try:
         for _ in range(shape.connections//10):
-            group = await asyncio.gather(*(Client.connect(port, context, protocol) for _ in range(10)))
+            group = await asyncio.gather(*(connect(port, context, protocol) for _ in range(10)))
             clients.extend(group)
             await asyncio.gather(*(c.request('read') for c in group))
         await traffic(clients, warm, shape)

@@ -139,3 +139,52 @@ For the slowest inspected reads, the inspector itself averaged 0.042 ms on HTTP/
 The last two columns overlap the other measurements. Prior audit overlap counts time waiting on the previous request's audit receipt on the same connection after client dispatch. Timer overlap counts time coincident with a gateway timer waking at least two milliseconds late. It can include normal work or scheduling delays and cannot establish a cause. The two columns must not be added to total latency.
 
 Reproduce with `PYTHONPATH=. python scripts/capacity_profile.py` on an isolated Linux runner with sufficient CPUs. Use `python scripts/timing_report.py` to reconcile the published tables. Instrumentation adds overhead. The original dedicated capacity requirements still apply.
+
+## Three-guest capacity runner
+
+Use [distributed_capacity.py](../scripts/distributed_capacity.py) on three disposable Linux guests in a private, isolated test network. This measures the pilot inspection engine, verified origin transport and SQLite audit writer. It does not measure the installed ModSecurity listener, change production rules or exercise a real application. The origin responds only to the fixed synthetic workflows. No destination URL or origin credentials are accepted.
+
+| Role | Preparation |
+| --- | --- |
+| Client | Run the command here. Provide enough CPU for 200 persistent clients. Verify SSH host keys independently and configure noninteractive key authentication to both other guests. |
+| Gateway | Allocate four vCPUs and 8 GiB of RAM. Permit TCP 18443 only from the client. Leave the CPU allocation visible to the guest. |
+| Origin | Permit TCP 19443 only from the gateway. Use a dedicated guest with spare capacity. |
+
+Use unprivileged accounts. Both workers need SSH from the client. The runner uses the SSH account selected by the client's existing configuration for each private IPv4 address. It refuses interactive authentication and unknown host keys. It requests no forwarding. The client starts worker processes over SSH. The measured requests travel directly between the guests over two separate mutually authenticated TLS connections. Keys are generated per trial and held in temporary private files. Keep the guests isolated and discard them after the run.
+
+Place a clean, matching Git checkout at `$HOME/pr0tect` on all three machines. Use the same Python 3.12 patch level and OpenSSL version. In each checkout create the environment once.
+
+```bash
+cd "$HOME/pr0tect"
+python3 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
+```
+
+On the client, supply the two VM addresses interactively. Use a new private output directory for every capture.
+
+```bash
+cd "$HOME/pr0tect"
+read -rp 'Gateway private IPv4: ' gateway
+read -rp 'Origin private IPv4: ' origin
+.venv/bin/python -EsB -m scripts.distributed_capacity smoke "$HOME/pr0tect-smoke" --gateway "$gateway" --origin "$origin"
+```
+
+Check that all four trials completed before using the same shell for the longer comparison.
+
+```bash
+.venv/bin/python -EsB -m scripts.distributed_capacity full "$HOME/pr0tect-full" --gateway "$gateway" --origin "$origin"
+```
+
+The runner compares fresh per-run hashes of Linux boot IDs to reject repeated guests. These identifiers and the destination addresses are omitted from reports. Retain the independent hypervisor allocation and isolation records for review. The memory check allows 7 or 8 whole GiB visible after rounding and guest overhead. Software checks cover the package inventory, pinned dependencies, rules and measurement scripts. A worker restart, unexpected response, lost audit event or incomplete trial prevents a completed report.
+
+| Profile | Warm-up per trial | Measurement per trial | Total trials |
+| --- | ---: | ---: | ---: |
+| `smoke` | 2 s | 4 s | 4 |
+| `short` | 10 s | 30 s | 12 |
+| `full` | 300 s | 900 s | 12 |
+
+Allow over four hours for a full run. Both client protocols use 200 connections with 260 requests scheduled per second. The second pair reverses the order. Each trial starts a fresh gateway process. The baseline intentionally skips inspection and counts every skip. Monitoring requires zero gaps. Audit commits and response bodies are checked before accepting a trial.
+
+Keep `capacity.jsonl` and `report.json` together. Compare the SHA-256 of the raw file with the report. Read the three latency percentiles for reads, JSON and uploads, together with dispatch lag and completion rate. Short and full reports include pairwise p95 and p99 differences and require throughput, memory and CPU limits on both sides of each pair. A successful process exit means the capture completed. Check `all_pairs_met` separately. Incomplete output remains available for diagnosis. Preserve failed results and never combine fragments from different runs.
+
+For local development, `.venv/bin/python -EsB -m scripts.distributed_capacity smoke "$HOME/pr0tect-local" --loopback` uses three processes on one Linux host. It can only perform a smoke check. Neither a local result nor the full report automatically changes readiness or approves deployment. Dedicated hardware evidence and [rollback during traffic](#rollback-during-traffic) still require review.
