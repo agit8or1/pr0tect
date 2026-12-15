@@ -22,14 +22,22 @@ COOKIE = '__Host-pr0tect'
 FORM = Path(__file__).with_name('ui') / 'login.html'
 
 
-def configure(app, folder):
-    address = ipaddress.IPv4Address((folder / 'address').read_text().strip())
+def management_address(folder):
+    try:
+        address = ipaddress.IPv4Address((folder / 'address').read_text(encoding='ascii').strip())
+    except (OSError, ValueError):
+        raise Invalid('Check the installed management address in /etc/pr0tect/address.') from None
     if not any(address in n for n in PRIVATE):
         raise Invalid('Use a private IPv4 management address.')
+    return str(address)
+
+
+def configure(app, folder):
+    address = management_address(folder)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(folder / 'dashboard.crt', folder / 'dashboard.key')
-    app.address = str(address)
+    app.address = address
     app.authorization = Sessions(Path.home() / 'operators.sqlite')
     app.authorization.security = Security(Path.home() / 'security.json', folder / 'geoip.csv')
     app.authorization.csrf = app.token
@@ -37,7 +45,7 @@ def configure(app, folder):
 
 
 def login_page(failed=False):
-    error = '<p>Sign-in failed. Check your credentials or wait a minute before retrying.</p>' if failed else ''
+    error = '<p role="alert">Sign-in failed. Check your username and password. Use a fresh authenticator code. After repeated failures, wait a minute before retrying.</p>' if failed else ''
     return 'text/html; charset=utf-8', FORM.read_text().replace('@@ERROR@@', error).encode()
 
 
@@ -117,6 +125,8 @@ class Sessions:
                 enabled = db.execute("SELECT 1 FROM operators WHERE name=? AND tenant=? AND enabled=1 AND role='admin'",
                                      (user, operators.TENANT)).fetchone()
             if enabled:
+                if head.method == b'GET' and head.target == b'/login':
+                    return 'text/plain', b'', 303, 'Location: /\r\n'
                 if head.method == b'POST' and head.target == b'/logout':
                     self.sessions.pop(key)
                     return redirect('')

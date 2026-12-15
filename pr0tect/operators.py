@@ -25,8 +25,13 @@ def connect(path):
 
 
 def main():
+    if sys.argv[1:] == ['url']:
+        from .management import management_address
+        address = management_address(Path('/etc/pr0tect'))
+        print(f'https://{address}:8787/')
+        return
     if len(sys.argv) != 3 or sys.argv[1] not in ('add', 'disable'):
-        raise Invalid('Use pr0tect-admin add NAME or pr0tect-admin disable NAME.')
+        raise Invalid('Use pr0tect-admin url, pr0tect-admin add NAME or pr0tect-admin disable NAME.')
     name = identifier(sys.argv[2])
     with closing(connect(Path.home() / 'operators.sqlite')) as db, db:
         if sys.argv[1] == 'disable':

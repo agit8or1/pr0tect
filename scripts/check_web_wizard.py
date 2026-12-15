@@ -195,6 +195,24 @@ class Wizard(fixtures.WebTests):
                     await expect(page.locator('#webMessage')).to_contain_text('Listener started')
                     self.assertIn(b'200 OK', await self.plain_request(plain))
                     self.assertIn(b'403 Refused', await self.plain_request(plain, 'POST'))
+                    await page.get_by_role('button', name='Sign out', exact=True).click()
+                    await expect(page.get_by_role('heading', name='Administrator sign in')).to_be_visible()
+                    self.assertFalse(app.authorization.sessions)
+                    await page.goto(app.url + '/login')
+                    for step in (3, 4):
+                        with patch('pr0tect.access._now', return_value=step * 30):
+                            await page.get_by_label('Username').fill('fixture')
+                            await page.get_by_label('Password').fill(password)
+                            await page.get_by_label('Authenticator code').fill(access.totp(seed, step))
+                            await page.get_by_role('button', name='Sign in', exact=True).click()
+                            if step == 3:
+                                await expect(page.get_by_role('alert')).to_contain_text('Sign-in failed')
+                                self.assertFalse(app.authorization.sessions)
+                            else:
+                                await expect(page.get_by_role('heading', name='Web services', exact=True)).to_be_visible()
+                    await page.goto(app.url + '/login')
+                    await expect(page).to_have_url(app.url + '/')
+                    await expect(page.get_by_text('Blocking', exact=True)).to_have_count(2)
                     self.assertFalse(errors, errors)
                 finally:
                     await asyncio.wait_for(browser.close(), 10)

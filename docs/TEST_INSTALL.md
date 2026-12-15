@@ -2,6 +2,19 @@
 
 Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, correct time and outbound HTTPS. The installed dashboard opens on **Web services**. Only the separate Atlas demo uses synthetic traffic and loopback listeners. [Wizard scope and verification](WEB_SERVICES.md) The management page is available from your private network. Do not expose it to the internet. [Full acceptance status](TEST_READINESS.md)
 
+## Find the login page
+
+On the VM console, run `sudo /usr/local/sbin/pr0tect-admin url` if the installed build supports it. This reads the configured private address without accessing accounts or issuing a setup link. The command reports the standard systemd URL even when the service is stopped.
+
+For older installations, use the following read-only checks on the VM.
+
+```sh
+sudo sh -c 'address=$(cat /etc/pr0tect/address) && printf "https://%s:8787/\n" "$address"'
+systemctl is-active pr0tect.service
+```
+
+Open that URL from a workstation with private network access. Verify the dashboard certificate against the VM console. Sign in with the administrator username, password and a fresh authenticator code. If the code was used for enrollment or a previous sign-in, wait for the next code. An empty installation requires the private first-run link. The ordinary login URL cannot claim or reset an administrator account.
+
 ## Existing installation · Upgrade to the service wizard
 
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to update the service and enable browser setup. It never asks for the workstation address.

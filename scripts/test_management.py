@@ -20,6 +20,27 @@ from pr0tect.rd_gateway_lab import contexts
 
 
 class PrivateControl(unittest.IsolatedAsyncioTestCase):
+    def test_url_command_reads_only_private_address(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch('sys.argv', ['pr0tect-admin', 'url']))
+        self.enterContext(patch('pr0tect.operators.Path', return_value=folder))
+        output = self.enterContext(patch('builtins.print'))
+        db = self.enterContext(patch('pr0tect.operators.connect'))
+        with self.assertRaises(Invalid):
+            operators.main()
+        for bad in ('0.0.0.0', '127.0.0.1', '192.0.2.1', '::1', 'invalid', 'invalid\nextra'):
+            (folder / 'address').write_text(bad)
+            with self.assertRaises(Invalid):
+                operators.main()
+        output.assert_not_called()
+        for network in PRIVATE:
+            address = str(network.network_address + 42)
+            (folder / 'address').write_text(address + '\n')
+            operators.main()
+            output.assert_called_once_with(f'https://{address}:8787/')
+            output.reset_mock()
+        db.assert_not_called()
+
     async def test_authentication_and_origin(self):
         class App(LocalHTTP):
             async def route(self, _message):
