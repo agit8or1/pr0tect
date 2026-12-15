@@ -5,11 +5,22 @@ This development build handles real HTTP/1.1 traffic over TLS. Use an isolated n
 On a new installation, open the private setup link to choose an administrator username and password. Scan the QR code once. If the form reports an error, check the highlighted message, enter both passwords again and use the current code from the same authenticator entry. The username stays in the form. Keep the setup link and enrollment key private.
 
 1. Choose **Add service**. Enter the site's DNS name and the private IPv4 address of a separate web server. The DNS name is used for both TLS verification and the HTTP Host header. The gateway dials the supplied address directly.
-2. Start with **Monitor only**. Choose **Read only** for GET and HEAD or **Forms** to also allow POST. A request outside that list or a body over 64 KiB counts as a match. **Block violations** rejects a match with HTTP 403 before contacting the server. These policies do not detect attack signatures. Lab rules, reports and emergency controls apply only to Atlas.
+2. Start with **Monitor only**. Choose **Read only** for GET and HEAD or **Forms** to also allow POST. A request outside that list or a body over 64 KiB counts as a match. **Block violations** rejects a match with HTTP 403 before contacting the server. The base policies do not detect attack signatures. Configure live request rules on the saved service. Lab rules, reports and emergency controls apply only to Atlas.
 3. Verify the management connection before uploading the gateway's PEM chain and matching unencrypted private key. Use an isolated test identity. Under **Advanced**, change the server port (443) or private listener port (8443) or add a private issuer for server verification. Each listener needs its own port from 1024 to 65535, excluding management port 8787.
 4. **Check connection** sends HEAD / without credentials and never follows redirects. Review the HTTP status. A login challenge or a redirect can mean TLS succeeded while the application still needs a separate functional test. The review expires in two minutes. If the connection fails, correct the indicated setting, then choose **Check connection** again. The form retains your choices while it stays open.
 5. Review the addresses and policy, then start the listener. This saves the route and opens the selected port on the VM's private address. No DNS or firewall changes are made. Requests sent directly to the server bypass the gateway.
 6. From an isolated client, send a normal request to the gateway using the configured hostname and port. Select **Refresh** and confirm the forwarded count increases. Test the site's normal workflows before switching modes. **Switch to monitoring** keeps forwarding. **Remove** ends active connections and deletes the saved route. Restore client routing first.
+
+## Protect a specific endpoint
+
+Open **Request rules** on a monitoring listener. Choose the path and method. Select **Add rule**. Up to 16 rules can be saved per service.
+
+- **All GET requests**, **All HEAD requests** and **All POST requests** match every request with that method at the exact path. Use this as a temporary restriction while repairing an endpoint. GET and HEAD need separate rules.
+- On a **Forms** listener, choose the JSON option for POST and enter a required field name such as `order_id`. The rule matches non-JSON media, malformed JSON, duplicate names, missing fields and values of the wrong type. The body must be a UTF-8 JSON object with a string at that field. Other fields are allowed. Encoded bodies or bodies larger than 64 KiB count as unavailable for inspection.
+
+Send allowed and disallowed test requests through the listener. Refresh to check the rule counters. Choose **Enable blocking** only after verifying the expected matches. Blocking refuses matches and unavailable JSON bodies with HTTP 403 before forwarding. Each counter covers the listener lifetime, including earlier rules. To edit or remove rules, switch to monitoring first. This suspends policy blocking for the entire listener.
+
+Paths are case-sensitive and exclude the query string. Matching uses the path as received without decoding or rewriting. A server that accepts alternate paths may still expose the same resource. These rules cannot establish comprehensive attack coverage. Builds without live rule support may refuse to restore a listener with saved rules. Test rollback separately.
 
 ## Read the live dashboard
 

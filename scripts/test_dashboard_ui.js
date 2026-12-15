@@ -22,7 +22,7 @@ $('initial').textContent=JSON.stringify(initial);$('graph').clientWidth=658;$('g
 const context={document,window:{addEventListener(){},scrollTo(){}},console,setTimeout(){},clearTimeout(){},URL,Blob};
 // Expose the live service helpers only inside this test's VM.
 vm.runInNewContext(source.replace('function webHealth(r){',
- 'window.live={webCertificate,webProbeAdvice,webHealth,webTotals};function webHealth(r){'),context);
+ 'window.live={webCertificate,webProbeAdvice,webHealth,webTotals,webRulePanel};function webHealth(r){'),context);
 
 // Gateway snapshots use UTC. A review result has a check time but no running listener.
 const live=context.window.live;
@@ -32,6 +32,11 @@ const activeRoute={running:true,mode:'block',delivered:3,matches:2,blocked:1,err
 assert.deepEqual(listenerCounts([activeRoute,{...activeRoute,mode:'monitor',blocked:0,errors:1},
  {...activeRoute,running:false}],{saved:'Port busy'}),[2,2,1,9,6,2,1]);
 assert.deepEqual(listenerCounts([],{saved:'Unavailable'}),[0,1,0,0,0,0,0]);
+const ruleCard={...activeRoute,profile:'forms',id:'fixture',reasons:{rule:0,uninspected:0},
+ rules:[{id:'example',method:'POST',path:'/orders',kind:'json',required:['order_id']}]};
+assert.match(live.webRulePanel(ruleCard),/order_id/);
+assert.doesNotMatch(live.webRulePanel(ruleCard),/Add rule|Remove rule/);
+assert.match(live.webRulePanel({...ruleCard,mode:'monitor'}),/web:remove-rule:fixture~example/);
 const snapshot='2026-12-15T23:59:59+00:00';
 const expiry=expires=>live.webCertificate({expires},snapshot);
 assert.match(expiry('2026-12-14'),/expired/);

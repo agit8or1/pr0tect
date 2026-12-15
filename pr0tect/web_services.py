@@ -14,6 +14,8 @@ from urllib.parse import urlsplit
 import h11
 from cryptography import x509
 
+from .custom import CustomRules, rule_id, validate as validate_custom
+from .policy import literal_path
 from .management import PRIVATE
 from .profile import Invalid
 from .transport import MAX_HEADERS, Message, Refused, forward, read_request, send_response
@@ -28,9 +30,23 @@ class FieldError(Invalid):
         self.field = field
 
 
+def web_rules(rules):
+    if type(rules) is not list or len(rules) > 16:
+        raise Invalid('A listener supports up to 16 rules.')
+    paths = set()
+    for rule in rules:
+        if (type(rule) is not dict or not literal_path(rule.get('route')) or
+                rule.get('kind') not in ('request', 'json') or
+                (rule.get('kind') == 'json' and rule.get('method') != 'POST')):
+            raise Invalid('Use a literal path and select a request or POST JSON rule.')
+        paths.add(rule['route'])
+    validate_custom(rules, paths, ('GET', 'HEAD', 'POST'))
+    return CustomRules(rules)
+
+
 def validate(cfg, local):
-    if (type(cfg) is not dict or set(cfg) != FIELDS or
-            any(type(v) is not str for v in cfg.values())):
+    if (type(cfg) is not dict or set(cfg) - {'rules'} != FIELDS or
+            any(type(cfg[k]) is not str for k in FIELDS)):
         raise Invalid('Complete all service fields.')
     host = cfg['host']
     if len(host) > 253 or not re.fullmatch(rf'(?:{LABEL}\.)+{LABEL}', host) or host.split('.')[-1].isdigit():
@@ -84,6 +100,7 @@ class WebService:
     def __init__(self, cfg, local):
         validate(cfg, local)
         self.cfg, self.local = cfg, local
+        self.rules = web_rules(cfg.get('rules', []))
         self.front, self.trust, self.expiry = contexts(cfg)
         self.origin = urlsplit(f"https://{cfg['host']}:{cfg['port']}")
         self.server = None
@@ -92,7 +109,7 @@ class WebService:
         self.last = self.checked = self.checked_at = None
         self.check_error = ''
         self.problem = ''
-        self.reasons = dict(method=0, size=0)
+        self.reasons = dict(method=0, size=0, rule=0, uninspected=0)
 
     async def upstream(self, request):
         return await forward(request, self.origin, self.trust, address=self.cfg['address'],
@@ -149,10 +166,17 @@ class WebService:
         cfg = self.cfg
         conn, request = await read_request(reader, writer, cfg['host'], int(cfg['listen']))
         self.last = datetime.now(timezone.utc).isoformat(timespec='seconds')
+        cfg = self.cfg
         methods = (b'GET', b'HEAD', b'POST') if cfg['profile'] == 'forms' else (b'GET', b'HEAD')
         method = request.head.method not in methods
         size = len(request.body) > 65536
-        if method or size:
+        path = request.head.target.partition(b'?')[0]
+        length = len(request.body)
+        hits, missing, _ = self.rules.inspect(request.head.method, path, request.head.headers,
+                                              length, length, request.body, None)
+        if method or size or hits or missing:
+            self.reasons['rule'] += int(bool(hits))
+            self.reasons['uninspected'] += int(bool(missing))
             self.reasons['method'] += int(method)
             self.reasons['size'] += int(size)
             self.matches += 1
@@ -185,6 +209,9 @@ class WebService:
     def status(self):
         expired = datetime.now(timezone.utc) >= self.expiry
         return dict({k: self.cfg[k] for k in FIELDS - {'cert', 'key', 'ca'}},
+                    rules=[dict(id=rule_id(r), method=r['method'], path=r['route'], kind=r['kind'],
+                                required=r.get('schema', {}).get('required', []))
+                           for r in self.cfg.get('rules', [])],
                     running=bool(not expired and self.server and self.server.is_serving()), expires=self.expiry.date().isoformat(),
                     delivered=self.delivered, matches=self.matches, blocked=self.blocked, errors=self.errors,
                     last=self.last, checked=self.checked, reasons=self.reasons.copy(),
@@ -269,6 +296,7 @@ class WebServices:
         except (ValueError, TypeError, RecursionError):
             raise Invalid('Check the saved service settings before replacing the certificate.') from None
         cfg.update(cert=obj['cert'], key=obj['key'])
+        web_rules(cfg.get('rules', []))
         front, _, expiry = contexts(cfg)
         # Commit first. The event loop cannot run another handshake between
         # this transaction and the synchronous context switch.
@@ -287,7 +315,46 @@ class WebServices:
         if command == 'replace':
             self.replace_certificate(key, obj)
             return self.snapshot()
+        if command in ('add-rule', 'remove-rule'):
+            if type(key) is not str or key not in self.routes:
+                raise Invalid('Refresh services and try again.')
+            route = self.routes[key]
+            if route.cfg['mode'] != 'monitor':
+                raise Invalid('Switch to monitoring before editing rules.')
+            rules = list(route.cfg.get('rules', []))
+            if command == 'remove-rule':
+                if set(obj) != {'id', 'rule'} or type(obj['rule']) is not str or obj['rule'] not in route.rules.labels:
+                    raise Invalid('Refresh the rule list before removing a rule.')
+                rules = [r for r in rules if rule_id(r) != obj['rule']]
+            else:
+                if (set(obj) != {'id', 'path', 'method', 'kind', 'field'} or
+                        any(type(v) is not str for v in obj.values())):
+                    raise Invalid('Review the rule fields.')
+                rule = dict(kind=obj['kind'], route=obj['path'], method=obj['method'])
+                if obj['kind'] == 'json':
+                    if route.cfg['profile'] != 'forms':
+                        raise Invalid('JSON inspection requires the Forms profile to allow POST.')
+                    field = obj['field']
+                    rule['schema'] = dict(type='object', required=[field], additionalProperties=True,
+                                          properties={field: dict(type='string')})
+                elif obj['field']:
+                    raise Invalid('Only JSON rules take a required field.')
+                rules.append(rule)
+            compiled = web_rules(rules)
+            updated = dict(route.cfg)
+            if rules:
+                updated['rules'] = rules
+            else:
+                updated.pop('rules', None)
+            with self.db:
+                changed = self.db.execute('UPDATE routes SET config=? WHERE id=?', (json.dumps(updated), key))
+                if changed.rowcount != 1:
+                    raise Invalid('Refresh services and try again.')
+            route.cfg, route.rules = updated, compiled
+            return self.snapshot()
         if command == 'test':
+            if 'rules' in obj:
+                raise Invalid('Add rules to the saved listener in monitoring mode.')
             if len(self.pending) >= 8 or len(self.routes) + len(self.failed) >= 16:
                 raise Invalid('Service or review limit reached. Close a service or wait two minutes.')
             route = WebService(obj, self.address)

@@ -312,7 +312,7 @@ async function wizardAction(action,id,seconds){
 // Installed HTTPS services have their own routes, counts and actions.
 let webTicket=null, webBusy=false;
 const webMethods=r=>r.profile==='forms'?'GET, HEAD and POST':'GET and HEAD';
-const webPolicy=r=>webMethods(r)+' · Up to 64 KiB per request body';
+const webPolicy=r=>webMethods(r)+' · Up to 64 KiB per request body'+(r.rules?.length?' · '+r.rules.length+' request rules':'');
 function webProbeAdvice(status){
  if(status<300)return '';
  if([301,302,303,307,308].includes(status))return 'Redirect received. The check did not follow it. Verify the destination in a browser.';
@@ -354,6 +354,21 @@ function webTotals({routes,failed}){
   ['Request errors',total('errors')]
  ];
 }
+function webRulePanel(r){
+ const id=esc(r.id), editable=r.mode==='monitor';
+ const rules=r.rules||[];
+ return `<details class="customForm"><summary>Request rules (${rules.length})</summary>
+ <p>Rules use the exact, case-sensitive path before the query string. Alternate spellings and encoded paths need separate protection. Test normal requests before enabling blocking.</p>
+ ${rules.map(rule=>`<p><b>${esc(rule.method)} ${esc(rule.path)}</b> · ${rule.kind==='json'?'Require JSON with a string field named '+esc(rule.required[0]):'Match every request'}
+ ${editable?button('web:remove-rule:'+id+'~'+esc(rule.id),'Remove rule'):''}</p>`).join('')}
+ <p>Since listener start · Requests matching a rule: ${esc(r.reasons.rule??0)} · JSON bodies unavailable for inspection: ${esc(r.reasons.uninspected??0)}. Blocking refuses both.</p>
+ ${editable?`<label>Exact path<input id="path-${id}" maxlength="128" placeholder="/orders"></label>
+ <label>Match<select id="kind-${id}"><option value="GET">All GET requests</option><option value="HEAD">All HEAD requests</option>
+ ${r.profile==='forms'?'<option value="POST">All POST requests</option><option value="json">POST with missing or invalid JSON field</option>':''}</select></label>
+ ${r.profile==='forms'?`<label>Required string field for JSON only<input id="field-${id}" maxlength="48" placeholder="order_id"></label>
+ <p>JSON requires application/json and an uncompressed object up to 64 KiB. Extra fields are allowed.</p>`:''}
+ ${button('web:add-rule:'+id,'Add rule','primary')}`:'<p>Switch to monitoring to edit rules.</p>'}</details>`;
+}
 function webReplacement(id){
  const key=esc(id);
  return `<details class="customForm"><summary>Replace certificate</summary>
@@ -387,6 +402,7 @@ function webHome(){
  ${r.problem?'<strong role="alert">'+(r.running?'Last traffic warning · ':'')+esc(r.problem)+'</strong>':''}
  ${webHealth(r)}
  ${dl([['Forwarded',r.delivered],['Policy matches',r.matches+' · Method '+r.reasons.method+' · Size '+r.reasons.size],['Blocked by policy',r.blocked],['Other errors',r.errors]])}
+ ${webRulePanel(r)}
  ${webReplacement(r.id)}
  <div class="wizActions">${button('web:check:'+r.id,'Check server')}${button('web:remove:'+r.id,'Remove')}${button('web:'+(r.mode==='block'?'monitor':'block')+':'+r.id,r.mode==='block'?'Switch to monitoring':'Enable blocking','primary')}</div></section>`).join('')}`;
 }
@@ -422,7 +438,10 @@ async function webAction(command,id){
  let notice=$('webMessage');
  if(!notice)return;
  if(command==='back'){$('webFields').hidden=false;$('webReview').hidden=true;notice.textContent='';webTicket=null;return;}
+ let ruleId;
+ if(command==='remove-rule')[id,ruleId]=id.split('~');
  const r=data.web.routes.find(row=>row.id===id);
+ if(command==='remove-rule'&&(!r||!confirm('Remove this rule from '+r.host+'?')))return;
  if(command==='remove'&&!confirm('Stop '+(r?.host||id)+' and delete its configuration and key? Clients using this listener will lose access.'))return;
  if(command==='block'&&(!r||!confirm('Block requests outside this policy for '+r.host+'? '+webPolicy(r))))return;
  if(command==='monitor'&&(!r||!confirm('Stop blocking policy violations for '+r.host+'? Requests will still be checked.')))return;
@@ -439,6 +458,12 @@ async function webAction(command,id){
    body={host:$('wHost').value.trim().toLowerCase(),address:$('wAddress').value.trim(),
     mode:$('wMode').value,profile:$('wProfile').value,listen:$('wListen').value.trim(),port:$('wPort').value.trim(),
     cert:await webFile('wCert'),key:await webFile('wKey'),ca:await webFile('wCA',true)};
+  }
+  if(command==='remove-rule')body={id,rule:ruleId};
+  if(command==='add-rule'){
+   const kind=$('kind-'+id).value;
+   body={id,path:$('path-'+id).value.trim(),kind:kind==='json'?'json':'request',
+    method:kind==='json'?'POST':kind,field:kind==='json'?$('field-'+id).value.trim():''};
   }
   if(command==='replace'){
    for(const input of [$('chain-'+id),$('key-'+id)]){
@@ -477,7 +502,8 @@ async function webAction(command,id){
    data.web=result;webTicket=null;
    if(!notice.isConnected)return;
    visit('web');
-   $('webMessage').textContent=command==='replace'?
+   $('webMessage').textContent=command==='add-rule'?'Rule saved. Test it in monitoring mode.':
+    command==='remove-rule'?'Rule removed.':command==='replace'?
     (result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):
     command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Verify client traffic below.':'Services refreshed.';
   }

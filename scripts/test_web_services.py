@@ -57,12 +57,12 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
     def isolated(self):
         return patch('pr0tect.web_services.PRIVATE', (ipaddress.ip_network('127.0.0.2/32'),))
 
-    async def request(self, method='GET', host=None, body=b''):
+    async def request(self, method='GET', host=None, body=b'', path='/headers', headers=''):
         ctx = ssl.create_default_context(cadata=self.cfg['ca'])
         reader, writer = await asyncio.open_connection('127.0.0.1', int(self.cfg['listen']),
             ssl=ctx, server_hostname=self.cfg['host'])
-        writer.write((f"{method} /headers HTTP/1.1\r\nHost: {host or self.cfg['host']}\r\n"
-                      f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n").encode() + body)
+        writer.write((f"{method} {path} HTTP/1.1\r\nHost: {host or self.cfg['host']}\r\n"
+                      f"{headers}Content-Length: {len(body)}\r\nConnection: close\r\n\r\n").encode() + body)
         result = await asyncio.wait_for(reader.read(), 5)
         writer.close()
         return result
@@ -227,3 +227,46 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(key, saved['failed'])
             await self.web.action('retry', dict(id=key))
             self.assertEqual(ssl.PEM_cert_to_DER_cert(change['cert']), await self.presented())
+
+    async def test_live_rules_monitor_enforce_restore_and_remove(self):
+        with self.isolated():
+            cfg = dict(self.cfg, mode='monitor', profile='forms')
+            review = await self.web.action('test', cfg)
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            key = active['routes'][0]['id']
+            patch_rule = dict(id=key, path='/headers', method='GET', kind='request', field='')
+            contract = dict(id=key, path='/headers', method='POST', kind='json', field='order_id')
+            with self.assertRaises(Invalid):
+                await self.web.action('add-rule', dict(patch_rule, path='/headers?x=1'))
+            await self.web.action('add-rule', patch_rule)
+            saved = await self.web.action('add-rule', contract)
+            with self.assertRaises(Invalid):
+                await self.web.action('add-rule', contract)
+            self.assertEqual(len(saved['routes'][0]['rules']), 2)
+            self.assertIn(b'200 OK', await self.request())
+            self.assertIn(b'200 OK', await self.request('POST', body=b'{}'))
+            stats = self.web.snapshot()['routes'][0]
+            self.assertEqual((stats['reasons']['rule'], stats['blocked']), (2, 0))
+            await self.web.action('block', dict(id=key))
+            remove = dict(id=key, rule=stats['rules'][0]['id'])
+            with self.assertRaises(Invalid):
+                await self.web.action('remove-rule', remove)
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            await self.web.restore()
+            before = self.calls
+            self.assertIn(b'403 Refused', await self.request(path='/headers?view=short'))
+            media = 'Content-Type: application/json\r\n'
+            for body in (b'{}', b'{', b'{"order_id":1}', b'{"order_id":"a","order_id":"b"}'):
+                self.assertIn(b'403 Refused', await self.request('POST', body=body, headers=media))
+            good = b'{"order_id":"a"}'
+            self.assertIn(b'403 Refused', await self.request('POST', body=good,
+                          headers=media+'Content-Encoding: gzip\r\n'))
+            self.assertEqual(before, self.calls)
+            stats = self.web.snapshot()['routes'][0]
+            self.assertEqual((stats['blocked'], stats['reasons']['uninspected']), (6, 1))
+            self.assertIn(b'200 OK', await self.request('POST', body=good, headers=media))
+            await self.web.action('monitor', dict(id=key))
+            await self.web.action('remove-rule', remove)
+            await self.web.action('block', dict(id=key))
+            self.assertIn(b'200 OK', await self.request())
