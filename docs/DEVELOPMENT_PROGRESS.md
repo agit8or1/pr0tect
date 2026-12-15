@@ -102,3 +102,9 @@ Source 4be4d81ff124f583d4fe94a008eced236abe4181 adds a local issuer deploy hook 
 ## December 15 · HTTP completion investigation
 
 The first HTTP rehearsal stalled while a loopback client waited for the end of the GET response. Source 15a6b178cba7d1e0da3a32f0047bab93a4347ba2 omits zero-length h11 chunks from socket writes and bounds fixture cleanup. Require a fresh passing HTTP browser and Python run before relying on the change.
+
+## December 15 · Startup fallback and HTTP browser retest
+
+[Run 155](https://github.com/agit8or1/pr0tect/actions/runs/49595660004) passed the live Chrome and HTTPS smoke job after removing empty response write buffers. Chrome exercised explicit plaintext HTTP in addition to the HTTPS onboarding and replacement flow.
+
+Source c41cb49485365114e4915deb3dcfcc2374d1f218 adds a one-shot launcher for systemd updates. The prior build is selected before starting the candidate. A successful listener and package check selects the candidate for future starts. See [startup fallback](TEST_INSTALL.md#startup-fallback-on-systemd). Verify with the Linux subprocess tests on the pin revision. No installed service was restarted. An authorized isolated systemd upgrade and recovery rehearsal remains outstanding.
