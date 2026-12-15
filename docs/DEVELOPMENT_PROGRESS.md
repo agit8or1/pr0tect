@@ -39,3 +39,11 @@ No new acceptance credit. The eight criteria above and the live deployment gaps 
 ## Package verification follow-up
 
 The first dashboard change failed the container checks because the private QA inventory still identified the prior wizard. Recomputed the file table and canonical subject for a62a172 after reproducing both prior hashes and the original wizard hash. Only pr0tect/ui/wizard.js changed inside the package. Consult the verification run for the pin update before relying on container or restore results. No independent review or production approval is implied.
+
+## 2026-12-15 · In-place HTTPS certificate replacement
+
+The corrected baseline [run 144](https://github.com/agit8or1/pr0tect/actions/runs/49586576768) passed with 371 Python passes and 7 skips. The origins matrix was skipped.
+
+Source 3086bff9f41f2eaafeb7e50f1c41456f676bcf4a adds certificate replacement for active and failed HTTPS routes. The dashboard and listener retain the route, policy and counters. The [operator guide](WEB_SERVICES.md#replace-a-gateway-certificate) covers verification and reversal. The issuer must still provide renewed credentials.
+
+V8 checks covered cancellation, failed validation feedback and the replacement request. Two new socket tests cover the served identity, restart, failed validation, failed writes and explicit retry. Check the hosted verification run on the package pin commit for test results. The separate Playwright test now covers replacement and policy continuity. It still needs an isolated Chromium run. The VM shell failed during sandbox initialization. No production changes or acceptance credit.
