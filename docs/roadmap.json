@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-14",
+  "asOf": "2026-12-15",
   "phases": [
     {
       "id": "P1",
@@ -960,7 +960,7 @@
           "production": false,
           "blocked": true,
           "evidence": {
-            "development": "The [capacity driver](scripts/capacity_lab.py) and [paired results](docs/CAPACITY.md) cover 200 concurrent TLS sessions, latency by workload, resource use and response integrity. All 93,600 measured responses matched. [Capacity capture](scripts/target_capacity.py) now handles short and full pairs. Separate-host evidence remains required.",
+            "development": "The [capacity driver](scripts/capacity_lab.py) and [paired results](docs/CAPACITY.md) cover 200 concurrent TLS sessions, latency by workload, resource use and response integrity. All 93,600 measured responses matched. [Capacity capture](scripts/target_capacity.py) now handles short and full pairs. Separate-host evidence remains required. [Three-guest capture](docs/CAPACITY.md#three-guest-capacity-runner) separates traffic and control connections and compares both sides against resource limits.",
             "ci": "[Session tests](scripts/test_sessions.py) cover client separation, limits, promotion and audit recovery. [Report tests](scripts/test_capacity_report.py) check completeness, pairing and thresholds.",
             "blocked": "[Five of six pairs exceeded a latency limit](docs/CAPACITY.md#paired-differences). Dedicated 15-minute trials and recovery under load remain open."
           }
@@ -1008,7 +1008,7 @@
           "production": false,
           "blocked": true,
           "evidence": {
-            "development": "[Candidate inventory and detached verification](docs/RELEASE_REVIEW.md) bind the private test build to independent findings. No independent assessment has been received. [Offline signing](scripts/sign_review.py) separates publisher and reviewer credentials.",
+            "development": "[Candidate inventory and detached verification](docs/RELEASE_REVIEW.md) bind the private test build to independent findings. No independent assessment has been received. [Offline signing](scripts/sign_review.py) separates publisher and reviewer credentials. [Managed update policy](docs/RELEASE_REVIEW.md#signed-web-updates) checks both signatures and revocations for upgrades and rollback when configured.",
             "ci": "[Evidence tests](scripts/test_release_review.py) reject reused keys, changed findings, untrusted issuers and the wrong candidate.",
             "blocked": "[Independent release review and durable release trust remain pending](docs/OPERATIONS.md#build-review)."
           }
@@ -1161,7 +1161,7 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Transport rehearsal](docs/TRANSPORT.md#rd-gateway-transport-rehearsal) separates stream continuity from optional datagrams. Native paths remain uncovered. [Managed relay](pr0tect/live.py) supports one-way continuity and the [private UDP companion](pr0tect/rd_datagram.py). A local TLS rehearsal lasted 310.78 seconds and reconnected.",
+            "development": "[Transport rehearsal](docs/TRANSPORT.md#rd-gateway-transport-rehearsal) separates stream continuity from optional datagrams. Native paths remain uncovered. [Managed relay](pr0tect/live.py) supports one-way continuity and the [private UDP companion](pr0tect/rd_datagram.py). A local TLS rehearsal lasted 310.78 seconds and reconnected. [Live transport observations](docs/MANAGED_ROADMAP.md#observe-client-traffic) separate TCP duration and paired UDP datagrams in each direction.",
             "ci": "[Loopback checks](scripts/test_rd_gateway.py) cover capacity, reconnect, datagram expiry, disabled UDP and failure reporting."
           }
         },
@@ -1443,7 +1443,7 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Offline firewall previews](docs/FIREWALL_PREVIEW.md) simulate per-service decisions. Both appliance checks remain open. [Timed restrictions](pr0tect/restrictions.py) apply to managed listeners. The separate [appliance lease helper](scripts/appliance_lease.sh) needs field validation.",
+            "development": "[Offline firewall previews](docs/FIREWALL_PREVIEW.md) simulate per-service decisions. Both appliance checks remain open. [Timed restrictions](pr0tect/restrictions.py) apply to managed listeners. The separate [appliance lease helper](scripts/appliance_lease.sh) needs field validation. [Interrupted lease recovery](docs/MANAGED_ROADMAP.md#interrupted-appliance-leases) checks ownership and requires explicit console approval.",
             "ci": "[Simulation tests](scripts/test_firewall.py) cover both target labels, rejection, expiry, rollback, changed policies and tampering."
           }
         },
@@ -1499,7 +1499,7 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Two-guest rehearsal](docs/TEST_INSTALL.md#two-guest-recovery-rehearsal) checks the guest family, fresh demo installation and inactive restore. Native provisioning remains unverified. [Guest configuration](scripts/appliance_config.py) and [encrypted inactive transfer](pr0tect/migration.py) support deployment on a fresh Ubuntu guest.",
+            "development": "[Two-guest rehearsal](docs/TEST_INSTALL.md#two-guest-recovery-rehearsal) checks the guest family, fresh demo installation and inactive restore. Native provisioning remains unverified. [Guest configuration](scripts/appliance_config.py) and [encrypted inactive transfer](pr0tect/migration.py) support deployment on a fresh Ubuntu guest. [Headless media and guest checks](docs/APPLIANCE.md) cover pinned first boot, reboot and inactive restoration.",
             "ci": "[Guest transfer tests](scripts/test_vm_lab.py) exercise synthetic recovery and reject container, same-guest, build, platform and digest mismatches."
           }
         },
@@ -1562,7 +1562,7 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). [Worker recovery with 400 sessions](docs/WORKERS.md#recovery-exercise). The 40+ vCPU target check is open. [Target capture](scripts/target_capacity.py) collects scaling, recovery and policy checks on eligible VMs.",
+            "development": "[Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). [Worker recovery with 400 sessions](docs/WORKERS.md#recovery-exercise). The 40+ vCPU target check is open. [Target capture](scripts/target_capacity.py) collects scaling, recovery and policy checks on eligible VMs. [December 15 recovery results](docs/TEST_READINESS.md#local-engineering-results) cover process loss on nine CPUs.",
             "ci": "[Worker tests](scripts/test_pool.py) cover both TLS protocols, recovery, shared rate limits, certificate rotation, admission, interrupted sessions and audit failure."
           }
         }
@@ -1691,7 +1691,7 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[Exchange web monitor](docs/APPLICATION_LABS.md#exchange-web-monitor) covers selected literal routes. Native mailbox and version checks remain open. [Version-labelled health checks](pr0tect/service_checks.py) report each origin component independently.",
+            "development": "[Exchange web monitor](docs/APPLICATION_LABS.md#exchange-web-monitor) covers selected literal routes. Native mailbox and version checks remain open. [Version-labelled health checks](pr0tect/service_checks.py) report each origin component independently. [Live workflow counts](docs/MANAGED_ROADMAP.md#observe-client-traffic) distinguish OWA, Autodiscover and ActiveSync requests and responses by category.",
             "ci": "[TLS monitor tests](scripts/test_exchange_web.py) cover synthetic requests, metadata, size limits and route gaps."
           }
         },
@@ -1706,7 +1706,7 @@
           "production": false,
           "blocked": false,
           "evidence": {
-            "development": "[FreeRDP client fixture](scripts/desktop/run.py) exercises repeated frame changes, interruption and a fresh connection. Windows RD Gateway remains unverified. [Managed presets](docs/MANAGED_ROADMAP.md) distinguish TCP reachability, companion readiness and uncovered native client workflows.",
+            "development": "[FreeRDP client fixture](scripts/desktop/run.py) exercises repeated frame changes, interruption and a fresh connection. Windows RD Gateway remains unverified. [Managed presets](docs/MANAGED_ROADMAP.md) distinguish TCP reachability, companion readiness and uncovered native client workflows. [Operator-labelled observations](docs/MANAGED_ROADMAP.md#observe-client-traffic) retain connection counts and duration without linking sessions to users.",
             "ci": "[Native FreeRDP client test](https://github.com/agit8or1/pr0tect/actions/runs/49395192487) verified 12 changes over 61 seconds and a fresh client connection. No Microsoft RD Gateway or UDP claim."
           }
         }

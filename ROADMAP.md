@@ -32,7 +32,7 @@ Dev and Test track implementation and validation. Pilot ready requires a recorde
 | [F7](ROADMAP.md#f7) · Application profiles (4) | 75% | 75% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 100% | 100% | 0% | 0% |
 
-Updated 2026-12-14 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
+Updated 2026-12-15 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)
 
 <a name="later-work"></a>
 
@@ -380,7 +380,7 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 - **P6-04 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · Exercise disconnected operation, failed reads, unavailable models, a failed SQLite writer and upstream loss.
 - **P6-04 (ci)** [Operations tests](scripts/test_operations.py) and [recovery checks](scripts/test_rollout.py).
 - **P6-04 (lab)** [Isolated lab exercise](scripts/operations_lab.py) · [Client results](docs/OPERATIONS.md#failure-behavior) include 200, 403 and 502 responses and two recorded write losses.
-- **P6-05 (development)** The [capacity driver](scripts/capacity_lab.py) and [paired results](docs/CAPACITY.md) cover 200 concurrent TLS sessions, latency by workload, resource use and response integrity. All 93,600 measured responses matched. [Capacity capture](scripts/target_capacity.py) now handles short and full pairs. Separate-host evidence remains required.
+- **P6-05 (development)** The [capacity driver](scripts/capacity_lab.py) and [paired results](docs/CAPACITY.md) cover 200 concurrent TLS sessions, latency by workload, resource use and response integrity. All 93,600 measured responses matched. [Capacity capture](scripts/target_capacity.py) now handles short and full pairs. Separate-host evidence remains required. [Three-guest capture](docs/CAPACITY.md#three-guest-capacity-runner) separates traffic and control connections and compares both sides against resource limits.
 - **P6-05 (ci)** [Session tests](scripts/test_sessions.py) cover client separation, limits, promotion and audit recovery. [Report tests](scripts/test_capacity_report.py) check completeness, pairing and thresholds.
 - **P6-05 (blocked)** [Five of six pairs exceeded a latency limit](docs/CAPACITY.md#paired-differences). Dedicated 15-minute trials and recovery under load remain open.
 - **P6-06 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Private packaging checks](scripts/package_cycle.py) cover an old build, upgrade, offline reversal, workspace canary and return to the new build.
@@ -389,7 +389,7 @@ Prove the gateway can be operated, observed and removed in an isolated environme
 - **P6-07 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Encrypted configuration recovery](pr0tect/recovery.py) writes a new inactive database with current independently supplied trust.
 - **P6-07 (ci)** [Operations tests](scripts/test_operations.py) cover corrupt, obsolete and expired material.
 - **P6-07 (lab)** [Fresh VM](https://github.com/agit8or1/pr0tect/actions/runs/49173524334/job/151270419747) verified the replacement issuer, inert policy, no listeners and no delivery.
-- **P6-08 (development)** [Candidate inventory and detached verification](docs/RELEASE_REVIEW.md) bind the private test build to independent findings. No independent assessment has been received. [Offline signing](scripts/sign_review.py) separates publisher and reviewer credentials.
+- **P6-08 (development)** [Candidate inventory and detached verification](docs/RELEASE_REVIEW.md) bind the private test build to independent findings. No independent assessment has been received. [Offline signing](scripts/sign_review.py) separates publisher and reviewer credentials. [Managed update policy](docs/RELEASE_REVIEW.md#signed-web-updates) checks both signatures and revocations for upgrades and rollback when configured.
 - **P6-08 (ci)** [Evidence tests](scripts/test_release_review.py) reject reused keys, changed findings, untrusted issuers and the wrong candidate.
 - **P6-08 (blocked)** [Independent release review and durable release trust remain pending](docs/OPERATIONS.md#build-review).
 - **P6-09 (development)** [Operations evidence](docs/OPERATIONS.md#service-operations) · [Local cases](pr0tect/operations.py) bind redacted evidence, source hashes, owner, UTC actions, independent disposition and retention.
@@ -437,7 +437,7 @@ Extend the policy model to remote access after the web pilot.
 - **F1-02 (development)** [Desktop lab](docs/APPLICATION_LABS.md#rdp) pairs a native client and relay with a private display.
 - **F1-02 (ci)** [Session test](scripts/test_00_native.py) reports unknown authentication even for an admitted connection.
 - **F1-02 (lab)** [FreeRDP](https://github.com/agit8or1/pr0tect/actions/runs/49367631462) verified source refusal, two display colors and disconnect.
-- **F1-03 (development)** [Transport rehearsal](docs/TRANSPORT.md#rd-gateway-transport-rehearsal) separates stream continuity from optional datagrams. Native paths remain uncovered. [Managed relay](pr0tect/live.py) supports one-way continuity and the [private UDP companion](pr0tect/rd_datagram.py). A local TLS rehearsal lasted 310.78 seconds and reconnected.
+- **F1-03 (development)** [Transport rehearsal](docs/TRANSPORT.md#rd-gateway-transport-rehearsal) separates stream continuity from optional datagrams. Native paths remain uncovered. [Managed relay](pr0tect/live.py) supports one-way continuity and the [private UDP companion](pr0tect/rd_datagram.py). A local TLS rehearsal lasted 310.78 seconds and reconnected. [Live transport observations](docs/MANAGED_ROADMAP.md#observe-client-traffic) separate TCP duration and paired UDP datagrams in each direction.
 - **F1-03 (ci)** [Loopback checks](scripts/test_rd_gateway.py) cover capacity, reconnect, datagram expiry, disabled UDP and failure reporting.
 - **F1-04 (development)** [Signed failure correlation](pr0tect/identity_gate.py) uses one-use challenges and subject-scoped timers.
 - **F1-04 (ci)** [Identity tests](scripts/test_identity_gate.py) reject replay and mismatched scope and check expiry.
@@ -548,7 +548,7 @@ Coordinate protection across sites with explicit tenant boundaries.
 - **F4-05 (development)** [Signed offline export](scripts/adapters/rem0te.mjs) binds a separate approval to the target and patch scan.
 - **F4-05 (ci)** [Synthetic review](scripts/test_rem0te.py) rejects stale scans, mismatched signatures and missing restart evidence before retirement.
 - **F4-05 (lab)** [Rem0te state functions](docs/REM0TE.md#native-state-verification) produced signed evidence for five Windows patch outcomes.
-- **F4-06 (development)** [Offline firewall previews](docs/FIREWALL_PREVIEW.md) simulate per-service decisions. Both appliance checks remain open. [Timed restrictions](pr0tect/restrictions.py) apply to managed listeners. The separate [appliance lease helper](scripts/appliance_lease.sh) needs field validation.
+- **F4-06 (development)** [Offline firewall previews](docs/FIREWALL_PREVIEW.md) simulate per-service decisions. Both appliance checks remain open. [Timed restrictions](pr0tect/restrictions.py) apply to managed listeners. The separate [appliance lease helper](scripts/appliance_lease.sh) needs field validation. [Interrupted lease recovery](docs/MANAGED_ROADMAP.md#interrupted-appliance-leases) checks ownership and requires explicit console approval.
 - **F4-06 (ci)** [Simulation tests](scripts/test_firewall.py) cover both target labels, rejection, expiry, rollback, changed policies and tampering.
 - **F4-07 (development)** [Network report](pr0tect/network_report.py) correlates offline m0nitor observations and local transitions.
 - **F4-07 (ci)** [Export tests](scripts/test_network_report.py) and [transition tests](scripts/test_health_watch.py) check freshness and scope.
@@ -577,7 +577,7 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 
 ### Evidence for F5
 
-- **F5-01 (development)** [Two-guest rehearsal](docs/TEST_INSTALL.md#two-guest-recovery-rehearsal) checks the guest family, fresh demo installation and inactive restore. Native provisioning remains unverified. [Guest configuration](scripts/appliance_config.py) and [encrypted inactive transfer](pr0tect/migration.py) support deployment on a fresh Ubuntu guest.
+- **F5-01 (development)** [Two-guest rehearsal](docs/TEST_INSTALL.md#two-guest-recovery-rehearsal) checks the guest family, fresh demo installation and inactive restore. Native provisioning remains unverified. [Guest configuration](scripts/appliance_config.py) and [encrypted inactive transfer](pr0tect/migration.py) support deployment on a fresh Ubuntu guest. [Headless media and guest checks](docs/APPLIANCE.md) cover pinned first boot, reboot and inactive restoration.
 - **F5-01 (ci)** [Guest transfer tests](scripts/test_vm_lab.py) exercise synthetic recovery and reject container, same-guest, build, platform and digest mismatches.
 - **F5-02 (development)** [Container configuration](docs/CONTAINER.md#persistent-monitor) covers the disposable and persistent synthetic HTTPS monitors with no external network. Public ingress and production service deployment remain outside this lab.
 - **F5-02 (ci)** [Packaging tests](scripts/test_container.py) verify the build, volume limits, restart and cleanup. [Local tests](scripts/test_persistent_lab.py) verify authentication, policy checks, the resident listener and clean shutdown.
@@ -588,7 +588,7 @@ Expand deployment choices after the pilot has a repeatable recovery procedure.
 - **F5-04 (development)** [Offline verifier](pr0tect/offline.py) checks signed KEV, OSV and EPSS files against a pinned delegation, expiry and increasing sequence.
 - **F5-04 (ci)** [Disconnected checks](scripts/test_offline.py) cover key rotation, approval, blocked downgrades, expiry and interrupted writes.
 - **F5-04 (lab)** [Offline exercise](docs/OFFLINE.md#lab-verification) verified a disconnected trial suspended at expiry and checked the desktop and phone review.
-- **F5-05 (development)** [Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). [Worker recovery with 400 sessions](docs/WORKERS.md#recovery-exercise). The 40+ vCPU target check is open. [Target capture](scripts/target_capacity.py) collects scaling, recovery and policy checks on eligible VMs.
+- **F5-05 (development)** [Linux monitor pool](docs/WORKERS.md) · [Supervisor](pr0tect/pool.py) · [TLS worker](pr0tect/worker.py) · [Measured distribution across 1–40 workers](docs/WORKERS.md#shared-host-measurements). [Worker recovery with 400 sessions](docs/WORKERS.md#recovery-exercise). The 40+ vCPU target check is open. [Target capture](scripts/target_capacity.py) collects scaling, recovery and policy checks on eligible VMs. [December 15 recovery results](docs/TEST_READINESS.md#local-engineering-results) cover process loss on nine CPUs.
 - **F5-05 (ci)** [Worker tests](scripts/test_pool.py) cover both TLS protocols, recovery, shared rate limits, certificate rotation, admission, interrupted sessions and audit failure.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)
@@ -648,9 +648,9 @@ Extend the IIS pilot profile with separate, versioned workflow tests for each ap
 - **F7-02 (development)** [Nextcloud fixture](docs/APPLICATION_LABS.md#nextcloud) verifies browser identity, WebDAV uploads, sharing and client sync.
 - **F7-02 (ci)** [HTTPS transfer tests](scripts/test_webdav.py) check the inspection boundary, redaction and size limit. [Native fixture](scripts/nextcloud/run.py) checks assembled bytes, share revocation and two-way sync.
 - **F7-02 (lab)** [Nextcloud 31.0.14](https://github.com/agit8or1/pr0tect/actions/runs/49380445814) confirmed Chromium login and both directions of native Linux synchronization.
-- **F7-03 (development)** [Exchange web monitor](docs/APPLICATION_LABS.md#exchange-web-monitor) covers selected literal routes. Native mailbox and version checks remain open. [Version-labelled health checks](pr0tect/service_checks.py) report each origin component independently.
+- **F7-03 (development)** [Exchange web monitor](docs/APPLICATION_LABS.md#exchange-web-monitor) covers selected literal routes. Native mailbox and version checks remain open. [Version-labelled health checks](pr0tect/service_checks.py) report each origin component independently. [Live workflow counts](docs/MANAGED_ROADMAP.md#observe-client-traffic) distinguish OWA, Autodiscover and ActiveSync requests and responses by category.
 - **F7-03 (ci)** [TLS monitor tests](scripts/test_exchange_web.py) cover synthetic requests, metadata, size limits and route gaps.
-- **F7-04 (development)** [FreeRDP client fixture](scripts/desktop/run.py) exercises repeated frame changes, interruption and a fresh connection. Windows RD Gateway remains unverified. [Managed presets](docs/MANAGED_ROADMAP.md) distinguish TCP reachability, companion readiness and uncovered native client workflows.
+- **F7-04 (development)** [FreeRDP client fixture](scripts/desktop/run.py) exercises repeated frame changes, interruption and a fresh connection. Windows RD Gateway remains unverified. [Managed presets](docs/MANAGED_ROADMAP.md) distinguish TCP reachability, companion readiness and uncovered native client workflows. [Operator-labelled observations](docs/MANAGED_ROADMAP.md#observe-client-traffic) retain connection counts and duration without linking sessions to users.
 - **F7-04 (ci)** [Native FreeRDP client test](https://github.com/agit8or1/pr0tect/actions/runs/49395192487) verified 12 changes over 61 seconds and a fresh client connection. No Microsoft RD Gateway or UDP claim.
 
 [Back to project scope](#project-scope) · [Product tracks](#product-tracks)

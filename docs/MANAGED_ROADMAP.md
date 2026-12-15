@@ -16,6 +16,21 @@ In **Protected services → Add service**, select a preset, review all fields, t
 | SMTP submission, IMAPS, SSH | TCP 1587 → 587, 1993 → 993, 2222 → 22 | Private TCP pass-through. No payload inspection or TLS added by pr0tect |
 | Private DNS | UDP 1053 → 53 | Bounded queries to a private resolver |
 
+### Observe client traffic
+
+Use **Protected services → Exchange checks** on an HTTPS service or **RD Gateway checks** on a private TCP relay to port 443. Only select the checks that match the actual application. The traffic view is separate from **Run origin checks**. Use an isolated service with one known client for each version pair.
+
+1. Record the exact server and client builds as dotted numbers. These are operator labels. Confirm them on the actual machines.
+2. Start the listener, then select **Start observation** before opening the client connection. Complete the workflows described below. Use **Refresh counts** for a fresh snapshot. Reopening the checks page retrieves the current window.
+3. Select **Stop observation** and **Export counts** before starting another version pair. Store the report privately with independent client and server results. The export identifies the service and gateway build. It excludes request URLs, client addresses, headers and payloads.
+4. Repeat after changing a policy. The window freezes after two hours, when the listener stops or when its source policy is edited. Replacing the listener or restarting the gateway discards the in-memory window. Concurrent operators see the same counts. Start and stop actions appear in admin history.
+
+Counts start at zero and include all clients on that listener. Neither a successful origin check nor these observations can establish that authentication or an application workflow completed. The export leaves `native_verified` false. The existing traffic log has its own retention and access controls.
+
+**Exchange.** The new-service preset includes GET, HEAD, POST and OPTIONS. Existing policies are preserved. Check their allowed methods before testing ActiveSync. The counters separate OWA traffic, common sign-in and sign-out routes, Autodiscover XML submissions, ActiveSync OPTIONS and ActiveSync POST. They group upstream 2xx, 3xx, 401 and other responses separately from denials by the method policy or WAF. Other errors and early network refusals remain in Traffic. Health pages are excluded. No XML or mailbox content is decoded by these counters. A login redirect or a synchronization response can still represent an application-level failure.
+
+**RD Gateway.** Start a new connection after starting the observation. Record TCP opens, closes, bidirectional traffic, idle timeouts and longest connection duration. Disconnect and reconnect from the native client. Verify session continuity independently. A single user may create several connections. Repeating this with the companion enabled records datagrams relayed in each direction for paired clients. An existing TCP flow can already have an associated UDP path when counting starts. Compare the results to the client's actual transport selection. No desktop contents are inspected.
+
 ### Exchange web · F7-03
 
 Choose **Exchange checks** only on an Exchange HTTPS service. Supply actual numeric server and client builds. The action issues unauthenticated GET requests directly to the origin using the configured certificate identity for OWA, Autodiscover and ActiveSync health pages. It reports HTTP status and elapsed time per component without displaying response contents. Versions are operator-provided. Export the report for that combination. A 200 response can also come from a generic page.

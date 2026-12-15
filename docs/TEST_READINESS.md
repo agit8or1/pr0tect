@@ -4,7 +4,7 @@
 
 **Hold installation.** The target for December 21, 2026 is an isolated web rehearsal with a report of every unfinished roadmap item. Full functionality remains the installation criterion. A web rehearsal alone cannot meet that criterion.
 
-## Evidence as of December 14
+## Evidence as of December 15
 
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
@@ -65,3 +65,11 @@ The exercise checks generated tracking files, verifies the local package invento
 | F7-03 | An isolated Exchange environment for version-specific webmail, Autodiscover and synchronization checks |
 
 The December 14 standalone rehearsal ran both HTTP rollback exercises with 2,602 observations per protocol. Neither recorded lost requests or audit gaps. The health fixture recorded a failure after maintenance and a recovery 60 seconds later. These are shared-runner results and do not satisfy P6-05.
+
+## Local engineering results
+
+On December 15, the [rollback exercise](../scripts/recovery_load.py) recorded 2,602 observations per protocol with no lost observations or inspection gaps. The rollback completed in 88.412 ms for HTTP/1.1 and 711.425 ms for HTTP/2 on a shared runner. The [separate-host trials](CAPACITY.md#three-guest-capacity-runner) are still required.
+
+The [worker interruption exercise](../scripts/worker_recovery_lab.py) ran 40 processes on nine available CPUs. Of 400 connections, 390 remained open and 10 reconnected. The replacement was ready in 401 ms. The pool reported 1,190 commits, zero rejections and zero write errors. Abrupt process loss can still cause an audit gap. The [policy exercise](../scripts/worker_contract_lab.py) also confirmed that the replacement enforced the pause and resumed. Neither exercise used a 40-vCPU VM.
+
+The [client observation controls](MANAGED_ROADMAP.md#observe-client-traffic) passed a [Chromium exercise](../scripts/check_observation_ui.py) for both application views with isolated fixtures. These results do not establish Windows client authentication, session continuity or mailbox correctness. The outstanding evidence table remains unchanged.
