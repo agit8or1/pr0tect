@@ -28,14 +28,18 @@ def catalog(root):
     for path in sorted((root/'usr/share/modsecurity-crs/rules').glob('REQUEST-*.conf')):
         text = '\n'.join(line for line in path.read_text().splitlines() if not line.lstrip().startswith('#'))
         for line in text.replace('\\\n',' ').splitlines():
-            if not line.startswith('SecRule '):
+            if not re.match(r'^\s*SecRule\s',line):
                 continue
-            code = re.search(r'\bid:(\d+)',line)
-            msg = re.search(r"\bmsg:'([^']+)'",line)
-            if code and msg and "tag:'attack-" in line:
+            code = re.search(r"""\bid:\s*['"]?(\d+)""",line)
+            msg = re.search(r"""\bmsg:\s*(['"])(.*?)\1""",line)
+            tags = sorted(set(re.findall(r"""\btag:\s*['"]?attack-([\w-]+)""",line.lower())))
+            if code and msg and tags:
                 level = re.search(r'paranoia-level/(\d+)',line)
-                rules[code[1]] = dict(id=code[1],label=msg[1][:150],level=level[1] if level else '—',
-                                     rce="tag:'attack-rce'" in line)
+                # Use metadata only. Patterns and comments do not establish CVE coverage.
+                metadata = [msg[2], *re.findall(r"""\b(?:tag|ref):\s*['"]?([^'",]+)""",line)]
+                cves = sorted(set(re.findall(r'\bCVE-\d{4}-\d{4,}\b',' '.join(metadata).upper())))
+                rules[code[1]] = dict(id=code[1],label=msg[2][:150],level=level[1] if level else '—',
+                                     rce='rce' in tags,tags=tags,cves=cves,source=path.name)
     return rules
 
 
@@ -122,6 +126,11 @@ class Settings:
         since = time.time()-7*86400
         c = self.config
         return dict(total=len(self.signatures),rce=sum(r['rce'] for r in self.signatures.values()),
+                    categories=dict(Counter(t for r in self.signatures.values() for t in r['tags'])),
+                    cves=len({cve for r in self.signatures.values() for cve in r['cves']}),
+                    linked=sum(bool(r['cves']) for r in self.signatures.values()),
+                    injection=sum(any(t in ('injection-php','injection-nodejs') for t in r['tags'])
+                                  for r in self.signatures.values()),
                     new=sum(t>=since for t in c['additions'].values()),
                     created=sum(t>=since for t in c['created']),custom=len(c['rules']),
                     enabled=sum(r['enabled'] for r in c['rules']),hits=sum(self.hits.values()),

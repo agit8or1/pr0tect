@@ -25,7 +25,12 @@ async def check():
         with closing(operators.connect(app.authorization.db)) as db, db:
             access.register(db,access.Login(operators.TENANT,'tester',secrets.token_urlsafe(24),
                                             access.totp(seed,access._now()//30)),seed)
-        app.settings.load_catalog()
+        folder = root/'usr/share/modsecurity-crs/rules'
+        folder.mkdir(parents=True)
+        (folder/'REQUEST-932-test.conf').write_text(
+            "SecRule x y \"id:932100,msg:'Sample CVE-2020-12345',tag:'attack-rce'\"\n"
+            "SecRule x y \"id:932101,msg:'Example',tag:'attack-sqli'\"\n")
+        app.settings.load_catalog(root)
         checks = asyncio.Queue()
         async def request(action, ticket, **kwargs):
             assert action=='check'
@@ -58,6 +63,8 @@ async def check():
                 await page.set_viewport_size(dict(width=width,height=height))
                 if width<946:
                     await page.locator('#toggle').click()
+                assert await page.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)<=14")
+                assert await page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 version = page.locator('#gatewayBuild')
                 await expect(version).to_have_text('v'+managed.__version__)
                 await expect(version).to_be_in_viewport(ratio=1)
@@ -81,6 +88,15 @@ async def check():
             await click('dashboard')
             await click('prefs:rce')
             await expect(page.locator('#filterSignatures')).to_be_visible()
+            await click('prefs:cve')
+            await expect(page.locator('.sigRow')).to_have_count(1)
+            await page.fill('#filterSignatures','cve-2020-12345')
+            await expect(page.locator('#sigCount')).to_have_text('1')
+            await page.fill('#filterSignatures','missing')
+            await expect(page.locator('#sigEmpty')).to_be_visible()
+            await click('prefs:catalog')
+            await page.select_option('#sigCategory','sqli')
+            await expect(page.locator('.sigRow:visible')).to_contain_text('932101')
             await click('prefs:users')
             await page.fill('#inviteName','second')
             await click('account:invite')

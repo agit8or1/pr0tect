@@ -20,6 +20,19 @@ class Preferences(unittest.IsolatedAsyncioTestCase):
         self.settings = Settings(self.root)
         self.routes = Routes('127.0.0.1',self.root)
 
+    def test_cve_metadata(self):
+        folder = self.root/'usr/share/modsecurity-crs/rules'
+        folder.mkdir(parents=True)
+        (folder/'REQUEST-932-test.conf').write_text(
+            "# CVE-2000-9999\n"
+            "SecRule x y \"id:1,msg:'Example CVE-2001-12345',tag:'attack-rce'\"\n"
+            "SecRule x y \"id:2,msg:'Example',tag:'attack-injection-php',ref:'cve-2001-12345'\"\n"
+            "SecRule x CVE-2001-5555 \"id:3,msg:'Other',tag:'attack-sqli'\"\n")
+        self.settings.load_catalog(self.root)
+        stats = self.settings.stats()
+        self.assertEqual((stats['cves'],stats['linked'],stats['injection'],stats['rce']),(1,2,1,1))
+        self.assertEqual(self.settings.signatures['2']['cves'],['CVE-2001-12345'])
+
     def test_catalog(self):
         folder = self.root/'usr/share/modsecurity-crs/rules'
         folder.mkdir(parents=True)

@@ -69,3 +69,11 @@
 #prefBody input:not([type=checkbox]),#prefBody select{width:100%;margin:6px 0 12px;min-width:0}
 #prefBody summary{margin-top:14px;cursor:pointer;color:var(--blue)}
 #prefMessage{white-space:pre-wrap}
+html:root{font-size:clamp(13px,.89vw,14px)}
+#gatewayView h1{font-size:clamp(22px,1.6vw,28px)}
+#gatewayView h2{font-size:1.12rem}
+#gatewayView .metricValue b{font-size:clamp(22px,1.7vw,30px)}
+#gatewayView .totals strong{font-size:1.5em}
+#gatewayView .totals div{padding:12px;min-width:0}
+#gatewayView .sigTotals small{font-size:.9rem}
+#gatewayView .sigRow small{color:var(--muted)}

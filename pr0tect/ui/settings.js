@@ -3,11 +3,17 @@ const settingsLinks=[['users','Users & sessions'],['tls','TLS certificates'],['c
 function signatureStats(){
  const s=data.signatures;
  if(!s)return '';
- const cards=[['RCE signatures',s.rce,'rce','Installed · remote code execution'],['New signatures',s.new,'new','CRS additions · 7 days'],['Created signatures',s.created,'custom',s.enabled+' enabled now · creations over 7 days'],['Custom blocks',s.hits,'custom','Since gateway startup']];
+ const cards=[
+  ['RCE signatures',s.rce,'rce','Tagged attack-rce'],
+  ['CVE references',s.cves,'cve',s.linked+' rules name these CVEs'],
+  ['Code injection',s.injection,'injection','PHP and Node.js'],
+  ['SQL injection',s.categories.sqli||0,'sqli','Tagged attack-sqli'],
+  ['Cross-site scripting',s.categories.xss||0,'xss','Tagged attack-xss'],
+  ['New signatures',s.new,'new','CRS additions · 7 days'],['Created signatures',s.created,'custom',s.enabled+' enabled now · creations over 7 days'],['Custom blocks',s.hits,'custom','Since gateway startup']];
  return '<section class="panel"><div class="panelTitle"><h2>Signature coverage</h2>'+button('prefs:catalog','Browse all '+s.total,'link')+'</div><div class="totals sigTotals">'+cards.map(([name,n,target,hint])=>'<div><button data-action="prefs:'+target+'">'+name+'<strong>'+n+'</strong><small>'+hint+'</small></button></div>').join('')+'</div><p>'+(!data.protection.waf?'Inspection unavailable. ':!data.protection.services.some(x=>x.running&&x.kind==='https')?'No HTTPS listener running. ':'')+'Installed counts include higher paranoia levels. Actual coverage depends on the active policy.</p></section>';
 }
 function settingsShell(){
- const current=['new','rce'].includes(settingsTab)?'catalog':settingsTab;
+ const current=['new','rce','cve','injection','sqli','xss'].includes(settingsTab)?'catalog':settingsTab;
  return '<div class="titlebar"><h1>Settings</h1>'+button('prefs:'+settingsTab,'Reload')+'</div><div class="actions prefNav">'+settingsLinks.map(([id,label])=>button('prefs:'+id,label,id===current?'primary':'ghost')).join('')+'</div><div id="prefBody" class="stack" aria-live="polite">Loading…</div><section class="surface"><h2>Gateway administration</h2><div class="actions">'+button('security','Admin access & MFA')+button('service','Service policies')+button('firewall','Firewall & setup')+button('software','Software updates')+button('history','Audit history')+'</div></section>';
 }
 function teamView(s){
@@ -34,9 +40,25 @@ function preferenceView(s){
    (services.length?'<div class="customForm"><label>Name<input id="ruleName" maxlength="64"></label><label>HTTPS listener<select id="ruleService">'+services.map(x=>'<option>'+esc(x.name)+'</option>').join('')+'</select></label><label>Method<select id="ruleMethod">'+['ANY','GET','HEAD','POST','OPTIONS','PUT','PATCH','DELETE'].map(m=>'<option>'+m+'</option>').join('')+'</select></label><label>Path<input id="rulePath" maxlength="256" placeholder="/private"></label></div>'+button('prefSave:create','Create disabled rule','primary'):button('protect:new','Add an HTTPS listener'))+
    '</section><section class="surface"><h2>Custom signatures</h2>'+(s.rules.map(r=>'<div class="gatewayRow"><span>'+esc(r.name)+' · '+(r.enabled?'Enabled':'Disabled')+'<br>'+esc(r.service)+' · '+r.method+' <code>'+esc(r.path)+'</code><br><small>'+new Date(r.created*1000).toLocaleString()+' · '+r.hits+' blocks since startup · '+esc(r.id)+'</small></span><div class="actions">'+button('prefSave:toggle:'+r.id,r.enabled?'Disable':'Enable')+(r.enabled?'':button('prefSave:delete:'+r.id,'Delete'))+'</div></div>').join('')||'<p>No custom signatures yet.</p>')+'</section>';
  }
- if(['catalog','new','rce'].includes(settingsTab)){
-  const rows=s.signatures.filter(r=>settingsTab==='rce'?r.rce:settingsTab==='new'?r.added*1000>=Date.now()-604800000:true);
-  return '<section class="surface"><h2>Installed CRS signatures · '+rows.length+'</h2><p>Inbound rules with attack tags. PL means paranoia level. Higher levels may be inactive. New IDs are tracked across gateway restarts after the first baseline.</p><div class="actions">'+button('prefs:catalog','All')+button('prefs:rce','RCE')+button('prefs:new','Added in 7 days')+'</div><label>Search by ID or description<input type="search" id="filterSignatures"></label>'+(rows.map(r=>'<div class="gatewayRow sigRow"><span>'+esc(r.id)+' · '+esc(r.label)+'</span><b>'+(r.rce?'RCE · ':'')+'PL '+esc(r.level)+'</b></div>').join('')||'<p>No matching signatures.</p>')+'</section>';
+ if(['catalog','new','rce','cve','injection','sqli','xss'].includes(settingsTab)){
+  const match={
+   new:r=>r.added*1000>=Date.now()-604800000,
+   cve:r=>r.cves.length>0,
+   injection:r=>r.tags.some(t=>['injection-php','injection-nodejs'].includes(t)),
+   catalog:()=>true
+  };
+  const rows=s.signatures.filter(match[settingsTab]|| (r=>r.tags.includes(settingsTab)));
+  const categories=[...new Set(rows.flatMap(r=>r.tags))].sort();
+  const filters=[['catalog','All'],['rce','RCE'],['cve','CVE references'],['injection','PHP / Node.js'],['sqli','SQLi'],['xss','XSS'],['new','Added in 7 days']];
+  return '<section class="surface"><h2>Installed CRS signatures · <span id="sigCount" aria-live="polite">'+rows.length+'</span></h2>'+
+   '<p>Inbound rules with attack tags. One rule can match many vulnerabilities. Only CVEs named in rule metadata appear here. Categories can overlap. PL means paranoia level. Higher levels may be inactive.</p>'+
+   '<div class="actions">'+filters.map(([id,label])=>button('prefs:'+id,label,id===settingsTab?'primary':'')).join('')+'</div>'+
+   '<div class="customForm"><label>Category<select id="sigCategory"><option value="">All categories</option>'+
+   categories.map(t=>'<option value="'+esc(t)+'">'+esc(t)+' ('+rows.filter(r=>r.tags.includes(t)).length+')</option>').join('')+'</select></label>'+
+   '<label>Search by ID, CVE, category or description<input type="search" id="filterSignatures"></label></div>'+
+   '<p id="sigEmpty" '+(rows.length?'hidden':'')+'>No matching signatures.</p>'+
+   rows.map(r=>'<div class="gatewayRow sigRow" data-tags="'+esc(r.tags.join(' '))+'"><span>'+esc(r.id)+' · '+esc(r.label)+'<br><small>'+
+    esc([...r.tags,...r.cves,r.source].join(' · '))+'</small></span><b>PL '+esc(r.level)+'</b></div>').join('')+'</section>';
  }
  const ai=settingsTab==='ai',saved=ai?s.has_key:s.has_hook;
  return '<section class="surface"><h2>'+(ai?'OpenAI API':'Webhook alerts')+'</h2><p>'+(ai?'Analyze the last 24 hourly buckets on demand. Only aggregate forwarded, blocked, WAF and error counts are sent to OpenAI. Advice cannot change policy. Usage may incur API charges.':'Send a JSON event and aggregate count to a public HTTPS endpoint when blocked traffic reaches the threshold in a rolling minute. Last automatic delivery · '+esc(s.delivery))+'</p>'+
@@ -45,7 +67,17 @@ function preferenceView(s){
  '</div><p><label><input type="checkbox" id="prefClear"> Remove stored credential when saving with status off</label></p><div class="actions">'+button('prefSave:'+settingsTab,'Save settings','primary')+button('prefSave:'+(ai?'analyze':'test'),ai?'Analyze traffic now':'Send test event')+'</div><p>Test actions use the saved configuration. Credentials are stored on this VM in a service-only file.</p><div id="prefMessage" role="status"></div></section>';
 }
 document.addEventListener('input',e=>{
- if(e.target.id==='filterSignatures')document.querySelectorAll('.sigRow').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+ if(['filterSignatures','sigCategory'].includes(e.target.id)){
+  const term=document.querySelector('#filterSignatures').value.trim().toLowerCase();
+  const tag=document.querySelector('#sigCategory').value;
+  let count=0;
+  document.querySelectorAll('.sigRow').forEach(r=>{
+   r.hidden=!!(tag&&!r.dataset.tags.split(' ').includes(tag))||!r.textContent.toLowerCase().includes(term);
+   if(!r.hidden)count++;
+  });
+  document.querySelector('#sigCount').textContent=count;
+  document.querySelector('#sigEmpty').hidden=count>0;
+ }
 });
 async function preferenceAction(cmd,key,name){
  const area=$('prefBody');
