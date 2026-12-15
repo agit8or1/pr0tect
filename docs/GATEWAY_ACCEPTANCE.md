@@ -1,6 +1,6 @@
 # Development gateway acceptance · 15 December 2026
 
-**Development v0.1.0-beta.7.dev.1 · Partial implementation, isolated validation only.** The development build uses native ModSecurity workers. The installed systemd gateway was neither changed nor interrogated for traffic. These figures describe the host packages and the development worker pair. A field operator still needs to verify routing, origin isolation and application compatibility. No production or pilot approval is implied.
+**Beta v0.1.0-beta.7 · Partial implementation, isolated validation only.** The development build uses native ModSecurity workers. The installed systemd gateway was neither changed nor interrogated for traffic. These figures describe the host packages and the development worker pair. A field operator still needs to verify routing, origin isolation and application compatibility. No production or pilot approval is implied.
 
 ## What changed in the inventory
 
@@ -109,6 +109,7 @@ The subsequent version and update-screen change passed 28 version and software t
 
 ## Exact change list relative to the beta.6 main branch
 
+- BETA.md
 - CHANGELOG.md
 - FEATURES.md
 - README.md
@@ -116,6 +117,7 @@ The subsequent version and update-screen change passed 28 version and software t
 - docs/MANAGED_ROADMAP.md
 - docs/RELEASE_REVIEW.md
 - docs/SETTINGS.md
+- docs/TEST_INSTALL.md
 - docs/build-subject.json
 - docs/gateway-evidence/dashboard-1280x720.png
 - docs/gateway-evidence/dashboard-1366x768.png
@@ -146,6 +148,7 @@ The subsequent version and update-screen change passed 28 version and software t
 - scripts/check_crs_release.py
 - scripts/check_gateway_ops.py
 - scripts/check_settings_ui.py
+- scripts/install-service.sh
 - scripts/lab_package.sh
 - scripts/test_crs_inventory.py
 - scripts/test_live.py

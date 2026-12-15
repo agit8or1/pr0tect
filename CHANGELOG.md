@@ -2,11 +2,11 @@
 
 This log tracks changes to the project.
 
-## v0.1.0-beta.7.dev.1 (development only)
+## v0.1.0-beta.7
 
 - Add worker inventory checks, signed CRS previews, policy controls and optional response inspection.
 - Report gateway traffic and review findings. [Test results and limitations](docs/GATEWAY_ACCEPTANCE.md)
-- Show which branch supplies gateway updates. The published package on main remains v0.1.0-beta.6.
+- Show which branch supplies gateway updates.
 
 ## v0.1.0-beta.6
 

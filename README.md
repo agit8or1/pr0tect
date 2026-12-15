@@ -1,4 +1,4 @@
-**[v0.1.0-beta.7.dev.1 · Development preview](docs/GATEWAY_ACCEPTANCE.md)** · [Main release v0.1.0-beta.6](BETA.md) · [Settings and TLS](docs/SETTINGS.md) · [Install or upgrade](docs/TEST_INSTALL.md)
+**[v0.1.0-beta.7 · Acceptance report](docs/GATEWAY_ACCEPTANCE.md)** · [Main release v0.1.0-beta.7](BETA.md) · [Settings and TLS](docs/SETTINGS.md) · [Install or upgrade](docs/TEST_INSTALL.md)
 
 <div align="center">
 
