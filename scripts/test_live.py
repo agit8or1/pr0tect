@@ -34,7 +34,7 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
                 req = await reader.read(16384)
                 if req:
                     self.received.append(req)
-                    writer.write(b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok' if req.startswith(b'GET ') else req)
+                    writer.write(b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok' if req.startswith(b'GET ') or getattr(self,'http_only',False) else req)
                     await writer.drain()
             finally:
                 writer.close()

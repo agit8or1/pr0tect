@@ -1,5 +1,7 @@
 """Bounded local observations. Only hourly aggregate counts are checkpointed."""
 import asyncio
+import hashlib
+import secrets
 from contextlib import closing
 import sqlite3
 from collections import Counter, deque
@@ -15,11 +17,39 @@ KEYS = {'forwarded', 'blocked', 'errors', 'waf'}
 class Activity:
     def __init__(self, folder):
         self.path = folder / 'traffic.hours'
+        self.salt = secrets.token_bytes(32)
+        self.started = int(time.time())
         self.events = deque(maxlen=1000)
         self.hours = {}
+        self.series_path = folder/'https.totals'
+        self.minutes = {}
+        self.web_hours = {}
+        self.series_start = self.started
         self.dirty = False
         self.warning = ''
         self.lock = asyncio.Lock()
+        try:
+            if self.series_path.is_symlink() or self.series_path.stat().st_size>512*1024:
+                raise ValueError
+            data = json.loads(self.series_path.read_bytes())
+            if type(data['since']) is not int:
+                raise ValueError
+            for dest,key,size in ((self.minutes,'minutes',60),(self.web_hours,'hours',720)):
+                if not isinstance(data[key],dict) or len(data[key])>size:
+                    raise ValueError
+                for stamp,counters in data[key].items():
+                    if (not stamp.isdecimal() or not isinstance(counters,dict)
+                            or set(counters)-KEYS-{'inspected','custom','rate','network','gaps'}
+                            or any(type(v) is not int or v<0 for v in counters.values())):
+                        raise ValueError
+                    dest[int(stamp)] = Counter(counters)
+            self.series_start = data['since']
+        except FileNotFoundError:
+            pass
+        except (OSError,TypeError,KeyError,ValueError,RecursionError):
+            self.web_hours.clear()
+            self.minutes.clear()
+            self.warning = 'Could not read HTTPS totals.'
         try:
             if self.path.is_symlink() or self.path.stat().st_size > 8192:
                 raise ValueError
@@ -36,7 +66,13 @@ class Activity:
         except (OSError, ValueError, RecursionError):
             self.warning = 'Could not read saved traffic totals.'
 
-    def record(self, c, instance, peer, result, reason, status=0):
+    def route_key(self,target):
+        return hashlib.blake2s(target.partition(b'?')[0],key=self.salt,digest_size=8).hexdigest()
+
+    def record(self, c, instance, peer, result, reason, status=0, trace=None):
+        trace = dict(trace or {})
+        if 'start' in trace:
+            trace['ms'] = round((time.perf_counter()-trace.pop('start'))*1000,2)
         now = int(time.time())
         hour = now // 3600
         if hour not in self.hours:
@@ -45,9 +81,34 @@ class Activity:
         bucket[result] += 1
         if reason == 'WAF':
             bucket['waf'] += 1
+        if c['kind']=='https':
+            for series,stamp in ((self.minutes,now//60),(self.web_hours,hour)):
+                if stamp not in series:
+                    self.prune_series(now)
+                window = series.setdefault(stamp,Counter())
+                window[result] += 1
+                if 'ids' in trace:
+                    window['inspected'] += 1
+                if reason=='Inspection unavailable' or (result=='forwarded' and 'ids' not in trace):
+                    window['gaps'] += 1
+                key = {'Rate limit':'rate','Network policy':'network','WAF':'waf'}.get(reason)
+                if key:
+                    window[key] += 1
+                if reason.startswith('Custom rule '):
+                    window['custom'] += 1
         self.events.appendleft(dict(time=now, instance=instance, service=c['name'], kind=c['kind'], client=peer,
-                                    result=result, reason=reason, status=status))
+                                    result=result, reason=reason, status=status,**trace))
         self.dirty = True
+
+    def prune_series(self,now):
+        for series,stamp,size in ((self.minutes,now//60,60),(self.web_hours,now//3600,720)):
+            for k in list(series):
+                if not stamp-size<k<=stamp:
+                    del series[k]
+
+    def series(self):
+        self.prune_series(int(time.time()))
+        return dict(minutes=self.minutes,hours=self.web_hours,since=self.series_start)
 
     def prune(self, hour):
         self.hours = {k:v for k,v in self.hours.items() if hour-24 < k <= hour}
@@ -58,13 +119,13 @@ class Activity:
         return dict(hours=[dict(hour=k, **self.hours.get(k, {})) for k in range(hour-23, hour+1)],
                     warning=self.warning)
 
-    def _write(self, raw):
+    def _write(self, raw, path=None):
         with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as f:
             try:
                 f.write(raw)
                 f.flush()
                 os.fsync(f.fileno())
-                os.replace(f.name, self.path)
+                os.replace(f.name, path or self.path)
             finally:
                 Path(f.name).unlink(missing_ok=True)
 
@@ -75,6 +136,7 @@ class Activity:
             self.dirty = False
             try:
                 await asyncio.to_thread(self._write, json.dumps(self.hours).encode())
+                await asyncio.to_thread(self._write, json.dumps(self.series()).encode(),self.series_path)
                 self.warning = ''
             except OSError:
                 self.warning = 'Traffic totals could not be saved. Check disk space and permissions.'

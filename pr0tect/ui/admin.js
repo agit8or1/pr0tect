@@ -4,9 +4,9 @@ function downloadLocal(name,format,content){
  const a=document.createElement('a');a.href=url;a.download='pr0tect-'+name+(html?'.html':pem?'.pem':'.json');a.click();
  setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
-async function customerRequest(path,body){
+async function customerRequest(path,body,timeout=10000){
  const result=await fetch('/api/'+path,{method:'POST',credentials:'same-origin',redirect:'error',
-  headers:{'X-Pr0tect-Session':data.token,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(10000)});
+  headers:{'X-Pr0tect-Session':data.token,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(timeout)});
  if(!result.ok)throw Error('Request refused');
  return await result.json();
 }

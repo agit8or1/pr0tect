@@ -113,7 +113,9 @@ def permitted(req, methods):
     if head.method.decode('ascii') not in methods:
         return False
     # Reject ambiguous routing, encoded separators, traversal and method override headers.
-    path = head.target.partition(b'?')[0]
+    path,_,query = head.target.partition(b'?')
+    if re.search(rb'[\r\n][ \t]*[A-Za-z0-9_-]+:',unquote_to_bytes(query)):
+        return False
     decoded = unquote_to_bytes(path)
     if (re.search(rb'%(?![a-fA-F0-9]{2})|%2[fF]|%5[cC]|%25', path)
             or re.search(rb'[\x00-\x1f\x7f\\\\]|//', decoded)
@@ -145,6 +147,7 @@ class Listener:
         self.origin = urlsplit(f"https://{c['identity']}:{c['upstream']}")
         self.server = None
         self.tasks = set()
+        self.checked = self.origin_ms = None
         self.paths = {}
         self.observation = None
         self.routes = None
@@ -162,7 +165,7 @@ class Listener:
         c = self.c
         public = {k:c[k] for k in FIELDS - {'key','cert','ca'}}
         temporary = self.restriction.document if self.restriction and self.restriction.active() else None
-        return dict(public, restriction=temporary, instance=self.instance, version=self.version, running=bool(self.server), error=self.error,renewal=self.renewal,
+        return dict(public, checked=self.checked, origin_ms=self.origin_ms, restriction=temporary, instance=self.instance, version=self.version, running=bool(self.server), error=self.error,renewal=self.renewal,
                     issuer=self.leaf.issuer.rfc4514_string() if self.leaf else None,
                     origin_ca=bool(c['ca']),self_issued=bool(self.leaf and self.leaf.issuer==self.leaf.subject),
                     fingerprint=self.leaf.fingerprint(hashes.SHA256()).hex() if self.leaf else None,
@@ -189,6 +192,17 @@ class Listener:
         return None
 
     async def probe(self):
+        start = time.perf_counter()
+        try:
+            result = await self._probe()
+        except Exception:
+            self.checked = self.origin_ms = None
+            raise
+        self.checked = int(time.time())
+        self.origin_ms = round((time.perf_counter()-start)*1000,2)
+        return result
+
+    async def _probe(self):
         if self.c['kind']=='rdudp':
             parent = self.parent_for()
             check(parent,'Start a private TCP listener with the same host and origin on upstream 443 first.')
@@ -210,14 +224,14 @@ class Listener:
         check(200 <= code < 400, f'Origin returned HTTP {code}. Choose a health path returning 2xx or 3xx.')
         return f'Origin TLS identity verified · HTTP {code}'
 
-    def record(self, peer, result, reason, status=0):
+    def record(self, peer, result, reason, status=0, trace=None):
         self.counts[result] += 1
         if reason == 'WAF':
             self.counts['waf'] += 1
         if result=='blocked' and self.routes and self.routes.settings:
             self.routes.settings.blocked()
         if self.activity is not None:
-            self.activity.record(self.c, self.instance, peer, result, reason, status)
+            self.activity.record(self.c, self.instance, peer, result, reason, status, trace)
 
     def admit(self, peer):
         return not self.denial(peer)
@@ -295,8 +309,9 @@ class Listener:
             out.close()
             await asyncio.gather(*tasks,return_exceptions=True)
 
-    async def exchange(self, reader, writer):
+    async def exchange(self, reader, writer, trace):
         conn, req = await read_request(reader, writer, self.c['host'], self.c['port'])
+        trace['route'] = self.activity.route_key(req.head.target) if self.activity else None
         observation = self.observation
         key = service_checks.workflow(req.head) if observation and observation.live() else None
         if not permitted(req,self.c['methods'].split()):
@@ -314,17 +329,27 @@ class Listener:
                 denied = Refused(403)
                 denied.reason = 'Custom rule '+rule
                 raise denied
-        if await self.firewall.blocked(req,peer,self.bind,self.c['port']):
+        inspect = getattr(type(self.firewall),'inspect_service',None)
+        if inspect:
+            result = await self.firewall.inspect_service(self.c['name'],req,peer,self.bind,self.c['port'])
+            trace.update(ids=result['ids'],waf_ms=result['waf_ms'],mode=result['mode'],crs=result['crs'])
+            blocked = result['blocked']
+        else:
+            blocked = await self.firewall.blocked(req,peer,self.bind,self.c['port'])
+        if blocked:
             if key:
                 observation.response(key,None)
             denied = Refused(403)
             denied.reason = 'WAF'
             raise denied
+        start = time.perf_counter()
+        trace['upstream'] = True
         response = await self.web(req,peer)
+        trace['origin_ms'] = round((time.perf_counter()-start)*1000,2)
         if key:
             observation.response(key,response.head.status_code)
         send_response(writer,conn,response)
-        self.record(peer, 'forwarded', 'Origin response', response.head.status_code)
+        self.record(peer, 'forwarded', 'Origin response', response.head.status_code, trace)
         await writer.drain()
 
     async def handle(self, reader, writer):
@@ -333,6 +358,7 @@ class Listener:
             writer.close()
             return
         web = self.c['kind'] == 'https'
+        trace = dict(start=time.perf_counter())
         status = 0
         peer = writer.get_extra_info('peername')[0]
         reason = 'Capacity' if len(self.tasks) >= 64 else self.denial(peer)
@@ -341,7 +367,7 @@ class Listener:
                 raise Refused(403)
             self.tasks.add(task)
             if web:
-                await asyncio.wait_for(self.exchange(reader,writer), 20)
+                await asyncio.wait_for(self.exchange(reader,writer,trace), 20)
             else:
                 await self.relay(reader,writer)
         except Refused as exc:
@@ -353,7 +379,7 @@ class Listener:
             status, reason = 502, 'Connection or protocol error'
         finally:
             if status:
-                self.record(peer, 'blocked' if status < 500 else 'errors', reason, status if web else 0)
+                self.record(peer, 'blocked' if status < 500 else 'errors', reason, status if web else 0, trace)
                 if web and not writer.is_closing():
                     writer.write(f'HTTP/1.1 {status} Refused\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'.encode())
             self.tasks.discard(task)
@@ -672,6 +698,8 @@ class Routes:
                 await item.stop()
             elif action == 'remove':
                 check(not item.server, 'Stop the service before removing it.')
+                check(not hasattr(type(self.firewall),'inspect_service') or name not in self.firewall.pools,
+                      'Restore the default HTTPS policy before removing this service.')
                 check(not self.settings or not any(r['service']==name for r in self.settings.config['rules']),
                       'Delete the custom signatures for this service first.')
                 (self.folder / (name+'.json')).unlink()

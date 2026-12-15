@@ -75,34 +75,20 @@ function searchResults(){
  $('results').innerHTML=services.map(s=>row(s.name,s.host+' · '+s.port,'find:'+s.name)).join('')+pages.join('')||'<p>No matches</p>';
 }
 function overview(){
+ if(page==='dashboard'||page==='alerts')return operations();
  const p=data.protection, rows=p.services, listening=rows.filter(s=>s.running).length;
  const count=k=>rows.reduce((n,s)=>n+(s.counts[k]||0),0);
- const alerts=p.failed.map(name=>row(name,'Restore failed','service','coral'));
- if(!p.waf)alerts.push(row('HTTPS inspection','Unavailable','rules','coral'));
- for(const s of rows){
-  if(s.restriction)alerts.push(row(s.name,'Temporary restriction · '+new Date(s.restriction.expires*1000).toLocaleTimeString(),'editPolicy:'+s.name,'amber'));
-  if(!s.running||s.error)alerts.push(row(s.name,s.error||'Stopped','service','amber'));
-  if(s.expires&&Date.parse(s.expires)-Date.now()<=30*86400000)alerts.push(row(s.name,'Certificate expiry · '+s.expires,'certs','amber'));
-  if(s.counts.errors)alerts.push(row(s.name,s.counts.errors+' errors','traffic','coral'));
- }
  const panel=(title,link,label,body)=>'<section class="panel"><div class="panelTitle"><h2>'+title+'</h2><button class="link" data-action="'+link+'">'+label+icon('arrow')+'</button></div>'+body+'</section>';
  const title=name=>'<div class="titlebar"><div class="headline"><h1>'+name+'</h1></div><div class="actions">'+button('refresh','Refresh')+button('protect:new','+ Add service','primary')+'</div></div>';
-  if(data.signatures?.alerts&&data.signatures.delivery.startsWith('Failed'))alerts.push(row('Webhook',data.signatures.delivery,'prefs:alerts','coral'));
- const issues=alerts.join('')||'<p>'+(rows.length?'No current service warnings.':'No services configured. Add a service and test its origin to begin.')+'</p>';
  const traffic=rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),(s.counts.forwarded||0)+' forwarded · '+(s.counts.blocked||0)+' blocked · '+(s.counts.errors||0)+' errors')).join('')||'<p>No listener traffic recorded.</p>';
  const counters=[['Listening',listening,'server','blue','service'],['Forwarded',count('forwarded'),'flow','teal','traffic'],['Blocked',count('blocked'),'ban','coral','traffic'],['WAF blocks',count('waf'),'shield','violet','rules'],['Errors',count('errors'),'alert','amber','alerts']];
  const metrics='<section class="metrics">'+counters.map(([label,value,sym,color,link])=>'<button class="metric '+color+'" data-action="'+link+'"><span class="metricLabel">'+icon(sym)+'<span>'+label+'</span></span><span class="metricValue"><b>'+value+'</b></span></button>').join('')+'</section>';
  const note='<small class="muted">Listener totals since start · WAF blocks are included in blocked traffic. Admin visits and origin tests are excluded.</small>';
- if(page==='alerts')return title('Needs attention')+panel('Service warnings','service','Services',issues);
  if(page==='traffic')return title('Traffic')+metrics+note+hourly()+panel('By service','service','Services',traffic);
  if(page==='certs')return title('Certificates')+panel('Listener certificates','service','Manage services',rows.filter(s=>s.fingerprint).map(s=>row(s.name+' · '+s.host,'Expires '+s.expires+' · '+(s.renewal||'Manual'))).join('')||'<p>No TLS certificates configured.</p>');
- if(page==='rules')return title('WAF & policies')+signatureStats()+panel('HTTPS inspection','service','Manage services',
+ if(page==='rules')return title('WAF & policies')+button('prefs:rulesets','Ruleset management & service policies')+signatureStats()+panel('HTTPS inspection','service','Manage services',
  '<p>'+(p.waf?'ModSecurity and OWASP CRS loaded.':'Inspection unavailable.')+' Only HTTPS listeners inspect HTTP content. Select a service to edit its live policy.</p>'+rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),(s.kind==='https'?s.methods+' · '+(s.counts.waf||0)+' WAF blocks':'No HTTP inspection')+' · '+s.rate+'/min per IP · '+(s.restriction?'Restricted · ':'')+'Edit','editPolicy:'+s.name)).join(''));
- return title('Dashboard')+metrics+note+signatureStats()+'<div class="gatewayGrid">'+
- panel('Needs attention','alerts','View all',issues)+
- panel('Gateway health','software','Build',row('HTTPS inspection',p.waf?'CRS loaded':'Unavailable','rules',p.waf?'teal':'coral')+row('Listeners',listening+' of '+rows.length+' running')+row('Active connections',rows.reduce((n,s)=>n+s.active,0),'traffic'))+
- hourly()+
- panel('Protected services','service','Manage',rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),s.running?'Listening':'Stopped','service',s.running?'teal':'amber')).join('')||'<p>Start with a website, TLS relay, private TCP or DNS service.</p>'+button('firewall','View firewall instructions','link'))+'</div>';
+ return operations();
 }
 // Only deliberate input extends idle time. Background polling never does.
 let nextActivity=0;
@@ -122,7 +108,7 @@ async function refresh(){
   if(!res.ok)throw Error();
   const state=await res.json();
   if(page!==before)return;
-  data.protection=state.protection;data.signatures=state.signatures;
+  data.ops=state.ops;data.protection=state.protection;data.signatures=state.signatures;
   $('freshness').textContent='Updated '+new Date().toLocaleTimeString();
   render();
  }catch{$('freshness').textContent='Offline · showing last snapshot';}
@@ -145,6 +131,7 @@ function firewall(){
  '<a href="https://github.com/agit8or1/pr0tect/blob/main/docs/OPERATIONS.md" target="_blank" rel="noopener noreferrer">Open the installation and operations guide</a></section>';
 }
 function render(){
+ $('gatewayView').classList.toggle('ops',page==='dashboard');
  for(const link of document.querySelectorAll('nav button'))link.setAttribute('aria-current',link.dataset.action===(page==='liveWizard'?'service':page)?'page':'false');
  for(const link of document.querySelectorAll('nav button'))link.classList.toggle('active',link.getAttribute('aria-current')==='page');
  if(page==='settings'){$('gatewayView').innerHTML=settingsShell();preferenceAction('load');return;}
@@ -169,6 +156,9 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');
  if(!el)return;
  const [cmd,key,name]=el.dataset.action.split(':');
+ if(cmd==='range'){horizon=+key;render();return;}
+ if(cmd==='drill')return detailsFor(+key);
+ if(cmd==='crs')return rulesetAction(key);
  if(cmd==='menu')return menu($('shade').hidden);
  menu(false);
  if(cmd==='settings'||cmd==='prefs'){settingsTab=key||'users';return visit('settings');}

@@ -89,6 +89,7 @@ async def check():
                 await expect(page.locator('#gatewayView')).to_contain_text('Last GitHub check')
             await click('software:cancel')
             await click('dashboard')
+            await click('prefs:catalog')
             await click('prefs:rce')
             await expect(page.locator('#filterSignatures')).to_be_visible()
             await click('prefs:cve')

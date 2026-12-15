@@ -1,0 +1,163 @@
+// A finite window over authenticated HTTPS event records. No synthetic samples.
+let horizon=3600,grouping='Category',drills=[];
+const when=t=>t?new Date(t*1000).toLocaleString():'Unknown';
+const fmt=(value,unit='')=>value==null?'Unknown':value+unit;
+function percentile(rows,field,q){
+ const v=rows.map(r=>r[field]).filter(Number.isFinite).sort((a,b)=>a-b);
+ return v.length?v[Math.ceil(v.length*q)-1]:null;
+}
+function drill(label,rows,content,cls='',explanation=''){
+ const id=drills.push({label,rows,explanation})-1;
+ return `<button class="${cls}" data-action="drill:${id}" aria-label="${esc(label)}">${content}</button>`;
+}
+function detailsFor(id){
+ const {label,rows,explanation}=drills[id];
+ const modal=document.createElement('dialog');
+ modal.className='opsDetail';
+ modal.innerHTML=`<form method="dialog"><button class="ghost">Close</button></form><h2>${esc(label)}</h2><p>${esc(explanation)}</p>
+ <p>${rows.length} retained HTTPS events · paths are private fingerprints · timestamps are local</p>`+
+ rows.map(e=>`<article><b>${esc(e.service)} · ${esc(e.reason)} · ${e.status||'No response'}</b>
+ <p>${when(e.time)} · ${esc(e.client)} · ${esc(e.route||'No path')} · ${fmt(e.ms,' ms')}</p>
+ ${e.ids?esc('CRS '+e.crs+' · '+e.mode+' · '+fmt(e.waf_ms,' ms')+' · IDs '+(e.ids.join(', ')||'none reported')):'No completed inspection'}
+ ${e.findings.map(f=>'<p>'+esc([f.id,f.category,f.severity,...f.cves].join(' · '))+'</p>').join('')}</article>`).join('');
+ document.body.append(modal);modal.addEventListener('close',()=>modal.remove());modal.showModal();
+}
+function buckets(o){
+ const step=horizon===3600?60:3600;
+ const series=step===60?o.series.minutes:o.series.hours;
+ const current=Math.floor(o.at/step),n=horizon/step;
+ const start=(current-n+1)*step;
+ const bins=Array.from({length:n===60?20:24},(_,i)=>({at:start+i*horizon/(n===60?20:24),rows:[],forwarded:0,blocked:0,errors:0}));
+ const index=t=>Math.max(0,Math.min(bins.length-1,Math.floor((t-start)*bins.length/horizon)));
+ const totals={};
+ for(const [stamp,counts] of Object.entries(series)){
+  if(stamp*step<start||stamp>current)continue;
+  const bin=bins[index(stamp*step)];
+  for(const [key,n] of Object.entries(counts)){
+   totals[key]=(totals[key]||0)+n;
+   if(['forwarded','blocked','errors'].includes(key))bin[key]+=n;
+  }
+ }
+ const events=o.events.filter(e=>e.time>=start);
+ events.forEach(e=>bins[index(e.time)].rows.push(e));
+ return {bins,totals,events,start:Math.max(start,o.series.since)};
+}
+function trafficPlot(bins){
+ const peak=Math.max(1,...bins.map(x=>x.forwarded+x.blocked+x.errors));
+ return '<div class="opsPlot">'+bins.map(v=>{
+  const bars=['forwarded','blocked','errors'].map(k=>`<i class="${k}" style="height:${100*v[k]/peak}%"></i>`).join('');
+  const text=when(v.at)+' · '+v.forwarded+' forwarded · '+v.blocked+' blocked · '+v.errors+' errors';
+  return v.forwarded+v.blocked+v.errors?drill(text,v.rows,bars,'opsBin','Event detail is limited to the current in-memory log.'):'<span></span>';
+ }).join('')+'</div>';
+}
+function rankings(rows){
+ const groups=new Map();
+ function add(name,e){
+  if(!groups.has(name))groups.set(name,[]);
+  groups.get(name).push(e);
+ }
+ for(const e of rows){
+  if(grouping==='WAF latency'){
+   if(e.waf_ms!=null)add(e.waf_ms<5?'Under 5 ms':e.waf_ms<25?'5–25 ms':e.waf_ms<100?'25–100 ms':'100+ ms',e);
+  }else if(grouping==='Service traffic')add(e.service,e);
+  else if(grouping==='Signature')for(const id of e.ids||[])add(id,e);
+  else if(['Source','Target','Path'].includes(grouping)){
+   if(e.findings.length)add(({Source:e.client,Target:e.service,Path:e.route})[grouping],e);
+  }else for(const f of e.findings){
+   if(grouping==='CVE')f.cves.forEach(c=>add(c,e));
+   else if(grouping==='Attack tag')f.tags.forEach(t=>add(t,e));
+   else add(grouping==='Severity'?f.severity:f.category,e);
+  }
+ }
+ const ranked=[...groups].sort((a,b)=>b[1].length-a[1].length);
+ return ranked.map(([key,list])=>drill(key,[...new Set(list)],`<span>${esc(key)}</span><meter max="${ranked[0][1].length}" value="${list.length}"></meter><b>${list.length}</b>`,'opsRank')).join('')||'<p>No observations in this group.</p>';
+}
+function operations(){
+ drills=[];
+ const o=data.ops,p=data.protection,r=o.rules,w=r.workers[''],all=Object.values(r.workers);
+ const {events,bins,totals,start}=buckets(o);
+ const requests=(totals.forwarded||0)+(totals.blocked||0)+(totals.errors||0);
+ const web=p.services.filter(s=>s.kind==='https'&&s.running);
+ const matches=events.filter(e=>e.findings.length),inspected=events.filter(e=>e.ids);
+ const gaps=events.filter(e=>e.reason==='Inspection unavailable'||(e.result==='forwarded'&&!e.ids));
+ const alerts=[];
+ function alertRow(level,label,reason,action,records=[]){
+  alerts.push(drill(label,records,`<strong class="${level}">${level==='coral'?'Urgent':'Review'}</strong><span>${esc(label)}<small>${esc(reason)}</small></span>`,'opsAlert',when(o.at)+' · '+reason+' '+action));
+ }
+ if(!all.every(x=>x.ready))alertRow('coral','Inspection unavailable','Workers or rule files unavailable.','Review the worker manifest before starting HTTPS.');
+ if(!web.length)alertRow('amber','No running HTTPS service','HTTP inspection has no live listener.','Add a service or check stopped listeners.');
+ if(!w.ready&&w.errors.length)alertRow('coral','Worker validation',w.errors.join(' '),'Review package integrity.');
+ if(r.error)alertRow('coral','Ruleset operation failed',r.error,'Review Ruleset management.');
+ const stale=!r.checked||o.at-r.checked>7*86400;
+ if(stale)alertRow('amber','Signature freshness unknown','No successful check in seven days.','Check official releases in Ruleset management.');
+ else if(r.latest.version!==w.package?.split('-')[0])alertRow('amber','Review release '+r.latest.version,'Installed version differs.','Stage the release and review regression results.');
+ for(const [k,v] of Object.entries(o.hardware))if(v>=90)alertRow('amber',k.toUpperCase()+' pressure',v+'% in use.','Review host capacity.');
+ if(gaps.length)alertRow('coral','Inspection gaps',gaps.length+' affected events.','Check the worker queue and engine.',gaps);
+ if(data.signatures.delivery.startsWith('Failed'))alertRow('coral','Webhook failure',data.signatures.delivery,'Test alert delivery.');
+ p.failed.forEach(s=>alertRow('coral',s,'Restore failed.','Inspect service settings.'));
+ const sources=new Map();
+ matches.forEach(e=>sources.set(e.client,(sources.get(e.client)||0)+1));
+ for(const [ip,n] of sources)if(n>=5)alertRow('amber','Repeated matches · '+ip,n+' requests.','Review events before restricting access.',matches.filter(e=>e.client===ip));
+ for(const s of p.services)if(s.restriction)alertRow('amber',s.name,'Temporary restriction active.','Check the service policy and expiration.');
+ const recent=events.filter(e=>o.at-e.time<60);
+ if(recent.length>=50&&recent.length>3*events.filter(e=>o.at-e.time>=60&&o.at-e.time<120).length)
+  alertRow('amber','Traffic spike','At least 50 requests and over 3× the prior minute.','Review source rates.',recent);
+ if(percentile(inspected,'waf_ms',.95)>100)alertRow('amber','Slow inspections','P95 exceeds 100 ms.','Review capacity.',inspected);
+ if(p.activity.warning)alertRow("amber","Retention",p.activity.warning,"Check storage.");
+ const services=p.services.map(s=>{
+  const records=events.filter(e=>e.instance===s.instance);
+  const policy=r.policies[s.name],engine=r.workers[s.name]||w;
+  const failures=records.filter(e=>e.status>=500),blocks=records.filter(e=>e.result==='blocked');
+  const missed=gaps.filter(e=>e.instance===s.instance);
+  let status=!s.running?'Unavailable':s.kind!=='https'?'Unprotected':!engine.ready||missed.length?'Degraded':
+   policy?.mode==='monitor'?'Monitoring only':!s.checked||o.at-s.checked>300||failures.length?'Degraded':'Blocking · route unverified';
+  if(s.running&&s.kind==='https'&&(!s.checked||o.at-s.checked>300))alertRow('amber',s.name,'Origin check is missing or older than five minutes.','Run Test origin under Protected services.');
+  if(!s.running||s.error)alertRow('amber',s.name,s.error||'Service stopped.','Check origin connectivity and start the service.');
+  if(s.expires&&Date.parse(s.expires)-o.at*1000<30*86400000)alertRow('amber',s.name,'Certificate expires '+s.expires,'Renew the certificate.');
+  if(failures.length)alertRow('coral',s.name,failures.length+' gateway or origin errors.','Check origin health and TLS trust.',failures);
+  const info=[s.host,p.bind+':'+s.port,'Origin '+s.address+':'+s.upstream,'Last successful probe '+when(s.checked),fmt(s.origin_ms,' ms'),
+   'Certificate '+(s.expires||'Unknown'),s.kind==='https'?('CRS '+engine.package+' · '+(policy?.mode||'block')+' · PL '+fmt(engine.settings?.level)+' · threshold '+fmt(engine.settings?.threshold)+' · '+fmt(engine.loaded)+' request files'):'HTTP inspection unavailable',
+   blocks.length+' blocks',failures.length+' errors',missed.length+' gaps','Direct-origin bypass untested. Verify routing and restrict direct access.'].join(' · ');
+  return drill(s.name,records,`<span>${esc(s.name)}<small>${esc(s.host)} · :${s.port}</small></span><span>${s.kind==='https'?records.length+' requests':esc(s.kind)}</span><strong class="amber">${status}</strong>`,'opsService',info);
+ }).join('');
+ const active=web.reduce((n,s)=>n+s.active,0);
+ const total=k=>all.reduce((n,x)=>n+x[k],0);
+ const card=(label,rows,tone='',value=rows.length)=>drill(label,rows,`<span>${label}</span><b class="${tone}">${value}</b>`,'opsCard');
+ const count=(label,fn,key)=>card(label,events.filter(fn),'',totals[key]||0);
+ const windowStart=start;
+ const rps=o.at<=windowStart?null:(requests/(o.at-windowStart)).toFixed(2);
+ const groups=['Category','Attack tag','Severity','Signature','Source','Target','Path','CVE','Service traffic','WAF latency'];
+ const healthy=all.every(x=>x.ready);
+ const name=healthy?(web.length?'Inspection running':'Ready · no HTTPS traffic route'):'Inspection unavailable';
+ if(page==='alerts')return '<h1>Needs attention</h1><section class="surface">'+(alerts.join('')||'<p>No current alerts.</p>')+'</section>';
+ const ruleSummary=`${fmt(w.loaded)} / ${fmt(w.files)} rule files loaded · ${fmt(w.parsed)} IDs incl. setup`;
+ return `<div class="opsHead"><div><h1>Gateway health</h1><span class="${healthy&&web.length?'teal':'amber'}">● ${name}</span></div>
+ <div class="opsNote">HTTPS totals · ${events.length} detail records since restart<br>Since ${when(windowStart)}${events.length<requests?' · partial detail':''}</div>
+ <div class="opsRange">${[[3600,'1h'],[86400,'24h'],[604800,'7d'],[2592000,'30d']].map(([n,label])=>button('range:'+n,label,horizon===n?'selected':'')).join('')}</div>
+ ${button('protect:new','+ Add service','primary')}</div>
+ <div class="opsCards">${card('Requests',events,'',requests)}${card('Inspected',inspected,'blue',totals.inspected||0)}${card('Forwarded',events.filter(e=>e.result==='forwarded'),'teal',totals.forwarded||0)}
+ ${card('Blocked',events.filter(e=>e.result==='blocked'),'coral',totals.blocked||0)}${card('WAF blocks',events.filter(e=>e.reason==='WAF'),'coral',totals.waf||0)}
+ ${card('Attack matches',matches,'amber',matches.reduce((n,e)=>n+e.findings.length,0))}${count('Errors',e=>e.result==='errors','errors')}${card('Gaps',gaps,'',totals.gaps||0)}</div>
+ <div class="opsStrip"><button data-action="prefs:rulesets"><b>${esc(w.engine||'Engine unknown')}</b><small>${total('workers')} workers · ${total('queue')} queued · ${total('rejected')} rejected · ${total('restarts')} restarts</small></button>
+ <button data-action="prefs:catalog"><b>OWASP CRS ${esc(w.package||'Unknown')}</b><small>${ruleSummary}</small></button>
+ <button data-action="prefs:rulesets"><b>${Object.keys(r.policies).length?'Per-service policies':'Inbound blocking defaults'}</b><small>${Object.keys(r.policies).length?'Review levels & thresholds':'PL '+fmt(w.settings.level)+' · threshold '+fmt(w.settings.threshold)} · Outbound off</small></button>
+ <button data-action="prefs:rulesets"><b>${stale?'Check signatures':'Checked '+new Date(r.checked*1000).toLocaleDateString()}</b><small>${r.updated?'Updated '+when(r.updated):'Last update unknown'}</small></button></div>
+ <div class="opsGrid">
+ <section><header><h2>HTTPS traffic</h2><span class="teal">Forwarded</span><span class="coral">Blocked</span><span class="amber">Errors</span></header>
+ ${requests?trafficPlot(bins):'<div class="opsEmpty">No retained HTTPS requests in this window.</div>'}
+ <footer>${count('Custom',e=>e.reason.startsWith('Custom rule'),'custom')}${count('Network',e=>e.reason==='Network policy','network')}${count('Rate limited',e=>e.reason==='Rate limit','rate')}${card('Sources',events,'',new Set(events.map(e=>e.client)).size)}</footer></section>
+ <section><header><h2>Threats & trends</h2><span>${sources.size} attack source${sources.size===1?'':'s'}</span><select aria-label="Group matches" id="opsGroup">${groups.map(g=>`<option ${g===grouping?'selected':''}>${g}</option>`).join('')}</select></header>
+ <div class="opsScroll">${rankings(events)}</div></section>
+ <section><header><h2>Service health</h2><span>${web.length} HTTPS · ${active} connections · ${new Set(gaps.map(e=>e.service)).size} with gaps</span>${button('service','Manage','link')}</header>
+ <div class="opsScroll">${services||'<p>No services configured. Add an HTTPS listener and verify its origin before routing traffic.</p>'}</div></section>
+ <section><header><h2>Needs attention</h2><b class="amber">${alerts.length}</b>${button('alerts','All alerts','link')}</header>
+ <div class="opsScroll">${alerts.join('')||'<p>No current alerts.</p>'}</div></section></div>
+ <div class="opsStrip opsFoot"><span>Host now<b>CPU ${fmt(o.hardware.cpu,'%')} · RAM ${fmt(o.hardware.ram,'%')} · Disk ${fmt(o.hardware.disk,'%')}</b></span>
+ <span>Mean rate<b>${fmt(rps,' req/s')}</b></span>
+ ${drill('WAF timing',inspected,'WAF median / P95 / P99<b>'+[.5,.95,.99].map(q=>fmt(percentile(inspected,'waf_ms',q),' ms')).join(' / ')+'</b>')}
+ ${drill('Origin timing',events.filter(e=>e.origin_ms!=null),'Origin P95<b>'+fmt(percentile(events,'origin_ms',.95),' ms')+'</b>')}
+ ${drill('Gateway latency',events,'Gateway P95<b>'+fmt(percentile(events,'ms',.95),' ms')+'</b>')}</div>`;
+}
+document.addEventListener('change',e=>{
+ if(e.target.id==='opsGroup'){grouping=e.target.value;render();$('opsGroup').focus();}
+});

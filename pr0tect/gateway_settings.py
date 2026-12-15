@@ -24,23 +24,8 @@ def require(ok, reason='Check the settings and try again.'):
 
 
 def catalog(root):
-    rules = {}
-    for path in sorted((root/'usr/share/modsecurity-crs/rules').glob('REQUEST-*.conf')):
-        text = '\n'.join(line for line in path.read_text().splitlines() if not line.lstrip().startswith('#'))
-        for line in text.replace('\\\n',' ').splitlines():
-            if not re.match(r'^\s*SecRule\s',line):
-                continue
-            code = re.search(r"""\bid:\s*['"]?(\d+)""",line)
-            msg = re.search(r"""\bmsg:\s*(['"])(.*?)\1""",line)
-            tags = sorted(set(re.findall(r"""\btag:\s*['"]?attack-([\w-]+)""",line.lower())))
-            if code and msg and tags:
-                level = re.search(r'paranoia-level/(\d+)',line)
-                # Use metadata only. Patterns and comments do not establish CVE coverage.
-                metadata = [msg[2], *re.findall(r"""\b(?:tag|ref):\s*['"]?([^'",]+)""",line)]
-                cves = sorted(set(re.findall(r'\bCVE-\d{4}-\d{4,}\b',' '.join(metadata).upper())))
-                rules[code[1]] = dict(id=code[1],label=msg[2][:150],level=level[1] if level else '—',
-                                     rce='rce' in tags,tags=tags,cves=cves,source=path.name)
-    return rules
+    from .inventory import inventory
+    return {r['id']:r for r in inventory(root)['rows']}
 
 
 def endpoint(url):
@@ -87,6 +72,7 @@ class Settings:
             saved = json.loads(self.path.read_bytes(),object_pairs_hook=_unique)
             _shape(saved,set(self.config))
             self.config = saved
+        self.inventory_version = folder/'catalog-v2'
         self.signatures = {}
         self.hits = Counter()
         self.recent = deque(maxlen=1000)
@@ -107,20 +93,21 @@ class Settings:
             os.replace(path,self.path)
         self.config = cfg
 
-    def load_catalog(self, root=Path('/')):
-        self.signatures = catalog(root)
+    def load_catalog(self, root=Path('/'), manifest=None):
+        self.signatures = {r['id']:r for r in manifest['rows']} if manifest else catalog(root)
         if not self.signatures:
             return
         cfg = copy.deepcopy(self.config)
         current = sorted(self.signatures)
-        if cfg['baseline'] == current:
+        if cfg['baseline'] == current and self.inventory_version.exists():
             return
-        if cfg['baseline'] is not None:
+        if cfg['baseline'] is not None and self.inventory_version.exists():
             for code in set(current)-set(cfg['baseline']):
                 cfg['additions'][code] = int(time.time())
         cfg['baseline'] = current
         cfg['additions'] = {k:v for k,v in cfg['additions'].items() if k in self.signatures}
         self.save(cfg)
+        self.inventory_version.touch(mode=0o600)
 
     def stats(self):
         since = time.time()-7*86400

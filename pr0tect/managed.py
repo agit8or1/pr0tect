@@ -12,7 +12,8 @@ from .gateway_settings import Settings
 from .profile import Invalid, _unique
 from .live import Routes
 from .activity import AdminHistory
-from .waf import Firewall
+from .rulesets import Rulesets
+from .gateway_metrics import Operations
 from .management import configure
 from .response import LocalHTTP
 from .software import accept_trial, installed
@@ -29,8 +30,8 @@ def document(state):
     def bundle(names):
         return '\n'.join((ASSETS / name).read_text(encoding='utf-8') for name in names)
     return (bundle(['managed.html']).replace('@@NONCE@@',nonce)
-            .replace('@@CSS@@',bundle(['dashboard.css','views.css','sizing.css','managed.css']))
-            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','activity.js','settings.js','managed.js']))
+            .replace('@@CSS@@',bundle(['dashboard.css','views.css','sizing.css','managed.css','operations.css']))
+            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','activity.js','settings.js','operations.js','rulesets.js','managed.js']))
             .replace('@@DATA@@',json.dumps(state).replace('<',r'\u003c')).encode())
 
 
@@ -40,7 +41,8 @@ class GatewayAdmin(LocalHTTP):
         self.machine = hardware()
         self.token = secrets.token_urlsafe(32)
         configure(self,config)
-        self.firewall = Firewall()
+        self.firewall = Rulesets(storage)
+        self.ops = Operations(self)
         self.listeners = Routes(self.address,storage,self.firewall)
         self.settings = Settings(storage)
         self.listeners.settings = self.settings
@@ -57,7 +59,7 @@ class GatewayAdmin(LocalHTTP):
         self.gateway_revision = self.software.current['revision'] if self.software else 'source'
 
     def state(self):
-        return dict(managed=True,version=__version__,signatures=self.settings.stats(),machine=self.machine,protection=self.listeners.snapshot(),
+        return dict(managed=True,ops=self.ops.snapshot(),version=__version__,signatures=self.settings.stats(),machine=self.machine,protection=self.listeners.snapshot(),
                     software=dict(self.software.status(), browser=True, automatic=bool(self.restart)) if self.software else None)
 
     async def route(self,message):
@@ -78,11 +80,17 @@ class GatewayAdmin(LocalHTTP):
             action = head.target[14:].decode('ascii','replace')
             try:
                 data = json.loads(message.body,object_pairs_hook=_unique)
-                if action in ('users','invite','cancel','disable','enable','revoke'):
+                if action.startswith('crs-'):
+                    async with self.listeners.lock:
+                        result = await self.firewall.request(action[4:],data,message.operator,self.listeners)
+                    self.history.record(message.operator,action)
+                elif action in ('users','invite','cancel','disable','enable','revoke'):
                     result = self.authorization.team.manage(self.authorization,message.operator,action,data)
                 else:
                     result = await self.settings.change(action,data,self.listeners)
-                    if action != 'read':
+                    if action=='read':
+                        result = self.ops.catalog(result)
+                    else:
                         self.history.record(message.operator,'Settings '+action,
                                             data.get('id','') if action in ('toggle','delete') else '')
             except Invalid as exc:
@@ -146,7 +154,7 @@ async def run(port):
         loop.add_signal_handler(sig,stop.set)
     try:
         await app.firewall.start()
-        app.settings.load_catalog(app.firewall.root)
+        app.settings.load_catalog(manifest=app.firewall.manifest)
         await app.listeners.restore()
         url = await app.start(port)
         try:
