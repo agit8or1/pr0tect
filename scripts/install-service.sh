@@ -14,6 +14,7 @@ config=/etc/pr0tect
 unit=/etc/systemd/system/pr0tect.service
 cd /
 if ((repair)); then
+    [[ ! -e "$config/release-trust.json" && ! -L "$config/release-trust.json" ]] || die 'Signed update policy configured. Use Software updates or recover from a verified backup.'
     [[ -f "$unit" && -d "$config" && ! -L "$config" && -d "$home" && ! -L "$home" ]] || die 'Existing systemd installation required.'
     [[ $(systemctl show -p User --value pr0tect) == pr0tect ]] || die 'Unexpected service identity.'
     address=$(cat "$config/address")
@@ -70,8 +71,8 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git "$
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 \
- https://raw.githubusercontent.com/agit8or1/pr0tect/d4dd97655b1013d59a52df05d40f1153daa2aa87/scripts/lab_package.sh -o "$tmp/package"
-echo 'fd28941c617cb48d5359f70ca021cd0a834cc228e74c64aaa9fcfba0d2bc9436  '"$tmp/package" | sha256sum -c -
+ https://raw.githubusercontent.com/agit8or1/pr0tect/24bdcfb738fd03328b6cb8d64046eeeaa2809d10/scripts/lab_package.sh -o "$tmp/package"
+echo '0bfbf695a8a102193f2c407f055f4f34d578646a3c6d54ae855d8104156a4ad8  '"$tmp/package" | sha256sum -c -
 if ((repair)); then
     old=$(runuser -u pr0tect -- readlink -f "$home/.local/share/pr0tect-demo/start")
     [[ $old == "$home"/.local/share/pr0tect-demo/*/run ]] || die 'Unexpected prior launcher.'
