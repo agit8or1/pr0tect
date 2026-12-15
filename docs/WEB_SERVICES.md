@@ -19,6 +19,16 @@ The server and listener ports default to 80 and 8080. Review both under **Advanc
 
 For a refused connection, verify the destination process and port. For a timeout, check routing, firewall rules and server response time. For a TLS error, check server identity, trust, protocol and port before retrying.
 
+## Restrict client networks and countries
+
+Open **Source controls** on a monitoring listener. Enter one IPv4 network in CIDR format per line in **Allowed IPv4 networks** or **Reputation deny list**. The first list limits who may connect when filled. A reputation match still counts even when a network appears on both lists.
+
+For offline GeoIP filtering, enter one network and a two-letter code per line separated by a comma. More specific mappings take precedence. Enter allowed codes on separate lines. A nonempty country list treats unmapped clients as violations. Empty country and network allow lists impose no restriction. Each field accepts up to 256 entries. Keep the mappings and reputation list current. No external lookup runs.
+
+Choose **Save source controls**, send test traffic from allowed and restricted clients and refresh. Inspect the counters under **Source controls**. A request can match multiple categories but increments the overall match count once. Blocking refuses a match before forwarding. Clear all four fields and save in monitoring mode to remove the controls. Editing requires monitoring, which suspends blocking for the entire service.
+
+The listener uses the direct socket peer. A load balancer or upstream proxy can make many users appear as one address. Forwarding headers do not change this decision. These settings apply to the selected listener only. The management access policy is separate.
+
 ## Protect a specific endpoint
 
 Open **Request rules** on a monitoring listener. Choose the path and method. Select **Add rule**. Up to 16 rules can be saved per service.

@@ -312,7 +312,7 @@ async function wizardAction(action,id,seconds){
 // Installed Web services have their own routes, counts and actions.
 let webTicket=null, webBusy=false;
 const webMethods=r=>r.profile==='forms'?'GET, HEAD and POST':'GET and HEAD';
-const webPolicy=r=>webMethods(r)+' · Up to 64 KiB per request body'+(r.rules?.length?' · '+r.rules.length+' request rules':'');
+const webPolicy=r=>webMethods(r)+' · Up to 64 KiB per request body'+(r.rules?.length?' · '+r.rules.length+' request rules':'')+(r.sources?' · Source controls active':'');
 function webProbeAdvice(status){
  if(status<300)return '';
  if([301,302,303,307,308].includes(status))return 'Redirect received. The check did not follow it. Verify the destination in a browser.';
@@ -353,6 +353,30 @@ function webTotals({routes,failed}){
   ['Denied by policy',total('blocked')],
   ['Request errors',total('errors')]
  ];
+}
+function webSourcePanel(r){
+ const config=r.sources||{allow:[],reputation:[],countries:{},allow_countries:[]};
+ const editing=r.mode==='monitor', id=esc(r.id), reason=r.reasons;
+ const field=(key,label,lines)=>`<label>${label}<textarea id="source-${key}-${id}" rows="3" spellcheck="false" ${editing?'':'readonly'}>${esc(lines.join('\n'))}</textarea></label>`;
+ return `<details class="customForm"><summary>Source controls · ${r.sources?'Configured':'Off'}</summary>
+ <p>Uses the connecting IPv4 address. Forwarded headers are ignored. Behind a proxy these controls apply to the proxy. Use one entry per line, up to 256 per field.</p>
+ ${field('allow','Allowed IPv4 networks in CIDR format (empty allows all)',config.allow)}
+ ${field('reputation','Reputation deny list in CIDR format',config.reputation)}
+ ${field('map','Local GeoIP mappings (CIDR, two-letter country code)',Object.entries(config.countries).map(([net,country])=>net+','+country))}
+ ${field('codes','Allowed country codes (empty disables country filtering)',config.allow_countries)}
+ <p>A country list also matches unmapped clients. A reputation match takes precedence over a network allow entry. In blocking mode any match is refused.</p>
+ <p>Since startup · Outside allowed networks ${esc(reason.source_allow??0)} · Reputation ${esc(reason.source_reputation??0)} · Country ${esc(reason.source_country??0)} · Unmapped ${esc(reason.unmapped??0)}</p>
+ ${editing?button('web:sources:'+id,'Save source controls','primary'):'<p>Switch to monitoring to edit source controls.</p>'}</details>`;
+}
+function webSourceInput(id){
+ const lines=key=>$('source-'+key+'-'+id).value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ const countries=Object.create(null);
+ for(const line of lines('map')){
+  const pair=line.split(',').map(value=>value.trim());
+  if(pair.length!==2||!pair[0]||!pair[1]||pair[0] in countries)throw Error('Use one distinct network and country code per mapping, separated by a comma.');
+  countries[pair[0]]=pair[1].toUpperCase();
+ }
+ return {allow:lines('allow'),reputation:lines('reputation'),countries,allow_countries:lines('codes').map(code=>code.toUpperCase())};
 }
 function webRulePanel(r){
  const id=esc(r.id), editable=r.mode==='monitor';
@@ -404,6 +428,7 @@ function webHome(){
  ${r.problem?'<strong role="alert">'+(r.running?'Last traffic warning · ':'')+esc(r.problem)+'</strong>':''}
  ${webHealth(r)}
  ${dl([['Forwarded',r.delivered],['Policy matches',r.matches+' · Method '+r.reasons.method+' · Size '+r.reasons.size],['Blocked by policy',r.blocked],['Other errors',r.errors]])}
+ ${webSourcePanel(r)}
  ${webRulePanel(r)}
  ${data.web.renewals?.[r.id]?'<p>'+esc(data.web.renewals[r.id])+'</p>':''}
  ${r.protocol==='http'?'':webReplacement(r.id)}
@@ -476,6 +501,7 @@ async function webAction(command,id){
     mode:$('wMode').value,profile:$('wProfile').value,listen:$('wListen').value.trim(),port:$('wPort').value.trim(),
     cert:plain?'':await webFile('wCert'),key:plain?'':await webFile('wKey'),ca:plain?'':await webFile('wCA',true)};
   }
+  if(command==='sources')body={id,sources:webSourceInput(id)};
   if(command==='remove-rule')body={id,rule:ruleId};
   if(command==='add-rule'){
    const kind=$('kind-'+id).value;
@@ -519,7 +545,8 @@ async function webAction(command,id){
    data.web=result;webTicket=null;
    if(!notice.isConnected)return;
    visit('web');
-   $('webMessage').textContent=command==='add-rule'?'Rule saved. Test it in monitoring mode.':
+   $('webMessage').textContent=command==='sources'?'Source controls saved. Test allowed and restricted clients before blocking.':
+    command==='add-rule'?'Rule saved. Test it in monitoring mode.':
     command==='remove-rule'?'Rule removed.':command==='replace'?
     (result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):
     command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Verify client traffic below.':'Services refreshed.';

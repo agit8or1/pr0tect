@@ -445,3 +445,49 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn('rejected', self.web.snapshot()['renewals'][identity])
             self.assertEqual(original, await self.presented())
             self.assertFalse(self.web.db.execute('SELECT 1 FROM renewals').fetchone())
+
+    async def test_source_controls_persist_and_use_socket_peer(self):
+        with self.isolated():
+            review = await self.web.action('test', dict(self.cfg, mode='monitor'))
+            state = await self.web.action('apply', dict(id=review['ticket']))
+            identity = state['routes'][0]['id']
+            key = dict(id=identity)
+            local = '127.0.0.1/32'
+            other = '192.0.2.0/24'
+            empty = dict(allow=[], reputation=[], countries={}, allow_countries=[])
+
+            async def configure(**changes):
+                return await self.web.action('sources', dict(key, sources=dict(empty, **changes)))
+
+            with self.assertRaises(Invalid):
+                await configure(allow_countries=['US'])
+            with self.assertRaises(Invalid):
+                await configure(allow=['not a network'])
+            await configure(allow=[local], reputation=[local])
+            self.assertIn(b'200 OK', await self.request())
+            self.assertEqual(self.web.snapshot()['routes'][0]['reasons']['source_reputation'], 1)
+            await self.web.action('block', key)
+            with self.assertRaises(Invalid):
+                await configure()
+            before = self.calls
+            self.assertIn(b'403 Refused', await self.request(headers='X-Forwarded-For: 192.0.2.1\r\n'))
+            self.assertEqual(before, self.calls)
+            await self.web.action('monitor', key)
+            await configure(countries={'127.0.0.0/8': 'US', local: 'CA'}, allow_countries=['US'])
+            await self.web.action('block', key)
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            await self.web.restore()
+            self.assertIn(b'403 Refused', await self.request())
+            self.assertEqual(self.web.snapshot()['routes'][0]['reasons']['source_country'], 1)
+            await self.web.action('monitor', key)
+            await configure(allow=[other], countries={other: 'US'}, allow_countries=['US'])
+            await self.web.action('block', key)
+            self.assertIn(b'403 Refused', await self.request())
+            row = self.web.snapshot()['routes'][0]
+            self.assertEqual((row['reasons']['unmapped'], row['reasons']['source_allow'], row['matches']), (1, 1, 2))
+            await self.web.action('monitor', key)
+            cleared = await configure()
+            self.assertIsNone(cleared['routes'][0]['sources'])
+            await self.web.action('block', key)
+            self.assertIn(b'200 OK', await self.request())

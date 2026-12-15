@@ -16,6 +16,7 @@ from cryptography import x509
 
 from .custom import CustomRules, rule_id, validate as validate_custom
 from .policy import literal_path
+from .sources import Sources
 from .management import PRIVATE
 from .profile import Invalid
 from .transport import MAX_HEADERS, Message, Refused, forward, read_request, send_response
@@ -44,10 +45,23 @@ def web_rules(rules):
     return CustomRules(rules)
 
 
+def source_policy(settings):
+    if type(settings) is not dict or set(settings) != {'allow', 'reputation', 'countries', 'allow_countries'}:
+        raise Invalid('Review the source networks and country controls.')
+    policy = Sources(dict(settings, snapshot='listener', trusted_proxies=[]))
+    if any(n.version != 4 for n in (*policy.allowed, *policy.reputation, *policy.geo)):
+        raise Invalid('This listener accepts IPv4 source networks only.')
+    if policy.allowed_countries and not policy.allowed_countries.intersection(policy.geo.values()):
+        raise Invalid('Map at least one network to an allowed country before enabling the country list.')
+    return policy
+
+
 def validate(cfg, local):
-    if (type(cfg) is not dict or set(cfg) - {'rules', 'protocol'} != FIELDS or
+    if (type(cfg) is not dict or set(cfg) - {'rules', 'protocol', 'sources'} != FIELDS or
             any(type(cfg[k]) is not str for k in FIELDS)):
         raise Invalid('Complete all service fields.')
+    if 'sources' in cfg:
+        source_policy(cfg['sources'])
     if cfg.get('protocol', 'https') not in ('https', 'http'):
         raise Invalid('Choose HTTP or HTTPS.')
     if cfg.get('protocol') == 'http' and any(cfg[k] for k in ('cert', 'key', 'ca')):
@@ -105,6 +119,7 @@ class WebService:
         validate(cfg, local)
         self.cfg, self.local = cfg, local
         self.rules = web_rules(cfg.get('rules', []))
+        self.sources = source_policy(cfg['sources']) if 'sources' in cfg else None
         self.protocol = cfg.get('protocol', 'https')
         self.front, self.trust, self.expiry = contexts(cfg) if self.protocol == 'https' else (None, None, None)
         self.origin = urlsplit(f"{self.protocol}://{cfg['host']}:{cfg['port']}")
@@ -114,7 +129,8 @@ class WebService:
         self.last = self.checked = self.checked_at = None
         self.check_error = ''
         self.problem = ''
-        self.reasons = dict(method=0, size=0, rule=0, uninspected=0)
+        self.reasons = dict(method=0, size=0, rule=0, uninspected=0,
+                            source_allow=0, source_reputation=0, source_country=0, unmapped=0)
 
     async def upstream(self, request):
         return await forward(request, self.origin, self.trust, address=self.cfg['address'],
@@ -190,7 +206,15 @@ class WebService:
         length = len(request.body)
         hits, missing, _ = self.rules.inspect(request.head.method, path, request.head.headers,
                                               length, length, request.body, None)
-        if method or size or hits or missing:
+        source_match = False
+        if self.sources:
+            peer = writer.get_extra_info('peername')
+            flags, gaps, _ = self.sources.evaluate(peer[0] if peer else None, ())
+            for name, matched in flags.items():
+                self.reasons[name] += int(matched)
+            self.reasons['unmapped'] += int(bool(gaps))
+            source_match = any(flags.values()) or bool(gaps)
+        if method or size or hits or missing or source_match:
             self.reasons['rule'] += int(bool(hits))
             self.reasons['uninspected'] += int(bool(missing))
             self.reasons['method'] += int(method)
@@ -229,6 +253,7 @@ class WebService:
                                 required=r.get('schema', {}).get('required', []))
                            for r in self.cfg.get('rules', [])],
                     running=bool(not expired and self.server and self.server.is_serving()),
+                    sources=self.cfg.get('sources'),
                     protocol=self.protocol, expires=self.expiry.date().isoformat() if self.expiry else None,
                     delivered=self.delivered, matches=self.matches, blocked=self.blocked, errors=self.errors,
                     last=self.last, checked=self.checked, reasons=self.reasons.copy(),
@@ -374,6 +399,26 @@ class WebServices:
         if command == 'replace':
             self.replace_certificate(key, obj)
             return self.snapshot()
+        if command == 'sources':
+            if type(key) is not str or key not in self.routes or set(obj) != {'id', 'sources'}:
+                raise Invalid('Refresh services and try again.')
+            route = self.routes[key]
+            if route.cfg['mode'] != 'monitor':
+                raise Invalid('Switch to monitoring before editing source controls.')
+            settings = obj['sources']
+            compiled = source_policy(settings)
+            updated = dict(route.cfg)
+            if any(settings.values()):
+                updated['sources'] = settings
+            else:
+                updated.pop('sources', None)
+                compiled = None
+            with self.db:
+                changed = self.db.execute('UPDATE routes SET config=? WHERE id=?', (json.dumps(updated), key))
+                if changed.rowcount != 1:
+                    raise Invalid('Refresh services and try again.')
+            route.cfg, route.sources = updated, compiled
+            return self.snapshot()
         if command in ('add-rule', 'remove-rule'):
             if type(key) is not str or key not in self.routes:
                 raise Invalid('Refresh services and try again.')
@@ -412,8 +457,8 @@ class WebServices:
             route.cfg, route.rules = updated, compiled
             return self.snapshot()
         if command == 'test':
-            if 'rules' in obj:
-                raise Invalid('Add rules to the saved listener in monitoring mode.')
+            if 'rules' in obj or 'sources' in obj:
+                raise Invalid('Add rules and source controls to the saved listener in monitoring mode.')
             if len(self.pending) >= 8 or len(self.routes) + len(self.failed) >= 16:
                 raise Invalid('Service or review limit reached. Close a service or wait two minutes.')
             route = WebService(obj, self.address)
