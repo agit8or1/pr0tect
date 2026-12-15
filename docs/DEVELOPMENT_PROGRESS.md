@@ -98,3 +98,7 @@ The dedicated VM command sandbox still fails before execution. The installation 
 ## December 15 · Automatic deployment of renewed certificates
 
 Source 4be4d81ff124f583d4fe94a008eced236abe4181 adds a local issuer deploy hook and a service-side renewal queue. See [issuer delivery](WEB_SERVICES.md#automate-renewed-certificate-delivery). The issuer is optional and remains responsible for issuance. A private key is staged only in the service database. Pending renewals are excluded from backups. Tests exercise service startup, live reload, rejection and persistence. Review the matching verification run before assigning evidence. No public CA or production service was contacted.
+
+## December 15 · HTTP completion investigation
+
+The first HTTP rehearsal stalled while a loopback client waited for the end of the GET response. Source 15a6b178cba7d1e0da3a32f0047bab93a4347ba2 omits zero-length h11 chunks from socket writes and bounds fixture cleanup. Require a fresh passing HTTP browser and Python run before relying on the change.
