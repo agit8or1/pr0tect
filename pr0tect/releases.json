@@ -1,9 +1,9 @@
 {
   "versions": [
     {
-      "version": "0.1.0-beta.7.dev.1",
+      "version": "0.1.0-beta.7",
       "date": "2026-12-15",
-      "title": "Development preview of WAF policies and gateway reporting",
+      "title": "WAF policies and gateway reporting",
       "changes": [
         "Compare worker inventories, preview signed rule updates and review service policies.",
         "Inspect responses when enabled and review findings from the dashboard.",
