@@ -73,7 +73,7 @@
     "pr0tect/registry.py": "93fb46e3b37cb98e23d482c7e5c1197e182f9cd4fa6edf442d72ffc0d08dda9e",
     "pr0tect/relay.py": "46a174bf1bc0fe28fcbd5ea911ee10aca8149524f16e074fe31ac60f722c5ea8",
     "pr0tect/release_trust.py": "6b0ce589bca68200eeae4e3e9d3fc2cdfdb252289049149c1b4f60035d12d9b6",
-    "pr0tect/releases.json": "da229bcfdbb5e234a97a1e584bb988907e52feb15e2007fa6ff1d5405f30c0aa",
+    "pr0tect/releases.json": "39299e477e0de96de1f7a93ca061c8e18a656a1e7a47d51e92fe541562dc07d6",
     "pr0tect/rem0te.py": "43e0e1030409d271fc62b61a509a4d3e239ec47941d20204f18dc1011a42fcd4",
     "pr0tect/report.css": "e46e5ebd9953a6e1c1f7b59851c4cf134dfabf854d4cc3cfb03bc7e52fc26b8c",
     "pr0tect/report.py": "b8df1f0f7de08b9ba8d6e813a8d419f1ba8210acc8085a90fa198e2c05c9fa1b",
@@ -139,7 +139,7 @@
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "386c262144b0232fa5b40360472dec88df678b6df0db2328833b1a8083d398dc"
   },
-  "package_sha256": "d267b7543543d9937fd44a8d862c370a0f1980348203dab8703651e6c36b2570",
+  "package_sha256": "2a89dd2e58846266a2b84f721280a2b0f3f8c5bd769d0735c62a2681f3112dcb",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cffi": "2.1.1",
@@ -152,6 +152,6 @@
     "qrcode": "8.2",
     "typing-extensions": "4.16.0"
   },
-  "revision": "60d5a875960a7497ac6f8335317615e5e1e526bf",
+  "revision": "487fb50afbaceda9faf2ac72d68aa3ec21690374",
   "schema": "pr0tect-reviewed-build-v1"
 }
