@@ -1,0 +1,62 @@
+{
+  "versions": [
+    {
+      "version": "0.1.0-dev.1",
+      "date": "2026-12-15",
+      "title": "Standalone web administration preview",
+      "changes": [
+        "Manage private HTTP and HTTPS listeners, source controls and request rules.",
+        "Replace certificates, accept renewed pairs from an issuer hook and restore encrypted route backups.",
+        "Review software updates, startup fallback and the local installation history.",
+        "Keep verified HTTPS sessions open for sequential requests."
+      ]
+    }
+  ],
+  "revisions": [
+    {
+      "sha": "51ad56f722cad5d31d58fccf16878e0b7d776c2e",
+      "title": "Reuse verified upstream TLS sessions within bounded live client connections",
+      "at": "2026-12-15T17:21:41Z"
+    },
+    {
+      "sha": "27f65da3942ae4add678a76bff4e1148bf7f8091",
+      "title": "Print the configured management URL locally and verify MFA return sign-in in Chrome",
+      "at": "2026-12-15T17:19:06Z"
+    },
+    {
+      "sha": "fb5fd2d80cc295e76ce3d8379b3dbf769c4a8fb5",
+      "title": "Apply offline IPv4 allow lists, reputation and GeoIP policy to live web listeners",
+      "at": "2026-12-15T16:58:28Z"
+    },
+    {
+      "sha": "c41cb49485365114e4915deb3dcfcc2374d1f218",
+      "title": "Rearm the previous build until the systemd candidate passes startup checks",
+      "at": "2026-12-15T16:56:42Z"
+    },
+    {
+      "sha": "4be4d81ff124f583d4fe94a008eced236abe4181",
+      "title": "Apply authorized issuer renewals automatically at startup and during live service",
+      "at": "2026-12-15T16:50:32Z"
+    },
+    {
+      "sha": "fffb2f65cdb5a7eb9a826f7ce82beb0af302f7de",
+      "title": "Support opt-in private HTTP listeners with persistent rules and no TLS fallback",
+      "at": "2026-12-15T16:47:47Z"
+    },
+    {
+      "sha": "1217f7176098b55da2658f47b2036bc6fb272f61",
+      "title": "Encrypt live HTTPS route snapshots and restore into new offline staging directories",
+      "at": "2026-12-15T16:30:27Z"
+    },
+    {
+      "sha": "08d8f9dfda886179538ee1928080e250290721c2",
+      "title": "Enforce per-listener method and path restrictions and bounded JSON request rules",
+      "at": "2026-12-15T16:25:55Z"
+    },
+    {
+      "sha": "3086bff9f41f2eaafeb7e50f1c41456f676bcf4a",
+      "title": "Replace saved HTTPS certificates without removing listeners or resetting counters",
+      "at": "2026-12-15T16:22:53Z"
+    }
+  ]
+}

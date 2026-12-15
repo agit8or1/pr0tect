@@ -10,6 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from . import __version__
 from .profile import MAX_BYTES, Invalid
 from .report import save_report
 from .access import Login, prompt, totp
@@ -62,6 +63,7 @@ def demo():
 
 def arguments(argv):
     parser = argparse.ArgumentParser(prog='python3 -m pr0tect', description=__doc__, allow_abbrev=False)
+    parser.add_argument('--version', action='version', version=f'pr0tect {__version__}')
     parser.add_argument('--state', type=Path, default=Path('.pr0tect'),
                         help='private tenant directory (default: .pr0tect)')
     parser.add_argument('--as', dest='scope', metavar='TENANT/USER', help='operator identity')

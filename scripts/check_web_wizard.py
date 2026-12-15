@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from playwright.async_api import async_playwright, expect
 
 from lab_support import Account
-from pr0tect import access, operators
+from pr0tect import __version__, access, operators
 from pr0tect.admin_security import Security
 from pr0tect.dashboard import Dashboard
 from pr0tect.management import Sessions
@@ -98,6 +98,12 @@ class Wizard(fixtures.WebTests):
                                     self.assertFalse(await page.locator(f'[name={field}]').input_value())
                         await expect(page.get_by_text('No services connected')).to_be_visible()
                     self.assertFalse(errors, errors)
+                    await expect(page.locator('#versionNumber')).to_have_text('v' + __version__)
+                    await page.locator('[data-action="versions"]').first.click()
+                    await expect(page.locator('#sheetTitle')).to_have_text('Version and revision history')
+                    await expect(page.locator('#sheetBody')).to_contain_text('Earlier Git revisions')
+                    await expect(page.locator('#sheetBody')).to_contain_text('v' + __version__)
+                    await page.get_by_role('button', name='Close panel').click()
                     await page.get_by_text('+ Add service', exact=True).click()
                     await page.set_viewport_size(dict(width=390,height=844))
                     self.assertTrue(await page.locator('#workspacePage').evaluate('e=>e.scrollWidth<=e.clientWidth+1'))

@@ -53,6 +53,11 @@ for(const [checked,expected] of [[302,/did not follow/],[401,/credentials/],[403
 assert.doesNotMatch(live.webHealth({check_error:'Unavailable',checked:302}),/Redirect/);
 
 const click=action=>document.events.click({target:{closest(){return {dataset:{action}}}}});
+assert.equal($('versionNumber').textContent,'v'+initial.releases.versions[0].version);
+click('versions');
+assert.match($('sheetBody').innerHTML,/Earlier Git revisions/);
+assert.match($('sheetBody').innerHTML,/Exported version/);
+click('close');
 assert.match($('metrics').innerHTML,/<b>134</);
 assert.match($('outcomes').innerHTML,/<b>113</);
 assert.match($('outcomes').innerHTML,/<b>15</);
@@ -188,9 +193,15 @@ assert.doesNotMatch($('navigation').innerHTML,/Software updates/);
 context.window.setInterval=()=>0;
 $("modeLabel").parentElement=new Element();
 initial.token='test-session';
-initial.software={current:'a'.repeat(40),channel:'codex/p1-service-inventory',rollback:'b'.repeat(40)};
+initial.software={history:[{action:'install',at:'2026-12-15',version:'<unsafe>',revision:'c'.repeat(40)}],current:'a'.repeat(40),channel:'codex/p1-service-inventory',rollback:'b'.repeat(40)};
 $('initial').textContent=JSON.stringify(initial);
 vm.runInNewContext(source,context);
 click('software');
 assert.match($('workspacePage').innerHTML,/Check GitHub/);
 assert.match($('workspacePage').innerHTML,/Review rollback/);
+
+click('versions');
+assert.match($('sheetBody').innerHTML,/Update staged/);
+assert.match($('sheetBody').innerHTML,/Rollback target/);
+assert.doesNotMatch($('sheetBody').innerHTML,/<unsafe>/);
+click('close');

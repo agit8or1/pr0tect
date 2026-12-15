@@ -60,6 +60,38 @@ class Updates(unittest.TestCase):
         self.assertNotIn(code, json.dumps(result))
         return code.encode()
 
+    def test_persistent_build_history_matches_actual_start(self):
+        self.up.record_start()
+        self.up.record_start()
+        code = self.review()
+        self.up.select('install', code)
+        new = sw.Software(self.link.resolve().parent)
+        new.record_start()
+        result = new.status()['history']
+        self.assertEqual([r['action'] for r in result], ['updated', 'install', 'started'])
+        self.assertNotIn(code.decode(), json.dumps(result))
+        self.assertEqual(result[0]['revision'], self.revision)
+        new.check('previous')
+        new.select('rollback', new.review[2].encode())
+        old = sw.Software(self.link.resolve().parent)
+        old.record_start()
+        self.assertEqual([r['action'] for r in old.status()['history'][:2]], ['reverted', 'rollback'])
+        self.assertEqual(old.status()['history'][0]['revision'], self.up.current['revision'])
+
+    def test_failed_start_is_not_reported_as_success(self):
+        self.up.record_start()
+        self.up.record('install', self.doc, None)
+        restarted = sw.Software(self.base)
+        restarted.record_start()
+        self.assertEqual(restarted.status()['history'][0]['action'], 'different')
+        self.assertFalse(restarted.status()['history_error'])
+
+    def test_history_storage_error_does_not_prevent_start(self):
+        (self.root / 'build-history.sqlite').mkdir()
+        self.up.record_start()
+        self.assertTrue(self.up.status()['history_error'])
+        self.assertEqual(self.up.status()['history'], [])
+
     def test_install_restart_and_rollback(self):
         self.up.select('install', self.review())
         self.assertTrue(self.up.status()['restart'])

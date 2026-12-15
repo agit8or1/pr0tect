@@ -12,7 +12,7 @@ import webbrowser
 from collections import deque
 from pathlib import Path
 
-from . import client_report, offline, sizing, templates
+from . import RELEASES, client_report, offline, sizing, templates
 from .custom import MAX_RULES, rule_id
 from .access import Login, totp
 from .advisories import refresh
@@ -39,7 +39,7 @@ def document(snapshot, token=''):
     """The downloadable variant carries the same UI and a redacted trace, with no network access."""
     template = (ASSETS / 'index.html').read_text(encoding='utf-8')
     nonce = secrets.token_hex(18)
-    data = json.dumps(dict(snapshot, token=token, machine=sizing.hardware() if token else None), separators=(',', ':')).replace('<', r'\u003c')
+    data = json.dumps(dict(snapshot, releases=RELEASES, token=token, machine=sizing.hardware() if token else None), separators=(',', ':')).replace('<', r'\u003c')
     return (template.replace('@@CSS@@', (ASSETS / 'dashboard.css').read_text(encoding='utf-8'))
             .replace('@@SIZING_CSS@@', sizing.asset('sizing.css'))
             .replace('@@JS@@', (ASSETS / 'dashboard.js').read_text(encoding='utf-8'))
@@ -418,6 +418,8 @@ async def launch(state, inventory, args):
             await restore(dashboard.services, dashboard.service_plan)
         url = await dashboard.start(args.port)
         accept_trial(dashboard.software, dashboard.server, dashboard.web)
+        if dashboard.software:
+            dashboard.software.record_start()
         if dashboard.service_plan:
             print(f'pr0tect service ready at {url}', flush=True)
         else:

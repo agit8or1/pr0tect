@@ -79,6 +79,14 @@ Each operator has administrator rights in the preview. Use `sudo /usr/local/sbin
 
 The service starts at boot and restarts after unexpected termination. The dedicated account stores operators and saved wizard services in `/var/lib/pr0tect`. It restores selected monitors, intervals and dependencies after fresh tests. Ports may change. Demo request history, certificates for synthetic services, maintenance windows and temporary rule changes reset. Protect backups of this directory and `/etc/pr0tect`, which contain MFA and TLS secrets. Use `sudo systemctl disable --now pr0tect` to stop automatic startup without deleting data.
 
+## Version and revision history
+
+Select the version below the pr0tect name in the navigation menu. The panel lists the application version, installed Git revision and package SHA-256 when available, the rollback target, local update activity and version notes. On a small screen open the menu first. `python -m pr0tect --version` prints the same version from the matching Python environment.
+
+An update or rollback is **staged** when the next launcher is selected. Activation is recorded only after the candidate starts. If another build starts instead, history shows the revision that actually started. Normal restarts of the same revision do not create duplicate records. The first release with tracking cannot reconstruct earlier installations. Builds predating this feature do not write events.
+
+The service keeps the latest 100 local events in `build-history.sqlite` beside the launcher, outside the replaceable packages. Entries contain UTC time, operation, version when available, revision and package digest. This local operational record is separate from the signed policy history. Source previews and offline exports can show bundled revision notes without an installation record.
+
 ## GitHub software updates
 
 Choose **Admin → Software updates → Check GitHub**. Review the revision and package SHA-256. Compare with the local journal, enter its one-time code within three minutes and select **Install update**. The next launch changes only after the file and gateway checks succeed. Run `sudo systemctl restart pr0tect` on the VM and reload. Use **Review rollback** to switch back to the preceding application version following the same confirmation process. Rollback does not restore data. Never share journal codes.

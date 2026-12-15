@@ -3,6 +3,8 @@
 const $ = id => document.getElementById(id);
 const data = JSON.parse($('initial').textContent);
 const live = Boolean(data.token);
+const appVersion=data.releases.versions[0].version;
+$('versionNumber').textContent='v'+appVersion;
 if(live&&data.managed){
  const request=window.fetch.bind(window);
  window.fetch=async(...args)=>{
@@ -365,9 +367,36 @@ async function securityAction(key){
  finally{securityBusy=false;}
 }
 let softwareResult=null;
+function versionPanel(){
+ const s=data.software;
+ const history=s?.history||[];
+ const names={started:'Build started',install:'Update staged',rollback:'Rollback staged',
+  updated:'Update activated',reverted:'Rollback activated',different:'Started a different build than staged'};
+ const build=(rev,digest)=>`<small>Git revision</small><code>${esc(rev)}</code>
+  ${digest?'<small>Package SHA-256</small><code>'+esc(digest)+'</code>':''}`;
+ const events=history.map(item=>`<details><summary><small>${esc(item.at)} · ${esc(item.version?'v'+item.version:'Unversioned')}</small>
+  ${esc(names[item.action]||'Build event')} · <code>${esc(item.revision.slice(0,12))}</code></summary>
+  ${build(item.revision,item.digest)}</details>`).join('');
+ const releases=data.releases.versions.map((item,index)=>`<details ${index===0?'open':''}>
+  <summary><small>${esc(item.date)}</small><b>v${esc(item.version)}</b> · ${esc(item.title)}</summary>
+  <ul>${item.changes.map(change=>'<li>'+esc(change)+'</li>').join('')}</ul></details>`).join('');
+ const commits=data.releases.revisions.map(item=>`<details><summary><small>${esc(item.at)} · <code>${esc(item.sha.slice(0,12))}</code></small>
+  ${esc(item.title)}</summary>${build(item.sha)}</details>`).join('');
+ return `<div class="versionLog">
+  <div class="buildId"><small>${live?'Running version':'Exported version'}</small>
+  <b>pr0tect v${esc(appVersion)}</b>
+  ${s?build(s.current,s.digest):'<small>Installed revision unavailable in this view.</small>'}
+  ${s?.rollback?'<small>Rollback target · '+esc(s.previous_version?'v'+s.previous_version:'Unversioned')+'</small><code>'+esc(s.rollback)+'</code>':''}
+  </div>
+  <h3>Installation history</h3>
+  ${s?.history_error?'<p role="alert">History storage unavailable. The list may be incomplete.</p>':''}
+  ${events||'<p>No installation events recorded in this view.</p>'}
+  <h3>Version notes</h3>${releases}
+  <h3>Earlier Git revisions</h3><p>Selected changes before version numbering began.</p>${commits}</div>`;
+}
 function softwarePage(){
  const s=data.software, r=softwareResult;
- const title='<div class="titlebar"><div><h1>Software updates</h1><p>Standalone Linux preview</p></div></div>';
+ const title=`<div class="titlebar"><div><h1>Software updates</h1><p>Standalone Linux preview · v${esc(appVersion)}</p></div></div>`;
  if(!s)return title+'<section class="surface"><h2>Installer required</h2><p>Run the installed preview as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
  let panel='';
  if(s.restart||r?.state==='restart'){
@@ -385,7 +414,7 @@ function softwarePage(){
   panel=`<p role="status">${r?.state==='current'?'Installed files match the GitHub preview.':['error','limited'].includes(r?.state)?esc(r.message):''}</p>
    <div class="actions">${button('software:check','Check GitHub','primary')}${s.rollback?button('software:previous','Review rollback · '+s.rollback.slice(0,10)):''}</div>`;
  }
- return title+`<section class="surface softwarePanel"><h2>Running build · ${esc(s.current.slice(0,12))}</h2>
+ return title+button('versions','Version and revision history')+`<section class="surface softwarePanel"><h2>Running build · ${esc(s.current.slice(0,12))}</h2>
  <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
  <p>Manual updates trust this development branch. These builds have no independent release signature. New dependencies require a fresh installer.</p></section>
  <section class="surface softwarePanel">${panel}</section>`;
@@ -403,7 +432,13 @@ async function softwareAction(key){
  softwareResult={state:'busy'};render();
  try{
   const res=await fetch('/api/software/'+key,{method:'POST',headers,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(150000)});
-  if(res.ok)softwareResult=await res.json();
+  if(res.ok){
+   softwareResult=await res.json();
+   if(data.software&&softwareResult.history){
+    data.software.history=softwareResult.history;
+    data.software.history_error=softwareResult.history_error;
+   }
+  }
   else softwareResult={state:'error',message:({
    401:'Session expired. Reload and sign in again.',
    403:'Access denied. Reload the dashboard and check the admin security policy.',
@@ -494,6 +529,7 @@ function action(value){
    show('Request outcomes','<p>Each request contributes to exactly one category. Monitor rules record matches. An administrator can pause forwarding separately.</p>'+
      ['No route rule matched. The origin received the request.','One or more rules matched. The request was forwarded.','The host was outside the service or an administrator paused the request.'].map((desc,i)=>lineItem('log:'+groups[i+1],icon(symbols[i+1]),labels[i+1]+' · '+groupCount(rows(),i+1),desc)).join('')+
      (rows().some(r=>kind(r)==='gap')?button('log:gap','Inspection gaps'):''));break;
+ case 'versions':show('Version and revision history',versionPanel());break;
  case 'about':
    show('About this demo',`<p>${live?'This local demo sends fixed HTTPS requests through pr0tect to a private test origin. Stop it with Ctrl+C in your terminal.':'This self-contained preview uses recorded results from the pr0tect loopback lab. Replaying a scenario reuses its captured result and timing. Reload the file to reset.'}</p><p>Atlas is a fictional customer. The charts show requests per test run. Each card opens the underlying records, and the activity legend toggles individual series.</p><p>Optional JSON contracts check fields on selected endpoints. A successful request does not establish protection against a vulnerability.</p>`+button('test',live?'Run test':'Replay test','primary'));break;
  }

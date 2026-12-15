@@ -1,8 +1,19 @@
 # Changelog
 
-This log tracks changes to the project. There are no gateway releases yet.
+Development versions identify test builds. Production approval is still on hold.
 
-## Unreleased
+## 0.1.0-dev.1 · 2026-12-15
+
+First numbered development build. Previous revisions were unversioned.
+
+- Open the version under the app name to review [version notes and local installation history](docs/TEST_INSTALL.md#version-and-revision-history). Use `python -m pr0tect --version` in the matching environment.
+- Find the private login URL with `pr0tect-admin url`. The browser test now verifies returning MFA sign-in and logout.
+- Added explicit HTTP and HTTPS onboarding, live source controls, endpoint rules, encrypted route backups, issuer delivery and [bounded connection reuse](docs/WEB_SERVICES.md).
+- Added a systemd startup fallback for staged software updates.
+
+For each subsequent application build, prepend a new version, date and operator-facing changes in [releases.json](pr0tect/releases.json). Keep previously assigned versions intact. Use a new development suffix for each published preview. Update this changelog and the package inventory together. The Git revision identifies the precise source used for each installed build.
+
+## Earlier unversioned changes
 
 - Added disposable [VPN transport checks](docs/TRANSPORT.md#vpn-transport-scope) with no host forwarding, live account or device changes.
 - Added a [remote access transport rehearsal](docs/TRANSPORT.md#rd-gateway-transport-rehearsal) with separate HTTPS and UDP results and an isolated Nextcloud compatibility fixture.

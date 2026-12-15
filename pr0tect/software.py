@@ -1,5 +1,8 @@
 """Explicit updates of the standalone Linux preview. No arbitrary repositories or shell input."""
 import asyncio
+from contextlib import closing
+from datetime import datetime, timezone
+import sqlite3
 import hashlib
 import hmac
 import io
@@ -21,6 +24,7 @@ import ssl
 import http.client
 import zipfile
 
+from . import __version__
 from .profile import Invalid, _unique
 
 PROJECT = 'agit8or1/pr0tect'
@@ -178,6 +182,20 @@ def accept_trial(manager, server, web):
     os.environ.pop('PR0TECT_TRIAL', None)
 
 
+def version_of(release):
+    """Legacy builds may predate numbered versions."""
+    try:
+        manifest = release / 'app/pr0tect/releases.json'
+        if manifest.is_symlink() or manifest.stat().st_size > 262144:
+            return None
+        value = json.loads(manifest.read_bytes())['versions'][0]['version']
+        if isinstance(value, str) and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9a-z.-]+)?', value):
+            return value
+    except (OSError, ValueError, KeyError, TypeError, IndexError, RecursionError):
+        pass
+    return None
+
+
 class Software:
     def __init__(self, release):
         self.release = release
@@ -192,9 +210,47 @@ class Software:
             self.previous = self.root / name
         self.lock = asyncio.Lock()
         self.review = None
+        self.history = []
+        self.history_error = False
+
+    def record(self, action, build, version):
+        # Keep operational history outside replaceable application packages.
+        # Failure here must not undo a completed launcher switch.
+        try:
+            path = self.root / 'build-history.sqlite'
+            if path.is_symlink():
+                raise OSError
+            with closing(sqlite3.connect(path, timeout=1)) as db, db:
+                db.row_factory = sqlite3.Row
+                db.execute('PRAGMA trusted_schema=OFF')
+                db.execute('CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at TEXT, '
+                           'action TEXT, version TEXT, revision TEXT, digest TEXT)')
+                last = db.execute('SELECT action, revision FROM events ORDER BY id DESC LIMIT 1').fetchone()
+                if action == 'started' and last and last['action'] in ('install', 'rollback'):
+                    if last['revision'] != build['revision']:
+                        action = 'different'
+                    else:
+                        action = 'updated' if last['action'] == 'install' else 'reverted'
+                if not (action == 'started' and last and last['revision'] == build['revision']
+                        and last['action'] in ('started', 'updated', 'reverted', 'different')):
+                    db.execute('INSERT INTO events(at,action,version,revision,digest) VALUES(?,?,?,?,?)',
+                               (datetime.now(timezone.utc).isoformat(timespec='seconds'), action,
+                                version, build['revision'], build['package_sha256']))
+                    db.execute('DELETE FROM events WHERE id <= (SELECT max(id)-100 FROM events)')
+                rows = [dict(row) for row in db.execute(
+                    'SELECT at,action,version,revision,digest FROM events ORDER BY id DESC LIMIT 100')]
+            self.history = rows
+            self.history_error = False
+        except (sqlite3.Error, OSError):
+            self.history_error = True
+
+    def record_start(self):
+        self.record('started', self.current, __version__)
 
     def status(self):
         return dict(current=self.current['revision'], channel=BRANCH,
+                    digest=self.current['package_sha256'], history=self.history, history_error=self.history_error,
+                    previous_version=version_of(self.previous) if self.previous else None,
                     rollback=identity(metadata(self.previous))['revision'] if self.previous else None,
                     restart=self.link.resolve() != self.release / 'run')
 
@@ -282,13 +338,14 @@ class Software:
                     link = Path(temp) / 'start'
                     link.symlink_to(candidate)
                     os.replace(link, self.link)
+                self.record(operation, target, version_of(dest))
             except BaseException:
                 if fresh and self.link.resolve().parent != dest:
                     shutil.rmtree(dest)
                 raise
         finally:
             os.close(fd)
-        return dict(state='restart', revision=target['revision'])
+        return dict(state='restart', revision=target['revision'], history=self.history, history_error=self.history_error)
 
     async def request(self, action, code):
         if self.lock.locked():

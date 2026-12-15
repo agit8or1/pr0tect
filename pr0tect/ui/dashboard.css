@@ -304,3 +304,21 @@ code { font: .89rem/1.55 ui-monospace,Consolas,monospace; overflow-wrap:anywhere
   .ringList button { font-size:12px }
 }
 @media(prefers-reduced-motion:reduce) { * { transition:none!important } }
+
+.versionMenu { display:flex; justify-content:space-between; flex:none; align-items:center;
+  margin:0 .85rem .35rem; padding:.52rem .6rem; border:1px solid #36516c; border-radius:8px;
+  background:#132c45; gap:.3rem; color:#e7f2ff; font-size:.78rem; line-height:1.35 }
+.versionMenu strong { font-family:ui-monospace,monospace; color:#73efda; overflow-wrap:anywhere }
+.versionMenu span { color:#c3d6eb; white-space:nowrap }
+.versionMenu:hover { background:#204566 }
+@media(min-width:946px) and (max-width:1110px) {
+  .versionMenu { margin:0 .25rem; padding:.4rem .12rem; font-size:.72rem; flex-direction:column }
+}
+.versionLog { overflow-wrap:anywhere; line-height:1.55 }
+.versionLog code { font-size:.83rem; user-select:all; color:var(--teal) }
+.versionLog summary { cursor:pointer; padding:.65rem 0; border-top:1px solid var(--line) }
+.versionLog small { display:block; color:var(--muted); margin-bottom:.25rem }
+.versionLog ul { padding-left:1.25rem }
+.versionLog li { margin-bottom:.5rem }
+.versionLog .buildId { padding:1rem; background:var(--soft); border-radius:10px }
+.versionLog .buildId b { display:block; font-size:1.18rem }
