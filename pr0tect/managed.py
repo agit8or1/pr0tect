@@ -13,6 +13,8 @@ from .profile import Invalid, _unique
 from .live import Routes
 from .activity import AdminHistory
 from .rulesets import Rulesets
+# Older browser updaters import this public name to start both candidate workers.
+from .waf import Firewall as Firewall
 from .gateway_metrics import Operations
 from .management import configure
 from .response import LocalHTTP

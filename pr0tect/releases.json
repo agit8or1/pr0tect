@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.8",
+      "date": "2026-12-15",
+      "title": "Restore browser update compatibility",
+      "changes": [
+        "Keep the WAF startup check available to earlier gateway updaters."
+      ]
+    },
+    {
       "version": "0.1.0-beta.7",
       "date": "2026-12-15",
       "title": "WAF policies and gateway reporting",
