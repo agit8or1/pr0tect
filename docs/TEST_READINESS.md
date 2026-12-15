@@ -1,5 +1,7 @@
 # December 21 testing checkpoint
 
+[Managed features and remaining field work](MANAGED_ROADMAP.md)
+
 **Hold installation.** The target for December 21, 2026 is an isolated web rehearsal with a report of every unfinished roadmap item. Full functionality remains the installation criterion. A web rehearsal alone cannot meet that criterion.
 
 ## Evidence as of December 14

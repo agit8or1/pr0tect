@@ -1,0 +1,61 @@
+# Managed gateway features and remaining field work
+
+[Installation](TEST_INSTALL.md) · [Service wizard](LIVE_SERVICES.md) · [Readiness](TEST_READINESS.md)
+
+This development build adds operator controls and tools for the eight remaining criteria. A successful probe, generated configuration or local rehearsal cannot grant field acceptance.
+
+## Choose a service
+
+In **Protected services → Add service**, select a preset, review all fields, then use **Test origin & review**. Each service needs a private origin, a unique listening port and an explicit source allowlist. Forward only the selected application ports. Keep HTTPS 8787 private.
+
+| Preset | Default VM → origin | Inspection and limits |
+| --- | --- | --- |
+| Website or Exchange web | TCP 8443 → 443 | HTTP/1.1 inbound WAF. 1 MiB request and 4 MiB response limits. No upgrades, streaming or connection-bound authentication |
+| RD Gateway | TCP 8443 → 443 | Private TCP pass-through. TLS terminates at the actual gateway |
+| RD Gateway companion | UDP 3391 → 3391 | Optional, private and dependent on a matching TCP connection |
+| SMTP submission, IMAPS, SSH | TCP 1587 → 587, 1993 → 993, 2222 → 22 | Private TCP pass-through. No payload inspection or TLS added by pr0tect |
+| Private DNS | UDP 1053 → 53 | Bounded queries to a private resolver |
+
+### Exchange web · F7-03
+
+Choose **Exchange checks** only on an Exchange HTTPS service. Supply actual numeric server and client builds. The action issues unauthenticated GET requests directly to the origin using the configured certificate identity for OWA, Autodiscover and ActiveSync health pages. It reports HTTP status and elapsed time per component without displaying response contents. Versions are operator-provided. Export the report for that combination. A 200 response can also come from a generic page.
+
+Verify sign-in, message readback, sign-out, returned settings and both initial and incremental mailbox synchronization with a disposable mailbox for each version. Check direct and proxied results separately. Keep unsupported authentication methods, larger attachments, SMTP and opaque protocols outside the web claim. [Microsoft guidance on Exchange health probes](https://learn.microsoft.com/en-us/exchange/architecture/client-access/load-balancing).
+
+### Remote Desktop Gateway · F1-03 and F7-04
+
+Use a private client network or VPN. Add the TCP service first. **RD Gateway checks** verifies the TCP origin and reports whether a matching UDP companion is listening. It cannot verify an RD Gateway login. Client networking must preserve the connecting IPv4 address.
+
+For optional UDP, use the same host and origin address, a separate service ID and the companion preset. The TCP upstream must be 443. Only a peer with an active TCP relay from the same IPv4 address can open a UDP association. Both services enforce source policies. Shared NAT weakens this association. It does not authenticate the Windows user. The UDP flow expires after 30 seconds without a client datagram. Each service permits up to 64 associations and 4,096 bytes per datagram. The minute limit counts new associations. Direct Internet access and alternative origin UDP ports are unsupported.
+
+TCP and TLS streams can continue past one hour while active. Five minutes of inactivity in both directions closes a relay. A stalled write has a 30-second limit. Verify Windows sign-in, continuity, reconnect and UDP separately for each client build. Desktop contents remain outside inspection. [Microsoft port reference](https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/rds-plan-access-from-anywhere). The optional loopback continuity driver is `PYTHONPATH=. python3 scripts/relay_continuity.py --seconds 310`.
+
+## Temporary restrictions · F4-06
+
+Open **WAF & policies**, choose a service, and find **Temporary restriction**. Supply manually reviewed IPv4 reputation entries, country codes or both. Country data comes from **Admin security** mappings. No reputation subscription or automatic feed is implied. Unmapped addresses do not match. If all country mappings disappear while the rule is active, new clients are denied until rollback, expiry or data recovery.
+
+1. Select **Preview impact**. The estimate covers distinct connecting peers from the current listener in the latest 1,000 decisions. It cannot identify future users or differentiate devices sharing one address.
+2. Reject the preview or approve within three minutes from the same admin session. The 1–60 minute period starts at preview. A newer preview or policy edit invalidates the earlier one.
+3. The restriction affects new admissions. Existing TCP streams continue. The rule survives restart until expiry. **Roll back restriction** ends it early. Check **Admin history** for operator decisions. Older software builds do not enforce this field, so resolve active restrictions before downgrading.
+
+### Optional appliance console helper
+
+The gateway never logs in to a firewall. [appliance_lease.sh](../scripts/appliance_lease.sh) is a separate, unvalidated FreeBSD console helper for a single reviewed address. Do not run it on a production device. It cannot create an alias or configure a rule. In an isolated lab, use an exclusively managed table named `pr0tect_SUFFIX` referenced only by an inbound deny rule for the intended service. Restrict the suffix to 1–20 lowercase letters, digits or underscores. Never target a shared table. Use an [OPNsense external alias](https://docs.opnsense.org/manual/aliases.html) or a dedicated [pfSense table](https://docs.netgate.com/pfsense/en/latest/monitoring/status/firewall-tables.html) where permitted.
+
+On the appliance console run `sh appliance_lease.sh opnsense SUFFIX` or `sh appliance_lease.sh pfsense SUFFIX`. Enter the exact reviewed IPv4 address and the Unix expiry shown in the gateway. Verify the table and address before approval. Enter rejects. Ctrl+C requests early removal. Keep the console open until removal is confirmed. The helper checks membership and never flushes a table. Reloads can discard runtime changes. A crash or forced termination can prevent cleanup. Independently verify removal and inspect stale locks in /var/run before reusing a table. The local and appliance lifecycles are separate. Reversing one does not reverse the other.
+
+## Provisioning and encrypted transfer · F5-01
+
+From the matching checkout generate user data with `python3 scripts/appliance_config.py proxmox > user-data`. Substitute `hyper-v` or `vmware` for those guest families. Use a dedicated Ubuntu 24.04 cloud image with cloud-init, console access, outbound HTTPS, systemd and one eligible private IPv4 address. Supply the generated user data through your hypervisor's cloud-init datasource. It checks the guest virtualization family, verifies the pinned installer and checks service startup. KVM detection alone does not establish Proxmox host identity. No SSH keys, host credentials or setup links are embedded. On the guest console use `sudo /usr/local/sbin/pr0tect-admin setup-link` for an unenrolled appliance. Check the certificate fingerprint before using the link. The command refuses existing accounts.
+
+For listener migration, use matching builds and a maintenance window. Back up the entire original VM first. On the source stop pr0tect with `sudo systemctl stop pr0tect`, then run `sudo /usr/local/sbin/pr0tect-admin backup`. Supply a unique long passphrase twice. Copy the encrypted /var/lib/pr0tect/listeners.p0 through a trusted transfer method. Preserve the passphrase separately. The tool never overwrites a prior transfer file. Restart the original only if it remains the designated active gateway.
+
+Enroll a fresh destination, stop its service, and place the encrypted file at the same location, owned by pr0tect and mode 0600. Run `sudo /usr/local/sbin/pr0tect-admin restore`, then `sudo systemctl start pr0tect`. Restore refuses existing listeners. It authenticates the archive with AES-256-GCM and a scrypt-derived key, validates each definition, and stages listeners stopped. Verify policies and keys before starting them individually. Reconfigure local GeoIP mappings and Certbot separately. Transfer includes private listener keys but excludes admin accounts, gateway management identity, history, issuance credentials and external firewall state. Never expose two active gateways accidentally. See [full VM recovery](OPERATIONS.md#back-up-and-restore).
+
+## Performance and independent review · P6-05, F5-05 and P6-08
+
+Use the matching checkout in a private Python environment with the pinned requirements. Set `PYTHONPATH=.` at the project root. Run performance tools only on disposable isolated guests. No measured result is collected by the installer.
+
+- `python3 scripts/target_capacity.py short /private/new-short` and `full` compare on/off p95 and p99, throughput, CPU and memory across six pairs. Full runs use 300 seconds warm-up and 900 seconds measurement per trial. Allow at least six guest CPUs for four gateway CPUs plus local client and origin. Single-guest data cannot satisfy the separate-host criterion.
+- `python3 scripts/target_capacity.py workers /private/new-workers` requires 40 or more visible VM CPUs. It records 10- and 40-worker comparisons, distribution, resource use, worker interruption, recovery and policy consistency. Three CPUs are reserved for the local test client and origin. The report identifies actual allocation. Retain raw results, including possible audit gaps.
+- [Independent release review](RELEASE_REVIEW.md) uses distinct encrypted Ed25519 keys held separately outside the repository. The publisher runs `python3 scripts/sign_review.py publisher --key /private/publisher.pem --output /private/build.json`. A separate assessor verifies the public key independently, reviews the exact package and writes findings outside the checkout. The assessor runs `python3 scripts/sign_review.py reviewer --key /private/reviewer.pem --output /private/packet.json --signature /private/build.json --publisher-key PUBLIC_HEX --findings /private/findings.txt --result findings-open`. Only an assessor who has completed review should select `reviewed`. Verify with the existing review tool and independently pinned public keys. This procedure does not sign the GitHub channel automatically or authorize deployment.

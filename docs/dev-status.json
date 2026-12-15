@@ -10,7 +10,7 @@
   "project": {
     "items": 103,
     "percentages": [
-      96,
+      98,
       96,
       0,
       0
@@ -30,7 +30,7 @@
   "expansion": {
     "items": 37,
     "percentages": [
-      91,
+      95,
       91,
       0,
       0
@@ -199,7 +199,7 @@
       "name": "RD Gateway",
       "items": 1,
       "percentages": [
-        50,
+        75,
         50,
         0,
         0
@@ -375,7 +375,7 @@
       "name": "OPNManager",
       "items": 1,
       "percentages": [
-        50,
+        75,
         50,
         0,
         0
@@ -408,7 +408,7 @@
       "name": "Virtual appliances",
       "items": 1,
       "percentages": [
-        25,
+        75,
         50,
         0,
         0
@@ -529,7 +529,7 @@
       "name": "Exchange",
       "items": 1,
       "percentages": [
-        25,
+        50,
         50,
         0,
         0
@@ -540,7 +540,7 @@
       "name": "RD Gateway",
       "items": 1,
       "percentages": [
-        25,
+        50,
         50,
         0,
         0
@@ -645,7 +645,7 @@
     "F1": {
       "items": 5,
       "percentages": [
-        90,
+        95,
         90,
         0,
         0
@@ -675,7 +675,7 @@
     "F4": {
       "items": 8,
       "percentages": [
-        93,
+        96,
         93,
         0,
         0
@@ -685,7 +685,7 @@
     "F5": {
       "items": 5,
       "percentages": [
-        85,
+        95,
         80,
         0,
         0
@@ -705,7 +705,7 @@
     "F7": {
       "items": 4,
       "percentages": [
-        62,
+        75,
         75,
         0,
         0

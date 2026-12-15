@@ -1,5 +1,7 @@
 # Offline firewall preview
 
+[Managed features and remaining field work](MANAGED_ROADMAP.md)
+
 Use a pr0tect administrator session with an approved service and a saved monitor policy that includes [source information](../examples/source-policy.json). This feature is self-contained. It never connects to an appliance, sends a request to another application, edits the gateway policy or changes live traffic.
 
 In a synthetic workspace with the example source policy, preview a 15-minute restriction on one documentation address.

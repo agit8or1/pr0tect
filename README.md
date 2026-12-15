@@ -18,8 +18,8 @@ Development branch · Live listeners are opt-in · Public production approval pe
 [Overview](#why-pr0tect) · [Mockups](docs/MOCKUPS.md) · [Features](FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Comparison](COMPARISON.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <a href="ROADMAP.md"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=b0fbd0b436ea">
-  <img src="docs/dev-status.svg?v=b0fbd0b436ea" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dev-status-dark.svg?v=ea4f3fe13f89">
+  <img src="docs/dev-status.svg?v=ea4f3fe13f89" width="1000" alt="Project progress for the web pilot and all additional product tracks. The development status table below provides the same scores.">
 </picture></a>
 
 <sub>[Progress by track](#development-status) · [How we measure progress](docs/DEVELOPMENT_STATUS.md) · [Full roadmap](ROADMAP.md)</sub>
@@ -29,6 +29,8 @@ Development branch · Live listeners are opt-in · Public production approval pe
 ## Managed gateway
 
 [WAF coverage, supported protocols, live metrics and automatic certificate renewal](docs/PROTECTION.md)
+
+[Managed service presets, temporary restrictions and encrypted migration](docs/MANAGED_ROADMAP.md)
 
 [Install or upgrade the systemd gateway](docs/TEST_INSTALL.md), then [add a real HTTPS or TLS origin](docs/LIVE_SERVICES.md). The authenticated wizard checks the upstream certificate and connectivity before activation. Client allowlists, deny lists and rate limits apply to live listeners. HTTPS also enforces methods, request framing and size limits. The remaining Atlas exercises use simulated traffic. Production approval remains open.
 
@@ -154,7 +156,7 @@ The first milestone is a lab pilot for a single web service. Development, testin
 
 | Roadmap | Dev | Test | Pilot ready | Production use |
 | --- | ---: | ---: | ---: | ---: |
-| **Full project (103 items)** | **96%** | **96%** | **0%** | **0%** |
+| **Full project (103 items)** | **98%** | **96%** | **0%** | **0%** |
 | **Web pilot (66 items)** | **99%** | **98%** | **0%** | **0%** |
 | [P1](ROADMAP.md#p1) · Service inventory and access (10) | 100% | 100% | 0% | 0% |
 | [P2](ROADMAP.md#p2) · Web gateway and service policies (12) | 100% | 100% | 0% | 0% |
@@ -162,14 +164,14 @@ The first milestone is a lab pilot for a single web service. Development, testin
 | [P4](ROADMAP.md#p4) · Rule authoring and validation (11) | 100% | 100% | 0% | 0% |
 | [P5](ROADMAP.md#p5) · Enforcement and recovery (11) | 100% | 100% | 0% | 0% |
 | [P6](ROADMAP.md#p6) · Pilot operations and release review (14) | 98% | 92% | 0% | 0% |
-| **Beyond the web pilot (37 items)** | **91%** | **91%** | **0%** | **0%** |
-| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 90% | 90% | 0% | 0% |
+| **Beyond the web pilot (37 items)** | **95%** | **91%** | **0%** | **0%** |
+| [F1](ROADMAP.md#f1) · Remote access and authentication (5) | 95% | 90% | 0% | 0% |
 | [F2](ROADMAP.md#f2) · Mail, DNS and voice (4) | 100% | 100% | 0% | 0% |
 | [F3](ROADMAP.md#f3) · Other network services (4) | 100% | 100% | 0% | 0% |
-| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 93% | 93% | 0% | 0% |
-| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 85% | 80% | 0% | 0% |
+| [F4](ROADMAP.md#f4) · MSP management and integrations (8) | 96% | 93% | 0% | 0% |
+| [F5](ROADMAP.md#f5) · Deployment and availability (5) | 95% | 80% | 0% | 0% |
 | [F6](ROADMAP.md#f6) · Optional intelligence exchange (4) | 100% | 100% | 0% | 0% |
-| [F7](ROADMAP.md#f7) · Application profiles (4) | 62% | 75% | 0% | 0% |
+| [F7](ROADMAP.md#f7) · Application profiles (4) | 75% | 75% | 0% | 0% |
 | [F8](ROADMAP.md#f8) · Certificate management across services (3) | 100% | 100% | 0% | 0% |
 
 Updated 2026-12-14 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable status](docs/dev-status.json)

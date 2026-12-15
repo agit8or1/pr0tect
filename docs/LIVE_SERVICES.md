@@ -1,5 +1,7 @@
 # Protect a live service
 
+[Managed features and remaining field work](MANAGED_ROADMAP.md)
+
 [Inbound WAF, private TCP, UDP DNS, metrics and automatic certificate renewal](PROTECTION.md)
 
 This branch adds opt-in listeners to the [systemd installation](TEST_INSTALL.md). The foreground demo and exported dashboards cannot open live listeners. Upgrading preserves existing accounts and synthetic monitors and never converts them into real routes.

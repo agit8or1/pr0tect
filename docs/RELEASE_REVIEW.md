@@ -1,5 +1,7 @@
 # Candidate for independent review
 
+[Managed features and remaining field work](MANAGED_ROADMAP.md)
+
 [Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/27ad2ce1c53f1e9cbecbbb95e4f84cc09c68780c) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.

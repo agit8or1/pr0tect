@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="2398" viewBox="0 0 1000 2398" role="img" aria-labelledby="t d" font-family="Helvetica, Arial, sans-serif">
 <title id="t">pr0tect · Project progress</title>
-<desc id="d">Project, 103 items. Development 96%, Testing and validation 96%, Pilot readiness 0%, Production use 0%. 2 open blockers. pilot Web pilot, development 99%, validation 98%. P1 Service inventory and access, development 100%, validation 100%. P1-10 Add service wizard, development 100%, validation 100%. P2 Web gateway and service policies, development 100%, validation 100%. P2-11 Custom monitor rules, development 100%, validation 100%. P2-12 JSON request validation, development 100%, validation 100%. P3 Threat intelligence and exposure history, development 100%, validation 100%. P4 Rule authoring and validation, development 100%, validation 100%. P5 Enforcement and recovery, development 100%, validation 100%. P5-11 Emergency traffic pause, development 100%, validation 100%. P6 Pilot operations and release review, development 98%, validation 92%. P6-05 Capacity testing, development 100%, validation 50%, blocked. P6-08 Release review, development 75%, validation 50%, blocked. P6-13 Passive honeypot, development 100%, validation 100%. P6-14 VM sizing wizard, development 100%, validation 100%. expansion Beyond the web pilot, development 91%, validation 91%. F1 Remote access and authentication, development 90%, validation 90%. F1-01 SSH, development 100%, validation 100%. F1-02 RDP, development 100%, validation 100%. F1-03 RD Gateway, development 50%, validation 50%. F1-04 Authentication signals, development 100%, validation 100%. F1-05 Identity integration, development 100%, validation 100%. F2 Mail, DNS and voice, development 100%, validation 100%. F2-01 SMTP, development 100%, validation 100%. F2-02 IMAP and POP3, development 100%, validation 100%. F2-03 DNS, development 100%, validation 100%. F2-04 SIP, development 100%, validation 100%. F3 Other network services, development 100%, validation 100%. F3-01 TCP and UDP, development 100%, validation 100%. F3-02 VPN and encrypted tunnels, development 100%, validation 100%. F3-03 Database and file services, development 100%, validation 100%. F3-04 Infrastructure and IoT, development 100%, validation 100%. F4 MSP management and integrations, development 93%, validation 93%. F4-01 Tenant isolation, development 100%, validation 100%. F4-02 Policy templates, development 100%, validation 100%. F4-03 Agit8or Connect, development 100%, validation 100%. F4-04 Clientst0r, development 100%, validation 100%. F4-05 Rem0te, development 100%, validation 100%. F4-06 OPNManager, development 50%, validation 50%. F4-07 m0nitor, development 100%, validation 100%. F4-08 Client reporting, development 100%, validation 100%. F5 Deployment and availability, development 85%, validation 80%. F5-01 Virtual appliances, development 25%, validation 50%. F5-02 Container deployment, development 100%, validation 100%. F5-03 High availability, development 100%, validation 100%. F5-04 Disconnected operation, development 100%, validation 100%. F5-05 Multi-process VM capacity, development 100%, validation 50%. F6 Optional intelligence exchange, development 100%, validation 100%. F6-01 Opt-in sharing, development 100%, validation 100%. F6-02 Abuse resistance, development 100%, validation 100%. F6-03 Distribution and recall, development 100%, validation 100%. F6-04 Hosted AI providers, development 100%, validation 100%. F7 Application profiles, development 62%, validation 75%. F7-01 WordPress, development 100%, validation 100%. F7-02 Nextcloud, development 100%, validation 100%. F7-03 Exchange, development 25%, validation 50%. F7-04 RD Gateway, development 25%, validation 50%. F8 Certificate management across services, development 100%, validation 100%. F8-01 Cross-protocol inventory, development 100%, validation 100%. F8-02 External certificate lifecycle, development 100%, validation 100%. F8-03 Protocol-specific deployment, development 100%, validation 100%</desc>
+<desc id="d">Project, 103 items. Development 98%, Testing and validation 96%, Pilot readiness 0%, Production use 0%. 2 open blockers. pilot Web pilot, development 99%, validation 98%. P1 Service inventory and access, development 100%, validation 100%. P1-10 Add service wizard, development 100%, validation 100%. P2 Web gateway and service policies, development 100%, validation 100%. P2-11 Custom monitor rules, development 100%, validation 100%. P2-12 JSON request validation, development 100%, validation 100%. P3 Threat intelligence and exposure history, development 100%, validation 100%. P4 Rule authoring and validation, development 100%, validation 100%. P5 Enforcement and recovery, development 100%, validation 100%. P5-11 Emergency traffic pause, development 100%, validation 100%. P6 Pilot operations and release review, development 98%, validation 92%. P6-05 Capacity testing, development 100%, validation 50%, blocked. P6-08 Release review, development 75%, validation 50%, blocked. P6-13 Passive honeypot, development 100%, validation 100%. P6-14 VM sizing wizard, development 100%, validation 100%. expansion Beyond the web pilot, development 95%, validation 91%. F1 Remote access and authentication, development 95%, validation 90%. F1-01 SSH, development 100%, validation 100%. F1-02 RDP, development 100%, validation 100%. F1-03 RD Gateway, development 75%, validation 50%. F1-04 Authentication signals, development 100%, validation 100%. F1-05 Identity integration, development 100%, validation 100%. F2 Mail, DNS and voice, development 100%, validation 100%. F2-01 SMTP, development 100%, validation 100%. F2-02 IMAP and POP3, development 100%, validation 100%. F2-03 DNS, development 100%, validation 100%. F2-04 SIP, development 100%, validation 100%. F3 Other network services, development 100%, validation 100%. F3-01 TCP and UDP, development 100%, validation 100%. F3-02 VPN and encrypted tunnels, development 100%, validation 100%. F3-03 Database and file services, development 100%, validation 100%. F3-04 Infrastructure and IoT, development 100%, validation 100%. F4 MSP management and integrations, development 96%, validation 93%. F4-01 Tenant isolation, development 100%, validation 100%. F4-02 Policy templates, development 100%, validation 100%. F4-03 Agit8or Connect, development 100%, validation 100%. F4-04 Clientst0r, development 100%, validation 100%. F4-05 Rem0te, development 100%, validation 100%. F4-06 OPNManager, development 75%, validation 50%. F4-07 m0nitor, development 100%, validation 100%. F4-08 Client reporting, development 100%, validation 100%. F5 Deployment and availability, development 95%, validation 80%. F5-01 Virtual appliances, development 75%, validation 50%. F5-02 Container deployment, development 100%, validation 100%. F5-03 High availability, development 100%, validation 100%. F5-04 Disconnected operation, development 100%, validation 100%. F5-05 Multi-process VM capacity, development 100%, validation 50%. F6 Optional intelligence exchange, development 100%, validation 100%. F6-01 Opt-in sharing, development 100%, validation 100%. F6-02 Abuse resistance, development 100%, validation 100%. F6-03 Distribution and recall, development 100%, validation 100%. F6-04 Hosted AI providers, development 100%, validation 100%. F7 Application profiles, development 75%, validation 75%. F7-01 WordPress, development 100%, validation 100%. F7-02 Nextcloud, development 100%, validation 100%. F7-03 Exchange, development 50%, validation 50%. F7-04 RD Gateway, development 50%, validation 50%. F8 Certificate management across services, development 100%, validation 100%. F8-01 Cross-protocol inventory, development 100%, validation 100%. F8-02 External certificate lifecycle, development 100%, validation 100%. F8-03 Protocol-specific deployment, development 100%, validation 100%</desc>
 <rect x="1" y="1" width="998" height="2396" rx="17" fill="#ffffff" stroke="#dce6f0"/>
 <text x="28" y="44" text-anchor="start" font-size="28" font-weight="700" fill="#112740">Project progress</text>
 <text x="264" y="43" text-anchor="start" font-size="17" font-weight="400" fill="#506580">103 items across 14 tracks</text>
@@ -10,9 +10,9 @@
 <g id="overall">
 <rect x="18" y="68" width="232" height="111" rx="10" fill="#f4f8fc"/>
 <text x="34" y="97" text-anchor="start" font-size="17" font-weight="600" fill="#506580">Development</text>
-<text x="33" y="141" text-anchor="start" font-size="38" font-weight="700" fill="#155fc9">96%</text>
+<text x="33" y="141" text-anchor="start" font-size="38" font-weight="700" fill="#155fc9">98%</text>
 <rect x="34" y="157" width="200" height="7" rx="3" fill="#dce6f0"/>
-<rect x="34" y="157" width="192.0" height="7" rx="3" fill="#155fc9"/>
+<rect x="34" y="157" width="196.0" height="7" rx="3" fill="#155fc9"/>
 <rect x="262" y="68" width="232" height="111" rx="10" fill="#f4f8fc"/>
 <text x="278" y="97" text-anchor="start" font-size="17" font-weight="600" fill="#506580">Validation</text>
 <text x="277" y="141" text-anchor="start" font-size="38" font-weight="700" fill="#007a68">96%</text>
@@ -205,8 +205,8 @@
 <text x="28" y="798" text-anchor="start" font-size="19" font-weight="700" fill="#112740">Beyond the web pilot</text>
 <text x="399" y="798" text-anchor="middle" font-size="17" font-weight="700" fill="#112740">37</text>
 <rect x="458" y="787" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="787" width="167.44" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="798" text-anchor="end" font-size="19" font-weight="700" fill="#155fc9">91%</text>
+<rect x="458" y="787" width="174.8" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="798" text-anchor="end" font-size="19" font-weight="700" fill="#155fc9">95%</text>
 <rect x="727" y="787" width="184" height="10" rx="5" fill="#dce6f0"/>
 <rect x="727" y="787" width="167.44" height="10" rx="5" fill="#007a68"/>
 <text x="972" y="798" text-anchor="end" font-size="19" font-weight="700" fill="#007a68">91%</text>
@@ -216,8 +216,8 @@
 <text x="68" y="842" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Remote access and authentication</text>
 <text x="399" y="842" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">5</text>
 <rect x="458" y="831" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="831" width="165.6" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="842" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">90%</text>
+<rect x="458" y="831" width="174.8" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="842" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">95%</text>
 <rect x="727" y="831" width="184" height="10" rx="5" fill="#dce6f0"/>
 <rect x="727" y="831" width="165.6" height="10" rx="5" fill="#007a68"/>
 <text x="972" y="842" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">90%</text>
@@ -249,8 +249,8 @@
 <text x="68" y="943" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F1-03</text>
 <text x="128" y="943" text-anchor="start" font-size="16" font-weight="400" fill="#506580">RD Gateway</text>
 <rect x="458" y="934" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="934" width="92.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="943" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">50%</text>
+<rect x="458" y="934" width="138.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="943" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">75%</text>
 <rect x="727" y="934" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="727" y="934" width="92.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="943" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">50%</text>
@@ -392,8 +392,8 @@
 <text x="68" y="1385" text-anchor="start" font-size="17" font-weight="400" fill="#112740">MSP management and integrations</text>
 <text x="399" y="1385" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">8</text>
 <rect x="458" y="1374" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="1374" width="171.12" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="1385" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">93%</text>
+<rect x="458" y="1374" width="176.64" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="1385" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">96%</text>
 <rect x="727" y="1374" width="184" height="10" rx="5" fill="#dce6f0"/>
 <rect x="727" y="1374" width="171.12" height="10" rx="5" fill="#007a68"/>
 <text x="972" y="1385" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">93%</text>
@@ -458,8 +458,8 @@
 <text x="68" y="1585" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F4-06</text>
 <text x="128" y="1585" text-anchor="start" font-size="16" font-weight="400" fill="#506580">OPNManager</text>
 <rect x="458" y="1576" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1576" width="92.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1585" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">50%</text>
+<rect x="458" y="1576" width="138.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1585" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">75%</text>
 <rect x="727" y="1576" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="727" y="1576" width="92.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1585" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">50%</text>
@@ -491,8 +491,8 @@
 <text x="68" y="1687" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Deployment and availability</text>
 <text x="399" y="1687" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">5</text>
 <rect x="458" y="1676" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="1676" width="156.4" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="1687" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">85%</text>
+<rect x="458" y="1676" width="174.8" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="1687" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">95%</text>
 <rect x="727" y="1676" width="184" height="10" rx="5" fill="#dce6f0"/>
 <rect x="727" y="1676" width="147.2" height="10" rx="5" fill="#007a68"/>
 <text x="972" y="1687" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">80%</text>
@@ -502,8 +502,8 @@
 <text x="68" y="1722" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F5-01</text>
 <text x="128" y="1722" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Virtual appliances</text>
 <rect x="458" y="1713" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="1713" width="46.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="1722" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">25%</text>
+<rect x="458" y="1713" width="138.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="1722" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">75%</text>
 <rect x="727" y="1713" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="727" y="1713" width="92.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="1722" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">50%</text>
@@ -612,8 +612,8 @@
 <text x="68" y="2060" text-anchor="start" font-size="17" font-weight="400" fill="#112740">Application profiles</text>
 <text x="399" y="2060" text-anchor="middle" font-size="17" font-weight="400" fill="#506580">4</text>
 <rect x="458" y="2049" width="184" height="10" rx="5" fill="#dce6f0"/>
-<rect x="458" y="2049" width="114.08" height="10" rx="5" fill="#155fc9"/>
-<text x="703" y="2060" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">62%</text>
+<rect x="458" y="2049" width="138.0" height="10" rx="5" fill="#155fc9"/>
+<text x="703" y="2060" text-anchor="end" font-size="17" font-weight="700" fill="#155fc9">75%</text>
 <rect x="727" y="2049" width="184" height="10" rx="5" fill="#dce6f0"/>
 <rect x="727" y="2049" width="138.0" height="10" rx="5" fill="#007a68"/>
 <text x="972" y="2060" text-anchor="end" font-size="17" font-weight="700" fill="#007a68">75%</text>
@@ -645,8 +645,8 @@
 <text x="68" y="2161" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F7-03</text>
 <text x="128" y="2161" text-anchor="start" font-size="16" font-weight="400" fill="#506580">Exchange</text>
 <rect x="458" y="2152" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="2152" width="46.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="2161" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">25%</text>
+<rect x="458" y="2152" width="92.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="2161" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">50%</text>
 <rect x="727" y="2152" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="727" y="2152" width="92.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="2161" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">50%</text>
@@ -656,8 +656,8 @@
 <text x="68" y="2194" text-anchor="start" font-size="15" font-weight="600" fill="#506580">F7-04</text>
 <text x="128" y="2194" text-anchor="start" font-size="16" font-weight="400" fill="#506580">RD Gateway</text>
 <rect x="458" y="2185" width="184" height="6" rx="3" fill="#dce6f0"/>
-<rect x="458" y="2185" width="46.0" height="6" rx="3" fill="#155fc9"/>
-<text x="703" y="2194" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">25%</text>
+<rect x="458" y="2185" width="92.0" height="6" rx="3" fill="#155fc9"/>
+<text x="703" y="2194" text-anchor="end" font-size="16" font-weight="700" fill="#155fc9">50%</text>
 <rect x="727" y="2185" width="184" height="6" rx="3" fill="#dce6f0"/>
 <rect x="727" y="2185" width="92.0" height="6" rx="3" fill="#007a68"/>
 <text x="972" y="2194" text-anchor="end" font-size="16" font-weight="700" fill="#007a68">50%</text>
