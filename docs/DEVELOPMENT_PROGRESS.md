@@ -23,3 +23,15 @@ Source review of pr0tect/web_services.py and pr0tect/ui/wizard.js confirms the i
 1. Improve certificate visibility and connection guidance in the wizard. Exercise the [browser and socket checks](WEB_SERVICES.md#reproduce-the-checks) on the resulting revision.
 2. Verify replacement and renewal with disposable certificates, including failed rotation, restart and rollback. Test live HTTP and HTTPS policies independently of lab traffic.
 3. Run [readiness](TEST_READINESS.md#reproduce-the-check) with isolated storage. Record exact revision, pass, failure and skip totals, recovery results and separate capacity results for each listener. Keep all secrets and raw logs out of this file.
+
+## 2026-12-15 · Dashboard changes and verification
+
+- 8a39a57 and ba766eb add gateway certificate date warnings and status-specific connection guidance with regression coverage. Renewal remains manual.
+- 949f81f and 848b736 add live HTTPS totals and tests. The totals read only the web snapshot. Failed starts contribute to stopped listeners. They contribute no traffic. See the [operator guide](WEB_SERVICES.md) updated in 25f0edb.
+- Executed 18 JavaScript assertions in V8 for expiry boundaries, response guidance, errors and listener counts. Checked empty, review and populated view rendering separately. These checks used test inputs. The live Chromium enrollment and onboarding exercise remains pending.
+- [Application and test revision](https://github.com/agit8or1/pr0tect/actions/runs/49582484906) and [operator guide revision](https://github.com/agit8or1/pr0tect/actions/runs/49582675752) have separate hosted runs. Check their final status and the latest branch run before resuming. The baseline hosted Python log recorded 378 tests including 7 skips, giving 371 passes and zero failures. Keep the prior VM report separate.
+- Recomputed the [historical smoke data](capacity-smoke-20261215.jsonl). With inspection, each protocol recorded 1,040 observations and zero gaps, errors or losses. HTTP/2 client dispatch lag reached 235.031 ms at p99. Repeat with separate resources before attributing throughput loss to inspection.
+- Source review found that pr0tect/software.py stages a launch target after a gateway check. The [current install procedure](TEST_INSTALL.md) requires restart and manual reversal. Test automatic recovery from a failed launch separately. The configuration snapshot in pr0tect/recovery.py does not include the live web route database. A successful lab restore cannot certify recovery of those routes.
+- Next session should verify local Git status and branch divergence before updating any checkout. Check the installed unit and sanitized health information read-only. Run disposable listener and browser checks, then exercise restart and recovery with separate state. Do not use installed data as a fixture.
+
+No new acceptance credit. The eight criteria above and the live deployment gaps remain open for December 21.
