@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.4",
+      "date": "2026-12-15",
+      "title": "HTTP/2 dependency security update",
+      "changes": [
+        "Update h2 to 4.4.1 and hpack to 4.2.0.",
+        "Pin cffi and pycparser for isolated updater environments."
+      ]
+    },
+    {
       "version": "0.1.0-beta.3",
       "date": "2026-12-15",
       "title": "Update feedback and persistent sidebar version",
