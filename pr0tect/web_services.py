@@ -121,10 +121,18 @@ class WebService:
             raise FieldError('port', 'Could not reach HTTPS. Check the private IP, port and firewall, then retry.') from None
         return response.head.status_code
 
+    def select_identity(self, connection, name, initial):
+        # Each handshake reads the latest committed context. Existing sessions
+        # keep their original context and the listening socket stays bound.
+        connection.context = self.front
+
     async def start(self):
+        dispatcher = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        dispatcher.minimum_version = ssl.TLSVersion.TLSv1_2
+        dispatcher.sni_callback = self.select_identity
         try:
             self.server = await asyncio.start_server(self.handle, self.local, int(self.cfg['listen']),
-                ssl=self.front, ssl_handshake_timeout=5, limit=MAX_HEADERS, start_serving=False)
+                ssl=dispatcher, ssl_handshake_timeout=5, limit=MAX_HEADERS, start_serving=False)
         except OSError:
             raise FieldError('listen', 'Listener unavailable. Free the gateway port or choose another one and retry.') from None
 
@@ -181,7 +189,7 @@ class WebService:
                     delivered=self.delivered, matches=self.matches, blocked=self.blocked, errors=self.errors,
                     last=self.last, checked=self.checked, reasons=self.reasons.copy(),
                     checked_at=self.checked_at, check_error=self.check_error,
-                    problem='Gateway certificate expired. Replace this route.' if expired else self.problem)
+                    problem='Gateway certificate expired. Replace the certificate.' if expired else self.problem)
 
 
 class WebServices:
@@ -245,8 +253,40 @@ class WebServices:
             except sqlite3.Error:
                 raise Invalid('Could not save the change. Check service storage, then refresh.') from None
 
+    def replace_certificate(self, key, obj):
+        if (type(key) is not str or set(obj) != {'id', 'cert', 'key'} or
+                any(type(obj[f]) is not str or not 0 < len(obj[f]) <= 20000 for f in ('cert', 'key'))):
+            raise Invalid('Choose a PEM chain and matching private key, each up to 20 KB.')
+        route = self.routes.get(key)
+        if not route and key not in self.failed:
+            raise Invalid('Service unavailable. Refresh and try again.')
+        row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
+        if not row:
+            raise Invalid('Service unavailable. Refresh and try again.')
+        try:
+            cfg = json.loads(row[0])
+            validate(cfg, self.address)
+        except (ValueError, TypeError, RecursionError):
+            raise Invalid('Check the saved service settings before replacing the certificate.') from None
+        cfg.update(cert=obj['cert'], key=obj['key'])
+        front, _, expiry = contexts(cfg)
+        # Commit first. The event loop cannot run another handshake between
+        # this transaction and the synchronous context switch.
+        with self.db:
+            changed = self.db.execute('UPDATE routes SET config=? WHERE id=? AND config=?',
+                                      (json.dumps(cfg), key, row[0]))
+            if changed.rowcount != 1:
+                raise Invalid('Service changed. Refresh before replacing its certificate.')
+        if route:
+            route.cfg, route.front, route.expiry = cfg, front, expiry
+        else:
+            self.failed[key] = f"{cfg['host']} · Certificate saved. Choose Retry start to check the server and reopen the listener."
+
     async def change(self, command, obj):
         key = obj.get('id')
+        if command == 'replace':
+            self.replace_certificate(key, obj)
+            return self.snapshot()
         if command == 'test':
             if len(self.pending) >= 8 or len(self.routes) + len(self.failed) >= 16:
                 raise Invalid('Service or review limit reached. Close a service or wait two minutes.')

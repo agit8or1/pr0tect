@@ -40,7 +40,16 @@ Both modes reject unsupported protocol upgrades, malformed requests, oversized h
 
 Configuration and unencrypted TLS keys persist in the service account's private directory at /var/lib/pr0tect/web-services. Restrict access to the VM and its backups. Restart restores listeners and resets counters. **Server status unknown** means there has been no connection check since that restart. Choose **Check server**. This tests the destination only. **Last client request** records a request reaching the listener even if it was blocked. Check the snapshot time and choose **Refresh** to see newer results.
 
-If a saved listener cannot restart because its port is occupied, resolve the conflict and choose **Retry start**. This checks the destination again and reopens the saved port with the original policy. A failed retry preserves the settings and key. **Remove** deletes both. Replace certificates by removing and adding a route again. Rolling back to a build without the wizard stops these listeners.
+If a saved listener cannot restart because its port is occupied, resolve the conflict and choose **Retry start**. This checks the destination again and reopens the saved port with the original policy. A failed retry preserves the settings and key. **Remove** deletes both. Rolling back to a build without the wizard stops these listeners.
+
+## Replace a gateway certificate
+
+1. Obtain a renewed PEM certificate chain and matching unencrypted key through your issuer. Keep each file under 20 KB. Use a trusted management session.
+2. Expand **Replace certificate** on the correct service. Choose both files and confirm **Save certificate**. Check the name and expiry on the refreshed service card.
+3. Use a fresh client connection to verify the certificate and test an allowed request. Confirm the policy and counters are intact. Existing TLS sessions can finish with the previous certificate.
+4. If the listener failed to restore at startup, saving the replacement leaves it stopped. Resolve any port conflict and choose **Retry start**.
+
+The gateway checks the DNS name, validity dates and key pair before saving. A failed validation or database write leaves the prior identity in place. Verify client trust separately. To reverse a change, upload the previous valid pair from secure storage. The gateway does not retain a certificate history or contact an issuer for renewal.
 
 ## Reproduce the checks
 

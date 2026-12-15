@@ -134,6 +134,16 @@ class Wizard(fixtures.WebTests):
                     await expect(page.get_by_text('Last client request', exact=False)).to_be_visible()
                     await page.reload()
                     await expect(page.get_by_text('Blocking', exact=True)).to_be_visible()
+                    change = self.replacement(next(iter(self.web.routes)))
+                    await page.get_by_text('Replace certificate', exact=True).click()
+                    for label, field in [('New certificate chain', 'cert'), ('New private key', 'key')]:
+                        await page.get_by_label(label).set_input_files(dict(name=field+'.pem',
+                            mimeType='text/plain', buffer=change[field].encode()))
+                    page.once('dialog', lambda dialog: dialog.accept())
+                    await page.get_by_text('Save certificate', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('Certificate saved')
+                    self.assertEqual(ssl.PEM_cert_to_DER_cert(change['cert']), await self.presented())
+                    self.assertIn(b'403 Refused', await self.request('POST'))
                     self.origin.close()
                     await self.origin.wait_closed()
                     await page.get_by_text('Check server', exact=True).click()

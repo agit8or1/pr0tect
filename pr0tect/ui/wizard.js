@@ -330,7 +330,7 @@ function webCertificate(r,asOf){
  if(days<0||r.problem?.startsWith('Gateway certificate expired'))return '<strong role="alert">Gateway certificate expired '+date+' UTC.</strong>';
  if(days>30)return label;
  const when=days===0?'today':days===1?'tomorrow':'in '+days+' days';
- return '<strong>'+label+' ('+when+').</strong> Renewal is manual. Plan a maintenance window to remove and add this service with a new certificate and key.';
+ return '<strong>'+label+' ('+when+').</strong> Renewal is manual. Use Replace certificate on the saved service before expiry.';
 }
 function webHealth(r){
  const checked=r.checked_at?' · '+esc(timeLabel(r.checked_at)):'';
@@ -354,6 +354,14 @@ function webTotals({routes,failed}){
   ['Request errors',total('errors')]
  ];
 }
+function webReplacement(id){
+ const key=esc(id);
+ return `<details class="customForm"><summary>Replace certificate</summary>
+ <p>Choose a new PEM chain for this website and its matching unencrypted private key. New connections will use the replacement. A stopped listener stays stopped until you retry it.</p>
+ <div class="customPair"><label>New certificate chain<input type="file" id="chain-${key}"></label>
+ <label>New private key<input type="file" id="key-${key}"></label></div>
+ ${button('web:replace:'+key,'Save certificate','primary')}</details>`;
+}
 function webHome(){
  const {routes,failed,address,as_of}=data.web;
  return `<div class="titlebar"><div><h1>HTTPS services</h1>
@@ -370,6 +378,7 @@ function webHome(){
  <p>Have the website name, private server IP, certificate chain and private key ready.</p></section>`:''}
  ${Object.entries(failed).map(([id,reason])=>`<section class="surface"><h2>Stopped · Blocking inactive</h2><p>${esc(reason)}</p>
  <p>Retry checks the server and reopens the saved port with the same settings. Remove deletes the settings and key.</p>
+ ${webReplacement(id)}
  <div class="wizActions">${button('web:retry:'+esc(id),'Retry start','primary')}${button('web:remove:'+esc(id),'Remove')}</div></section>`).join('')}
  ${routes.map(r=>`<section class="surface onboard"><div class="heading"><h2>${esc(r.host)}</h2>
  <span class="badge ${r.running&&r.mode==='block'?'teal':'amber'}">${!r.running?'Stopped':r.mode==='block'?'Blocking':'Monitoring only'}</span></div>
@@ -378,6 +387,7 @@ function webHome(){
  ${r.problem?'<strong role="alert">'+(r.running?'Last traffic warning · ':'')+esc(r.problem)+'</strong>':''}
  ${webHealth(r)}
  ${dl([['Forwarded',r.delivered],['Policy matches',r.matches+' · Method '+r.reasons.method+' · Size '+r.reasons.size],['Blocked by policy',r.blocked],['Other errors',r.errors]])}
+ ${webReplacement(r.id)}
  <div class="wizActions">${button('web:check:'+r.id,'Check server')}${button('web:remove:'+r.id,'Remove')}${button('web:'+(r.mode==='block'?'monitor':'block')+':'+r.id,r.mode==='block'?'Switch to monitoring':'Enable blocking','primary')}</div></section>`).join('')}`;
 }
 function webForm(){
@@ -430,6 +440,15 @@ async function webAction(command,id){
     mode:$('wMode').value,profile:$('wProfile').value,listen:$('wListen').value.trim(),port:$('wPort').value.trim(),
     cert:await webFile('wCert'),key:await webFile('wKey'),ca:await webFile('wCA',true)};
   }
+  if(command==='replace'){
+   for(const input of [$('chain-'+id),$('key-'+id)]){
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+   }
+   body={id,cert:await webFile('chain-'+id),key:await webFile('key-'+id)};
+   if(!confirm('Replace the gateway certificate for '+(r?.host||data.web.failed[id])+'?')){notice.textContent='';return;}
+   notice.textContent='Saving certificate…';
+  }
   if(command==='apply')body={id:webTicket};
   const result=await customerRequest('web/'+command,JSON.stringify(body));
   if(result.error){
@@ -437,7 +456,7 @@ async function webAction(command,id){
     data.web=result.status;
     visit('web');notice=$('webMessage');
    }
-   const input={host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',cert:'wCert',ca:'wCA'}[result.field];
+   const input=command==='replace'?'chain-'+id:{host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',cert:'wCert',ca:'wCA'}[result.field];
    throw Object.assign(Error(result.error),{input});
   }
   if(command==='test'){
@@ -458,7 +477,9 @@ async function webAction(command,id){
    data.web=result;webTicket=null;
    if(!notice.isConnected)return;
    visit('web');
-   $('webMessage').textContent=command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Verify client traffic below.':'Services refreshed.';
+   $('webMessage').textContent=command==='replace'?
+    (result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):
+    command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Verify client traffic below.':'Services refreshed.';
   }
  }catch(e){
   if(command==='apply'&&notice.isConnected){$('webFields').hidden=false;$('webReview').hidden=true;webTicket=null;}

@@ -28,7 +28,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         now = datetime.now(timezone.utc)
-        ca = _read(_issue(now, 'Test CA'))
+        self.issuer = ca = _read(_issue(now, 'Test CA'))
         host = 'app.example.test'
         pem = _issue(now, host, issuer=ca, hostname=host)
         chain = self.root / 'server.pem'
@@ -154,3 +154,76 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((recovered['checked'], recovered['check_error']), (200, ''))
             self.assertIsNone(recovered['last'])
             self.assertFalse(any(recovered[k] for k in ('matches', 'delivered', 'blocked', 'errors')))
+
+    def replacement(self, key):
+        host = self.cfg['host']
+        pem = _issue(datetime.now(timezone.utc), host, issuer=self.issuer, hostname=host)
+        return dict(id=key, cert=_read(pem)[0].public_bytes(PEM).decode(),
+                    key=pem[pem.index(b'-----BEGIN PRIVATE KEY'):].decode())
+
+    async def presented(self):
+        ctx = ssl.create_default_context(cadata=self.cfg['ca'])
+        reader, writer = await asyncio.open_connection('127.0.0.1', int(self.cfg['listen']),
+            ssl=ctx, server_hostname=self.cfg['host'])
+        try:
+            peer = writer.get_extra_info('ssl_object').getpeercert(binary_form=True)
+            writer.write(f"GET /headers HTTP/1.1\r\nHost: {self.cfg['host']}\r\nConnection: close\r\n\r\n".encode())
+            self.assertIn(b'200 OK', await asyncio.wait_for(reader.read(), 5))
+            return peer
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async def test_replace_certificate_in_place_and_restore(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            key = active['routes'][0]['id']
+            listener = self.web.routes[key].server
+            self.assertIn(b'403 Refused', await self.request('POST'))
+            old = await self.presented()
+            change = self.replacement(key)
+            new = ssl.PEM_cert_to_DER_cert(change['cert'])
+            self.assertNotEqual(old, new)
+            with self.assertRaises(Invalid):
+                await self.web.action('replace', dict(change, key=self.cfg['key']))
+            with self.assertRaises(Invalid):
+                await self.web.action('replace', dict(change, mode='monitor'))
+            self.assertEqual(old, await self.presented())
+            self.web.db.execute('PRAGMA query_only=ON')
+            try:
+                with self.assertRaisesRegex(Invalid, 'storage'):
+                    await self.web.action('replace', change)
+            finally:
+                self.web.db.execute('PRAGMA query_only=OFF')
+            self.assertEqual(old, await self.presented())
+            saved = await self.web.action('replace', change)
+            self.assertNotIn('-----BEGIN', json.dumps(saved))
+            self.assertIs(listener, self.web.routes[key].server)
+            self.assertEqual(saved['routes'][0]['blocked'], 1)
+            self.assertEqual(new, await self.presented())
+            self.assertIn(b'200 OK', await self.request())
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            await self.web.restore()
+            self.assertEqual(new, await self.presented())
+            self.assertIn(b'403 Refused', await self.request('POST'))
+
+    async def test_replace_on_failed_restore_requires_explicit_retry(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            key = active['routes'][0]['id']
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            with self.web.db:
+                self.web.db.execute('UPDATE routes SET config=? WHERE id=?',
+                                    (json.dumps(dict(self.cfg, cert='invalid')), key))
+            await self.web.restore()
+            self.assertIn(key, self.web.failed)
+            change = self.replacement(key)
+            saved = await self.web.action('replace', change)
+            self.assertFalse(saved['routes'])
+            self.assertIn(key, saved['failed'])
+            await self.web.action('retry', dict(id=key))
+            self.assertEqual(ssl.PEM_cert_to_DER_cert(change['cert']), await self.presented())
