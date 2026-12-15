@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.3",
+      "date": "2026-12-15",
+      "title": "Update feedback and persistent sidebar version",
+      "changes": [
+        "Keep the running version visible below the scrolling menu at every width.",
+        "Show progress, result and time for each GitHub update check."
+      ]
+    },
+    {
       "version": "0.1.0-beta.2",
       "date": "2026-12-15",
       "title": "Managed gateway settings and signature coverage",

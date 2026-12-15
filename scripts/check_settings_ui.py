@@ -26,6 +26,12 @@ async def check():
             access.register(db,access.Login(operators.TENANT,'tester',secrets.token_urlsafe(24),
                                             access.totp(seed,access._now()//30)),seed)
         app.settings.load_catalog()
+        checks = asyncio.Queue()
+        async def request(action, ticket, **kwargs):
+            assert action=='check'
+            return await checks.get()
+        app.software = SimpleNamespace(status=lambda:dict(current='a'*40,channel='main',
+            restart=False,rollback=None,trust='development'),request=request)
         async with async_playwright() as pw:
             browser = await pw.chromium.launch(executable_path=os.getenv('PR0TECT_CHROMIUM'))
             page = await browser.new_page()
@@ -38,7 +44,7 @@ async def check():
                     return await route.abort()
                 headers = [(k.encode(),v.encode()) for k,v in req.headers.items()]
                 head = SimpleNamespace(method=req.method.encode(),target=req.url[len(app.url):].encode(),headers=headers)
-                message = SimpleNamespace(operator='tester',head=head,body=req.post_data_buffer or b'')
+                message = SimpleNamespace(session_key=b'test',operator='tester',head=head,body=req.post_data_buffer or b'')
                 if head.target.startswith(b'/api/security/'):
                     kind,body = app.authorization.controls(message,'127.0.0.1',None,'tester')
                 else:
@@ -48,6 +54,31 @@ async def check():
             await page.goto(app.url+'/')
             async def click(key):
                 await page.locator('[data-action="'+key+'"]').first.click()
+            for width,height in [(1280,600),(1024,660),(390,690)]:
+                await page.set_viewport_size(dict(width=width,height=height))
+                if width<946:
+                    await page.locator('#toggle').click()
+                version = page.locator('#gatewayBuild')
+                await expect(version).to_have_text('v'+managed.__version__)
+                await expect(version).to_be_in_viewport(ratio=1)
+                await page.locator('#navigation').evaluate('n=>n.scrollTop=n.scrollHeight')
+                await expect(version).to_be_in_viewport(ratio=1)
+                if width<946:
+                    await page.keyboard.press('Escape')
+            await page.set_viewport_size(dict(width=1366,height=768))
+            await click('software')
+            for reply, label in [
+                    (dict(state='current'),'Up to date'),
+                    (dict(state='error',message='Unable to connect'),'Unable to connect'),
+                    (dict(state='review',revision='b'*40,package_sha256='c'*64,operation='install',ticket='test'),
+                     'Review GitHub build')]:
+                await click('software:check')
+                await expect(page.locator('#updateStatus')).to_contain_text('Checking GitHub')
+                await checks.put(reply)
+                await expect(page.locator('#gatewayView')).to_contain_text(label)
+                await expect(page.locator('#gatewayView')).to_contain_text('Last GitHub check')
+            await click('software:cancel')
+            await click('dashboard')
             await click('prefs:rce')
             await expect(page.locator('#filterSignatures')).to_be_visible()
             await click('prefs:users')

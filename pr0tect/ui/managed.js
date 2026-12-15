@@ -3,7 +3,9 @@ const data=JSON.parse($('initial').textContent), live=true;
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(action,label,cls='ghost')=>'<button class="'+cls+'" data-action="'+action+'">'+esc(label)+'</button>';
 let page='dashboard',toastTimer;
-$('gatewayBuild').textContent='v'+(data.version||'dev')+' · '+(data.software?.current.slice(0,10)||'source');
+$('gatewayBuild').textContent='v'+(data.version||'dev');
+$('gatewayRevision').textContent=data.software?.current?.slice(0,10)||'Source checkout';
+$('gatewayBuild').parentElement.title=$('gatewayBuild').textContent+' · '+$('gatewayRevision').textContent;
 const request=window.fetch.bind(window);
 window.fetch=async(...args)=>{
  const response=await request(...args);

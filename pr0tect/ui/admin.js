@@ -59,7 +59,7 @@ async function securityAction(key){
  }catch{toast('Security request failed. Check your session and settings size.');}
  finally{securityBusy=false;}
 }
-let softwareResult=null;
+let softwareResult=null,softwareCheckedAt=null;
 function softwarePage(){
  const s=data.software, r=softwareResult;
  const title='<div class="titlebar"><div><h1>Software updates</h1><p>Managed gateway · GitHub</p></div></div>';
@@ -77,21 +77,25 @@ function softwarePage(){
    `<p>Compare the revision with your terminal.</p><label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>`}
    <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,s.automatic?(r.operation==='install'?'Install & restart':'Roll back & restart'):r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;
  }else if(r?.state==='busy'){
-  panel='<p role="status">Checking the selected build…</p>';
+  panel='<p id="updateStatus" role="status" aria-busy="true">'+esc(r.message)+'</p>';
  }else{
-  panel=`<p role="status">${r?.state==='current'?'Installed files match the published build.':['error','limited'].includes(r?.state)?esc(r.message):''}</p>
+  const status=r?.state==='current'?'Up to date · Installed files match the published build on '+s.channel+'.':
+   r?.message||'Check GitHub for a newer gateway build. Checking does not install anything.';
+  panel=`<p id="updateStatus" class="${esc(r?.state||'idle')}" role="status" aria-live="polite">${esc(status)}</p>
    <div class="actions">${button('software:check','Check GitHub','primary')}${s.rollback?button('software:previous','Review rollback · '+s.rollback.slice(0,10)):''}</div>`;
  }
- return title+`<section class="surface softwarePanel"><h2>Running build · ${esc(s.current.slice(0,12))}</h2>
+ return title+`<section class="surface softwarePanel"><h2>Running build · ${data.version?esc("v"+data.version)+" · ":""}${esc(s.current.slice(0,12))}</h2>
  <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
  <p>${s.trust==='blocked'?'Updates blocked. Check the local release policy.':s.trust==='required'?'Updates and rollbacks require publisher and reviewer signatures. '+(s.running_review?'Running build review verified · '+esc(s.running_review)+'.':'Running build has no verified review under this policy.'):'Development channel. Updates trust GitHub without independent release signatures.'} New system packages require a VM administrator.</p></section>
- <section class="surface softwarePanel">${panel}</section>
+ <section class="surface softwarePanel">${panel}
+ ${softwareCheckedAt?'<p>Last GitHub check · '+esc(softwareCheckedAt)+'</p>':''}</section>
  <section class="surface softwarePanel"><h2>Installation history</h2>
  ${s.history_error?'History unavailable. Check storage permissions.':(s.history||[]).map(i=>'<p>'+esc(i.at)+' · '+esc(i.action)+' · '+esc(i.version||'Unversioned')+' · <code>'+esc(i.revision.slice(0,12))+'</code></p>').join('')||'No events recorded.'}</section>`;
 }
 async function softwareAction(key){
- if(!live||softwareResult?.state==='busy')return;
+ if(!live)return;
  if(!key)return visit('software');
+ if(softwareResult?.state==='busy')return;
  if(key==='cancel'){softwareResult=null;render();return;}
  const headers={'X-Pr0tect-Session':data.token};
  let body;
@@ -105,16 +109,26 @@ async function softwareAction(key){
    headers['X-Pr0tect-Code']=code;
   }
  }
- softwareResult={state:'busy'};render();
+ const checking=key==='check';
+ softwareResult={state:'busy',message:checking?'Checking GitHub for updates…':key==='previous'?'Checking the rollback build…':'Verifying and staging the selected build…'};
+ render();
  try{
-  const res=await fetch('/api/software/'+key,{method:'POST',headers,body,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(600000)});
-  if(res.ok)softwareResult=await res.json();
+  const res=await fetch('/api/software/'+key,{method:'POST',headers,body,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(checking?90000:600000)});
+  if(res.ok){
+   const result=await res.json();
+   softwareResult=['review','current','limited','error','restart'].includes(result?.state)?result:
+    {state:'error',message:'Unexpected update response. Reload and retry.'};
+  }
   else softwareResult={state:'error',message:({
    401:'Session expired. Reload and sign in again.',
    403:'Access denied. Reload the dashboard and check the admin security policy.',
    429:'Too many requests. Wait one minute and retry.'
   })[res.status]||'Update service returned HTTP '+res.status+'. Reload and check the running build.'};
- }catch{softwareResult={state:'error',message:'Lost contact with the dashboard. Reload to confirm the running build.'};}
+ }catch(e){softwareResult={state:'error',message:checking&&e.name==='TimeoutError'?'GitHub check timed out. Retry or check outbound HTTPS.':'Lost contact with the dashboard. Reload to confirm the running build.'};}
+ if(checking){
+  softwareCheckedAt=new Date().toLocaleString();
+  toast(softwareResult.state==='current'?'Up to date · '+softwareCheckedAt:softwareResult.state==='review'?'Update available · Review the build before installing.':softwareResult.message||'Restart pending.');
+ }
  if(page==='software')render();
  if(softwareResult?.state==='restart'&&softwareResult.automatic){
   const target=softwareResult.revision;
