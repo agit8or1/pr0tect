@@ -71,8 +71,8 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git "$
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 \
- https://raw.githubusercontent.com/agit8or1/pr0tect/24bdcfb738fd03328b6cb8d64046eeeaa2809d10/scripts/lab_package.sh -o "$tmp/package"
-echo '0bfbf695a8a102193f2c407f055f4f34d578646a3c6d54ae855d8104156a4ad8  '"$tmp/package" | sha256sum -c -
+ https://raw.githubusercontent.com/agit8or1/pr0tect/7a42c5c1801ff96aae9cb7d0d2776244266b582e/scripts/lab_package.sh -o "$tmp/package"
+echo 'ad45a37b0101c3b37fd0fabb4263b28790dc58a2fbcb3666ad3bdc13a40f0c4a  '"$tmp/package" | sha256sum -c -
 if ((repair)); then
     old=$(runuser -u pr0tect -- readlink -f "$home/.local/share/pr0tect-demo/start")
     [[ $old == "$home"/.local/share/pr0tect-demo/*/run ]] || die 'Unexpected prior launcher.'
