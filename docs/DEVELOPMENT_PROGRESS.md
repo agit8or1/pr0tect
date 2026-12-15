@@ -114,3 +114,7 @@ Source c41cb49485365114e4915deb3dcfcc2374d1f218 adds a one-shot launcher for sys
 ## December 15 · Per-listener source controls
 
 Source fb5fd2d80cc295e76ce3d8379b3dbf769c4a8fb5 adds [IPv4 policy and country mapping](WEB_SERVICES.md#restrict-client-networks-and-countries) to HTTP and HTTPS services. Client identity comes from the socket peer. No feed is required. Monitoring records violations and blocking refuses requests before forwarding. Check the hosted browser and socket tests for configuration, restart and enforcement. Installation remains on hold pending the eight roadmap gaps and operational validation.
+
+## December 15 · Finding and using the login page
+
+Source 27f65da3942ae4add678a76bff4e1148bf7f8091 adds the read-only pr0tect-admin url command for updated installations. [Find the login page](TEST_INSTALL.md#find-the-login-page) also covers older installations. The authenticated browser rehearsal now covers logout, returning with a fresh MFA code and the /login bookmark. Check the corresponding hosted run. No installed credentials, setup links or server addresses are included here.
