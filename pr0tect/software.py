@@ -25,7 +25,7 @@ from . import release_trust
 from .profile import Invalid, _unique
 
 PROJECT = 'agit8or1/pr0tect'
-BRANCH = 'codex/live-service-wizard'
+BRANCH = 'main'
 API = f'https://api.github.com/repos/{PROJECT}'
 HEAD = f'{API}/git/ref/heads/{BRANCH}'
 MANIFEST = f'https://raw.githubusercontent.com/{PROJECT}/' + '{}/docs/build-subject.json'

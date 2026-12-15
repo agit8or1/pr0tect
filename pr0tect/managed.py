@@ -8,6 +8,8 @@ import signal
 import os
 
 
+from .gateway_settings import Settings
+from .profile import Invalid, _unique
 from .live import Routes
 from .activity import AdminHistory
 from .waf import Firewall
@@ -27,7 +29,7 @@ def document(state):
         return '\n'.join((ASSETS / name).read_text(encoding='utf-8') for name in names)
     return (bundle(['managed.html']).replace('@@NONCE@@',nonce)
             .replace('@@CSS@@',bundle(['dashboard.css','views.css','sizing.css','managed.css']))
-            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','activity.js','managed.js']))
+            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','activity.js','settings.js','managed.js']))
             .replace('@@DATA@@',json.dumps(state).replace('<',r'\u003c')).encode())
 
 
@@ -39,6 +41,8 @@ class GatewayAdmin(LocalHTTP):
         configure(self,config)
         self.firewall = Firewall()
         self.listeners = Routes(self.address,storage,self.firewall)
+        self.settings = Settings(storage)
+        self.listeners.settings = self.settings
         self.history = AdminHistory(storage)
         self.listeners.history = self.history
         if self.authorization:
@@ -52,7 +56,7 @@ class GatewayAdmin(LocalHTTP):
         self.gateway_revision = self.software.current['revision'] if self.software else 'source'
 
     def state(self):
-        return dict(managed=True,machine=self.machine,protection=self.listeners.snapshot(),
+        return dict(managed=True,signatures=self.settings.stats(),machine=self.machine,protection=self.listeners.snapshot(),
                     software=dict(self.software.status(), browser=True, automatic=bool(self.restart)) if self.software else None)
 
     async def route(self,message):
@@ -67,7 +71,24 @@ class GatewayAdmin(LocalHTTP):
         if (head.method != b'POST' or values(head.headers,b'origin') != [self.url.encode()]
                 or len(auth)!=1 or not hmac.compare_digest(auth[0],self.token.encode())):
             raise Refused(403)
-        if head.target == b'/api/history' and message.body==b'{}':
+        if head.target.startswith(b'/api/settings/'):
+            if len(message.body)>8192 or values(head.headers,b'content-type') != [b'application/json']:
+                raise Refused(400)
+            action = head.target[14:].decode()
+            try:
+                data = json.loads(message.body,object_pairs_hook=_unique)
+                if action in ('users','invite','cancel','disable','enable','revoke'):
+                    result = self.authorization.team.manage(self.authorization,message.operator,action,data)
+                else:
+                    result = await self.settings.change(action,data,self.listeners)
+                    if action != 'read':
+                        self.history.record(message.operator,'Settings '+action,
+                                            data.get('id','') if action in ('toggle','delete') else '')
+            except Invalid as exc:
+                result = dict(error=str(exc))
+            except (ValueError,TypeError,OSError,RecursionError):
+                result = dict(error='Check the submitted fields and local storage.')
+        elif head.target == b'/api/history' and message.body==b'{}':
             result = self.history.read()
         elif head.target.startswith(b'/api/live/'):
             if len(message.body)>131072 or values(head.headers,b'content-type') != [b'application/json']:
@@ -76,7 +97,7 @@ class GatewayAdmin(LocalHTTP):
             result = await self.listeners.request(action,message.body,getattr(message,'session_key',None))
             if action == 'application-observe' and 'change' in result:
                 self.history.record(message.operator,'observation-'+result.pop('change'),result['service'])
-            if action in ('start','enable','stop','remove','block','unblock','policy','reject-restriction','approve-restriction','rollback-restriction'):
+            if action in ('replace-certificate','start','enable','stop','remove','block','unblock','policy','reject-restriction','approve-restriction','rollback-restriction'):
                 self.history.record(message.operator,action,result.pop('changed',''),
                                     'failed' if 'error' in result else 'completed')
                 print('Service operation',action,'failed' if 'error' in result else 'completed',flush=True)
@@ -124,6 +145,7 @@ async def run(port):
         loop.add_signal_handler(sig,stop.set)
     try:
         await app.firewall.start()
+        app.settings.load_catalog(app.firewall.root)
         await app.listeners.restore()
         url = await app.start(port)
         try:

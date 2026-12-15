@@ -53,7 +53,7 @@ document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.i
 const navGroups=[
  ['Overview',['dashboard','Dashboard','grid'],['alerts','Needs attention','bell'],['traffic','Traffic','flow'],['events','Traffic log','logs']],
  ['Protection',['service','Protected services','server'],['rules','WAF & policies','shield'],['certs','Certificates','lock']],
- ['Administration',['history','Admin history','clock'],['security','Admin security','shield'],['firewall','Firewall & setup','globe'],['sizing','VM sizing','cpu'],['software','Software updates','download']]
+ ['Administration',['settings','Settings','grid'],['history','Admin history','clock'],['security','Admin security','shield'],['firewall','Firewall & setup','globe'],['sizing','VM sizing','cpu'],['software','Software updates','download']]
 ];
 $('navigation').innerHTML=navGroups.map(([title,...links])=>'<h3>'+title+'</h3>'+links.map(([id,label,sym])=>
  '<button class="navItem" data-action="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(sym)+'<span>'+esc(label)+'</span></button>').join('')).join('');
@@ -85,6 +85,7 @@ function overview(){
  }
  const panel=(title,link,label,body)=>'<section class="panel"><div class="panelTitle"><h2>'+title+'</h2><button class="link" data-action="'+link+'">'+label+icon('arrow')+'</button></div>'+body+'</section>';
  const title=name=>'<div class="titlebar"><div class="headline"><h1>'+name+'</h1></div><div class="actions">'+button('refresh','Refresh')+button('protect:new','+ Add service','primary')+'</div></div>';
+  if(data.signatures?.alerts&&data.signatures.delivery.startsWith('Failed'))alerts.push(row('Webhook',data.signatures.delivery,'prefs:alerts','coral'));
  const issues=alerts.join('')||'<p>'+(rows.length?'No current service warnings.':'No services configured. Add a service and test its origin to begin.')+'</p>';
  const traffic=rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),(s.counts.forwarded||0)+' forwarded · '+(s.counts.blocked||0)+' blocked · '+(s.counts.errors||0)+' errors')).join('')||'<p>No listener traffic recorded.</p>';
  const counters=[['Listening',listening,'server','blue','service'],['Forwarded',count('forwarded'),'flow','teal','traffic'],['Blocked',count('blocked'),'ban','coral','traffic'],['WAF blocks',count('waf'),'shield','violet','rules'],['Errors',count('errors'),'alert','amber','alerts']];
@@ -93,9 +94,9 @@ function overview(){
  if(page==='alerts')return title('Needs attention')+panel('Service warnings','service','Services',issues);
  if(page==='traffic')return title('Traffic')+metrics+note+hourly()+panel('By service','service','Services',traffic);
  if(page==='certs')return title('Certificates')+panel('Listener certificates','service','Manage services',rows.filter(s=>s.fingerprint).map(s=>row(s.name+' · '+s.host,'Expires '+s.expires+' · '+(s.renewal||'Manual'))).join('')||'<p>No TLS certificates configured.</p>');
- if(page==='rules')return title('WAF & policies')+panel('HTTPS inspection','service','Manage services',
+ if(page==='rules')return title('WAF & policies')+signatureStats()+panel('HTTPS inspection','service','Manage services',
  '<p>'+(p.waf?'ModSecurity and OWASP CRS loaded.':'Inspection unavailable.')+' Only HTTPS listeners inspect HTTP content. Select a service to edit its live policy.</p>'+rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),(s.kind==='https'?s.methods+' · '+(s.counts.waf||0)+' WAF blocks':'No HTTP inspection')+' · '+s.rate+'/min per IP · '+(s.restriction?'Restricted · ':'')+'Edit','editPolicy:'+s.name)).join(''));
- return title('Dashboard')+metrics+note+'<div class="gatewayGrid">'+
+ return title('Dashboard')+metrics+note+signatureStats()+'<div class="gatewayGrid">'+
  panel('Needs attention','alerts','View all',issues)+
  panel('Gateway health','software','Build',row('HTTPS inspection',p.waf?'CRS loaded':'Unavailable','rules',p.waf?'teal':'coral')+row('Listeners',listening+' of '+rows.length+' running')+row('Active connections',rows.reduce((n,s)=>n+s.active,0),'traffic'))+
  hourly()+
@@ -108,7 +109,7 @@ async function refresh(){
   if(!res.ok)throw Error();
   const state=await res.json();
   if(page!==before)return;
-  data.protection=state.protection;
+  data.protection=state.protection;data.signatures=state.signatures;
   $('freshness').textContent='Updated '+new Date().toLocaleTimeString();
   render();
  }catch{$('freshness').textContent='Offline · showing last snapshot';}
@@ -128,11 +129,12 @@ function firewall(){
  '<p>Each listener needs a distinct port. Two sites sharing public TCP 443 need separate public addresses or a compatible upstream router.</p></section>'+
  '<section class="surface"><h2>3. Verify the client path</h2><p>Use the real hostname from an allowed test client. Check the certificate and response. Refresh Services and confirm the forwarded count increased. Confirm a denied test cannot reach the origin. Remove direct origin access, including IPv6 bypasses.</p>'+
  '<p>Keep a rollback plan. No firewall, DNS or NAT settings are changed by this app.</p>'+
- '<a href="https://github.com/agit8or1/pr0tect/blob/codex/live-service-wizard/docs/OPERATIONS.md" target="_blank" rel="noopener noreferrer">Open the installation and operations guide</a></section>';
+ '<a href="https://github.com/agit8or1/pr0tect/blob/main/docs/OPERATIONS.md" target="_blank" rel="noopener noreferrer">Open the installation and operations guide</a></section>';
 }
 function render(){
  for(const link of document.querySelectorAll('nav button'))link.setAttribute('aria-current',link.dataset.action===(page==='liveWizard'?'service':page)?'page':'false');
  for(const link of document.querySelectorAll('nav button'))link.classList.toggle('active',link.getAttribute('aria-current')==='page');
+ if(page==='settings'){$('gatewayView').innerHTML=settingsShell();preferenceAction('load');return;}
  if(page==='history'){showHistory();return;}
  if(page==='appCheck'){ $('gatewayView').innerHTML=applicationView();observeClients('read');return; }
  if(page==='policy'){ $('gatewayView').innerHTML=policyView()+restrictionView();return; }
@@ -156,6 +158,10 @@ document.addEventListener('click',e=>{
  const [cmd,key,name]=el.dataset.action.split(':');
  if(cmd==='menu')return menu($('shade').hidden);
  menu(false);
+ if(cmd==='settings'||cmd==='prefs'){settingsTab=key||'users';return visit('settings');}
+ if(['prefSave','account','rotate'].includes(cmd))return preferenceAction(cmd,key,name);
+ if(cmd==='certs'){settingsTab='tls';return visit('settings');}
+ if(cmd==='dashboard'){visit('dashboard');return refresh();}
  if(cmd==='search')return visit('search');
  if(cmd==='find'){
   visit('service');

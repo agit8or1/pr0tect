@@ -4,6 +4,7 @@ from contextlib import closing
 import hashlib
 import hmac
 import json
+from .team import Team
 from .admin_security import Security, LIMIT
 from .profile import _unique
 import ipaddress
@@ -51,6 +52,7 @@ class Sessions:
         self.db = db
         self.sessions = {}
         self.enrollment = enrollment.Enrollment()
+        self.team = Team()
         self.lock = asyncio.Lock()
         self.attempts = []
         self.security = None
@@ -73,13 +75,16 @@ class Sessions:
         tokens = [part.strip().split(b'=',1)[1] for value in values(head.headers,b'cookie')
                   for part in value.split(b';') if part.strip().startswith(COOKIE.encode()+b'=')]
         key = hashlib.sha256(tokens[0]).digest() if len(tokens) == 1 else None
+        if head.target == b'/invite' and head.method == b'GET':
+            from .team import form
+            return form()
         if head.target == b'/setup' and head.method == b'GET':
             with closing(operators.connect(self.db)) as db:
                 if not enrollment.occupied(db):
                     return enrollment.page()
             return 'text/html; charset=utf-8', (b'<title>Setup complete</title><h1>Setup complete</h1>'
                 b'<p>An account already exists. This link cannot reset it.</p><a href="/">Open dashboard</a>')
-        if head.target in (b'/login', b'/setup/start', b'/setup/finish') and head.method == b'POST':
+        if head.target in (b'/login', b'/setup/start', b'/setup/finish', b'/invite/start', b'/invite/finish') and head.method == b'POST':
             if (values(head.headers, b'content-type') != [b'application/x-www-form-urlencoded']
                     or len(message.body) > 8192):
                 raise Refused(400)
@@ -89,7 +94,8 @@ class Sessions:
             self.attempts.append(now)
             async with self.lock:
                 if head.target != b'/login':
-                    user = await asyncio.to_thread(self.enrollment.submit, self.db, head.target, message.body, peer)
+                    flow = self.team if head.target.startswith(b'/invite/') else self.enrollment
+                    user = await asyncio.to_thread(flow.submit, self.db, head.target, message.body, peer)
                     if not isinstance(user, str):
                         return user
                 else:

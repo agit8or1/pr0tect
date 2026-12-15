@@ -327,3 +327,32 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.received),3)
         self.assertFalse(self.routes.activity.events)
         self.assertIn('error',await self.request('application-check',**dict(args,client='invalid')))
+
+    async def test_frontend_rotation_and_custom_rule(self):
+        from pr0tect.gateway_settings import Settings
+        prefs = self.routes.settings = Settings(self.routes.folder)
+        await self.enable()
+        item = self.routes.items['portal']
+        server = item.server
+        new = dict(host='app.example')
+        live.generate(new)
+        original = item.status()
+        fields = dict(name='portal',expected=item.version,fingerprint=original['fingerprint'],cert=new['cert'])
+        self.assertIn('error',await self.request('replace-certificate',**fields,key=item.c['key']))
+        self.assertEqual(item.status(),original)
+        self.assertNotIn('error',await self.request('replace-certificate',**fields,key=new['key']))
+        self.assertIs(server,item.server)
+        self.assertIn('error',await self.request('replace-certificate',**fields,key=new['key']))
+        self.trust = ssl.create_default_context(cadata=new['cert'])
+        req = b'GET /private?view=1 HTTP/1.1\r\nHost: app.example\r\n\r\n'
+        result = await prefs.change('create',dict(name='Restricted',service='portal',method='GET',
+                                    path='/private',revision=0),self.routes)
+        self.assertIn(b'200',await self.send(req))
+        change = dict(id=result['rules'][0]['id'],revision=1)
+        await prefs.change('toggle',change,self.routes)
+        self.assertIn(b'403',await self.send(req))
+        self.assertEqual(len(self.received),1)
+        self.assertEqual(prefs.stats()['hits'],1)
+        self.assertEqual(Settings(self.routes.folder).stats()['enabled'],1)
+        await prefs.change('toggle',dict(change,revision=2),self.routes)
+        self.assertIn(b'200',await self.send(req))

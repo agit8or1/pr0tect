@@ -41,3 +41,14 @@
 .logLine time{color:var(--muted)}
 .logLine button,#logBlocks button{color:var(--blue)}
 @media(max-width:1050px){.logLine{grid-template-columns:repeat(2,minmax(0,1fr))}.hourBars{gap:2px}}
+.sigTotals button{width:100%;text-align:left}
+.sigTotals small{display:block;color:var(--muted);line-height:1.45}
+.sigTotals button:hover strong{color:var(--blue)}
+#gatewayView .prefNav,#prefBody .actions{flex-wrap:wrap;display:flex;gap:8px}
+#prefBody{min-width:0;overflow-wrap:anywhere}
+#prefBody .gatewayRow{flex-wrap:wrap}
+#prefBody .gatewayRow[hidden]{display:none}
+#prefBody .gatewayRow span{flex:1;min-width:165px}
+#prefBody input:not([type=checkbox]),#prefBody select{width:100%;margin:6px 0 12px;min-width:0}
+#prefBody summary{margin-top:14px;cursor:pointer;color:var(--blue)}
+#prefMessage{white-space:pre-wrap}

@@ -163,6 +163,8 @@ class Listener:
         public = {k:c[k] for k in FIELDS - {'key','cert','ca'}}
         temporary = self.restriction.document if self.restriction and self.restriction.active() else None
         return dict(public, restriction=temporary, instance=self.instance, version=self.version, running=bool(self.server), error=self.error,renewal=self.renewal,
+                    issuer=self.leaf.issuer.rfc4514_string() if self.leaf else None,
+                    origin_ca=bool(c['ca']),self_issued=bool(self.leaf and self.leaf.issuer==self.leaf.subject),
                     fingerprint=self.leaf.fingerprint(hashes.SHA256()).hex() if self.leaf else None,
                     expires=self.leaf.not_valid_after_utc.date().isoformat() if self.leaf else None,
                     counts=dict(self.counts), active=len(self.companion.paths) if self.companion else len(self.tasks))
@@ -212,6 +214,8 @@ class Listener:
         self.counts[result] += 1
         if reason == 'WAF':
             self.counts['waf'] += 1
+        if result=='blocked' and self.routes and self.routes.settings:
+            self.routes.settings.blocked()
         if self.activity is not None:
             self.activity.record(self.c, self.instance, peer, result, reason, status)
 
@@ -302,6 +306,14 @@ class Listener:
         peer = writer.get_extra_info('peername')[0]
         if not self.firewall:
             raise Refused(503)
+        if self.routes and self.routes.settings:
+            rule = self.routes.settings.match(self.c['name'],req.head)
+            if rule:
+                if key:
+                    observation.response(key,None)
+                denied = Refused(403)
+                denied.reason = 'Custom rule '+rule
+                raise denied
         if await self.firewall.blocked(req,peer,self.bind,self.c['port']):
             if key:
                 observation.response(key,None)
@@ -390,6 +402,7 @@ class Routes:
         folder.mkdir(mode=0o700, exist_ok=True)
         self.security = self.history = None
         self.activity = Activity(folder)
+        self.settings = None
         self.items = {}
         self.lock = asyncio.Lock()
         self.pending = {}
@@ -439,7 +452,7 @@ class Routes:
                 try:
                     if not preview:
                         self.save(item,enabled)
-                except OSError:
+                except (OSError,ValueError):
                     item.c = previous
                     raise
                 item.active_context,item.leaf = ctx,leaf
@@ -529,6 +542,30 @@ class Routes:
 
     async def change(self, action, data):
         self.pending = {k:v for k,v in self.pending.items() if v[0] > time.monotonic()}
+        if action == 'replace-certificate':
+            _shape(data,{'name','expected','fingerprint','cert','key'})
+            name = identifier(data['name'])
+            item = self.items.get(name)
+            check(item and item.leaf and data['expected']==item.version and
+                  data['fingerprint']==item.status()['fingerprint'],'Certificate or service changed. Refresh first.')
+            check(not (self.renewed/(name+'.pem')).exists(),'This service uses Certbot. Renew its managed bundle.')
+            check(all(isinstance(data[k],str) and 0<len(data[k])<=32768 for k in ('cert','key')),
+                  'Supply a PEM certificate chain and matching key, each up to 32 KiB.')
+            candidate = dict(item.c,cert=data['cert'],key=data['key'])
+            validate(candidate,self.bind)
+            ctx,_,leaf = contexts(candidate)
+            previous = item.c
+            item.c = candidate
+            try:
+                self.save(item,bool(item.server))
+            except BaseException:
+                item.c = previous
+                raise
+            item.active_context,item.leaf = ctx,leaf
+            item.renewal = 'Manual · no Certbot deployment'
+            item.version = secrets.token_hex(12)
+            self.pending = {k:v for k,v in self.pending.items() if v[2] is not item}
+            return dict(changed=name,**self.snapshot())
         if action == 'application-observe':
             return service_checks.observe(self,data)
         if action == 'application-check':
@@ -635,6 +672,8 @@ class Routes:
                 await item.stop()
             elif action == 'remove':
                 check(not item.server, 'Stop the service before removing it.')
+                check(not self.settings or not any(r['service']==name for r in self.settings.config['rules']),
+                      'Delete the custom signatures for this service first.')
                 (self.folder / (name+'.json')).unlink()
                 del self.items[name]
             elif action == 'start':
