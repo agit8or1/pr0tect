@@ -76,14 +76,20 @@ class Policy:
             return 'Outside the permitted networks'
         if self.config['mode']=='off':
             return None
+        country = self.country(addr)
+        if country:
+            if (country in self.codes) != (self.config['mode']=='allow'):
+                return 'Blocked by country rule'
+            return None
+        return 'No country mapping' if self.config['unknown'] else None
+
+    def country(self, addr):
         for length in range(32,0,-1):
             key = (int(addr) >> (32-length)) << (32-length)
             country = self.local.get(length,{}).get(key) or self.base.get(length,{}).get(key)
             if country:
-                if (country in self.codes) != (self.config['mode']=='allow'):
-                    return 'Blocked by country rule'
-                return None
-        return 'No country mapping' if self.config['unknown'] else None
+                return country
+        return None
 
 
 class Security:

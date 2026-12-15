@@ -128,7 +128,7 @@ class Sessions:
                 if head.target not in (b'/api/service/status', b'/api/live/status', b'/api/live/events', b'/api/state'):
                     self.sessions[key] = (*session[:3], now)
                 message.operator = user
-                if head.target.startswith(b'/api/software/'):
+                if head.target.startswith((b'/api/software/', b'/api/live/')):
                     message.session_key = key
                 if head.target.startswith(b'/api/security/'):
                     return self.controls(message, peer, key, user)

@@ -20,7 +20,9 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from .admin_security import networks
 from .activity import Activity
+from . import restrictions, service_checks
 from .dns_gateway import DNS, lookup
+from .rd_datagram import Companion
 from .management import PRIVATE
 from .profile import Invalid, _shape, _unique, identifier
 from .transport import Message, Refused, forward, read_request, send_response, values
@@ -40,7 +42,7 @@ def validate(c, bind):
     identifier(c['name'])
     for k in FIELDS:
         check(type(c[k]) is (int if k in ('rate','port','upstream') else str), 'Check the field types.')
-    check(c['kind'] in ('https','tls','tcp','dns'), 'Choose HTTPS, TLS, TCP or DNS.')
+    check(c['kind'] in ('https','tls','tcp','dns','rdudp'), 'Choose HTTPS, TLS, TCP, RD UDP or DNS.')
     check(1024 <= c['port'] <= 65535 and c['port'] != 8787, 'Choose an unused port from 1024 to 65535 except 8787.')
     check(1 <= c['upstream'] <= 65535 and 1 <= c['rate'] <= 5000, 'Invalid origin port or connection limit.')
     try:
@@ -48,10 +50,11 @@ def validate(c, bind):
     except ValueError:
         raise Invalid('Enter a private origin IPv4 address.') from None
     check(any(ip in net for net in PRIVATE) and str(ip) != bind, 'Use a separate private origin server.')
-    if c['kind'] in ('tcp','dns'):
+    if c['kind'] in ('tcp','dns','rdudp'):
         check(not any(c[k] for k in ('cert','key','ca')), 'Pass-through services do not use certificate files.')
         check(all(any(n.subnet_of(p) for p in PRIVATE) for n in networks(c['allow'])),
               'TCP and DNS require private client networks. Use a VPN for remote access.')
+        check(c['kind']!='rdudp' or c['upstream']==3391,'RD Gateway companion requires UDP 3391.')
         check(c['kind']!='dns' or c['upstream']==53,'DNS requires origin UDP port 53.')
     for k in ('host','identity'):
         check(0 < len(c[k]) <= 253 and '.' in c[k] and all(
@@ -125,6 +128,7 @@ def permitted(req, methods):
 class Listener:
     def __init__(self, c, bind, restoring=False, firewall=None, activity=None):
         self.activity = activity
+        self.proposal = self.restriction = None
         self.instance = secrets.token_hex(12)
         self.version = secrets.token_hex(12)
         self.firewall = firewall
@@ -141,6 +145,9 @@ class Listener:
         self.origin = urlsplit(f"https://{c['identity']}:{c['upstream']}")
         self.server = None
         self.tasks = set()
+        self.paths = {}
+        self.routes = None
+        self.companion = None
         self.counts = Counter(forwarded=0,blocked=0,errors=0,waf=0)
         self.clients = {}
         self.error = ''
@@ -153,10 +160,11 @@ class Listener:
     def status(self):
         c = self.c
         public = {k:c[k] for k in FIELDS - {'key','cert','ca'}}
-        return dict(public, instance=self.instance, version=self.version, running=bool(self.server), error=self.error,renewal=self.renewal,
+        temporary = self.restriction.document if self.restriction and self.restriction.active() else None
+        return dict(public, restriction=temporary, instance=self.instance, version=self.version, running=bool(self.server), error=self.error,renewal=self.renewal,
                     fingerprint=self.leaf.fingerprint(hashes.SHA256()).hex() if self.leaf else None,
                     expires=self.leaf.not_valid_after_utc.date().isoformat() if self.leaf else None,
-                    counts=dict(self.counts), active=len(self.tasks))
+                    counts=dict(self.counts), active=len(self.companion.paths) if self.companion else len(self.tasks))
 
     async def connect(self):
         if self.c['kind']=='tcp':
@@ -167,7 +175,22 @@ class Listener:
     async def web(self, req, peer=None):
         return await forward(req, self.origin, self.trust, address=self.c['address'], public_host=self.c['host'], client_ip=peer)
 
+    def parent_for(self, peer=None):
+        if self.routes is None:
+            return None
+        for item in self.routes.items.values():
+            if (item.server and item.c['kind']=='tcp' and item.c['upstream']==443
+                    and item.c['host']==self.c['host'] and item.c['address']==self.c['address']
+                    and (peer is None or (peer in item.paths and not item.source_denial(peer)))):
+                return item
+        return None
+
     async def probe(self):
+        if self.c['kind']=='rdudp':
+            parent = self.parent_for()
+            check(parent,'Start a private TCP listener with the same host and origin on upstream 443 first.')
+            await parent.probe()
+            return 'Paired TCP origin reachable · UDP path requires a native client check'
         if self.c['kind']=='dns':
             question = b''.join(bytes([len(label)])+label.encode() for label in self.c['host'].split('.'))
             query = secrets.token_bytes(2)+bytes.fromhex('01000001000000000000')+question+bytes.fromhex('0000010001')
@@ -194,10 +217,20 @@ class Listener:
     def admit(self, peer):
         return not self.denial(peer)
 
-    def denial(self, peer):
+    def source_denial(self, peer):
         ip = ipaddress.IPv4Address(peer)
         if any(ip in n for n in self.deny) or not any(ip in n for n in self.allow):
             return 'Network policy'
+        if self.restriction:
+            reason = self.restriction.reason(ip)
+            if reason:
+                return reason
+        return ''
+
+    def denial(self, peer):
+        reason = self.source_denial(peer)
+        if reason:
+            return reason
         now = time.monotonic()
         if len(self.clients) >= 4096:
             self.clients = {k:v for k,v in self.clients.items() if v[0] > now}
@@ -209,17 +242,40 @@ class Listener:
         self.clients[peer] = until, used+1
         return 'Rate limit' if used >= self.c['rate'] else ''
 
-    async def relay(self, reader, writer):
-        upstream, out = await self.connect()
-        self.record(writer.get_extra_info('peername')[0], 'forwarded', 'Origin connected')
+    async def relay(self, reader, writer, idle=300):
+        upstream, out = await asyncio.wait_for(self.connect(), 10)
+        peer = writer.get_extra_info('peername')[0]
+        self.paths.setdefault(peer,set()).add(writer)
+        self.record(peer, 'forwarded', 'Origin connected')
+        loop = asyncio.get_running_loop()
+        last = loop.time()
+
         async def copy(src, dst):
-            while chunk := await asyncio.wait_for(src.read(32768), 300):
+            nonlocal last
+            while chunk := await src.read(32768):
                 dst.write(chunk)
-                await dst.drain()
-        tasks = [asyncio.create_task(copy(reader,out)), asyncio.create_task(copy(upstream,writer))]
+                await asyncio.wait_for(dst.drain(), 30)
+                last = loop.time()
+            if dst.can_write_eof():
+                dst.write_eof()
+                return True
+            return False
+
+        tasks = {asyncio.create_task(copy(reader,out)), asyncio.create_task(copy(upstream,writer))}
         try:
-            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            pending = tasks
+            while pending:
+                remaining = idle - (loop.time() - last)
+                if remaining <= 0:
+                    return
+                done, pending = await asyncio.wait(pending, timeout=remaining,
+                                                   return_when=asyncio.FIRST_COMPLETED)
+                if any(not task.result() for task in done):
+                    return
         finally:
+            self.paths[peer].discard(writer)
+            if not self.paths[peer]:
+                del self.paths[peer]
             for task in tasks:
                 task.cancel()
             out.close()
@@ -257,7 +313,7 @@ class Listener:
             if web:
                 await asyncio.wait_for(self.exchange(reader,writer), 20)
             else:
-                await asyncio.wait_for(self.relay(reader,writer), 3600)
+                await self.relay(reader,writer)
         except Refused as exc:
             status = exc.status
             reason = reason or getattr(exc, 'reason', None) or {
@@ -276,6 +332,11 @@ class Listener:
     async def start(self):
         if self.c['kind']=='https':
             check(self.firewall and self.firewall.available,'WAF unavailable. Repair ModSecurity and the OWASP rules first.')
+        if self.c['kind']=='rdudp':
+            self.server,self.companion = await asyncio.get_running_loop().create_datagram_endpoint(
+                lambda:Companion(self),local_addr=(self.bind,self.c['port']))
+            self.error = ''
+            return
         if self.c['kind']=='dns':
             self.server,_ = await asyncio.get_running_loop().create_datagram_endpoint(
                 lambda:DNS(self),local_addr=(self.bind,self.c['port']))
@@ -292,7 +353,11 @@ class Listener:
             task.cancel()
         if self.tasks:
             await asyncio.gather(*list(self.tasks),return_exceptions=True)
-        if self.server and self.c['kind']!='dns':
+        if self.companion:
+            for peer in list(self.companion.paths):
+                self.companion.drop(peer)
+            self.companion = None
+        if self.server and self.c['kind'] not in ('dns','rdudp'):
             await self.server.wait_closed()
         self.server = None
 
@@ -303,6 +368,7 @@ class Routes:
         self.bind = bind
         self.folder = folder
         folder.mkdir(mode=0o700, exist_ok=True)
+        self.security = self.history = None
         self.activity = Activity(folder)
         self.items = {}
         self.lock = asyncio.Lock()
@@ -319,7 +385,9 @@ class Routes:
             path = Path(tmp) / 'route'
             with path.open('x') as f:
                 os.fchmod(f.fileno(), 0o600)
-                json.dump(dict(config=item.c, enabled=enabled),f)
+                restriction = item.restriction.document if item.restriction and item.restriction.active() else None
+                json.dump(dict(config=item.c, enabled=enabled, restriction=restriction),f)
+                check(f.tell()<524288,'Service file too large. Reduce policy or certificate size.')
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(path,dest)
@@ -363,12 +431,26 @@ class Routes:
             item.bundle_digest = None
             item.renewal = 'Certificate rejected · check name, key and expiry'
 
+    def retire_restriction(self, item, enabled):
+        rule = item.restriction
+        if not rule or rule.active():
+            return
+        try:
+            self.save(item,enabled)
+        except OSError:
+            print('Could not remove expired restriction from storage',flush=True)
+            return
+        item.restriction = None
+        if self.history:
+            self.history.record('system','Restriction expired',item.c['name'])
+
     async def renew_loop(self):
         while True:
             await asyncio.sleep(60)
             await self.activity.flush()
             async with self.lock:
                 for item in self.items.values():
+                    self.retire_restriction(item,bool(item.server))
                     self.refresh_certificate(item,bool(item.server))
 
     async def restore(self):
@@ -378,7 +460,11 @@ class Routes:
                 doc = json.loads(path.read_bytes(), object_pairs_hook=_unique)
                 check(path.stem == doc['config']['name'], 'Service name mismatch.')
                 item = Listener(doc['config'],self.bind,restoring=True,firewall=self.firewall,activity=self.activity)
+                item.routes = self
+                if doc.get('restriction') is not None:
+                    item.restriction = restrictions.Restriction(doc['restriction'],self.security)
                 self.items[path.stem] = item
+                self.retire_restriction(item,doc['enabled'] is True)
                 self.refresh_certificate(item,doc['enabled'] is True)
                 if item.leaf and not item.leaf.not_valid_before_utc <= datetime.now(timezone.utc) < item.leaf.not_valid_after_utc:
                     item.error = 'Certificate outside validity period. Edit and replace it.'
@@ -395,12 +481,14 @@ class Routes:
             await item.stop()
         await self.activity.flush()
 
-    async def request(self, action, raw):
+    async def request(self, action, raw, session=None):
         if self.lock.locked():
             return dict(error='A service operation is already in progress.')
         async with self.lock:
             try:
                 data = json.loads(raw,object_pairs_hook=_unique)
+                if action in restrictions.ACTIONS:
+                    return restrictions.change(self,action,data,session)
                 return await self.change(action,data)
             except Invalid as exc:
                 return dict(error=str(exc))
@@ -419,6 +507,8 @@ class Routes:
 
     async def change(self, action, data):
         self.pending = {k:v for k,v in self.pending.items() if v[0] > time.monotonic()}
+        if action == 'application-check':
+            return await service_checks.report(self,data)
         if action == 'events':
             _shape(data,set())
             return dict(events=list(self.activity.events), **self.snapshot())
@@ -477,6 +567,7 @@ class Routes:
             else:
                 check(len(self.items)<32 and not (self.folder / (name+'.json')).exists(), 'Choose a unique name. Maximum 32 services.')
             item = Listener(data,self.bind,firewall=self.firewall,activity=self.activity)
+            item.routes = self
             check(all(x is prior or x.c['port'] != data['port'] for x in self.items.values()), 'Port already assigned.')
             if item.leaf and (self.renewed / (name+'.pem')).exists():
                 # Preview the actual deployed identity without persisting a draft.
@@ -496,6 +587,8 @@ class Routes:
             check(self.items.get(name) is prior and (not prior or not prior.server)
                   and (prior or (len(self.items)<32 and not (self.folder / (name+'.json')).exists()))
                   and all(x is prior or x.c['port'] != item.c['port'] for x in self.items.values()), 'Service changed. Refresh and retest.')
+            if prior:
+                item.restriction = prior.restriction
             await asyncio.wait_for(item.probe(),8)
             await item.start()
             try:

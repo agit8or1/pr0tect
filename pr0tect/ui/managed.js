@@ -57,7 +57,7 @@ const navGroups=[
 ];
 $('navigation').innerHTML=navGroups.map(([title,...links])=>'<h3>'+title+'</h3>'+links.map(([id,label,sym])=>
  '<button class="navItem" data-action="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(sym)+'<span>'+esc(label)+'</span></button>').join('')).join('');
-const planner=sizingWizard($('gatewayView'));
+const planner=sizingWizard($('gatewayView'),data.machine);
 function menu(open){
  $('sidebar').classList.toggle('open',open);
  $('shade').hidden=!open;
@@ -78,6 +78,7 @@ function overview(){
  const alerts=p.failed.map(name=>row(name,'Restore failed','service','coral'));
  if(!p.waf)alerts.push(row('HTTPS inspection','Unavailable','rules','coral'));
  for(const s of rows){
+  if(s.restriction)alerts.push(row(s.name,'Temporary restriction · '+new Date(s.restriction.expires*1000).toLocaleTimeString(),'editPolicy:'+s.name,'amber'));
   if(!s.running||s.error)alerts.push(row(s.name,s.error||'Stopped','service','amber'));
   if(s.expires&&Date.parse(s.expires)-Date.now()<=30*86400000)alerts.push(row(s.name,'Certificate expiry · '+s.expires,'certs','amber'));
   if(s.counts.errors)alerts.push(row(s.name,s.counts.errors+' errors','traffic','coral'));
@@ -93,7 +94,7 @@ function overview(){
  if(page==='traffic')return title('Traffic')+metrics+note+hourly()+panel('By service','service','Services',traffic);
  if(page==='certs')return title('Certificates')+panel('Listener certificates','service','Manage services',rows.filter(s=>s.fingerprint).map(s=>row(s.name+' · '+s.host,'Expires '+s.expires+' · '+(s.renewal||'Manual'))).join('')||'<p>No TLS certificates configured.</p>');
  if(page==='rules')return title('WAF & policies')+panel('HTTPS inspection','service','Manage services',
- '<p>'+(p.waf?'ModSecurity and OWASP CRS loaded.':'Inspection unavailable.')+' Only HTTPS listeners inspect HTTP content. Select a service to edit its live policy.</p>'+rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),(s.kind==='https'?s.methods+' · '+(s.counts.waf||0)+' WAF blocks':'No HTTP inspection')+' · '+s.rate+'/min per IP · Edit','editPolicy:'+s.name)).join(''));
+ '<p>'+(p.waf?'ModSecurity and OWASP CRS loaded.':'Inspection unavailable.')+' Only HTTPS listeners inspect HTTP content. Select a service to edit its live policy.</p>'+rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),(s.kind==='https'?s.methods+' · '+(s.counts.waf||0)+' WAF blocks':'No HTTP inspection')+' · '+s.rate+'/min per IP · '+(s.restriction?'Restricted · ':'')+'Edit','editPolicy:'+s.name)).join(''));
  return title('Dashboard')+metrics+note+'<div class="gatewayGrid">'+
  panel('Needs attention','alerts','View all',issues)+
  panel('Gateway health','software','Build',row('HTTPS inspection',p.waf?'CRS loaded':'Unavailable','rules',p.waf?'teal':'coral')+row('Listeners',listening+' of '+rows.length+' running')+row('Active connections',rows.reduce((n,s)=>n+s.active,0),'traffic'))+
@@ -122,7 +123,7 @@ function firewall(){
  return '<div class="titlebar"><h1>Firewall &amp; setup</h1>'+button('protect:new','+ Add service','primary')+'</div>'+
  '<section class="surface"><h2>1. Keep administration private</h2><p>Place this gateway on a separate DMZ network. Allow TCP 8787 to '+bind+' only from your admin VLAN or VPN. Never forward 8787 from the internet.</p></section>'+
  '<section class="surface"><h2>2. Forward only the service port</h2><p>Start with one trusted test source. Use destination NAT and preserve the client IP. Allow the VM to reach each origin only on its configured port.</p>'+
- (data.protection.services.map(s=>'<h3>'+esc(s.name)+' · '+(s.running?'Listening':'Stopped')+'</h3><p>Client DNS '+esc(s.host)+' → firewall public IP → '+bind+':'+s.port+' → '+esc(s.address)+':'+s.upstream+(s.kind==='dns'?' over UDP':' over TCP')+'</p>').join('')||
+ (data.protection.services.map(s=>'<h3>'+esc(s.name)+' · '+(s.running?'Listening':'Stopped')+'</h3><p>Client DNS '+esc(s.host)+' → firewall public IP → '+bind+':'+s.port+' → '+esc(s.address)+':'+s.upstream+(['dns','rdudp'].includes(s.kind)?' over UDP':' over TCP')+'</p>').join('')||
  '<p>Add a service to see its actual firewall mapping here.</p>')+
  '<p>Each listener needs a distinct port. Two sites sharing public TCP 443 need separate public addresses or a compatible upstream router.</p></section>'+
  '<section class="surface"><h2>3. Verify the client path</h2><p>Use the real hostname from an allowed test client. Check the certificate and response. Refresh Services and confirm the forwarded count increased. Confirm a denied test cannot reach the origin. Remove direct origin access, including IPv6 bypasses.</p>'+
@@ -133,7 +134,8 @@ function render(){
  for(const link of document.querySelectorAll('nav button'))link.setAttribute('aria-current',link.dataset.action===(page==='liveWizard'?'service':page)?'page':'false');
  for(const link of document.querySelectorAll('nav button'))link.classList.toggle('active',link.getAttribute('aria-current')==='page');
  if(page==='history'){showHistory();return;}
- if(page==='policy'){ $('gatewayView').innerHTML=policyView();return; }
+ if(page==='appCheck'){ $('gatewayView').innerHTML=applicationView();return; }
+ if(page==='policy'){ $('gatewayView').innerHTML=policyView()+restrictionView();return; }
  if(page==='events'){
   $('gatewayView').innerHTML=logView();logData=null;logAction('reload');return;
  }
@@ -166,6 +168,14 @@ document.addEventListener('click',e=>{
   if(editingPolicy)visit('policy');
   return;
  }
+ if(cmd==='appCheck'){
+  checkedService=data.protection.services.find(s=>s.name===key);
+  if(checkedService){appReport=null;visit('appCheck');}
+  return;
+ }
+ if(cmd==='runChecks')return runApplicationChecks();
+ if(cmd==='exportChecks'&&appReport)return downloadLocal('service-check','json',appReport);
+ if(cmd==='restriction')return restrictionAction(key);
  if(cmd==='applyPolicy')return applyPolicy();
  if(cmd==='history')return visit('history');
  if(cmd==='events')return visit('events');
@@ -187,7 +197,7 @@ render();
 function protocolFields(){
  const kind=$('lr-kind')?.value;
  if(!kind)return;
- const pass=['tcp','dns'].includes(kind);
+ const pass=['tcp','dns','rdudp'].includes(kind);
  $('lr-web-tip').hidden=pass;
  $('lr-cert-tip').hidden=pass;
  $('lr-pass-tip').hidden=!pass;
@@ -198,8 +208,27 @@ function protocolFields(){
  }
 }
 document.addEventListener('change',event=>{if(event.target.id==='lr-kind'){
- const dns=event.target.value==='dns';
- if(dns||$('lr-upstream').value==='53')$('lr-upstream').value=dns?'53':'443';
+ const fixed={dns:'53',rdudp:'3391'};
+ if(fixed[event.target.value]||['53','3391'].includes($('lr-upstream').value))$('lr-upstream').value=fixed[event.target.value]||'443';
  protocolFields();
 }});
 document.addEventListener('click',event=>{if(event.target.closest('[data-action^="protect:"]'))protocolFields();});
+const servicePresets={
+ web:['https',443,8443,'/','Use a valid health path on the application.'],
+ exchange:['https',443,8443,'/owa/','Limited HTTP/1.1 inspection. An OWA health check does not verify mailbox login, Autodiscover, ActiveSync or attachments. Connection-bound authentication and streaming are unsupported. Test a disposable mailbox before routing users.'],
+ rd:['tcp',443,8443,'/','Private clients only. Preserves end-to-end TLS. The probe checks TCP reachability only. RD Gateway login, desktop content and optional UDP are outside this check.'],
+ rdudp:['rdudp',3391,3391,'/','Add the RD Gateway TCP service first. Use matching host and origin. The preview verifies the TCP pairing only. Check UDP separately.'],
+ mail:['tcp',587,1587,'/','The mail client and origin negotiate STARTTLS. No message inspection.'],
+ imap:['tcp',993,1993,'/','Preserves end-to-end TLS. No mailbox content inspection.'],
+ ssh:['tcp',22,2222,'/','Verify the origin host key with your SSH client. Only source and connection controls apply.'],
+ dns:['dns',53,1053,'/','Use a private resolver and a test name in a zone you control.']
+};
+document.addEventListener('change',event=>{
+ if(event.target.id!=='lr-preset')return;
+ const preset=servicePresets[event.target.value];
+ if(!preset){$('presetHint').textContent='';return;}
+ const [kind,port,listen,path,hint]=preset;
+ $('lr-kind').value=kind;$('lr-port').value=listen;$('lr-upstream').value=port;$('lr-path').value=path;
+ $('presetHint').textContent=hint;
+ protocolFields();
+});

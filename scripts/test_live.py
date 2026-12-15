@@ -277,3 +277,14 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(activity.summary()['hours'][-1]['waf'],1001)
         with patch.object(live.time,'time',return_value=25*3600):
             self.assertFalse(any('waf' in h for h in activity.summary()['hours']))
+
+    async def test_application_checks_distinguish_components_and_authentication(self):
+        await self.enable()
+        args=dict(name='portal',expected=self.routes.items['portal'].version,product='exchange',
+                  build='15.2.1',client='16.0')
+        report=await self.request('application-check',**args)
+        self.assertEqual([c['http'] for c in report['checks']],[200,200,200])
+        self.assertIn('Autodiscover settings',report['unverified'])
+        self.assertEqual(len(self.received),3)
+        self.assertFalse(self.routes.activity.events)
+        self.assertIn('error',await self.request('application-check',**dict(args,client='invalid')))

@@ -25,6 +25,9 @@ def connect(path):
 
 
 def main():
+    if len(sys.argv)==2 and sys.argv[1] in ('setup-link','backup','restore'):
+        from .migration import run
+        return run(sys.argv[1])
     if len(sys.argv) != 3 or sys.argv[1] not in ('add', 'disable'):
         raise Invalid('Use pr0tect-admin add NAME or pr0tect-admin disable NAME.')
     name = identifier(sys.argv[2])

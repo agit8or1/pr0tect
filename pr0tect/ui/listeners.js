@@ -1,6 +1,6 @@
 let liveReview=null, livePending=false, liveEdit=null;
 function liveSummary(s){
- if(['tcp','dns'].includes(s.kind))return '<p><b>'+esc(s.host)+' · '+(s.kind==='dns'?'UDP DNS':'TCP pass-through')+'</b> · '+s.port+' → '+esc(s.address)+':'+s.upstream+'</p><p>Private sources '+esc(s.allow)+' · Deny '+esc(s.deny||'none')+' · '+s.rate+' per minute per IP</p>';
+ if(['tcp','dns','rdudp'].includes(s.kind))return '<p><b>'+esc(s.host)+' · '+(s.kind==='dns'?'UDP DNS':s.kind==='rdudp'?'RD Gateway UDP':'TCP pass-through')+'</b> · '+s.port+' → '+esc(s.address)+':'+s.upstream+'</p><p>Private sources '+esc(s.allow)+' · Deny '+esc(s.deny||'none')+' · '+s.rate+' per minute per IP</p>';
  return '<p><b>'+esc(s.host)+':'+s.port+'</b> → '+esc(s.address)+':'+s.upstream+' · TLS name '+esc(s.identity)+'</p>'+
  '<p>Allow '+esc(s.allow)+' · Deny '+esc(s.deny||'none')+' · '+s.rate+' connections/min per IP'+
  (s.kind==='https'?' · '+esc(s.methods)+' · OWASP CRS inbound · '+(s.counts.waf||0)+' WAF blocks':' · TLS relay')+'</p>'+
@@ -14,7 +14,8 @@ function liveServices(){
  (p.failed.length?'<p class="notice">Could not restore '+esc(p.failed.join(', '))+'. Check saved certificates and service files.</p>':'')+
  (rows.map(s=>'<section class="surface realRoute"><div class="heading"><h2>'+esc(s.name)+'</h2><span class="badge '+(s.running?'teal':'muted')+'">'+(s.running?'Listening':'Stopped')+'</span></div>'+
  liveSummary(s)+'<p>'+esc(s.error)+'</p><div class="sensorStats">'+['forwarded','blocked','errors'].map(k=>'<div><strong>'+(s.counts[k]||0)+'</strong>'+k+'</div>').join('')+'</div>'+
- '<div class="wizActions">'+actions(s,'probe','Test origin')+(s.fingerprint?actions(s,'certificate','Download certificate'):'')+
+ '<div class="wizActions">'+actions(s,'probe','Test origin')+
+ (s.kind==='https'||(s.kind==='tcp'&&s.upstream===443)?button('appCheck:'+s.name,s.kind==='https'?'Exchange checks':'RD Gateway checks'):'')+(s.fingerprint?actions(s,'certificate','Download certificate'):'')+
  (s.running?actions(s,'stop','Stop'):actions(s,'start','Test & start')+actions(s,'edit','Edit')+actions(s,'remove','Remove'))+'</div></section>').join('')||
  '<section class="surface realRoute"><h2>No live listeners</h2><p>All counters start at zero. Only traffic reaching an enabled listener is counted.</p><p>Add an HTTPS application or an immediate TLS service. Test the origin before routing clients through this VM.</p></section>')+
  '<section class="surface realRoute"><h2>Route clients through pr0tect</h2><p>Point DNS or firewall NAT at the listener. Restrict direct origin access to the gateway. Only connections through this VM are filtered. Keep management port 8787 private.</p>'+
@@ -28,11 +29,12 @@ function liveWizard(){
  const field=(k,t,v='',type='text')=>'<label>'+t+'<input id="lr-'+k+'" type="'+type+'" value="'+esc(liveEdit?.[k]??v)+'" autocomplete="off"></label>';
  return '<div class="titlebar"><h1>'+(liveEdit?'Edit stopped service':'Add a live service')+'</h1>'+back+'</div><div class="split realRoute">'+
  '<section class="surface"><h2>1. Listener and origin</h2><div class="customForm">'+
+ (liveEdit?'':'<label>Service preset<select id="lr-preset"><option value="">Custom service</option><option value="web">HTTPS website</option><option value="exchange">Exchange web · limited HTTP profile</option><option value="rd">RD Gateway · private TCP transport</option><option value="rdudp">RD Gateway · optional UDP companion</option><option value="mail">SMTP submission · private TCP</option><option value="imap">IMAPS · private TCP</option><option value="ssh">SSH · private TCP</option><option value="dns">Private DNS · UDP</option></select></label><p id="presetHint"></p>')+
  field('name','Service ID · lowercase, digits, hyphens')+
- '<label>Protocol<select id="lr-kind"><option value="https">HTTPS · HTTP/1.1</option><option value="tls">TLS relay · immediate TLS with SNI</option><option value="tcp">TCP pass-through · private clients</option><option value="dns">DNS over UDP · private clients</option></select></label>'+
+ '<label>Protocol<select id="lr-kind"><option value="https">HTTPS · HTTP/1.1</option><option value="tls">TLS relay · immediate TLS with SNI</option><option value="tcp">TCP pass-through · private clients</option><option value="rdudp">RD Gateway UDP · paired private clients</option><option value="dns">DNS over UDP · private clients</option></select></label>'+
  field('host','Service DNS name · also used for DNS tests')+field('port','VM listener port','8443','number')+field('address','Private origin IPv4')+
  field('upstream','Origin port','443','number')+field('identity','Origin certificate DNS name · defaults to client name')+
- field('path','HTTPS health path · GET','/')+'</div><p id="lr-web-tip">ModSecurity with OWASP CRS checks inbound HTTPS requests before forwarding. HTTPS supports 1 MiB requests and 4 MiB responses. No upgrades, streaming or compressed requests. TLS relay terminates and re-encrypts traffic without inspecting application data. Use TCP pass-through for end-to-end encryption or STARTTLS.</p><p id="lr-pass-tip" hidden>Only private source networks are permitted. TCP pass-through preserves the client protocol and does not inspect payloads or add encryption. DNS forwards bounded single-question UDP lookups to port 53. Use the configured host for the test lookup.</p></section>'+
+ field('path','HTTPS health path · GET','/')+'</div><p id="lr-web-tip">ModSecurity with OWASP CRS checks inbound HTTPS requests before forwarding. HTTPS supports 1 MiB requests and 4 MiB responses. No upgrades, streaming or compressed requests. TLS relay terminates and re-encrypts traffic without inspecting application data. Use TCP pass-through for end-to-end encryption or STARTTLS.</p><p id="lr-pass-tip" hidden>Only private source networks are permitted. TCP pass-through preserves the client protocol and does not inspect payloads or add encryption. RD Gateway UDP requires a matching private TCP service on origin port 443. Only clients with an open TCP stream from the same source IP can open a UDP association. DNS forwards bounded single-question UDP lookups to port 53. Use the configured host for the test lookup.</p></section>'+
  '<section class="surface"><h2>2. Access and certificates</h2><div class="customForm">'+
  field('allow','Allow IPv4 addresses or CIDRs · required')+field('deny','Deny IPv4 addresses or CIDRs · optional')+
  field('rate','Connections or DNS requests per minute per IP','120','number')+field('methods','Allowed HTTPS methods','GET HEAD POST')+
@@ -59,10 +61,10 @@ async function protectAction(key,name){
     const v=$('lr-'+k).value.trim();
     body[k]=['port','upstream','rate'].includes(k)?Number(v):v;
    }
-   if(['tcp','dns'].includes(body.kind)){body.identity=body.host;body.path='/';body.methods='GET';}
+   if(['tcp','dns','rdudp'].includes(body.kind)){body.identity=body.host;body.path='/';body.methods='GET';}
    body.identity=body.identity||body.host;
    for(const k of ['ca','cert','key']){
-    const file=['tcp','dns'].includes(body.kind)?null:$('lr-'+k).files[0];
+    const file=['tcp','dns','rdudp'].includes(body.kind)?null:$('lr-'+k).files[0];
     if(file&&file.size>32768)throw Error('Each PEM file must be under 32 KiB.');
     body[k]=file?await file.text():'';
    }

@@ -114,3 +114,80 @@ async function showHistory(){
   container.innerHTML=(warning?'<p class="warning">'+esc(warning)+'</p>':'')+(entries||'<p>No changes recorded.</p>');
  }catch{container.textContent='Could not load admin history. Refresh to try again.';}
 }
+
+let restrictionReview=null, restrictionBusy=false;
+function restrictionView(){
+ const s=editingPolicy, r=s.restriction;
+ if(r)return '<section class="surface"><h2>Temporary restriction</h2><p>Until '+esc(new Date(r.expires*1000).toLocaleString())+' · Unix '+r.expires+'</p><p>Networks · '+esc(r.networks||'None')+'</p><p>Countries · '+esc(r.countries||'None')+'</p>'+button('restriction:rollback','Roll back restriction')+'<p id="restrictionStatus" role="status"></p></section>';
+ return '<section class="surface"><h2>Temporary restriction</h2><p>Block new clients matching either list on this service only. Use your own reviewed reputation list. Country codes use the local Admin security mappings. Unmapped addresses do not match. If all mappings disappear while a country rule is active, the gateway refuses new clients until rollback or expiry. No changes are sent to external firewalls.</p>'+
+ '<div class="customForm"><label>Reputation IPv4 addresses or networks<input id="repNetworks" maxlength="8192" placeholder="Comma-separated addresses or CIDRs"></label>'+
+ '<label>Countries to block<input id="repCountries" maxlength="8192" placeholder="Two-letter codes"></label>'+
+ '<label>Minutes from preview<input id="repMinutes" type="number" min="1" max="60" value="15"></label></div>'+
+ button('restriction:preview','Preview impact')+'<div id="restrictionStatus" role="status"></div></section>';
+}
+async function restrictionAction(action){
+ if(page!=='policy'||restrictionBusy)return;
+ const s=editingPolicy, status=$('restrictionStatus');
+ const payload={name:s.name,expected:s.version};
+ if(action==='preview'){
+  restrictionReview=null;
+  Object.assign(payload,{networks:$('repNetworks').value.trim(),countries:$('repCountries').value.trim(),minutes:Number($('repMinutes').value)});
+ }else if(action!=='rollback'){
+  if(!restrictionReview)return;
+  payload.ticket=restrictionReview.ticket;
+ }
+ restrictionBusy=true;
+ status.textContent='Checking restriction…';
+ try{
+  const result=await customerRequest('live/'+action+'-restriction',JSON.stringify(payload));
+  if(result.error)throw Error(result.error);
+  if(!status.isConnected)return;
+  if(action==='preview'){
+   restrictionReview=result;
+   const r=result.restriction;
+   status.innerHTML='<p>'+result.matches+' of '+result.observed+' distinct recent clients match. This sample cannot predict all affected users.</p>'+
+    '<p>Block networks · '+esc(r.networks||'None')+'<br>Block countries · '+esc(r.countries||'None')+'<br>Ends · '+esc(new Date(r.expires*1000).toLocaleString())+'</p>'+
+    '<p>Approve within three minutes. Shared IPs may affect multiple users.</p>'+button('restriction:reject','Reject')+button('restriction:approve','Approve restriction','primary');
+   return;
+  }
+  restrictionReview=null;
+  data.protection=result;editingPolicy=result.services.find(x=>x.name===s.name);
+  render();toast(action==='approve'?'Temporary restriction active':action==='reject'?'Preview rejected':'Restriction rolled back');
+ }catch(e){status.textContent=e.message;}
+ finally{restrictionBusy=false;}
+}
+document.addEventListener('input',event=>{
+ if(event.target.id?.startsWith('rep')&&restrictionReview){
+  restrictionReview=null;$('restrictionStatus').textContent='Preview the new values before approval.';
+ }
+});
+
+let checkedService=null, appReport=null;
+function applicationView(){
+ const s=checkedService;
+ return '<div class="titlebar"><h1>'+esc(s.name)+' · '+(s.kind==='https'?'Exchange':'RD Gateway')+'</h1>'+button('service','Back to services')+'</div>'+
+ '<section class="surface"><h2>Origin checks</h2><p>'+(s.kind==='https'?
+ 'Use only with an Exchange origin. Send three direct GET requests to the OWA, Autodiscover and ActiveSync health pages. A 200 response does not verify a mailbox.':
+ 'Open a TCP connection to the configured origin and check for a paired UDP listener. Test client sign-in and reconnection separately.')+
+ ' Record the actual server and client versions. No credentials are sent.</p><div class="customForm">'+
+ '<label>Server build<input id="serverBuild" inputmode="decimal" placeholder="Numeric version"></label>'+
+ '<label>Client version<input id="clientBuild" inputmode="decimal" placeholder="Numeric version"></label></div>'+
+ button('runChecks','Run origin checks','primary')+'<div id="checkReport" role="status"></div></section>';
+}
+async function runApplicationChecks(){
+ const s=checkedService, area=$('checkReport');
+ if(!s||!area||area.dataset.busy)return;
+ area.dataset.busy='1';area.textContent='Checking…';appReport=null;
+ try{
+  const report=await customerRequest('live/application-check',JSON.stringify({name:s.name,expected:s.version,
+   product:s.kind==='https'?'exchange':'rd',build:$('serverBuild').value.trim(),client:$('clientBuild').value.trim()}));
+  if(!area.isConnected)return;
+  if(report.error)throw Error(report.error);
+  appReport={...report,gateway:data.software?.current||'source'};
+  area.innerHTML='<h3>Server '+esc(report.server_build)+' · client '+esc(report.client_version)+'</h3>'+
+   (report.checks?report.checks.map(c=>'<div class="gatewayRow">'+esc(c.component)+'<b class="'+(c.accessible?'teal':'amber')+'">'+(c.http?'HTTP '+c.http:'No response')+' · '+c.milliseconds+' ms</b></div>').join(''):
+   '<p>TCP origin reachable. UDP companion '+(report.udp_companion_listening?'listening':'not listening')+'. Desktop contents are outside inspection scope.</p>')+
+   '<p>Still unverified · '+esc(report.unverified.join(', '))+'</p>'+button('exportChecks','Export results');
+ }catch(e){area.textContent=e.message;}
+ finally{delete area.dataset.busy;}
+}

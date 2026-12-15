@@ -19,9 +19,12 @@ def require(ok):
         raise ValueError('Incomplete or inconsistent short capacity run')
 
 
-def compare(data, *, compact=False):
+def compare(data, *, compact=False, full=False):
     warm, rate, cores, memory, connections, seconds = ((5, 52, 2, 4, 40, 20) if compact
                                                        else (10, 260, 4, 8, 200, 30))
+    if full:
+        require(not compact)
+        warm, seconds = 300, 900
     requests = rate * seconds
     meta, *rows = data
     require(meta['warm'] == warm and meta['offered'] == rate and len(rows) == 12)

@@ -14,6 +14,7 @@ from .waf import Firewall
 from .management import configure
 from .response import LocalHTTP
 from .software import installed
+from .sizing import hardware
 from .transport import Refused, values
 
 ASSETS = Path(__file__).with_name('ui')
@@ -33,13 +34,16 @@ def document(state):
 class GatewayAdmin(LocalHTTP):
     def __init__(self, config, storage):
         super().__init__()
+        self.machine = hardware()
         self.token = secrets.token_urlsafe(32)
         configure(self,config)
         self.firewall = Firewall()
         self.listeners = Routes(self.address,storage,self.firewall)
         self.history = AdminHistory(storage)
+        self.listeners.history = self.history
         if self.authorization:
             self.authorization.history = self.history
+            self.listeners.security = self.authorization.security
         self.software = installed()
         self.restart = None
         if self.software:
@@ -47,7 +51,7 @@ class GatewayAdmin(LocalHTTP):
         self.gateway_revision = self.software.current['revision'] if self.software else 'source'
 
     def state(self):
-        return dict(managed=True,protection=self.listeners.snapshot(),
+        return dict(managed=True,machine=self.machine,protection=self.listeners.snapshot(),
                     software=dict(self.software.status(), browser=True, automatic=bool(self.restart)) if self.software else None)
 
     async def route(self,message):
@@ -68,8 +72,8 @@ class GatewayAdmin(LocalHTTP):
             if len(message.body)>131072 or values(head.headers,b'content-type') != [b'application/json']:
                 raise Refused(400)
             action = head.target[10:].decode()
-            result = await self.listeners.request(action,message.body)
-            if action in ('start','enable','stop','remove','block','unblock','policy'):
+            result = await self.listeners.request(action,message.body,getattr(message,'session_key',None))
+            if action in ('start','enable','stop','remove','block','unblock','policy','reject-restriction','approve-restriction','rollback-restriction'):
                 self.history.record(message.operator,action,result.pop('changed',''),
                                     'failed' if 'error' in result else 'completed')
                 print('Service operation',action,'failed' if 'error' in result else 'completed',flush=True)
