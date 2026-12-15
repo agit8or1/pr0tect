@@ -11,6 +11,29 @@ On a new installation, open the private setup link to choose an administrator us
 5. Review the addresses and policy, then start the listener. This saves the route and opens the selected port on the VM's private address. No DNS or firewall changes are made. Requests sent directly to the server bypass the gateway.
 6. From an isolated client, send a normal request to the gateway using the configured hostname and port. Select **Refresh** and confirm the forwarded count increases. Test the site's normal workflows before switching modes. **Switch to monitoring** keeps forwarding. **Remove** ends active connections and deletes the saved route. Restore client routing first.
 
+## Read the live dashboard
+
+**Live HTTPS totals** uses the saved web listeners. A new installation starts at zero. **Listening** counts active listeners, **Stopped** includes failed starts and **Enforcing policy** counts only running listeners in blocking mode. Choose **Refresh** after sending a client request. A successful **Check server** alone leaves the traffic counters unchanged.
+
+- **Responses relayed** counts forwarded server responses, including upstream errors. Check the response itself to confirm application success.
+- **Matched policy** counts a request once even when both method and size match. A monitored match can also be forwarded. **Denied by policy** counts policy refusals. Do not add these three totals together.
+- **Request errors** includes protocol and exchange failures. Review the individual listener and check the destination before changing policy.
+
+Totals cover each listener since its latest start. Removal discards that listener's counters. Restart clears all counts. The separate demo lab cannot populate this view.
+
+## Interpret a connection check
+
+| Result | Next check |
+| --- | --- |
+| Redirect | Verify the intended destination from an isolated browser. The probe stops at the first response. |
+| 401 or 403 | Confirm the site requires authentication and test sign-in separately. The probe sends no credentials. |
+| 404 | Verify the public name and open the application's normal path. The probe only checks the root path. |
+| 405 | Test GET in a browser. The server may reject HEAD. |
+| 429 | Wait before retrying and check server rate limits. |
+| 5xx | Check the destination application's health before starting the listener. |
+
+During review and on the service card, the gateway certificate warning begins 30 UTC calendar days before expiry. Refresh for current information. Check the certificate's exact expiry time before scheduling maintenance. The warning does not perform renewal.
+
 ## Limits and recovery
 
 Both modes reject unsupported protocol upgrades, malformed requests, oversized headers and requests above 1 MiB. Responses are buffered up to 4 MiB. The listener handles one request per TLS connection, with a 12-second exchange limit and up to 16 active exchanges per service. There are 16 service slots. Streaming, WebSockets, automatic certificate renewal and HTTP/2 are outside this wizard's scope.
