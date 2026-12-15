@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.6
+
+- Increase the default idle timeout to 60 minutes. Keep saved limits and offer two and four hours.
+- Count active editing and navigation toward the idle timer. Enforce the eight-hour sign-in limit.
+- Wrap administration actions on small screens.
+
 ## v0.1.0-beta.5
 
 - Reduce dashboard font sizes, headings and counters.
