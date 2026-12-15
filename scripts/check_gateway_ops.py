@@ -37,11 +37,19 @@ async def observe(case,output):
         ('Chunked GET','/',True,'Transfer-Encoding: chunked',b'0\r\n\r\n'),
         ('JSON parser','/',True,'Content-Type: application/json',b'{'),
         ('Multipart','/',True,'Content-Type: multipart/form-data',b'incomplete'),
+        ('JSON text','/',False,'Content-Type: application/json',b'{"note":"ordinary"}'),
+        ('Duplicate framing','/',True,'Content-Length: 0\r\nContent-Length: 0'),
+        ('Conflicting framing','/',True,'Transfer-Encoding: chunked\r\nContent-Length: 0'),
         ('XML parser','/',None,'Content-Type: application/xml',b'<sample>'),
         ('XML declaration','/',None,'Content-Type: application/xml',b'<!DOCTYPE sample><sample/>'),
+        ('Authentication header','/',False,'Authorization: Bearer synthetic-private'),
+        ('Source quota','/',True,'X-Forwarded-For: 192.0.2.1'),
     ]
     rows = []
     for number,(category,target,expected,*extra) in enumerate(inputs,1):
+        if category=='Source quota':
+            service = case.routes.items['portal']
+            service.clients['127.0.0.1'] = (time.monotonic()+60,service.c['rate'])
         header = extra[0] if extra else ''
         body = extra[1] if len(extra)>1 else b''
         method = 'POST' if body and category!='Chunked GET' else 'GET'
@@ -113,11 +121,18 @@ async def browser(app,output):
             await page.locator(selector).first.click()
             await expect(page.locator('dialog')).to_be_visible()
             await page.keyboard.press('Escape')
+        await page.locator('.opsHead').wait_for()
+        assert await page.locator('.opsBin i.blocked').first.evaluate('e=>e.getBoundingClientRect().width>0')
         await page.locator('[data-action="prefs:catalog"]').first.click()
         await expect(page.locator('.sigRow')).to_have_count(len(app.firewall.manifest['ids']))
         await page.fill('#filterSignatures','CVE-2014-6271')
         await expect(page.locator('.sigRow:visible').first).to_be_visible()
         await page.fill('#filterSignatures','')
+        for key,value in [('sigSeverity','CRITICAL'),('sigPL','1'),('sigCategory','sqli')]:
+            await page.select_option('#'+key,value)
+            assert await page.locator('.sigRow:visible').count()>0
+        for key in ['sigSeverity','sigPL','sigCategory']:
+            await page.select_option('#'+key,'')
         await page.select_option('#sigState','Not loaded')
         await expect(page.locator('.sigRow:visible')).to_have_count(sum(not r['loaded'] for r in app.firewall.manifest['rows']))
         await page.locator('[data-action="prefs:rulesets"]').first.click()
@@ -151,6 +166,11 @@ class Validation(LiveProtection):
         self.cfg['methods'] = 'GET HEAD POST'
         await self.enable()
         await observe(self,output)
+        report = json.dumps(app.state())
+        self.assertNotIn('synthetic-private',report)
+        self.assertNotIn('preference=dark',report)
+        self.assertNotIn('/search?',report)
+        self.assertEqual(app.listeners.activity.events[0]['reason'],'Rate limit')
         await browser(app,output)
         self.assertTrue(all(r['verdict'] in ('pass','unscored') for r in
                             json.loads((output/'validation.json').read_text())))

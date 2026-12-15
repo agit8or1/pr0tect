@@ -1,5 +1,7 @@
 # Managed gateway features and remaining field work
 
+**Development branch** · [WAF inventory, policy controls, dashboard evidence and open acceptance items](GATEWAY_ACCEPTANCE.md). The installed beta release is unchanged.
+
 [Installation](TEST_INSTALL.md) · [Service wizard](LIVE_SERVICES.md) · [Readiness](TEST_READINESS.md)
 
 This development build adds operator controls and tools for the eight remaining criteria. A successful probe, generated configuration or local rehearsal cannot grant field acceptance.

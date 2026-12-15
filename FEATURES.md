@@ -1,5 +1,7 @@
 # pr0tect feature plan
 
+**Development branch** · [WAF inventory, policy controls, dashboard evidence and open acceptance items](docs/GATEWAY_ACCEPTANCE.md). The installed beta release is unchanged.
+
 The [Add service wizard](docs/SERVICE_WIZARD.md) tests HTTPS connectivity and monitor behavior before a service is saved. Browser and terminal workflows are available for isolated labs. Optional [automatic checks](docs/SERVICE_WIZARD.md#automatic-health-checks) compare direct and proxied responses and report outages and recovery locally. [Health reports](docs/SERVICE_WIZARD.md#review-service-health) include recent pass counts, observed recovery intervals and certificate renewal warnings. [Planned maintenance](docs/SERVICE_WIZARD.md#planned-maintenance) pauses checks for a single service with automatic resumption and an audit history.
 
 [Overview](README.md) · [Roadmap](ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md)
