@@ -103,7 +103,54 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             await self.web.close()
             self.web = WebServices(self.root / 'state', '127.0.0.1')
             await self.web.restore()
+            restarted = self.web.snapshot()['routes'][0]
+            for field in ('last', 'checked', 'checked_at'):
+                self.assertIsNone(restarted[field])
+            self.assertEqual(restarted['delivered'], 0)
             self.assertIn(b'403 Refused', await self.request('POST'))
             await self.web.action('remove', key)
             await self.web.restore()
             self.assertFalse(self.web.routes)
+
+
+    async def test_resume_saved_route_after_port_conflict(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            key = active['routes'][0]['id']
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            conflict = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
+            async with conflict:
+                await self.web.restore()
+                self.assertIn(self.cfg['host'], self.web.failed[key])
+                with self.assertRaisesRegex(Invalid, 'Listener unavailable'):
+                    await self.web.action('retry', dict(id=key))
+                self.assertFalse(self.web.routes)
+                self.assertNotIn('PRIVATE KEY', json.dumps(self.web.snapshot()))
+            restarted = await self.web.action('retry', dict(id=key))
+            self.assertEqual(restarted['failed'], {})
+            self.assertEqual(len(restarted['routes']), 1)
+            route = restarted['routes'][0]
+            self.assertEqual((route['id'], route['mode'], route['checked']), (key, 'block', 200))
+            self.assertIsNone(route['last'])
+            with self.assertRaises(Invalid):
+                await self.web.action('retry', dict(id=key))
+            self.assertIn(b'403 Refused', await self.request('POST'))
+
+    async def test_check_failure_and_recovery_do_not_count_as_traffic(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            key = active['routes'][0]['id']
+            route = self.web.routes[key]
+            with patch.object(route, 'upstream', side_effect=ConnectionRefusedError):
+                with self.assertRaisesRegex(Invalid, 'Could not reach'):
+                    await self.web.action('check', dict(id=key))
+            self.assertIsNone(route.checked)
+            self.assertIn('Could not reach', route.check_error)
+            self.assertTrue(route.checked_at)
+            recovered = (await self.web.action('check', dict(id=key)))['routes'][0]
+            self.assertEqual((recovered['checked'], recovered['check_error']), (200, ''))
+            self.assertIsNone(recovered['last'])
+            self.assertFalse(any(recovered[k] for k in ('matches', 'delivered', 'blocked', 'errors')))

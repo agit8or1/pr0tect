@@ -82,12 +82,18 @@ class PrivateControl(unittest.IsolatedAsyncioTestCase):
         self.assertIn(b'data:image/svg+xml;base64,',form)
         seed = base64.b32decode(re.search(b'<code>(.*?)</code>',form)[1])
         ticket = re.search(b'name="ticket" value="(.*?)"',form)[1].decode()
-        async def finish(code, confirm=password):
-            fields = dict(name='admin',password=password,confirm=confirm,ticket=ticket,code=code)
+        async def finish(code, confirm=password, name='admin'):
+            fields = dict(name=name,password=password,confirm=confirm,ticket=ticket,code=code)
             return await asyncio.to_thread(call, '/setup/finish', headers, urlencode(fields))
         with patch('pr0tect.access._now',return_value=30):
             code = access.totp(seed,1)
-            self.assertIn(b'Passwords do not match',(await finish(code,'wrong'))[2])
+            mismatch = (await finish(code,'wrong'))[2]
+            self.assertIn(b'Passwords do not match', mismatch)
+            self.assertIn(b'name="name" value="admin"', mismatch)
+            self.assertNotIn(password.encode(), mismatch)
+            invalid = (await finish(code, name='bad"><tag>'))[2]
+            self.assertNotIn(b'<tag>', invalid)
+            self.assertIn(b'bad&quot;&gt;&lt;tag&gt;', invalid)
             self.assertIn(base64.b32encode(seed),(await finish('invalid'))[2])
             status,cookie,_ = await finish(code)
             self.assertEqual(status,303)

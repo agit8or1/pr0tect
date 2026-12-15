@@ -296,7 +296,9 @@ class Dashboard(LocalHTTP):
                 obj = json.loads(message.body.decode(), object_pairs_hook=_unique)
                 result = await self.web.action(head.target[9:].decode(), obj)
             except Invalid as error:
-                result = dict(error=str(error))
+                result = dict(error=str(error), field=getattr(error, 'field', None))
+                if head.target == b'/api/web/check':
+                    result['status'] = self.web.snapshot()
             except (ValueError, RecursionError):
                 raise Refused(400) from None
             return 'application/json', json.dumps(result).encode()

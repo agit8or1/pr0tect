@@ -1,42 +1,90 @@
 """Optional Chromium integration test. Requires Playwright and system Chromium."""
-from types import SimpleNamespace
+import asyncio
+import base64
+from contextlib import closing
+from datetime import datetime, timezone
+import hashlib
 import os
+import secrets
 import shutil
+import ssl
+import time
 import unittest
+from unittest.mock import patch
 
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from playwright.async_api import async_playwright, expect
+
 from lab_support import Account
+from pr0tect import access, operators
+from pr0tect.admin_security import Security
 from pr0tect.dashboard import Dashboard
+from pr0tect.management import Sessions
+from pr0tect.certificates import _issue, _read
 from pr0tect.lab import rehearsal
 import test_web_services as fixtures
 
 
 class Wizard(fixtures.WebTests):
     async def test_browser(self):
-        async def guard(message, peer):
-            return None
-
+        claim = secrets.token_urlsafe(32)
+        db_path = self.root / 'operators.sqlite'
+        with closing(operators.connect(db_path)) as db, db:
+            db.execute('INSERT INTO setup VALUES (?,?)', (hashlib.sha256(claim.encode()).digest(), time.time()+120))
         state = self.root / 'atlas'
         with Account(state).open() as inventory, self.isolated():
             async with rehearsal(state, inventory) as gateway, async_playwright() as pw:
                 app = Dashboard(gateway, disposable=True)
                 app.web = self.web
-                app.authorization = SimpleNamespace(guard=guard)
+                identity = _issue(datetime.now(timezone.utc), 'Temporary dashboard')
+                pem = self.root / 'dashboard.pem'
+                pem.write_bytes(identity)
+                app.tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                app.tls_context.load_cert_chain(pem)
+                pub = _read(identity)[0].public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+                pin = base64.b64encode(hashlib.sha256(pub).digest()).decode()
+                app.authorization = Sessions(db_path)
+                app.authorization.security = Security(self.root / 'security.json')
+                app.authorization.csrf = app.token
                 app.service_plan = self.root / 'services.json'
                 await app.warmup()
                 await app.start(0)
-                browser = await pw.chromium.launch(executable_path=os.getenv("CHROME_BIN") or shutil.which("google-chrome") or shutil.which("chromium"))
+                browser = await pw.chromium.launch(
+                    executable_path=os.getenv("CHROME_BIN") or shutil.which("google-chrome") or shutil.which("chromium"),
+                    args=['--ignore-certificate-errors-spki-list=' + pin])
                 try:
                     page = await browser.new_page()
+                    await page.route('**/*', lambda route: route.continue_()
+                                     if route.request.url.startswith(app.url + '/') else route.abort())
                     errors = []
                     page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.set_default_timeout(4000)
+                    page.set_default_timeout(8000)
                     await page.goto(app.url)
+                    await expect(page.get_by_role('heading', name='Set up pr0tect')).to_be_visible()
+                    await page.goto(app.url + '/setup#setup=' + claim)
+                    await expect(page.locator('[name=name]')).to_be_visible()
+                    self.assertFalse('#' in page.url)
+                    await page.locator('[name=name]').fill('fixture')
+                    seed = base64.b32decode(await page.locator('code').text_content())
+                    password = secrets.token_urlsafe(24)
+                    with patch('pr0tect.access._now', return_value=90):
+                        for attempt in range(2):
+                            await page.locator('[name=password]').fill(password)
+                            await page.locator('[name=confirm]').fill(password if attempt else password+'x')
+                            await page.locator('[name=code]').fill(access.totp(seed, 3))
+                            await page.get_by_text('Create account and sign in').click()
+                            if not attempt:
+                                await expect(page.get_by_role('alert')).to_contain_text('Passwords do not match')
+                                await expect(page.locator('[name=name]')).to_have_value('fixture')
+                                for field in ('password','confirm','code'):
+                                    self.assertFalse(await page.locator(f'[name={field}]').input_value())
+                        await expect(page.get_by_text('No services connected')).to_be_visible()
                     self.assertFalse(errors, errors)
-                    await expect(page.get_by_text('No services connected')).to_be_visible()
                     await page.get_by_text('+ Add service', exact=True).click()
                     await page.set_viewport_size(dict(width=390,height=844))
                     self.assertTrue(await page.locator('#workspacePage').evaluate('e=>e.scrollWidth<=e.clientWidth+1'))
+                    await expect(page.locator('#wMode')).to_have_value('monitor')
+                    self.assertFalse(await page.locator('#wPort').is_visible())
                     for name in ['Host', 'Address', 'Listen']:
                         if name == 'Listen':
                             await page.locator('#webFields summary').click()
@@ -44,23 +92,53 @@ class Wizard(fixtures.WebTests):
                     for name in ['Cert', 'Key', 'CA']:
                         await page.locator('#w'+name).set_input_files(dict(name=name+'.pem',
                             mimeType='text/plain', buffer=self.cfg[name.lower()].encode()))
-                    await page.locator('#wMode').select_option('block')
                     await page.locator('#wPort').fill(fixtures.free_port())
+                    await page.locator('#webFields summary').click()
+                    self.assertFalse(await page.locator('#wPort').is_visible())
                     await page.get_by_text('Check connection', exact=True).click()
                     await expect(page.locator('#webMessage')).to_contain_text('Could not reach')
-                    await expect(page.locator('#wHost')).to_have_value(self.cfg['host'])
+                    await expect(page.locator('#wPort')).to_have_attribute('aria-invalid','true')
+                    await expect(page.locator('#wPort')).to_be_visible()
+                    await expect(page.locator('#wMode')).to_have_value('monitor')
+                    for name in ('Host','Address','Listen'):
+                        await expect(page.locator('#w'+name)).to_have_value(self.cfg[name.lower()])
+                    self.assertFalse(self.web.routes)
                     await page.locator('#wPort').fill(self.cfg['port'])
                     await page.get_by_text('Check connection', exact=True).click()
                     await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
+                    # A port can become unavailable between review and activation.
+                    conflict = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
+                    async with conflict:
+                        await page.get_by_text('Start monitoring', exact=True).click()
+                        await expect(page.locator('#webMessage')).to_contain_text('Listener unavailable')
+                        await expect(page.locator('#wListen')).to_have_attribute('aria-invalid','true')
+                        await expect(page.locator('#wPort')).to_have_value(self.cfg['port'])
+                        self.assertFalse(self.web.routes)
+                    await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
                     await page.set_viewport_size(dict(width=1280,height=800))
-                    await page.get_by_text('Start blocking', exact=True).click()
+                    await page.get_by_text('Start monitoring', exact=True).click()
                     await expect(page.locator('#webMessage')).to_contain_text('Listener started')
+                    await expect(page.get_by_text('No client requests seen.', exact=False)).to_be_visible()
+                    for label in ('Forwarded','Blocked by policy','Other errors'):
+                        await expect(page.locator('dt', has_text=label).locator('..').locator('dd')).to_have_text('0')
+                    await expect(page.get_by_text('Monitoring only', exact=True)).to_be_visible()
+                    self.assertIn(b'200 OK', await self.request('POST'))
+                    page.once('dialog', lambda dialog: dialog.accept())
+                    await page.get_by_text('Enable blocking', exact=True).click()
+                    await expect(page.get_by_text('Blocking', exact=True)).to_be_visible()
                     self.assertIn(b'200 OK', await self.request())
                     self.assertIn(b'403 Refused', await self.request('POST'))
                     await page.get_by_text('Refresh', exact=True).click()
                     await expect(page.locator('dt', has_text='Blocked by policy').locator('..').locator('dd')).to_have_text('1')
+                    await expect(page.get_by_text('Last client request', exact=False)).to_be_visible()
                     await page.reload()
                     await expect(page.get_by_text('Blocking', exact=True)).to_be_visible()
+                    self.origin.close()
+                    await self.origin.wait_closed()
+                    await page.get_by_text('Check server', exact=True).click()
+                    await expect(page.get_by_text('Check failed ·', exact=False)).to_be_visible()
+                    await expect(page.get_by_text('Last check · HTTP 200', exact=False)).to_have_count(0)
                     self.assertFalse(errors, errors)
                 finally:
                     await browser.close()

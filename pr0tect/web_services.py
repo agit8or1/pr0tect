@@ -22,24 +22,31 @@ LABEL = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
 FIELDS = {'host', 'address', 'port', 'listen', 'mode', 'profile', 'cert', 'key', 'ca'}
 
 
+class FieldError(Invalid):
+    def __init__(self, field, message):
+        super().__init__(message)
+        self.field = field
+
+
 def validate(cfg, local):
     if (type(cfg) is not dict or set(cfg) != FIELDS or
             any(type(v) is not str for v in cfg.values())):
         raise Invalid('Complete all service fields.')
     host = cfg['host']
     if len(host) > 253 or not re.fullmatch(rf'(?:{LABEL}\.)+{LABEL}', host) or host.split('.')[-1].isdigit():
-        raise Invalid('Enter a DNS name such as app.example.com without https:// or a path.')
+        raise FieldError('host', 'Enter a DNS name such as app.example.com without https:// or a path.')
     try:
         ip = ipaddress.IPv4Address(cfg['address'])
     except ValueError:
-        raise Invalid('Enter the private IPv4 address of your server.') from None
+        raise FieldError('address', 'Enter the private IPv4 address of your server.') from None
     if not any(ip in net for net in PRIVATE) or str(ip) == local:
-        raise Invalid('Use a separate server on a private network, not this gateway.')
+        raise FieldError('address', 'Use a separate server on a private network, not this gateway.')
     for field, lower in [('port', 1), ('listen', 1024)]:
         if not re.fullmatch('[1-9][0-9]{0,4}', cfg[field]) or not lower <= int(cfg[field]) <= 65535:
-            raise Invalid(f'Check the {field} value. Use {lower} through 65535.')
+            label = 'Server port' if field == 'port' else 'Gateway port'
+            raise FieldError(field, f'{label} must be a number from {lower} through 65535.')
     if cfg['listen'] == '8787':
-        raise Invalid('Port 8787 is reserved for administration. Try 8443.')
+        raise FieldError('listen', 'Port 8787 is reserved for administration. Try 8443.')
     if cfg['mode'] not in ('monitor', 'block') or cfg['profile'] not in ('read', 'forms'):
         raise Invalid('Select a protection mode and a web policy.')
 
@@ -50,10 +57,10 @@ def contexts(cfg):
         names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
         allowed = {cfg['host'], '*.' + cfg['host'].split('.', 1)[1]}
         if not allowed.intersection(s.lower() for s in names.get_values_for_type(x509.DNSName)):
-            raise Invalid('Choose a certificate covering the public DNS name.')
+            raise FieldError('cert', 'Choose a certificate covering the public DNS name.')
         now = datetime.now(timezone.utc)
         if not cert.not_valid_before_utc <= now < cert.not_valid_after_utc:
-            raise Invalid('Choose a currently valid gateway certificate.')
+            raise FieldError('cert', 'Choose a currently valid gateway certificate.')
         front = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         front.minimum_version = ssl.TLSVersion.TLSv1_2
         with tempfile.NamedTemporaryFile() as chain, tempfile.NamedTemporaryFile() as key:
@@ -64,12 +71,12 @@ def contexts(cfg):
     except (ValueError, OSError, x509.ExtensionNotFound) as exc:
         if isinstance(exc, Invalid):
             raise
-        raise Invalid('Check the PEM certificate chain and matching unencrypted private key.') from None
+        raise FieldError('cert', 'Check the PEM certificate chain and matching unencrypted private key.') from None
     try:
         trust = ssl.create_default_context(cadata=cfg['ca'] or None)
         trust.set_alpn_protocols(['http/1.1'])
     except (ValueError, OSError):
-        raise Invalid('Choose a PEM issuer certificate or leave the CA field empty.') from None
+        raise FieldError('ca', 'Choose a PEM issuer certificate or leave the CA field empty.') from None
     return front, trust, cert.not_valid_after_utc
 
 
@@ -82,7 +89,8 @@ class WebService:
         self.server = None
         self.tasks = set()
         self.matches = self.blocked = self.delivered = self.errors = 0
-        self.last = self.checked = None
+        self.last = self.checked = self.checked_at = None
+        self.check_error = ''
         self.problem = ''
         self.reasons = dict(method=0, size=0)
 
@@ -91,24 +99,34 @@ class WebService:
                              authority=self.cfg['host'])
 
     async def check(self):
+        try:
+            self.checked = await self.probe()
+            self.check_error = ''
+        except Invalid as exc:
+            self.checked = None
+            self.check_error = str(exc)
+            raise
+        finally:
+            self.checked_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
+
+    async def probe(self):
         head = h11.Request(method=b'HEAD', target=b'/', headers=[(b'host', self.cfg['host'].encode())])
         try:
             response = await asyncio.wait_for(self.upstream(Message(head, b'')), 4)
             if response.head.status_code >= 500:
                 raise Invalid(f'Server returned HTTP {response.head.status_code}. Check the application and retry.')
         except ssl.SSLCertVerificationError:
-            raise Invalid('Server identity failed. Check the DNS name, expiry and issuing CA.') from None
+            raise FieldError('ca', 'Server identity failed. Check the DNS name, expiry and issuing CA.') from None
         except (OSError, asyncio.TimeoutError, Refused, h11.ProtocolError):
-            raise Invalid('Could not reach HTTPS. Check the private IP, port and firewall, then retry.') from None
-        self.checked = response.head.status_code
-        self.problem = ''
+            raise FieldError('port', 'Could not reach HTTPS. Check the private IP, port and firewall, then retry.') from None
+        return response.head.status_code
 
     async def start(self):
         try:
             self.server = await asyncio.start_server(self.handle, self.local, int(self.cfg['listen']),
                 ssl=self.front, ssl_handshake_timeout=5, limit=MAX_HEADERS, start_serving=False)
         except OSError:
-            raise Invalid('Listener unavailable. Choose another gateway port and check again.') from None
+            raise FieldError('listen', 'Listener unavailable. Free the gateway port or choose another one and retry.') from None
 
     async def stop(self):
         if self.server:
@@ -157,12 +175,13 @@ class WebService:
             self.tasks.discard(task)
 
     def status(self):
+        expired = datetime.now(timezone.utc) >= self.expiry
         return dict({k: self.cfg[k] for k in FIELDS - {'cert', 'key', 'ca'}},
-                    running=bool(self.server and self.server.is_serving()), expires=self.expiry.date().isoformat(),
+                    running=bool(not expired and self.server and self.server.is_serving()), expires=self.expiry.date().isoformat(),
                     delivered=self.delivered, matches=self.matches, blocked=self.blocked, errors=self.errors,
                     last=self.last, checked=self.checked, reasons=self.reasons.copy(),
-                    problem='Gateway certificate expired. Replace this route.' if
-                    datetime.now(timezone.utc) >= self.expiry else self.problem)
+                    checked_at=self.checked_at, check_error=self.check_error,
+                    problem='Gateway certificate expired. Replace this route.' if expired else self.problem)
 
 
 class WebServices:
@@ -178,18 +197,41 @@ class WebServices:
         self.pending = {}
         self.lock = asyncio.Lock()
 
+    async def resume(self, key, raw, *, check=False):
+        try:
+            route = WebService(json.loads(raw), self.address)
+        except (ValueError, OSError, KeyError, TypeError, RecursionError):
+            raise Invalid('Check the saved settings and certificate. Replace the route if needed.') from None
+        if check:
+            await route.check()
+        await route.start()
+        try:
+            await route.server.start_serving()
+        except BaseException:
+            await route.stop()
+            raise
+        self.routes[key] = route
+        self.failed.pop(key, None)
+
     async def restore(self):
         for key, raw in self.db.execute('SELECT id,config FROM routes'):
+            if key in self.routes:
+                continue
             try:
-                route = WebService(json.loads(raw), self.address)
-                await route.start()
-                await route.server.start_serving()
-                self.routes[key] = route
-            except (ValueError, Invalid, OSError, KeyError, TypeError):
-                self.failed[key] = 'Could not restart. Check the gateway certificate and port, then remove and re-add.'
+                await self.resume(key, raw)
+            except (Invalid, OSError) as exc:
+                problem = str(exc) if isinstance(exc, Invalid) else 'Check the gateway port.'
+                try:
+                    cfg = json.loads(raw)
+                    validate(cfg, self.address)
+                    problem = f"{cfg['host']} · {cfg['mode']} · {self.address}:{cfg['listen']} → {cfg['address']}:{cfg['port']}. {problem}"
+                except (ValueError, TypeError, RecursionError):
+                    pass
+                self.failed[key] = problem
 
     def snapshot(self):
-        return dict(address=self.address, routes=[dict(id=k, **r.status()) for k, r in self.routes.items()],
+        return dict(address=self.address, as_of=datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                    routes=[dict(id=k, **r.status()) for k, r in self.routes.items()],
                     failed=self.failed.copy())
 
     async def action(self, command, obj):
@@ -206,7 +248,7 @@ class WebServices:
     async def change(self, command, obj):
         key = obj.get('id')
         if command == 'test':
-            if len(self.pending) >= 8 or len(self.routes) >= 16:
+            if len(self.pending) >= 8 or len(self.routes) + len(self.failed) >= 16:
                 raise Invalid('Service or review limit reached. Close a service or wait two minutes.')
             route = WebService(obj, self.address)
             await route.check()
@@ -218,7 +260,7 @@ class WebServices:
             raise Invalid('Refresh services and try again.')
         if command == 'apply':
             route = self.pending.pop(key, None)
-            if not route or len(self.routes) >= 16:
+            if not route or len(self.routes) + len(self.failed) >= 16:
                 raise Invalid('Review expired or service limit reached. Check the connection again.')
             await route.check()
             await route.start()
@@ -237,13 +279,16 @@ class WebServices:
             if key in self.routes:
                 await self.routes.pop(key).stop()
             self.failed.pop(key, None)
-        elif command == 'check' and key in self.routes:
+        elif command == 'retry' and key in self.failed:
+            row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
+            if not row:
+                raise Invalid('Refresh services and try again.')
             try:
-                await self.routes[key].check()
-            except Invalid as exc:
-                self.routes[key].problem = str(exc)
-                self.routes[key].checked = None
-                raise
+                await self.resume(key, row[0], check=True)
+            except OSError:
+                raise Invalid('Could not restart. Check the gateway port and retry.') from None
+        elif command == 'check' and key in self.routes:
+            await self.routes[key].check()
         elif command in ('block', 'monitor') and key in self.routes:
             route = self.routes[key]
             updated = dict(route.cfg, mode=command)
