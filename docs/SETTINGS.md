@@ -2,7 +2,7 @@
 
 **Development branch** · [WAF inventory, policy controls, dashboard evidence and open acceptance items](GATEWAY_ACCEPTANCE.md). The installed beta release is unchanged.
 
-Open **Settings** on the private management dashboard. These controls apply to the standalone gateway in v0.1.0-beta.6. Use an isolated VM, a trusted management certificate and disposable credentials during testing.
+Open **Settings** on the private management dashboard. These controls apply to the standalone gateway in development build v0.1.0-beta.7.dev.1. **Check GitHub** reads the published package on `main`. Commits on `development` do not appear there. Use an isolated VM, a trusted management certificate and disposable credentials during testing.
 
 ## Users and sessions
 

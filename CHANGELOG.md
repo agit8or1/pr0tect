@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.7.dev.1 (development only)
+
+- Add worker inventory checks, signed CRS previews, policy controls and optional response inspection.
+- Report gateway traffic and review findings. [Test results and limitations](docs/GATEWAY_ACCEPTANCE.md)
+- Show which branch supplies gateway updates. The published package on main remains v0.1.0-beta.6.
+
 ## v0.1.0-beta.6
 
 - Increase the default idle timeout to 60 minutes. Keep saved limits and offer two and four hours.

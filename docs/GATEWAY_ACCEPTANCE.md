@@ -1,6 +1,6 @@
 # Development gateway acceptance · 15 December 2026
 
-**Partial implementation, isolated validation only.** The development build uses native ModSecurity workers. The installed systemd gateway was neither changed nor interrogated for traffic. These figures describe the host packages and the development worker pair. A field operator still needs to verify routing, origin isolation and application compatibility. No production or pilot approval is implied.
+**Development v0.1.0-beta.7.dev.1 · Partial implementation, isolated validation only.** The development build uses native ModSecurity workers. The installed systemd gateway was neither changed nor interrogated for traffic. These figures describe the host packages and the development worker pair. A field operator still needs to verify routing, origin isolation and application compatibility. No production or pilot approval is implied.
 
 ## What changed in the inventory
 
@@ -95,6 +95,8 @@ PYTHONPATH=.:scripts python scripts/check_crs_release.py
 PYTHONPATH=.:scripts python scripts/review_build.py
 ```
 
+The subsequent version and update-screen change passed 28 version and software tests plus the Playwright settings check. The full discovery results above predate this change.
+
 ## Open acceptance items
 
 | Area | Limits and remaining work |
@@ -107,7 +109,9 @@ PYTHONPATH=.:scripts python scripts/review_build.py
 
 ## Exact change list relative to the beta.6 main branch
 
+- CHANGELOG.md
 - FEATURES.md
+- README.md
 - docs/GATEWAY_ACCEPTANCE.md
 - docs/MANAGED_ROADMAP.md
 - docs/RELEASE_REVIEW.md
@@ -126,6 +130,7 @@ PYTHONPATH=.:scripts python scripts/review_build.py
 - pr0tect/inventory.py
 - pr0tect/live.py
 - pr0tect/managed.py
+- pr0tect/releases.json
 - pr0tect/rulesets.py
 - pr0tect/transport.py
 - pr0tect/ui/activity.js

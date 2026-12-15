@@ -79,14 +79,14 @@ function softwarePage(){
  }else if(r?.state==='busy'){
   panel='<p id="updateStatus" role="status" aria-busy="true">'+esc(r.message)+'</p>';
  }else{
-  const status=r?.state==='current'?'Up to date · Installed files match the published build on '+s.channel+'.':
-   r?.message||'Check GitHub for a newer gateway build. Checking does not install anything.';
+  const status=r?.state==='current'?'Installed files match the published package on '+s.channel+'. This check excludes unpublished changes and other branches.':
+   r?.message||'Check the published gateway package on '+s.channel+'. Checking does not install anything.';
   panel=`<p id="updateStatus" class="${esc(r?.state||'idle')}" role="status" aria-live="polite">${esc(status)}</p>
    <div class="actions">${button('software:check','Check GitHub','primary')}${s.rollback?button('software:previous','Review rollback · '+s.rollback.slice(0,10)):''}</div>`;
  }
  return title+`<section class="surface softwarePanel"><h2>Running build · ${data.version?esc("v"+data.version)+" · ":""}${esc(s.current.slice(0,12))}</h2>
  <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
- <p>${s.trust==='blocked'?'Updates blocked. Check the local release policy.':s.trust==='required'?'Updates and rollbacks require publisher and reviewer signatures. '+(s.running_review?'Running build review verified · '+esc(s.running_review)+'.':'Running build has no verified review under this policy.'):'Development channel. Updates trust GitHub without independent release signatures.'} New system packages require a VM administrator.</p></section>
+ <p>${s.trust==='blocked'?'Updates blocked. Check the local release policy.':s.trust==='required'?'Updates and rollbacks require publisher and reviewer signatures. '+(s.running_review?'Running build review verified · '+esc(s.running_review)+'.':'Running build has no verified review under this policy.'):'Updates trust GitHub without independent release signatures.'} New system packages require a VM administrator.</p></section>
  <section class="surface softwarePanel">${panel}
  ${softwareCheckedAt?'<p>Last GitHub check · '+esc(softwareCheckedAt)+'</p>':''}</section>
  <section class="surface softwarePanel"><h2>Installation history</h2>

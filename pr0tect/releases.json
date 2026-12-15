@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.7.dev.1",
+      "date": "2026-12-15",
+      "title": "Development preview of WAF policies and gateway reporting",
+      "changes": [
+        "Compare worker inventories, preview signed rule updates and review service policies.",
+        "Inspect responses when enabled and review findings from the dashboard.",
+        "Explain which GitHub branch supplies gateway updates."
+      ]
+    },
+    {
       "version": "0.1.0-beta.6",
       "date": "2026-12-15",
       "title": "Longer dashboard sessions",
@@ -60,6 +70,11 @@
     }
   ],
   "revisions": [
+    {
+      "sha": "8e1f4b600c355874e4c1f24f35a4b8a8c93b10ec",
+      "title": "Inspect origin responses in the inbound transaction and record operator findings",
+      "at": "2026-12-15T23:39:14Z"
+    },
     {
       "sha": "51ad56f722cad5d31d58fccf16878e0b7d776c2e",
       "title": "Reuse verified upstream TLS sessions within bounded live client connections",

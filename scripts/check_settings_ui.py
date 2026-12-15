@@ -78,7 +78,7 @@ async def check():
             await page.set_viewport_size(dict(width=1366,height=768))
             await click('software')
             for reply, label in [
-                    (dict(state='current'),'Up to date'),
+                    (dict(state='current'),'Installed files match the published package on main. This check excludes unpublished changes and other branches.'),
                     (dict(state='error',message='Unable to connect'),'Unable to connect'),
                     (dict(state='review',revision='b'*40,package_sha256='c'*64,operation='install',ticket='test'),
                      'Review GitHub build')]:
