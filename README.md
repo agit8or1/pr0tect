@@ -1,4 +1,4 @@
-**[v0.1.0-beta.4 · Beta status and testing](BETA.md)** · [Settings and TLS](docs/SETTINGS.md) · [Install or upgrade](docs/TEST_INSTALL.md)
+**[v0.1.0-beta.5 · Beta status and testing](BETA.md)** · [Settings and TLS](docs/SETTINGS.md) · [Install or upgrade](docs/TEST_INSTALL.md)
 
 <div align="center">
 

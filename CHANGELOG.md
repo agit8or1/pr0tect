@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.5
+
+- Reduce dashboard font sizes, headings and counters.
+- Show distinct CVE references, linked rule counts, PHP and Node.js injection, SQL injection and XSS. Search installed rules and filter by attack category.
+- Keep existing inspection policies and rules unchanged.
+
 ## v0.1.0-beta.4
 
 - Update [h2](https://github.com/advisories/GHSA-6hr6-w5qg-qmwg) to 4.4.1 and [hpack](https://github.com/advisories/GHSA-8v8h-hg4w-mvq2) to 4.2.0.

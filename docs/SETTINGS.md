@@ -1,6 +1,6 @@
 # Managed gateway settings
 
-Open **Settings** on the private management dashboard. These controls apply to the standalone gateway in v0.1.0-beta.4. Use an isolated VM, a trusted management certificate and disposable credentials during testing.
+Open **Settings** on the private management dashboard. These controls apply to the standalone gateway in v0.1.0-beta.5. Use an isolated VM, a trusted management certificate and disposable credentials during testing.
 
 ## Users and sessions
 
@@ -17,6 +17,8 @@ Under **TLS certificates**, check the issuer, expiry, SHA-256 fingerprint and or
 ## Rules and dashboard statistics
 
 - **RCE signatures** lists installed inbound CRS rules tagged for remote code execution. Select the card to inspect IDs, descriptions and paranoia levels. The count includes higher levels that may be inactive. It does not establish coverage of any specific CVE.
+- **CVE references** counts distinct identifiers in rule messages, tags and references. Multiple rules can name one CVE. Generic detections can apply to many vulnerabilities without naming them. This inventory does not establish patch status or guaranteed protection.
+- **Signatures** supports search by CVE, source filename, description and ID. Filter by attack category within any group. PHP and Node.js injection are grouped separately from RCE.
 - **New signatures** counts currently installed attack IDs added in the last seven days. The first startup establishes a baseline. The next gateway start compares the installed CRS IDs again. Changes to an existing ID do not count.
 - **Created signatures** counts local creations in seven days, including subsequently deleted rules. The enabled count is current. Custom blocks count matched requests since process startup.
 - Under **Custom rules**, choose an HTTPS listener, method and exact path. The gateway compares the decoded path without the query string. Enable the saved rule to deny matching requests before forwarding. Rules start disabled. Disable before deletion. Use **Service policies** for rate, method and source controls.
