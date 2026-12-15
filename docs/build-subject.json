@@ -99,18 +99,18 @@
     "pr0tect/ui/sizing.css": "9ed60b7006bc583e4e265089e18cb7865e3a3f0537bbb9d226b9c04a54c94af6",
     "pr0tect/ui/sizing.js": "4cd794e07c4dd7b79c6f2947eabd218b42432b5a57b60e500342f3e9dddd1d15",
     "pr0tect/ui/views.css": "37734d9c3efc9374d1f110d35a86c6e5682e8ec0c49e535502cd0cfd669f9202",
-    "pr0tect/ui/wizard.js": "6b69d63939e5dbadff5520df717b6cc14c391a2c1865443c2c7c199e6926b6d3",
+    "pr0tect/ui/wizard.js": "b7bae69d2ea70073a0388f5c0d5b9f80e1d8b67499ec5c88843454f79cfc81c0",
     "pr0tect/update_lab.py": "a024f69660468c4c96130375ef079abb1f48ae90745d75803119c5fc42669d28",
     "pr0tect/validation.py": "eee4c06a2f396f9a75e5ab4d704ac5b67093dd11d966e87919d02f11ee6e63d3",
     "pr0tect/verification.py": "66267537185b7b6d94bcc876d97eadc3da1992e6f6b7cbeb29bf9fecbe3a7776",
     "pr0tect/versions.py": "af7d1ec325b032ca52989487e94b43473302e513fec0cc0be46b02dda215ce35",
     "pr0tect/web-rules-v1.json": "ecf6609149a95f35f5b5038590d3559e71746f4b486cebc05e35330bb15dfc1c",
     "pr0tect/web-rules-v2.json": "9a9ddd5075fe5d7298a8e8e2d3fd9003bc10db499caaf1d9f7c308e8f51e3ccd",
-    "pr0tect/web_services.py": "a40e8d5162a631e7a0c6f787a44eaa700cf6a371103cb4e475829ad7ce0ffca9",
+    "pr0tect/web_services.py": "28971e6c0e0b3f836229df7a0e21c5083dcc3d45ffdddf4c1470ca5e771e4e77",
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "097bc2eeb1f820f1947a032560581af430d2b6519cb6792e3f989fbbdfeb2a82"
   },
-  "package_sha256": "55037050294c565ed82a2cd9c4af44b04eee96c7366610fabfdf1960176c174c",
+  "package_sha256": "a14d25338ffc152bd0ff612e7ece1c420747faacf8e1dccf58667fee75fe9760",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -120,6 +120,6 @@
     "hyperframe": "6.1.0",
     "qrcode": "8.2"
   },
-  "revision": "3086bff9f41f2eaafeb7e50f1c41456f676bcf4a",
+  "revision": "08d8f9dfda886179538ee1928080e250290721c2",
   "schema": "pr0tect-reviewed-build-v1"
 }

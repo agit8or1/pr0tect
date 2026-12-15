@@ -47,3 +47,9 @@ The corrected baseline [run 144](https://github.com/agit8or1/pr0tect/actions/run
 Source 3086bff9f41f2eaafeb7e50f1c41456f676bcf4a adds certificate replacement for active and failed HTTPS routes. The dashboard and listener retain the route, policy and counters. The [operator guide](WEB_SERVICES.md#replace-a-gateway-certificate) covers verification and reversal. The issuer must still provide renewed credentials.
 
 V8 checks covered cancellation, failed validation feedback and the replacement request. Two new socket tests cover the served identity, restart, failed validation, failed writes and explicit retry. Check the hosted verification run on the package pin commit for test results. The separate Playwright test now covers replacement and policy continuity. It still needs an isolated Chromium run. The VM shell failed during sandbox initialization. No production changes or acceptance credit.
+
+## 2026-12-15 · Live listener rules
+
+Source 08d8f9dfda886179538ee1928080e250290721c2 connects the live HTTPS listener to the existing custom rule engine. Operators can match a literal method and path or require a named JSON string field on a Forms POST. Changes are limited to monitoring mode. See [rule semantics and limitations](WEB_SERVICES.md#protect-a-specific-endpoint). These rules do not provide general signature detection or server-specific URL normalization.
+
+V8 passed 21 dashboard assertions. A new loopback test covers monitoring, enforcement before forwarding, unavailable bodies, persistence and rule removal. Confirm hosted results on the corresponding package pin commit. Browser checks now cover the rule panel, replacement and continued blocking. Record live wizard testing separately from the exported dashboard checks. Installation remains on hold.
