@@ -74,6 +74,10 @@ mkdir "$lock" || die 'Check the existing lease and table before continuing.'
 owned=0
 finish() {
     trap - EXIT INT TERM HUP
+    if [ "$owned" = pending ]; then
+        echo 'Addition uncertain. Check the table and ownership record before recovery.' >&2
+        return 1
+    fi
     if [ "$owned" = 1 ]; then remove_entry; fi
     rm -f "$lock/owner"
     rmdir "$lock"
@@ -82,9 +86,10 @@ trap finish EXIT
 trap 'exit 1' HUP TERM INT
 if contains; then die 'Address now present. No change.'; else [ "$?" -eq 1 ] || die 'Cannot read table.'; fi
 printf '%s %s %s %s\n' "$$" "$1" "$client" "$expiry" > "$lock/owner"
-owned=1
+owned=pending
 pf_table add "$client" >/dev/null || die 'Approval failed.'
 contains || die 'Cannot verify addition.'
+owned=1
 echo 'Active. Keep this console open. Press Ctrl+C to roll back now.'
 while [ "$remaining" -gt 0 ] && [ "$(date +%s)" -lt "$expiry" ]; do
     sleep 1

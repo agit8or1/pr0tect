@@ -63,3 +63,14 @@ sudo -u pr0tect /usr/bin/python3 -I /usr/local/sbin/pr0tect-guest-check restored
 The checker requires disabled definitions, unique ports, private file ownership and permissions, and no bound UDP or listening TCP socket on those ports. A port conflict fails the check even if another process owns the port. Compare the restored definitions in **Protected services** with the source and confirm their origin checks individually. Revalidate policy, certificate identity, permitted and denied traffic before any cutover. Listener transfer excludes management accounts and history. Use the [full backup procedure](OPERATIONS.md#back-up-and-restore) for disaster recovery.
 
 Retain the JSON results for each platform privately. Reports omit addresses, operator identities, service names and keys. Local media tests and these guest checks alone cannot establish hypervisor acceptance or approve production use.
+
+### Compare listener definitions during encrypted transfer
+
+Use matching copies of the updated guest checker. Newly generated media includes it. Existing guests can use a separately verified, administrator-installed copy. These optional checks require private consoles, the service account and a stopped service on both guests. Run them within the maintenance window above.
+
+1. After backup and before restarting the source, generate a one-time comparison key with `openssl rand -hex 32` on a private console. Keep it separate from the transfer passphrase and the archive.
+2. Run `sudo -u pr0tect /usr/bin/python3 -I /usr/local/sbin/pr0tect-guest-check source --count 2` with the actual count. Enter the key at the hidden prompt. Retain the source tag privately.
+3. After restore and before starting the destination, run the same command with `compare` in place of `source`. Enter the key and source tag. If the check fails, leave the destination inactive and reconcile the definitions and port use.
+4. Discard the one-time key. Continue with the running guest check in restored mode.
+
+The keyed digest covers all persisted fields including policy, certificate material and restrictions. It normalizes JSON formatting and the enabled flag because the destination must be inactive. The comparison does not test origin reachability, validate the hypervisor or cover settings excluded from the transfer.

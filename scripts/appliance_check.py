@@ -1,5 +1,7 @@
 """Read-only checks for a newly provisioned pr0tect guest, run as the service user."""
 import argparse
+import getpass
+import hmac
 import hashlib
 import http.client
 import ipaddress
@@ -65,8 +67,14 @@ def https(address, cert, revision):
             conn.close()
 
 
-def listener_state(folder, expected, proc=Path('/proc/net')):
-    require(folder.is_dir() and not folder.is_symlink(), 'Missing listener storage.')
+def unique(pairs):
+    data = dict(pairs)
+    require(len(data) == len(pairs), 'Duplicate listener field.')
+    return data
+
+
+def listener_state(folder, expected, proc=Path('/proc/net'), *, source=False, key=None):
+    require(folder.is_dir() and not folder.is_symlink() and folder.stat().st_uid == os.geteuid(), 'Missing listener storage.')
     require(stat.S_IMODE(folder.stat().st_mode) == 0o700, 'Check listener directory permissions.')
     files = sorted(folder.glob('*.json'))
     require(len(files) == expected, 'Unexpected number of listener files.')
@@ -74,27 +82,50 @@ def listener_state(folder, expected, proc=Path('/proc/net')):
         return
     bound = set()
     for protocol in ('tcp', 'tcp6', 'udp', 'udp6'):
-        source = proc / protocol
-        if protocol.endswith('6') and not source.exists():
+        socket_table = proc / protocol
+        if protocol.endswith('6') and not socket_table.exists():
             continue
-        for line in source.read_text().splitlines()[1:]:
+        for line in socket_table.read_text().splitlines()[1:]:
             fields = line.split()
             if protocol.startswith('udp') or fields[3] == '0A':
                 bound.add((protocol[:3], int(fields[1].split(':')[-1], 16)))
     ports = set()
+    records = []
+    require(not source or key is not None, 'Supply a comparison key.')
     for path in files:
         mode = path.lstat()
         require(stat.S_ISREG(mode.st_mode) and stat.S_IMODE(mode.st_mode) == 0o600
                 and mode.st_uid == os.geteuid() and mode.st_size < 524288,
                 'Unsafe restored listener file.')
-        doc = json.loads(path.read_bytes())
+        doc = json.loads(path.read_bytes(), object_pairs_hook=unique)
         cfg = doc['config']
-        require(doc['enabled'] is False and cfg['name'] == path.stem, 'Expected inactive restored services.')
+        require(type(doc['enabled']) is bool and (source or not doc['enabled']) and cfg['name'] == path.stem, 'Expected inactive restored services.')
         port = cfg['port']
         require(type(port) is int and 1024 <= port <= 65535 and port != 8787 and port not in ports,
                 'Invalid or duplicate restored port.')
         ports.add(port)
+        records.append(dict(doc, enabled=False))
         require(('tcp', port) not in bound and ('udp', port) not in bound, 'A restored port is already bound.')
+
+
+    if key is not None:
+        require(len(key) == 32, 'Expected a 32-byte comparison key.')
+        payload = json.dumps(records, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+        return hmac.digest(key, b'pr0tect-listeners-compare-v1\0' + payload, 'sha256').hex()
+
+
+def compare(phase, count):
+    require(os.geteuid() == pwd.getpwnam('pr0tect').pw_uid and sys.stdin.isatty(),
+            'Use the private service console.')
+    require(command('/usr/bin/systemctl', 'show', '-p', 'ActiveState', '--value', 'pr0tect.service')
+            == 'inactive', 'Stop the service before comparing a transfer.')
+    key = bytes.fromhex(getpass.getpass('One-time comparison key (64 hex characters): '))
+    tag = listener_state(HOME / 'listeners', count, source=phase == 'source', key=key)
+    if phase == 'source':
+        return dict(source_tag=tag, listeners=count)
+    expected = getpass.getpass('Source tag: ')
+    require(hmac.compare_digest(tag, expected), 'Restored definitions differ.')
+    return dict(definitions_match=True, inactive_listeners=count, production_approved=False)
 
 
 def inspect(pin, phase, count):
@@ -121,12 +152,15 @@ def inspect(pin, phase, count):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('phase', choices=('fresh', 'reboot', 'restored'))
+    parser.add_argument('phase', choices=('fresh', 'reboot', 'restored', 'source', 'compare'))
     parser.add_argument('--count', type=int, default=0)
     args = parser.parse_args()
-    if not (1 <= args.count <= 32 if args.phase == 'restored' else args.count == 0):
-        parser.error('Supply --count 1 through 32 only for restored guests.')
+    if not (1 <= args.count <= 32 if args.phase in ('restored', 'source', 'compare') else args.count == 0):
+        parser.error('Supply --count 1 through 32 for restored, source or compare only.')
     try:
+        if args.phase in ('source', 'compare'):
+            print(json.dumps(compare(args.phase, args.count), sort_keys=True))
+            sys.exit(0)
         print(json.dumps(inspect(json.loads(PIN.read_bytes()), args.phase, args.count), sort_keys=True))
     except (OSError, ValueError, TypeError, KeyError, IndexError, subprocess.SubprocessError, http.client.HTTPException):
         sys.exit('Guest verification failed. Check the selected phase, boot, service, build, TLS and listener state.')

@@ -128,3 +128,43 @@ class Appliances(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'API'):
                 guest.https('localhost','unused','version')
             self.assertEqual(http.return_value.close.call_count,3)
+
+    def test_transfer_comparison(self):
+        folder = self.tmp/'listeners'
+        folder.mkdir(mode=0o700)
+        proc = self.tmp/'net'
+        proc.mkdir()
+        for name in ('tcp', 'udp'):
+            (proc/name).write_text('header\n')
+        path = folder/'web.json'
+        doc = dict(config=dict(port=8443, name='web', allow='192.0.2.1'), enabled=True)
+        path.write_text(json.dumps(doc))
+        path.chmod(0o600)
+        key = os.urandom(32)
+        tag = guest.listener_state(folder, 1, proc, source=True, key=key)
+        with self.assertRaises(ValueError):
+            guest.listener_state(folder, 1, proc, key=key)
+        doc['enabled'] = False
+        path.write_text(json.dumps(doc, sort_keys=True))
+        self.assertEqual(tag, guest.listener_state(folder, 1, proc, key=key))
+        self.assertNotEqual(tag, guest.listener_state(folder, 1, proc, key=os.urandom(32)))
+        doc['config']['allow'] = '192.0.2.2'
+        path.write_text(json.dumps(doc))
+        self.assertNotEqual(tag, guest.listener_state(folder, 1, proc, key=key))
+        path.write_text('{"enabled":true,' + json.dumps(doc)[1:])
+        with self.assertRaises(ValueError):
+            guest.listener_state(folder, 1, proc, key=key)
+
+    def test_console_transfer(self):
+        with patch.object(guest.pwd,'getpwnam') as user, patch.object(guest,'command',return_value='inactive') as state, \
+                patch.object(guest.sys.stdin,'isatty',return_value=True), patch.object(guest.getpass,'getpass') as ask, \
+                patch.object(guest,'listener_state', return_value='b'*64):
+            user.return_value.pw_uid = os.geteuid()
+            ask.side_effect = ['a'*64, 'a'*64, 'b'*64, 'a'*64, 'c'*64]
+            self.assertEqual(guest.compare('source',1)['source_tag'], 'b'*64)
+            self.assertTrue(guest.compare('compare',1)['definitions_match'])
+            with self.assertRaises(ValueError):
+                guest.compare('compare',1)
+            state.return_value = 'active'
+            with self.assertRaises(ValueError):
+                guest.compare('source',1)

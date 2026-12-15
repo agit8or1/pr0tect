@@ -1,8 +1,14 @@
 # Changelog
 
-This log tracks changes to the project. There are no gateway releases yet.
+This log tracks changes to the project.
 
-## Unreleased
+## v0.1.0-beta.1
+
+- [Beta testing guide](BETA.md) for the pinned live gateway and its companion tools.
+- Added client comparisons, listener transfer checks and an installed dependency inventory.
+- Retain firewall recovery records after uncertain additions and isolate listener tests from live certificates.
+
+## Earlier development
 
 - Added disposable [VPN transport checks](docs/TRANSPORT.md#vpn-transport-scope) with no host forwarding, live account or device changes.
 - Added a [remote access transport rehearsal](docs/TRANSPORT.md#rd-gateway-transport-rehearsal) with separate HTTPS and UDP results and an isolated Nextcloud compatibility fixture.

@@ -83,3 +83,22 @@ Use the matching checkout in a private Python environment with the pinned requir
 - `python3 scripts/target_capacity.py short /private/new-short` and `full` compare on/off p95 and p99, throughput, CPU and memory across six pairs. Full runs use 300 seconds warm-up and 900 seconds measurement per trial. Allow at least six guest CPUs for four gateway CPUs plus local client and origin. Single-guest data cannot satisfy the separate-host criterion.
 - `python3 scripts/target_capacity.py workers /private/new-workers` requires 40 or more visible VM CPUs. It records 10- and 40-worker comparisons, distribution, resource use, worker interruption, recovery and policy consistency. Three CPUs are reserved for the local test client and origin. The report identifies actual allocation. Retain raw results, including possible audit gaps.
 - [Independent release review](RELEASE_REVIEW.md) uses distinct encrypted Ed25519 keys held separately outside the repository. The publisher runs `python3 scripts/sign_review.py publisher --key /private/publisher.pem --output /private/build.json`. A separate assessor verifies the public key independently, reviews the exact package and writes findings outside the checkout. The assessor runs `python3 scripts/sign_review.py reviewer --key /private/reviewer.pem --output /private/packet.json --signature /private/build.json --publisher-key PUBLIC_HEX --findings /private/findings.txt --result findings-open`. Only an assessor who has completed review should select `reviewed`. Verify with the existing review tool and independently pinned public keys. This procedure does not sign the GitHub channel automatically or authorize deployment.
+
+## Compare client results with traffic counts
+
+Run from the matching source checkout with the project environment active. Keep each version pair in a private directory. After stopping a window, save **Export counts** as `counts.json`. Use fresh filenames for every run.
+
+```bash
+umask 077
+PYTHONPATH=. python3 scripts/client_review.py counts.json > worksheet.json
+# Record direct and proxied client results in the worksheet before continuing.
+PYTHONPATH=. python3 scripts/client_review.py counts.json worksheet.json > comparison.json
+```
+
+Replace each observed outcome with `pass` or `fail`. Leave untested items as `untested`. Keep identifiers unchanged. The worksheet includes a digest of the export to catch accidental mix-ups. It provides no signature. Use the exact same export for both commands. Keep native client evidence separately.
+
+The comparison flags direct successes followed by proxy failures. It looks for Exchange route responses including two sync submissions. For RD Gateway it checks bidirectional connections, closure, a connection longer than one hour and traffic in each UDP direction. These are screening criteria. Even complete counts cannot establish a successful native workflow. Optional UDP stays uncovered when untested. Exit 1 means incomplete evidence, exit 2 means invalid input and exit 0 on comparison means ready for independent review. No comparison grants acceptance.
+
+## Uncertain firewall additions
+
+If the appliance fails to confirm an addition, the console helper leaves the ownership record and reports an error. Inspect the dedicated table immediately. The entry may still be active. Verify ownership before using interrupted lease recovery. Automatic rollback applies only after confirmed addition.

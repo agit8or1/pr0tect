@@ -78,3 +78,14 @@ The managed gateway defaults to the development channel. **Software updates** sh
 5. To withdraw a revision, add its full application commit hash to `revoked`. This blocks future selection and does not stop a running gateway. A key change invalidates previous reviews under the old key. Preserve verified backups and the policy for recovery. The repair installer refuses to replace a gateway with a configured policy.
 
 This controls web update selection. It does not attest the initial installer, operating system, Python environment or health of the host. The running service must already be trusted. A signed review does not establish production readiness.
+
+## Compare a running installation with this review subject
+
+From a trusted checkout on the Linux guest, first verify the checkout against the expected review subject. Then run the read-only inventory as the service account. Keep the inventory private.
+
+```bash
+PYTHONPATH=. python3 scripts/review_build.py
+sudo -u pr0tect /usr/bin/python3 -I - "$(cat docs/build-subject.json)" < scripts/installed_inventory.py
+```
+
+The second command checks the selected application file table and revision, compares installed Python distribution metadata with direct pins and lists additional packages. It also checks the installed Debian packages for ModSecurity, CRS and Certbot. A missing host dependency, changed pin or mismatched application returns a nonzero exit code. Review unpinned distributions separately. This records local metadata and files on disk. It cannot authenticate the checkout, attest loaded process memory, verify dependency binaries or replace signed independent findings.

@@ -1,3 +1,5 @@
+**[v0.1.0-beta.1 · Tester guide and known limits](BETA.md)**
+
 <div align="center">
 
 <picture>

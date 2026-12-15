@@ -27,8 +27,13 @@ sleep() { if [ -f interrupt ]; then kill -TERM "$$"; fi; }
         source = source[:source.index('pf_table()')] + """pf_table() {
     case "$1" in
         show) cat table ;;
-        add) echo "$2" >> table ;;
+        add)
+            [ ! -f reject ] || return 1
+            echo "$2" >> table
+            [ ! -f uncertain ] || return 1 ;;
+
         delete)
+            touch deleted
             [ ! -f fail ] || return 1
             awk -v ip="$2" '$1 != ip' table > changed && mv changed table ;;
         *) exit 3 ;;
@@ -90,3 +95,18 @@ sleep() { if [ -f interrupt ]; then kill -TERM "$$"; fi; }
         (self.lock/'owner').write_text(f'{os.getpid()} opnsense {CLIENT} 1800000001\n')
         self.assertNotEqual(self.console('opnsense','REMOVE',True),0)
         self.assertEqual(self.table.read_text(),CLIENT+'\n')
+
+    def test_uncertain_addition_retains_record_and_never_auto_deletes(self):
+        for family in FAMILIES:
+            for marker in ('reject', 'uncertain'):
+                with self.subTest(family=family, marker=marker):
+                    (self.root/marker).touch()
+                    self.assertNotEqual(self.console(family, 'APPROVE'), 0)
+                    self.assertTrue((self.lock/'owner').is_file())
+                    self.assertFalse((self.root/'deleted').exists())
+                    self.assertEqual(self.table.read_text(), '' if marker == 'reject' else CLIENT+'\n')
+                    self.assertEqual(self.console(family, 'REMOVE', True), 0)
+                    self.assertFalse(self.lock.exists())
+                    self.assertEqual(self.table.read_text(), '')
+                    (self.root/marker).unlink()
+                    (self.root/'deleted').unlink(missing_ok=True)

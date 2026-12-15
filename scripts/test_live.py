@@ -24,6 +24,7 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.filter = Mock(available=True, blocked=AsyncMock(return_value=False))
         self.routes = live.Routes('127.0.0.1',folder,self.filter)
+        self.routes.renewed = folder / "renewed"
         self.addAsyncCleanup(self.routes.close)
         origin = dict(host='origin.example',cert='',key='',ca='')
         ctx,_,_ = live.contexts(origin)
@@ -86,6 +87,7 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.routes.snapshot()['services'][0]['counts']['blocked'],3)
         await self.routes.close()
         restored = live.Routes(self.routes.bind,self.routes.folder,self.filter)
+        restored.renewed = self.routes.renewed
         self.addAsyncCleanup(restored.close)
         await restored.restore()
         self.assertIn(b'200 OK',await self.send(request))
@@ -246,6 +248,7 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
         for sensitive in ('127.0.0.1','portal','omit'):
             self.assertNotIn(sensitive,checkpoint)
         restored=live.Routes(self.routes.bind,self.routes.folder,self.filter)
+        restored.renewed = self.routes.renewed
         self.addAsyncCleanup(restored.close)
         await restored.restore()
         self.assertEqual(sum(h.get('blocked',0) for h in restored.activity.summary()['hours']),1)
