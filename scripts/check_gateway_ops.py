@@ -115,6 +115,15 @@ async def browser(app,output):
             await page.locator('.opsRank').first.click()
             await expect(page.locator('dialog article').first).to_be_visible()
             await page.keyboard.press('Escape')
+        await page.locator('.opsRank').first.click()
+        await page.locator('[data-verdict="False positive"]').first.click()
+        await expect(page.locator('.findingReview span').first).to_have_text('False positive')
+        await page.keyboard.press('Escape')
+        await page.locator('[data-action="reviews"]').click()
+        await expect(page.locator('dialog')).to_contain_text('1 false positives')
+        await page.locator('[data-verdict="Reopened"]').click()
+        await expect(page.locator('.findingReview span')).to_have_text('Reopened')
+        await page.keyboard.press('Escape')
         for value in [86400,604800,2592000,3600]:
             await page.locator(f'[data-action="range:{value}"]').click()
         for selector in ['.opsBin','.opsAlert','.opsService','.opsCard','.opsFoot button']:
@@ -137,6 +146,7 @@ async def browser(app,output):
         await expect(page.locator('.sigRow:visible')).to_have_count(sum(not r['loaded'] for r in app.firewall.manifest['rows']))
         await page.locator('[data-action="prefs:rulesets"]').first.click()
         await page.select_option('#policyMode','monitor')
+        await page.fill('#policyOutbound','4')
         await page.locator('[data-action="crs:policy"]').click()
         await page.locator('[data-action="crs:approve"]').wait_for(timeout=25000)
         page.once('dialog',lambda dialog:asyncio.create_task(dialog.accept()))
@@ -144,6 +154,7 @@ async def browser(app,output):
         await expect(page.locator('#toast')).to_contain_text('applied',timeout=25000)
         await page.locator('[data-action="dashboard"]').first.click()
         await expect(page.locator('.opsService')).to_contain_text('Monitoring only')
+        assert app.firewall.pools['portal'].manifest['settings']['outbound']==4
         assert not errors,errors
         await chromium.close()
 

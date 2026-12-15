@@ -39,7 +39,7 @@ class Activity:
                     raise ValueError
                 for stamp,counters in data[key].items():
                     if (not stamp.isdecimal() or not isinstance(counters,dict)
-                            or set(counters)-KEYS-{'inspected','custom','rate','network','gaps'}
+                            or set(counters)-KEYS-{'inspected','custom','rate','network','gaps','country','reputation','origin_failed','origin_tls','outbound','withheld'}
                             or any(type(v) is not int or v<0 for v in counters.values())):
                         raise ValueError
                     dest[int(stamp)] = Counter(counters)
@@ -89,14 +89,23 @@ class Activity:
                 window[result] += 1
                 if 'ids' in trace:
                     window['inspected'] += 1
-                if reason=='Inspection unavailable' or (result=='forwarded' and 'ids' not in trace):
+                if (reason=='Inspection unavailable' or trace.get('response') in ('encoded','incomplete')
+                        or (result=='forwarded' and 'ids' not in trace)):
                     window['gaps'] += 1
-                key = {'Rate limit':'rate','Network policy':'network','WAF':'waf'}.get(reason)
+                if trace.get('response'):
+                    window['outbound'] += 1
+                    if result=='blocked':
+                        window['withheld'] += 1
+                if trace.get('origin_failure'):
+                    window['origin_failed'] += 1
+                    if trace['origin_failure']=='TLS':
+                        window['origin_tls'] += 1
+                key = {'Country restriction':'country','Reputation list':'reputation','Rate limit':'rate','Network policy':'network','WAF':'waf'}.get(reason)
                 if key:
                     window[key] += 1
                 if reason.startswith('Custom rule '):
                     window['custom'] += 1
-        self.events.appendleft(dict(time=now, instance=instance, service=c['name'], kind=c['kind'], client=peer,
+        self.events.appendleft(dict(event_id=secrets.token_hex(12),time=now, instance=instance, service=c['name'], kind=c['kind'], client=peer,
                                     result=result, reason=reason, status=status,**trace))
         self.dirty = True
 

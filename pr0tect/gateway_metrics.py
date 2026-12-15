@@ -1,14 +1,68 @@
 """Management-only measurements. No request headers, query strings or bodies."""
 from collections import Counter
 from pathlib import Path
+import json
+import os
+import tempfile
 import shutil
 import time
+
+from .profile import Invalid, _shape
 
 
 class Operations:
     def __init__(self,app):
         self.app = app
         self.last = None
+        self.path = None
+        self.reviews = []
+        self.review_error = ''
+
+    def load(self,folder):
+        self.path = folder/'finding-reviews.json'
+        try:
+            if self.path.is_symlink() or self.path.stat().st_size>4*1024*1024:
+                raise ValueError
+            records = json.loads(self.path.read_bytes())
+            if not isinstance(records,list) or len(records)>200:
+                raise ValueError
+            for row in records:
+                _shape(row,{'event_id','actor','reviewed','decision','time','service','reason','status'},{'crs','ids'})
+                if not isinstance(row['event_id'],str) or not isinstance(row.get('ids',[]),list):
+                    raise ValueError
+            self.reviews = records
+        except FileNotFoundError:
+            pass
+        except (OSError,ValueError,RecursionError):
+            self.review_error = 'Review storage unreadable. Restore finding-reviews.json before recording decisions.'
+
+    def review(self,data,actor):
+        if self.review_error:
+            raise Invalid(self.review_error)
+        _shape(data,{'id','previous','decision'})
+        choice = data['decision']
+        if choice not in ('False positive','Confirmed','Reopened'):
+            raise Invalid('Select a review outcome.')
+        prior = next((r for r in self.reviews if r['event_id']==data['id']),None)
+        if (prior or {}).get('decision')!=data['previous']:
+            raise Invalid('Another operator changed this review. Refresh first.')
+        if prior is None:
+            event = next((e for e in self.events() if e['event_id']==data['id']),None)
+            if not event or (not event.get('ids') and not event['reason'].startswith('Custom rule ')):
+                raise Invalid('Select a retained WAF or custom rule finding.')
+            prior = {k:event[k] for k in ('event_id','time','service','reason','status','ids','crs') if k in event}
+        record = dict(prior,decision=choice,actor=actor,reviewed=int(time.time()))
+        rows = [record,*[r for r in self.reviews if r['event_id']!=data['id']][:199]]
+        with tempfile.TemporaryDirectory(dir=self.path.parent) as temp:
+            path = Path(temp)/'reviews'
+            with path.open('x') as f:
+                os.fchmod(f.fileno(),0o600)
+                json.dump(rows,f)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(path,self.path)
+        self.reviews = rows
+        return record
 
     def hardware(self):
         metrics = dict(cpu=None,ram=None,disk=None)
@@ -34,17 +88,18 @@ class Operations:
 
     def snapshot(self):
         rows = self.app.settings.signatures
+        decisions = {r['event_id']:r['decision'] for r in self.reviews}
         result = []
         for e in self.events():
             ids = e.get('ids',[])
-            result.append(dict(e,findings=[dict(id=i,category=rows[i]['categories'][0],
+            result.append(dict(e,review=decisions.get(e['event_id']),findings=[dict(id=i,category=rows[i]['categories'][0],
                                severity=rows[i]['severity'],cves=rows[i]['cves'],tags=rows[i]['tags'])
                                for i in ids if i in rows and rows[i]['tags']
                                and e.get('crs')==(self.app.firewall.manifest or {}).get('package')]))
         activity = self.app.listeners.activity
         return dict(at=int(time.time()),started=activity.started,hardware=self.hardware(),series=activity.series(),
                     limited=len(activity.events)==activity.events.maxlen,events=result,
-                    rules=self.app.firewall.status())
+                    rules=self.app.firewall.status(),reviews=self.reviews,review_error=self.review_error)
 
     def catalog(self,settings):
         fw = self.app.firewall
@@ -59,10 +114,17 @@ class Operations:
                 last.setdefault(code,event['time'])
         services = [s.c['name'] for s in self.app.listeners.items.values() if s.server and s.c['kind']=='https']
         policies = fw.state['current']['policies']
+        assignments = {}
+        for service in services:
+            pool = fw.pools.get(service,fw.pools[''])
+            if pool.active and pool.manifest:
+                for code in pool.manifest['accepted_ids']:
+                    assignments.setdefault(code,[]).append(service)
         for row in settings['signatures']:
             code = row['id']
+            row['loaded'] = row['loaded'] or code in assignments
             row.update(matches=hits[code] if row['loaded'] else None,last=last.get(code),
-                       services=services if row['loaded'] else [],
+                       services=assignments.get(code,[]),
                        excluded=[k for k,p in policies.items() if p.get('rule')==code])
         settings['manifest'] = {k:v for k,v in manifest.items() if k!='rows'}
         settings['rulesets'] = fw.status()

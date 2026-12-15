@@ -157,6 +157,7 @@ document.addEventListener('click',e=>{
  if(!el)return;
  const [cmd,key,name]=el.dataset.action.split(':');
  if(cmd==='range'){horizon=+key;render();return;}
+ if(cmd==='reviews')return showReviews();
  if(cmd==='drill')return detailsFor(+key);
  if(cmd==='crs')return rulesetAction(key);
  if(cmd==='menu')return menu($('shade').hidden);

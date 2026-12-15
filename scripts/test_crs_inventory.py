@@ -1,3 +1,4 @@
+from collections import Counter
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -138,3 +139,84 @@ class ScopedRule(unittest.IsolatedAsyncioTestCase):
             self.assertEqual('941100' not in result['ids'],excluded)
             self.assertTrue(result['blocked'])
             self.assertIn('941110',result['ids'])
+
+
+class Reviews(unittest.TestCase):
+    def test_review_metadata_only_and_conflict(self):
+        from pr0tect.activity import Activity
+        from pr0tect.gateway_metrics import Operations
+        root = Path(self.enterContext(TemporaryDirectory()))
+        activity = Activity(root)
+        app = SimpleNamespace(listeners=SimpleNamespace(activity=activity))
+        ops = Operations(app)
+        ops.load(root)
+        activity.record(dict(kind='https',name='portal'),'instance','192.0.2.2','blocked','WAF',403,
+                        dict(ids=['941100'],route='private-fingerprint',crs='test'))
+        data = dict(id=activity.events[0]['event_id'],decision='False positive',previous=None)
+        ops.review(data,'tester')
+        self.assertEqual(ops.path.stat().st_mode & 0o777,0o600)
+        self.assertNotIn('192.0.2.2',ops.path.read_text())
+        self.assertNotIn('private-fingerprint',ops.path.read_text())
+        other = Operations(app)
+        other.load(root)
+        self.assertEqual(other.reviews[0]['ids'],['941100'])
+        with self.assertRaises(Invalid):
+            other.review(data,'other')
+        with self.assertRaises(Invalid):
+            other.review(dict(data,id='unknown'),'other')
+        activity.events.clear()
+        other.review(dict(data,previous='False positive',decision='Reopened'),'other')
+        self.assertEqual(other.reviews[0]['decision'],'Reopened')
+
+    def test_aggregate_dimensions(self):
+        from pr0tect.activity import Activity
+        a = Activity(Path(self.enterContext(TemporaryDirectory())))
+        for reason,result,fields in [('Country restriction','blocked',{}),('Network policy','blocked',{}),
+                                    ('Gateway error','errors',dict(origin_failure='TLS')),
+                                    ('WAF','blocked',dict(response='response',ids=['950130']))]:
+            a.record(dict(name='test',kind='https'),'instance','192.0.2.1',result,reason,403,fields)
+        self.assertEqual(sum(a.web_hours.values(),Counter()),
+                         dict(blocked=3,country=1,network=1,errors=1,origin_failed=1,origin_tls=1,
+                              waf=1,inspected=1,outbound=1,withheld=1))
+
+    def test_damaged_review_history_does_not_get_overwritten(self):
+        from pr0tect.gateway_metrics import Operations
+        root = Path(self.enterContext(TemporaryDirectory()))
+        path = root/'finding-reviews.json'
+        path.write_text('{')
+        ops = Operations(None)
+        ops.load(root)
+        self.assertTrue(ops.review_error)
+        with self.assertRaises(Invalid):
+            ops.review({},'operator')
+        self.assertEqual(path.read_text(),'{')
+
+
+@unittest.skipUnless(Path('/var/lib/dpkg/info/modsecurity-crs.list').exists(),'Requires Ubuntu CRS')
+class ResponseLease(unittest.IsolatedAsyncioTestCase):
+    async def test_cancellation_does_not_reuse_pending_transaction(self):
+        import asyncio
+        import h11
+        from pr0tect.transport import Message
+        fw = Firewall(policy=dict(DEFAULT,outbound=4))
+        self.addAsyncCleanup(fw.close)
+        await fw.start()
+        entered = asyncio.Event()
+        req = Message(h11.Request(method='GET',target='/',headers=[
+            ('Host','app.example'),('User-Agent','client'),('Accept','*/*')]),b'')
+        async def slow(ids):
+            entered.set()
+            await asyncio.Future()
+        args = (req,'127.0.0.1','127.0.0.1',443)
+        task = asyncio.create_task(fw.inspect(*args,origin=slow))
+        await asyncio.wait_for(entered.wait(),4)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertEqual(fw.active,1)
+        async def fresh(ids):
+            return Message(h11.Response(status_code=200,headers=[]),b'ordinary')
+        result = await fw.inspect(*args,origin=fresh)
+        self.assertFalse(result['blocked'])
+        self.assertEqual(result['response'],'response')
+        self.assertEqual(fw.active,2)

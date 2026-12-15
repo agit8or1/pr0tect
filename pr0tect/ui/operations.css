@@ -60,3 +60,8 @@
 .opsRank meter{accent-color:var(--blue)}
 .opsRank meter::-webkit-meter-optimum-value{background:var(--blue)}
 .opsGrid header span{white-space:nowrap}
+.findingReview{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:.65rem 0}
+.findingReview span{color:var(--amber)}
+.opsGrid header{gap:8px}
+.opsGrid footer{gap:5px}
+.opsGrid .opsCard span{font-size:.9rem}

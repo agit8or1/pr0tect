@@ -43,6 +43,7 @@ class GatewayAdmin(LocalHTTP):
         configure(self,config)
         self.firewall = Rulesets(storage)
         self.ops = Operations(self)
+        self.ops.load(storage)
         self.listeners = Routes(self.address,storage,self.firewall)
         self.settings = Settings(storage)
         self.listeners.settings = self.settings
@@ -80,7 +81,10 @@ class GatewayAdmin(LocalHTTP):
             action = head.target[14:].decode('ascii','replace')
             try:
                 data = json.loads(message.body,object_pairs_hook=_unique)
-                if action.startswith('crs-'):
+                if action=='review':
+                    result = self.ops.review(data,message.operator)
+                    self.history.record(message.operator,'Finding '+result['decision'],result['event_id'])
+                elif action.startswith('crs-'):
                     async with self.listeners.lock:
                         result = await self.firewall.request(action[4:],data,message.operator,self.listeners)
                     self.history.record(message.operator,action)

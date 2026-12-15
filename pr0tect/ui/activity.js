@@ -38,7 +38,7 @@ function showLog(){
   const s=services.find(s=>s.instance===e.instance);
   const action=s&&!singleIPs(s).includes(e.client)?button('block:'+e.service+':'+e.client,'Block IP'):'';
   return '<div class="logLine"><time>'+esc(new Date(e.time*1000).toLocaleString())+'</time><span>'+esc(e.service)+' · '+esc(e.kind.toUpperCase())+'</span><code>'+esc(e.client)+'</code>'+
-   '<strong class="'+({blocked:'coral',forwarded:'teal',errors:'amber'})[e.result]+'">'+esc(e.result)+(e.status?' · '+e.status:'')+'</strong><span>'+esc(e.reason)+(e.ids?.length?'<br>IDs '+esc(e.ids.join(', ')):'')+'</span>'+action+'</div>';
+   '<strong class="'+({blocked:'coral',forwarded:'teal',errors:'amber'})[e.result]+'">'+esc(e.result)+(e.status?' · '+e.status:'')+'</strong><span>'+esc(e.reason)+(e.response?'<br>Origin '+esc(e.origin_status)+' · '+esc(e.response)+' · '+(e.result==='blocked'?'withheld':'delivered'):'')+(e.ids?.length?'<br>IDs '+esc(e.ids.join(', ')):'')+'</span>'+action+'</div>';
  }).join('')+(rows.length?'<div class="actions">'+(offset?button('log:prev','Previous'):'')+(offset+1)+'–'+Math.min(offset+20,rows.length)+' of '+rows.length+(offset+20<rows.length?button('log:next','Next'):'')+'</div>':'<p>No matching decisions.</p>');
  $('logBlocks').innerHTML=services.flatMap(s=>singleIPs(s).map(ip=>'<div class="gatewayRow">'+esc(s.name)+' · '+esc(ip)+button('unblock:'+s.name+':'+ip,'Unblock')+'</div>')).join('')||'<p>No single-address deny rules. Manage network ranges in Protected services.</p>';
 }

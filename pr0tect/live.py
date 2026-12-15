@@ -178,8 +178,8 @@ class Listener:
         return await asyncio.open_connection(self.c['address'], self.c['upstream'], ssl=self.trust,
                                              server_hostname=self.c['identity'])
 
-    async def web(self, req, peer=None):
-        return await forward(req, self.origin, self.trust, address=self.c['address'], public_host=self.c['host'], client_ip=peer)
+    async def web(self, req, peer=None, *, identity_only=False):
+        return await forward(req, self.origin, self.trust, address=self.c['address'], public_host=self.c['host'], client_ip=peer, identity_only=identity_only)
 
     def parent_for(self, peer=None):
         if self.routes is None:
@@ -329,9 +329,33 @@ class Listener:
                 denied = Refused(403)
                 denied.reason = 'Custom rule '+rule
                 raise denied
+        async def fetch_origin(identity=False):
+            trace['upstream'] = True
+            started = time.perf_counter()
+            try:
+                reply = await self.web(req,peer,identity_only=True) if identity else await self.web(req,peer)
+            except ssl.SSLError:
+                trace['origin_failure'] = 'TLS'
+                raise
+            except (OSError,Refused,h11.ProtocolError,asyncio.CancelledError):
+                trace['origin_failure'] = 'Connection or protocol'
+                raise
+            trace.update(origin_ms=round((time.perf_counter()-started)*1000,2),
+                         origin_status=reply.head.status_code)
+            return reply
+
+        response = None
+        async def upstream(ids):
+            nonlocal response
+            trace['request_ids'] = ids
+            response = await fetch_origin(True)
+            return response
+
         inspect = getattr(type(self.firewall),'inspect_service',None)
         if inspect:
-            result = await self.firewall.inspect_service(self.c['name'],req,peer,self.bind,self.c['port'])
+            result = await self.firewall.inspect_service(self.c['name'],req,peer,self.bind,self.c['port'],origin=upstream)
+            if result['response']:
+                trace.update(response=result['response'],response_ids=result['response_ids'])
             trace.update(ids=result['ids'],waf_ms=result['waf_ms'],mode=result['mode'],crs=result['crs'])
             blocked = result['blocked']
         else:
@@ -342,10 +366,8 @@ class Listener:
             denied = Refused(403)
             denied.reason = 'WAF'
             raise denied
-        start = time.perf_counter()
-        trace['upstream'] = True
-        response = await self.web(req,peer)
-        trace['origin_ms'] = round((time.perf_counter()-start)*1000,2)
+        if response is None:
+            response = await fetch_origin()
         if key:
             observation.response(key,response.head.status_code)
         send_response(writer,conn,response)

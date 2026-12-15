@@ -34,7 +34,10 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
                 req = await reader.read(16384)
                 if req:
                     self.received.append(req)
-                    writer.write(b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok' if req.startswith(b'GET ') or getattr(self,'http_only',False) else req)
+                    if hasattr(self,'origin_reply'):
+                        writer.write(self.origin_reply)
+                    else:
+                        writer.write(b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok' if req.startswith(b'GET ') or getattr(self,'http_only',False) else req)
                     await writer.drain()
             finally:
                 writer.close()
@@ -356,3 +359,47 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(Settings(self.routes.folder).stats()['enabled'],1)
         await prefs.change('toggle',dict(change,revision=2),self.routes)
         self.assertIn(b'200',await self.send(req))
+
+    @unittest.skipUnless(Path('/var/lib/dpkg/info/modsecurity-crs.list').exists(),'Needs distribution CRS')
+    async def test_outbound_policy(self):
+        from pr0tect.rulesets import Rulesets, DEFAULT
+        from pr0tect.gateway_settings import Settings
+        fw = Rulesets(self.routes.folder)
+        self.addAsyncCleanup(fw.close)
+        await fw.start()
+        self.routes.firewall = fw
+        self.routes.settings = Settings(self.routes.folder)
+        await self.enable()
+        request = (b'GET / HTTP/1.1\r\nHost: app.example\r\nUser-Agent: client\r\n'
+                   b'Accept: */*\r\nAccept-Encoding: gzip\r\n\r\n')
+        listing = b'<title>Index of /</title><h1>Index of /</h1>'
+        async def check(body,deny,encoding=b''):
+            self.origin_reply = (b'HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n'+encoding+
+                                 b'Content-Length: '+str(len(body)).encode()+b'\r\n\r\n'+body)
+            before = len(self.received)
+            reply = await self.send(request)
+            self.assertEqual(len(self.received),before+1)
+            self.assertIn(b'403' if deny else b'200',reply.split(b'\r\n')[0])
+            self.assertEqual(body in reply,not deny)
+            self.assertNotIn(body.decode(),json.dumps(list(self.routes.activity.events)))
+            return self.routes.activity.events[0]
+        event = await check(listing,False)
+        self.assertNotIn('response',event)
+        for mode,threshold in [('block',4),('monitor',4),('block',5)]:
+            policy = dict(DEFAULT,mode=mode,outbound=threshold)
+            preview = await fw.request('policy',dict(service='portal',policy=policy),'tester',self.routes)
+            await fw.request('approve',dict(ticket=preview['ticket']),'tester',self.routes)
+            self.assertEqual(fw.pools['portal'].health()['loaded'],len(fw.manifest['files']))
+            event = await check(listing,mode=='block' and threshold<=4)
+            self.assertIn('950130',event['response_ids'])
+            self.assertEqual(event['origin_status'],200)
+            self.assertIn(b'accept-encoding: identity',self.received[-1].lower())
+            clean = await check(b'Ordinary content',False)
+            self.assertEqual(clean['response_ids'],[])
+            encoded = await check(b'opaque reply',mode=='block',b'Content-Encoding: gzip\r\n')
+            self.assertEqual(encoded['response'],'encoded')
+            before = len(self.received)
+            if mode=='block':
+                self.assertIn(b'403',await self.send(request.replace(b'GET / ',b'GET /?q=%3Cscript%3Ealert(1)%3C/script%3E ')))
+                self.assertEqual(len(self.received),before)
+        self.assertEqual(sum(x['gaps'] for x in self.routes.activity.web_hours.values()),3)

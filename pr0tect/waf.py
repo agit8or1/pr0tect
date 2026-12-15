@@ -1,4 +1,4 @@
-"""Bounded, fail-closed inspection before the live HTTPS upstream is connected."""
+"""Bounded, fail-closed inspections. Outbound policies lease one worker through origin I/O."""
 import asyncio
 import time
 import json
@@ -94,7 +94,13 @@ class Firewall:
     async def blocked(self,req,peer,address,port):
         return (await self.inspect(req,peer,address,port))['blocked']
 
-    async def inspect(self,req,peer,address,port):
+    async def transact(self,proc,info,body):
+        meta = json.dumps(info).encode()
+        proc.stdin.write(struct.pack('!II',len(meta),len(body))+meta+body)
+        await asyncio.wait_for(proc.stdin.drain(),2)
+        return await asyncio.wait_for(self.frame(proc,65536),3)
+
+    async def inspect(self,req,peer,address,port,*,origin=None):
         start = time.perf_counter()
         if not self.available or self.waiting >= 32:
             self.rejected += 1
@@ -108,15 +114,30 @@ class Firewall:
             h = req.head
             info = [peer,address,port,h.target.decode('latin1'),h.method.decode('ascii'),
                     [(k.decode('latin1'),v.decode('latin1')) for k,v in h.headers]]
-            meta = json.dumps(info).encode()
-            proc.stdin.write(struct.pack('!II',len(meta),len(req.body))+meta+req.body)
-            await asyncio.wait_for(proc.stdin.drain(),2)
-            result = await asyncio.wait_for(self.frame(proc,65536),3)
-            if type(result.get('blocked')) is not bool:
-                raise Refused(503)
+            info.append(origin is not None)
+            result = await self.transact(proc,info,req.body)
+            elapsed = time.perf_counter()-start
+            if result.get('proceed') is True:
+                if origin is None:
+                    raise OSError('Unexpected worker continuation')
+                # Never retry the upstream exchange. Cancelled leases retire their worker.
+                try:
+                    reply = await origin(result['ids'])
+                except (OSError,ValueError) as exc:
+                    raise Refused(502) from exc
+                start = time.perf_counter()
+                headers = [(k.decode('latin1'),v.decode('latin1')) for k,v in reply.head.headers]
+                result = await self.transact(proc,[reply.head.status_code,headers],reply.body)
+                if result.get('response') not in ('response','encoded','incomplete'):
+                    raise OSError('Missing response decision')
+                elapsed += time.perf_counter()-start
+            elif origin is not None and result.get('blocked') is not True:
+                raise OSError('Missing request decision')
+            if type(result.get('blocked')) is not bool or not isinstance(result.get('ids'),list):
+                raise OSError('Invalid inspection decision')
             self.pool.put_nowait(proc)
             proc = None
-            return dict(result,waf_ms=round((time.perf_counter()-start)*1000,3))
+            return dict(result,waf_ms=round(elapsed*1000,3))
         except (OSError, ValueError, asyncio.IncompleteReadError, TimeoutError):
             self.rejected += 1
             raise Refused(503) from None

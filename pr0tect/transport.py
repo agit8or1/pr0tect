@@ -133,7 +133,7 @@ class OriginSession:
 
 
 async def forward(message, origin, tls, *, verified=None, session=None, authorize=None, connected=None,
-                  address=None, public_host=None, client_ip=None, authority=None):
+                  address=None, public_host=None, client_ip=None, authority=None, identity_only=False):
     """Use loopback for lab traffic or an explicitly pinned live address. Never follow redirects."""
     plain = origin.scheme == 'http'
     if plain:
@@ -161,6 +161,9 @@ async def forward(message, origin, tls, *, verified=None, session=None, authoriz
         headers = [(k, v) for k, v in _outgoing(head.headers) if k not in
                    (b'host', b'expect', b'forwarded', b'content-length', b'x-real-ip')
                    and not k.startswith(b'x-forwarded-')]
+        if identity_only:
+            headers = [(k,v) for k,v in headers if k!=b'accept-encoding']
+            headers.append((b'accept-encoding',b'identity'))
         headers.append((b'host', (public_host or authority or origin.netloc).encode()))
         if client_ip:
             headers.extend([(b'x-forwarded-for',client_ip.encode()),(b'x-forwarded-proto',b'https')])

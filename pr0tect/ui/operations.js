@@ -18,8 +18,11 @@ function detailsFor(id){
  <p>${rows.length} retained HTTPS events · paths are private fingerprints · timestamps are local</p>`+
  rows.map(e=>`<article><b>${esc(e.service)} · ${esc(e.reason)} · ${e.status||'No response'}</b>
  <p>${when(e.time)} · ${esc(e.client)} · ${esc(e.route||'No path')} · ${fmt(e.ms,' ms')}</p>
+ ${e.origin_failure?'<p>Origin failure · '+esc(e.origin_failure)+'</p>':''}
+ ${e.response?'<p>'+esc('Origin replied '+e.origin_status+' · '+(e.response==='response'?'Response inspected':'Inspection gap · '+e.response)+' · '+(e.result==='blocked'?'Withheld':'Delivered')+' · Response IDs '+(e.response_ids.join(', ')||'none reported'))+'</p>':''}
  ${e.ids?esc('CRS '+e.crs+' · '+e.mode+' · '+fmt(e.waf_ms,' ms')+' · IDs '+(e.ids.join(', ')||'none reported')):'No completed inspection'}
- ${e.findings.map(f=>'<p>'+esc([f.id,f.category,f.severity,...f.cves].join(' · '))+'</p>').join('')}</article>`).join('');
+ ${e.findings.map(f=>'<p>'+esc([f.id,f.category,f.severity,...f.cves].join(' · '))+'</p>').join('')}
+ ${e.ids?.length||e.reason.startsWith('Custom rule ')?reviewControls(e):''}</article>`).join('');
  document.body.append(modal);modal.addEventListener('close',()=>modal.remove());modal.showModal();
 }
 function buckets(o){
@@ -59,7 +62,10 @@ function rankings(rows){
  for(const e of rows){
   if(grouping==='WAF latency'){
    if(e.waf_ms!=null)add(e.waf_ms<5?'Under 5 ms':e.waf_ms<25?'5–25 ms':e.waf_ms<100?'25–100 ms':'100+ ms',e);
-  }else if(grouping==='Service traffic')add(e.service,e);
+  }else if(grouping==='Review status'){
+   if(e.ids?.length||e.reason.startsWith('Custom rule '))add(e.review||'Unreviewed',e);
+  }else if(grouping==='Decision')add(e.reason,e);
+  else if(grouping==='Service traffic')add(e.service,e);
   else if(grouping==='Signature')for(const id of e.ids||[])add(id,e);
   else if(['Source','Target','Path'].includes(grouping)){
    if(e.findings.length)add(({Source:e.client,Target:e.service,Path:e.route})[grouping],e);
@@ -79,7 +85,7 @@ function operations(){
  const requests=(totals.forwarded||0)+(totals.blocked||0)+(totals.errors||0);
  const web=p.services.filter(s=>s.kind==='https'&&s.running);
  const matches=events.filter(e=>e.findings.length),inspected=events.filter(e=>e.ids);
- const gaps=events.filter(e=>e.reason==='Inspection unavailable'||(e.result==='forwarded'&&!e.ids));
+ const gaps=events.filter(e=>e.reason==='Inspection unavailable'||['encoded','incomplete'].includes(e.response)||(e.result==='forwarded'&&!e.ids));
  const alerts=[];
  function alertRow(level,label,reason,action,records=[]){
   alerts.push(drill(label,records,`<strong class="${level}">${level==='coral'?'Urgent':'Review'}</strong><span>${esc(label)}<small>${esc(reason)}</small></span>`,'opsAlert',when(o.at)+' · '+reason+' '+action));
@@ -87,12 +93,13 @@ function operations(){
  if(!all.every(x=>x.ready))alertRow('coral','Inspection unavailable','Workers or rule files unavailable.','Review the worker manifest before starting HTTPS.');
  if(!web.length)alertRow('amber','No running HTTPS service','HTTP inspection has no live listener.','Add a service or check stopped listeners.');
  if(!w.ready&&w.errors.length)alertRow('coral','Worker validation',w.errors.join(' '),'Review package integrity.');
+ if(o.review_error)alertRow('amber','Finding reviews unavailable',o.review_error,'Check storage permissions.');
  if(r.error)alertRow('coral','Ruleset operation failed',r.error,'Review Ruleset management.');
  const stale=!r.checked||o.at-r.checked>7*86400;
  if(stale)alertRow('amber','Signature freshness unknown','No successful check in seven days.','Check official releases in Ruleset management.');
  else if(r.latest.version!==w.package?.split('-')[0])alertRow('amber','Review release '+r.latest.version,'Installed version differs.','Stage the release and review regression results.');
  for(const [k,v] of Object.entries(o.hardware))if(v>=90)alertRow('amber',k.toUpperCase()+' pressure',v+'% in use.','Review host capacity.');
- if(gaps.length)alertRow('coral','Inspection gaps',gaps.length+' affected events.','Check the worker queue and engine.',gaps);
+ if(gaps.length)alertRow('coral','Inspection gaps',gaps.length+' affected events.','Check worker health and confirm that the origin honors identity encoding.',gaps);
  if(data.signatures.delivery.startsWith('Failed'))alertRow('coral','Webhook failure',data.signatures.delivery,'Test alert delivery.');
  p.failed.forEach(s=>alertRow('coral',s,'Restore failed.','Inspect service settings.'));
  const sources=new Map();
@@ -116,7 +123,7 @@ function operations(){
   if(s.expires&&Date.parse(s.expires)-o.at*1000<30*86400000)alertRow('amber',s.name,'Certificate expires '+s.expires,'Renew the certificate.');
   if(failures.length)alertRow('coral',s.name,failures.length+' gateway or origin errors.','Check origin health and TLS trust.',failures);
   const info=[s.host,p.bind+':'+s.port,'Origin '+s.address+':'+s.upstream,'Last successful probe '+when(s.checked),fmt(s.origin_ms,' ms'),
-   'Certificate '+(s.expires||'Unknown'),s.kind==='https'?('CRS '+engine.package+' · '+(policy?.mode||'block')+' · PL '+fmt(engine.settings?.level)+' · threshold '+fmt(engine.settings?.threshold)+' · '+fmt(engine.loaded)+' request files'):'HTTP inspection unavailable',
+   'Certificate '+(s.expires||'Unknown'),s.kind==='https'?('CRS '+engine.package+' · '+(policy?.mode||'block')+' · PL '+fmt(engine.settings?.level)+' · threshold '+fmt(engine.settings?.threshold)+' · '+fmt(engine.loaded)+' files · outbound '+(engine.settings.outbound||'off')):'HTTP inspection unavailable',
    blocks.length+' blocks',failures.length+' errors',missed.length+' gaps','Direct-origin bypass untested. Verify routing and restrict direct access.'].join(' · ');
   return drill(s.name,records,`<span>${esc(s.name)}<small>${esc(s.host)} · :${s.port}</small></span><span>${s.kind==='https'?records.length+' requests':esc(s.kind)}</span><strong class="amber">${status}</strong>`,'opsService',info);
  }).join('');
@@ -126,7 +133,7 @@ function operations(){
  const count=(label,fn,key)=>card(label,events.filter(fn),'',totals[key]||0);
  const windowStart=start;
  const rps=o.at<=windowStart?null:(requests/(o.at-windowStart)).toFixed(2);
- const groups=['Category','Attack tag','Severity','Signature','Source','Target','Path','CVE','Service traffic','WAF latency'];
+ const groups=['Category','Attack tag','Severity','Signature','Source','Target','Path','CVE','Review status','Decision','Service traffic','WAF latency'];
  const healthy=all.every(x=>x.ready);
  const name=healthy?(web.length?'Inspection running':'Ready · no HTTPS traffic route'):'Inspection unavailable';
  if(page==='alerts')return '<h1>Needs attention</h1><section class="surface">'+(alerts.join('')||'<p>No current alerts.</p>')+'</section>';
@@ -140,13 +147,13 @@ function operations(){
  ${card('Attack matches',matches,'amber',matches.reduce((n,e)=>n+e.findings.length,0))}${count('Errors',e=>e.result==='errors','errors')}${card('Gaps',gaps,'',totals.gaps||0)}</div>
  <div class="opsStrip"><button data-action="prefs:rulesets"><b>${esc(w.engine||'Engine unknown')}</b><small>${total('workers')} workers · ${total('queue')} queued · ${total('rejected')} rejected · ${total('restarts')} restarts</small></button>
  <button data-action="prefs:catalog"><b>OWASP CRS ${esc(w.package||'Unknown')}</b><small>${ruleSummary}</small></button>
- <button data-action="prefs:rulesets"><b>${Object.keys(r.policies).length?'Per-service policies':'Inbound blocking defaults'}</b><small>${Object.keys(r.policies).length?'Review levels & thresholds':'PL '+fmt(w.settings.level)+' · threshold '+fmt(w.settings.threshold)} · Outbound off</small></button>
+ <button data-action="prefs:rulesets"><b>${Object.keys(r.policies).length?'Per-service policies':'Inbound blocking defaults'}</b><small>${Object.keys(r.policies).length?'Review levels & thresholds':'PL '+fmt(w.settings.level)+' · threshold '+fmt(w.settings.threshold)} · Outbound ${web.filter(s=>r.workers[s.name]?.settings.response).length||'off'}</small></button>
  <button data-action="prefs:rulesets"><b>${stale?'Check signatures':'Checked '+new Date(r.checked*1000).toLocaleDateString()}</b><small>${r.updated?'Updated '+when(r.updated):'Last update unknown'}</small></button></div>
  <div class="opsGrid">
  <section><header><h2>HTTPS traffic</h2><span class="teal">Forwarded</span><span class="coral">Blocked</span><span class="amber">Errors</span></header>
  ${requests?trafficPlot(bins):'<div class="opsEmpty">No retained HTTPS requests in this window.</div>'}
- <footer>${count('Custom',e=>e.reason.startsWith('Custom rule'),'custom')}${count('Network',e=>e.reason==='Network policy','network')}${count('Rate limited',e=>e.reason==='Rate limit','rate')}${card('Sources',events,'',new Set(events.map(e=>e.client)).size)}</footer></section>
- <section><header><h2>Threats & trends</h2><span>${sources.size} attack source${sources.size===1?'':'s'}</span><select aria-label="Group matches" id="opsGroup">${groups.map(g=>`<option ${g===grouping?'selected':''}>${g}</option>`).join('')}</select></header>
+ <footer>${count('Custom',e=>e.reason.startsWith('Custom rule'),'custom')}${count('Network',e=>e.reason==='Network policy','network')}${count('Country',e=>e.reason==='Country restriction','country')}${count('Rate limited',e=>e.reason==='Rate limit','rate')}${card('Sources',events,'',new Set(events.map(e=>e.client)).size)}</footer></section>
+ <section><header><h2>Threats & trends</h2>${button('reviews','Reviews','link')}<span>${sources.size} attack source${sources.size===1?'':'s'}</span><select aria-label="Group matches" id="opsGroup">${groups.map(g=>`<option ${g===grouping?'selected':''}>${g}</option>`).join('')}</select></header>
  <div class="opsScroll">${rankings(events)}</div></section>
  <section><header><h2>Service health</h2><span>${web.length} HTTPS · ${active} connections · ${new Set(gaps.map(e=>e.service)).size} with gaps</span>${button('service','Manage','link')}</header>
  <div class="opsScroll">${services||'<p>No services configured. Add an HTTPS listener and verify its origin before routing traffic.</p>'}</div></section>
@@ -155,9 +162,41 @@ function operations(){
  <div class="opsStrip opsFoot"><span>Host now<b>CPU ${fmt(o.hardware.cpu,'%')} · RAM ${fmt(o.hardware.ram,'%')} · Disk ${fmt(o.hardware.disk,'%')}</b></span>
  <span>Mean rate<b>${fmt(rps,' req/s')}</b></span>
  ${drill('WAF timing',inspected,'WAF median / P95 / P99<b>'+[.5,.95,.99].map(q=>fmt(percentile(inspected,'waf_ms',q),' ms')).join(' / ')+'</b>')}
- ${drill('Origin timing',events.filter(e=>e.origin_ms!=null),'Origin P95<b>'+fmt(percentile(events,'origin_ms',.95),' ms')+'</b>')}
+ ${drill('Origin timing and failures',events.filter(e=>e.upstream),'Origin P95 · '+(totals.origin_failed||0)+' failed<b>'+fmt(percentile(events,'origin_ms',.95),' ms')+'</b>', '', (totals.origin_tls||0)+' origin TLS failures · '+(totals.outbound||0)+' outbound decisions · '+(totals.withheld||0)+' withheld')}
  ${drill('Gateway latency',events,'Gateway P95<b>'+fmt(percentile(events,'ms',.95),' ms')+'</b>')}</div>`;
 }
 document.addEventListener('change',e=>{
  if(e.target.id==='opsGroup'){grouping=e.target.value;render();$('opsGroup').focus();}
+});
+
+function reviewControls(event){
+ const prior=event.review||event.decision||'';
+ return `<div class="findingReview" data-event="${esc(event.event_id)}" data-prior="${esc(prior)}">
+ <span role="status">${esc(prior||'Unreviewed')}</span>
+ ${['False positive','Confirmed','Reopened'].filter(t=>t!==prior&&(prior||t!=='Reopened')).map(t=>`<button type="button" class="link" data-verdict="${t}">${t==='Reopened'?'Reopen':t==='Confirmed'?'Confirm threat':'Mark false positive'}</button>`).join('')}</div>`;
+}
+function showReviews(){
+ const records=data.ops.reviews;
+ const modal=document.createElement('dialog');
+ modal.className='opsDetail';
+ modal.innerHTML=`<form method="dialog"><button class="ghost">Close</button></form><h2>Finding reviews</h2>
+ <p>Last 200 reviewed findings · ${records.filter(x=>x.decision==='False positive').length} false positives. Labels never change policy. Select a matched event to start a review.</p>`+
+ records.map(r=>`<article><b>${esc(r.service)} · ${esc(r.reason)} · ${when(r.time)}</b>
+ <p>${esc(r.crs||'Custom')} · IDs ${esc((r.ids||[]).join(', '))} · ${esc(r.actor)} · ${when(r.reviewed)}</p>${reviewControls(r)}</article>`).join('');
+ document.body.append(modal);modal.addEventListener('close',()=>modal.remove());modal.showModal();
+}
+document.addEventListener('click',async e=>{
+ const button=e.target.closest('[data-verdict]');
+ if(!button)return;
+ const area=button.closest('.findingReview');
+ if(area.dataset.busy)return;
+ area.dataset.busy='1';
+ try{
+  const result=await customerRequest('settings/review',JSON.stringify({id:area.dataset.event,previous:area.dataset.prior||null,decision:button.dataset.verdict}));
+  if(result.error)throw Error(result.error);
+  data.ops.reviews=[result,...data.ops.reviews.filter(r=>r.event_id!==result.event_id)].slice(0,200);
+  area.outerHTML=reviewControls(result);
+  await refresh();
+ }catch(error){area.querySelector('span').textContent=error.message;}
+ finally{delete area.dataset.busy;}
 });

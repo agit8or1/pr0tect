@@ -22,7 +22,7 @@ from .waf import Firewall
 
 KEY = '36006F0E0BA167832158821138EEACA1AB8A6E72'
 BASE = 'https://github.com/coreruleset/coreruleset/releases/download/'
-DEFAULT = dict(mode='block',level=1,threshold=5,rule='',route='',arg='')
+DEFAULT = dict(mode='block',level=1,threshold=5,outbound=0,rule='',route='',arg='')
 
 
 def require(test, message):
@@ -87,7 +87,7 @@ def validate(policy, manifest):
     require(isinstance(policy,dict) and set(policy)==set(DEFAULT) and
             all(type(policy[k]) is type(v) for k,v in DEFAULT.items()) and
             policy['mode'] in ('block','monitor') and 1<=policy['level']<=4
-            and 1<=policy['threshold']<=20,'Select a mode, level 1–4 and threshold 1–20.')
+            and 0<=policy['outbound']<=20 and 1<=policy['threshold']<=20,'Select a mode, level 1–4 and threshold 1–20.')
     if policy['rule']:
         require(any(r['id']==policy['rule'] and r['tags'] and r['loaded'] and r['directive']=='SecRule'
                     and not r['source'].startswith('REQUEST-949') for r in manifest['rows']),
@@ -112,6 +112,10 @@ class Rulesets:
         self.state = json.loads(self.path.read_text()) if self.path.exists() else dict(
             current=dict(release={},policies={}),previous=None,checked=None,updated=None,
             latest=None,error='',history=[])
+        for config in (self.state['current'],self.state['previous']):
+            if config:
+                for policy in config['policies'].values():
+                    policy.setdefault('outbound',0)
         self.pending = None
         self.lock = asyncio.Lock()
         self.pools = {'':Firewall()}
@@ -168,9 +172,12 @@ class Rulesets:
         await self.retire(self.pools)
         await asyncio.gather(*self.draining)
 
-    async def inspect_service(self,name,*args):
+    async def inspect_service(self,name,*args,origin=None):
         pool = self.pools.get(name,self.pools[''])
-        result = await pool.inspect(*args)
+        outbound = pool.manifest['settings']['response']
+        if outbound and origin is None:
+            raise Refused(503)
+        result = await pool.inspect(*args,origin=origin if outbound else None)
         return dict(result,mode=pool.options['policy'].get('mode','block'),crs=pool.manifest['package'])
 
     async def regression(self,pools,services):
@@ -185,6 +192,21 @@ class Rulesets:
                 require(result['blocked']==expected and (tag=='normal' or result['ids']),
                         'Regression failed for '+(name or 'default')+' / '+tag)
                 results.append(dict(service=name,test=tag,**result))
+            if pool.manifest['settings']['response']:
+                for tag,body in [('ordinary response',b'Welcome'),
+                                 ('directory listing',b'<title>Index of /</title><h1>Index of /</h1>')]:
+                    async def origin(ids):
+                        return Message(h11.Response(status_code=200,headers=[('Content-Type','text/html')]),body)
+                    req = Message(h11.Request(method='GET',target='/',headers=[
+                        ('Host',host),('User-Agent','client'),('Accept','*/*')]),b'')
+                    result = await pool.inspect(req,'127.0.0.1','127.0.0.1',443,origin=origin)
+                    listing = tag=='directory listing'
+                    policy = pool.options['policy']
+                    expected = listing and policy['mode']=='block' and policy['outbound']<=4
+                    require(result['response']=='response' and result['blocked']==expected and
+                            (not listing or '950130' in result['response_ids']),
+                            'Response inspection regression failed for '+name+' / '+tag)
+                    results.append(dict(service=name,test=tag,**result))
         return results
 
     async def request(self,op,data,actor,routes):
