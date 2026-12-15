@@ -76,3 +76,43 @@ class Distributed(unittest.TestCase):
         for invalid in (b'', b'{"ready":true}', b' '*16384+b'\n'):
             with self.assertRaises(RuntimeError):
                 runner.Channel(SimpleNamespace(stdout=BytesIO(invalid))).recv()
+
+
+class RecoveryChecks(unittest.TestCase):
+    @staticmethod
+    def rows():
+        return [dict(protocol=protocol,seconds=10,control=[403,200],connections=199,background=2600,
+                     observed=2602,lost=0,gaps=0,errors=1,mode='quarantined',before=1301,
+                     after=1400,rate=260,rollback_ms=100) for protocol in ('http/1.1','h2')]
+
+    def test_requires_both_protocols_and_uninterrupted_load(self):
+        self.assertTrue(runner.rollback.summarize(self.rows(),10))
+        with self.assertRaises(RuntimeError):
+            runner.rollback.summarize(self.rows()[:1],10)
+        for key,value in [('protocol','h2'),('gaps',1),('lost',1),('mode','enforce'),
+                          ('connections',198),('observed',2601),('control',[200,200]),
+                          ('before',1200),('after',2602),('errors',2),('rate',float('nan'))]:
+            rows=self.rows()
+            rows[0][key]=value
+            with self.subTest(key=key), self.assertRaises(RuntimeError):
+                runner.rollback.summarize(rows,10)
+
+    def test_performance_misses_remain_reportable(self):
+        for key,value in [('rate',249.99),('rollback_ms',30001)]:
+            rows=self.rows()
+            rows[1][key]=value
+            self.assertFalse(runner.rollback.summarize(rows,10))
+
+    def test_short_capture_cannot_count_as_full_recovery(self):
+        rows=self.rows()
+        with self.assertRaises(RuntimeError):
+            runner.rollback.summarize(rows,45)
+        for r in rows:
+            r.update(seconds=45,background=11700,observed=11702,rollback_ms=30000)
+        self.assertTrue(runner.rollback.summarize(rows,45))
+
+    def test_only_valid_state_transitions(self):
+        from types import SimpleNamespace
+        for mode,command in [('monitor','rollback'),('enforce','promote'),('quarantined','rollback')]:
+            with self.assertRaises(RuntimeError):
+                runner.rollback.change(SimpleNamespace(state={'mode':mode}),command)

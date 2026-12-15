@@ -48,7 +48,7 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-async def origin(reader, writer):
+async def origin(reader, writer, *, recovery=False):
     """Persistent synthetic origin for the three test workflows only."""
     try:
         while True:
@@ -60,7 +60,8 @@ async def origin(reader, writer):
             if not 0 <= size <= 262144:
                 break
             data = await reader.readexactly(size)
-            if (method, path, data) not in CASES.values():
+            if ((method, path, data) not in CASES.values() and
+                    not (recovery and (method,path,data)==(b'POST',b'/preview',b''))):
                 break
             body = data or b'lab response'
             writer.write(b'HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: '
@@ -94,8 +95,12 @@ class Client:
 
     async def request(self, kind):
         method, path, data = CASES[kind]
+        status, body = await self.exchange(method, path, data)
+        require(status == 200 and body == (data or b'lab response'), 'Unexpected status or body')
+
+    async def exchange(self, method, path, data):
         if self.h2:
-            status, body = await self._h2(method, path, data)
+            return await self._h2(method, path, data)
         else:
             self.writer.write(method + b' ' + path + b' HTTP/1.1\r\nHost: ' + HOST.encode() +
                               b'\r\nContent-Type: application/json\r\nContent-Length: ' +
@@ -107,7 +112,7 @@ class Client:
                        if line.lower().startswith(b'content-length:')]
             require(len(lengths) == 1 and 0 <= lengths[0] <= 262144, 'Unexpected response framing')
             body = await self.reader.readexactly(lengths[0])
-        require(status == 200 and body == (data or b'lab response'), 'Unexpected status or body')
+        return status, body
 
     async def _h2(self, method, path, data):
         c = self.h2

@@ -73,7 +73,8 @@ async def measure(state, inv, ca):
         require(lost['generation'] == 1 and lost['interrupted'] == 10 and lost['audit_gap_possible']
                 and recovered['generation'] == 2 and recovered['recovery_ms'] == first.last_recovery_ms,
                 'Recovery metadata mismatch')
-        return dict(at=stamp(utcnow()), workers=40, connections=len(clients)-len(replacement),
+        return dict(policy_revision=info['policy_revision'],profile_revision=info['profile_revision'],
+                    at=stamp(utcnow()), workers=40, connections=len(clients)-len(replacement),
                     preserved=len(live), reconnected=len(replacement), recovery_ms=first.last_recovery_ms,
                     committed=sum(s.committed for s in pool.slots), rejected=result['rejected'],
                     write_errors=result['write_errors'], audit_gap_possible=lost['audit_gap_possible'])
@@ -81,6 +82,40 @@ async def measure(state, inv, ca):
         for client in clients:
             client.writer.close()
         await pool.close()
+
+
+def reopened(inv, result):
+    """Verify retained evidence through a new authenticated database connection."""
+    events = inv.events('portal',workers_only=True)['events']
+    require([e['kind'] for e in events] == ['worker_recovered','worker_exit'], 'Lost lifecycle history')
+    recovered, interrupted = [e['metadata'] for e in events]
+    require(recovered['pool_id'] == interrupted['pool_id'] and
+            recovered['generation'] == 2 and interrupted['generation'] == 1 and
+            recovered['recovery_ms'] == result['recovery_ms'] and
+            interrupted['interrupted'] == result['reconnected'] and
+            interrupted['audit_gap_possible'] is True and
+            all(e['worker']==1 and e['policy_revision']==result['policy_revision']
+                for e in (recovered,interrupted)), 'Lifecycle mismatch after reopen')
+    rows = inv._db.execute("""SELECT metadata FROM events
+        WHERE tenant=? AND service='portal' AND kind='request' ORDER BY id DESC LIMIT 1001""",
+        (inv.tenant,)).fetchall()
+    require(len(rows) == min(result['committed'],1000), 'Unexpected retained request count')
+    seen, replacement = set(), 0
+    for row in rows:
+        event = json.loads(row[0])
+        require(event['policy_revision']==result['policy_revision'] and
+                event['profile_revision']==result['profile_revision'] and
+                event['status']==200 and not any(event[key] for key in ('lost_events','matches','gaps')),
+                'Unexpected policy or audit outcome after reopen')
+        seen.add(event['worker'])
+        if event['generation']==2 and event['worker']==1:
+            replacement += 1
+        else:
+            require(event['generation']==1,'Unexpected generation')
+    require(seen == set(range(1,41)) and replacement==result['reconnected'],
+            'Missing worker or replacement records after reopen')
+    return dict(requests_retained=len(rows),workers_retained=len(seen),replacement_commits=replacement,
+                lifecycle_retained=True,policy_consistent=True)
 
 
 def run():
@@ -95,7 +130,10 @@ def run():
             with account.open() as inv:
                 save(inv, profile(HOST, port))
                 inv.save_policy((ROOT/'examples/portal-policy.json').read_bytes(), 0, 'Recovery exercise')
-                return asyncio.run(measure(state, inv, tls.public_root))
+                result = asyncio.run(measure(state, inv, tls.public_root))
+        with account.open() as inv:
+            result['reopened'] = reopened(inv,result)
+        return result
 
 
 if __name__ == '__main__':

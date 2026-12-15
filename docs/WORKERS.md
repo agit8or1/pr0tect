@@ -97,3 +97,11 @@ Run the same workload on a dedicated 40+ vCPU VM with sufficient client and orig
 ### Policy continuity during worker replacement
 
 On December 14 the [40-process policy exercise](../scripts/worker_contract_lab.py) interrupted one active worker while a signature pause was in effect. The replacement took a new connection and honored the same restriction. Across 203 HTTP/2 requests, 41 returned the expected pause response. Valid exchanges passed and the affected traffic resumed after release. The shared runner does not qualify as a dedicated 40-vCPU VM.
+
+### Retained evidence after worker recovery
+
+The recovery driver closes the pool and inventory before opening a new authenticated connection. It checks the two lifecycle events against the pool, worker, generation, policy and recovery timing. It then verifies the 1,000 retained request events, including worker coverage, revisions, response status, inspection gaps and losses. The original 1,190 commits exceed the retention window. Reopening the database cannot establish whether a request was in flight at the instant the worker exited.
+
+On December 15 the shared nine-CPU development run preserved 390 of 400 connections and reconnected ten. Replacement readiness took 639 ms. After reopening, the retained events covered all 40 workers and all ten replacement commits. Both lifecycle records remained, including the warning about a possible audit gap. Host power-loss recovery remains untested.
+
+The [target driver](../scripts/target_capacity.py) now rejects mismatched workloads or missing worker counts. Its report compares 40 workers against ten at the same offered load. Positive deltas mean an increase at 40 workers. Latency changes are in milliseconds, ordered p50, p95 and p99 for each workflow. Check the actual gateway CPU allocation, on-time requests, CPU seconds and summed peak memory alongside throughput. The resource comparison does not remove the 40-vCPU VM requirement.

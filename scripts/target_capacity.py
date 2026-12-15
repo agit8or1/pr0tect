@@ -26,6 +26,38 @@ def summary(rows, full):
     return dict(pairs=results,all_pairs_met=all(x['met'] for x in results))
 
 
+def worker_comparison(rows):
+    """Compare identical offered workloads. Positive numbers mean more at 40 workers."""
+    if len(rows)!=3 or [row['workers'] for row in rows[1:]]!=[10,40]:
+        raise ValueError('Missing worker measurements.')
+    environment, first, last = rows
+    if (environment['journal'],environment['synchronous'],environment['warm']) != ('WAL','FULL',4):
+        raise ValueError('Unexpected audit or warm-up settings.')
+    cpus = environment['gateway_cpus']+[environment['origin_cpu']]+environment['client_cpus']
+    if len(cpus)!=len(set(cpus)) or not environment['gateway_cpus'] or len(environment['client_cpus'])!=2:
+        raise ValueError('Expected separate CPU assignments.')
+    for row in (first,last):
+        n = row['workers']
+        if ((row['connections'],row['offered'],row['seconds'],row['requests'])!=(400,400,20,8000)
+                or row['connections_by_worker']!=[400//n]*n
+                or row['committed_by_worker']!=[8000//n]*n
+                or any(row[k] for k in ('write_errors','rejected','gaps','findings'))):
+            raise ValueError('Incomplete worker distribution, inspection or audit.')
+        if (not 0 <= row['on_time'] <= 8000 or not 20 <= row['elapsed'] < float('inf')
+                or not 0 < row['rate'] <= 400 or abs(8000/row['elapsed']-row['rate'])>.00051
+                or not all(0 < row[k] < float('inf') for k in ('summed_peak_mib','cpu_seconds'))
+                or set(row['ms']) != {'read','json','upload'}):
+            raise ValueError('Invalid worker resource or timing data.')
+        for series in (row['start_lag_ms'],*row['ms'].values()):
+            if len(series)!=3 or not 0 <= series[0] <= series[1] <= series[2] < float('inf'):
+                raise ValueError('Invalid worker latency percentiles.')
+    delta = {k:round(last[k]-first[k],3) for k in ('rate','cpu_seconds','summed_peak_mib','on_time')}
+    delta['ms'] = {kind:[round(b-a,3) for a,b in zip(first['ms'][kind],last['ms'][kind])]
+                   for kind in first['ms']}
+    return dict(workers=[10,40],percentiles=[50,95,99],delta_40_minus_10=delta,
+                gateway_cpus=len(environment['gateway_cpus']),commits_per_trial=8000)
+
+
 def run(mode, output):
     limits=hardware()
     family=subprocess.check_output(['systemd-detect-virt'],text=True).strip()
@@ -50,10 +82,12 @@ def run(mode, output):
         return [json.loads(line) for line in raw.read_text().splitlines() if line.strip()]
     if workers:
         runs=collect('scaling','scripts/worker_lab.py','--profile','many')
-        if [r['workers'] for r in runs[1:]]!=[10,40]:
-            raise ValueError('Missing worker measurements.')
-        report['allocated_gateway_cpus']=len(runs[0]['gateway_cpus'])
-        report['recovery']=collect('recovery','scripts/worker_recovery_lab.py')[0]
+        report['comparison']=worker_comparison(runs)
+        report['allocated_gateway_cpus']=report['comparison']['gateway_cpus']
+        recovery, = collect('recovery','scripts/worker_recovery_lab.py')
+        if not recovery['reopened']['policy_consistent'] or not recovery['reopened']['lifecycle_retained']:
+            raise ValueError('Missing retained recovery evidence.')
+        report['recovery']=recovery
         subprocess.run([sys.executable,'scripts/worker_contract_lab.py'],cwd=ROOT,check=True,
                        env=dict(os.environ,PYTHONPATH=str(ROOT)),timeout=900)
         report['worker_contract']=True

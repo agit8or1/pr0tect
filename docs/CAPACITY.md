@@ -188,3 +188,30 @@ Allow over four hours for a full run. Both client protocols use 200 connections 
 Keep `capacity.jsonl` and `report.json` together. Compare the SHA-256 of the raw file with the report. Read the three latency percentiles for reads, JSON and uploads, together with dispatch lag and completion rate. Short and full reports include pairwise p95 and p99 differences and require throughput, memory and CPU limits on both sides of each pair. A successful process exit means the capture completed. Check `all_pairs_met` separately. Incomplete output remains available for diagnosis. Preserve failed results and never combine fragments from different runs.
 
 For local development, `.venv/bin/python -EsB -m scripts.distributed_capacity smoke "$HOME/pr0tect-local" --loopback` uses three processes on one Linux host. It can only perform a smoke check. Neither a local result nor the full report automatically changes readiness or approves deployment. Dedicated hardware evidence and [rollback during traffic](#rollback-during-traffic) still require review.
+
+### Signed rollback on the same hosts
+
+The full three-guest run automatically uses a fresh signed monitoring trial before each protocol's capacity pairs. The test identities are disposable and only control the synthetic fixture. Both transports use their own protocol for the control request. The initial GET and POST must pass before the signed rule is promoted. The POST must then receive HTTP 403. While 199 connections deliver the fixed background load, the runner checks the denial again, requests rollback and verifies the original HTTP 200 body. It checks quarantine and subsequent audit commits before accepting the result. The single expected denial appears as one error in each recovery record.
+
+Short and full recovery windows last 45 seconds. The shorter local smoke window lasts 10 seconds. Use `--recovery` to include the recovery exercise with `short` or `smoke`. For example, from a prepared checkout on one isolated Linux machine, run the following with an unused output directory.
+
+```bash
+.venv/bin/python -EsB -m scripts.distributed_capacity smoke "$HOME/pr0tect-recovery-smoke" --loopback --recovery
+```
+
+Keep both `recovery-http-1.1.json` and `recovery-h2.json` with the original capacity report. Timing includes the control-channel round trip, a new TLS connection and the verified restored response. A timeout or incomplete sequence interrupts the run and leaves partial files for diagnosis.
+
+- `throughput_misses` lists every capacity trial below 250 requests per second, including the baseline.
+- `recovery_limits_met` requires both rollback times within 30 seconds and both background rates at or above 250 requests per second.
+- `combined_limits_met` requires the full three-guest profile, all six passing pairs and both passing recovery exercises. It stays false for local checks. A pass still requires independent review of the hardware and evidence.
+
+The December 15 development run on a shared nine-CPU host restored HTTP/1.1 in 31.478 ms and HTTP/2 in 1,190.968 ms. Both runs committed 2,602 observations without missing inspections or lost events. The separate monitored HTTP/2 smoke trial sustained only 237.423 requests per second, below the 250 target. These short local measurements cannot establish dedicated-host performance.
+
+A second local run on December 15 produced the following results. The added latencies are monitor minus baseline in milliseconds. Negative differences mean a faster observation with monitoring enabled. Each comparison is a single four-second sample with 200 connections. Do not extrapolate these noisy results to a dedicated gateway.
+
+| Protocol | Baseline req/s | Monitor req/s | Read p95 | JSON p95 | Read p99 | JSON p99 | Rollback ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| HTTP/1.1 | 258.419 | 259.353 | −3.384 | −20.365 | +62.039 | +56.155 | 16.263 |
+| HTTP/2 | 258.753 | 259.963 | −4.799 | +0.243 | −3.130 | −0.419 | 333.606 |
+
+Both HTTP/1.1 p99 increases exceeded the 15 ms budget. All four rates exceeded 250 requests per second on this repeat. The earlier throughput miss remains recorded. Separate guests and the full measurement duration remain necessary to resolve the capacity blocker.

@@ -21,6 +21,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capacity_lab as lab
+import capacity_recovery as rollback
 from pr0tect import gateway
 from pr0tect.certificates import _issue, _read, PEM
 from pr0tect.sizing import hardware
@@ -49,7 +50,7 @@ def identity(nonce):
     candidate = subject()
     require(candidate == json.loads(RECORD.read_bytes()), 'Build inventory mismatch')
     sources = ('distributed_capacity.py','capacity_lab.py','lab_support.py','target_capacity.py',
-               'capacity_report.py','review_build.py')
+               'capacity_report.py','review_build.py','capacity_recovery.py','pilot_support.py')
     driver = hashlib.sha256()
     for file in sources:
         driver.update(hashlib.sha256(Path(__file__).with_name(file).read_bytes()).digest())
@@ -120,6 +121,9 @@ async def controls(reader, gw=None):
         command = await receive(reader)
         if command == 'stop':
             return
+        if gw and gw.stage and command in ('promote','rollback'):
+            tell(rollback.change(gw.stage,command))
+            continue
         require(gw and command in ('stats','reset'), 'Unexpected control message')
         if command == 'reset':
             gw.reset()
@@ -127,18 +131,23 @@ async def controls(reader, gw=None):
 
 
 async def serve_front(folder, config, reader, context):
-    state = folder/'pilot'
-    account = lab.Account(state)
-    with account.open() as inv:
-        lab.save(inv, lab.profile(lab.HOST, BACK))
-        policy = json.loads((lab.ROOT/'examples/portal-policy.json').read_bytes())
-        policy['routes'].append(dict(path='/upload', methods=['POST'], max_bytes=262144,
-                                     content_types=[], inspection_bytes=262144))
-        inv.save_policy(json.dumps(policy).encode(),0,'Capacity exercise')
+    with ExitStack() as stack:
+        if config['recovery']:
+            state, inv, stage = rollback.prepare(stack,BACK)
+        else:
+            state = folder/'pilot'
+            inv = stack.enter_context(lab.Account(state).open())
+            lab.save(inv, lab.profile(lab.HOST, BACK))
+            policy = json.loads((lab.ROOT/'examples/portal-policy.json').read_bytes())
+            policy['routes'].append(dict(path='/upload', methods=['POST'], max_bytes=262144,
+                                         content_types=[], inspection_bytes=262144))
+            inv.save_policy(json.dumps(policy).encode(),0,'Capacity exercise')
         gw = lab.ObservedGateway(state,inv,'portal',write(folder,'back.pem',config['back_ca']),
                                  connections=200,session_requests=4096,event_wal=True)
         gw.trust.load_cert_chain(write(folder,'peer.pem',config['peer']))
-        if not config['enabled']:
+        if config['recovery']:
+            gw.attach(stage)
+        elif not config['enabled']:
             gw.monitor.inspect = lambda *a, **k: dict(mode='monitor',matches=[],inspection='skipped',
                                                        gaps=['baseline'])
         gw.reset()
@@ -169,11 +178,14 @@ async def worker():
         config = await receive(reader)
         endpoints(config['front'],config['back'],local)
         require(config['role'] in ('gateway','origin') and type(config['enabled']) is bool,'Unknown fixture')
+        require(type(config['recovery']) is bool and (not config['recovery'] or config['enabled']),
+                'Recovery requires inspection')
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
             if config['role'] == 'origin':
                 context = server_context(folder,config,['http/1.1'])
-                server = await asyncio.start_server(lab.origin,config['back'],BACK,ssl=context,
+                responder = partial(lab.origin,recovery=config['recovery'])
+                server = await asyncio.start_server(responder,config['back'],BACK,ssl=context,
                                                     ssl_handshake_timeout=5,backlog=256)
                 async with server:
                     await controls(reader)
@@ -236,7 +248,7 @@ def launch(address, local):
                     process.kill()
 
 
-async def measure(front, channel, ca, key, protocol, enabled, warm, seconds):
+async def measure(front, channel, ca, key, protocol, enabled, warm, seconds, recovery):
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp)
         cert = write(folder,'client.pem',key)
@@ -254,16 +266,23 @@ async def measure(front, channel, ca, key, protocol, enabled, warm, seconds):
                 raise RuntimeError('Unexpected ALPN')
             return lab.Client(reader,writer,negotiated)
 
-        return await asyncio.wait_for(lab.trial(FRONT,write(folder,'ca.pem',ca),channel,protocol,
+        trust = write(folder,'ca.pem',ca)
+        if recovery:
+            context = ssl.create_default_context(cafile=trust)
+            context.set_alpn_protocols([protocol])
+            connect = partial(authenticated,FRONT,context,protocol)
+            return await asyncio.wait_for(rollback.measure(connect,channel,seconds),120)
+        return await asyncio.wait_for(lab.trial(FRONT,trust,channel,protocol,
                                      enabled,warm,seconds,lab.STANDARD,connect=authenticated),
                                      warm+seconds+120)
 
 
-def run(profile, directory, front, back, *, local=False):
+def run(profile, directory, front, back, *, local=False, recovery=False):
     endpoints(front,back,local)
     require(not local or profile == 'smoke','Loopback is smoke-only')
     require(local or os.geteuid() != 0,'Run unprivileged')
     warm, seconds, repeats = PROFILES[profile]
+    recovery_seconds = rollback.SMOKE_SECONDS if profile=='smoke' else rollback.TARGET_SECONDS
     directory.mkdir(mode=0o700,exist_ok=False)
     nonce = secrets.token_hex(32)
     hosts = {'client':identity(nonce)}
@@ -275,36 +294,54 @@ def run(profile, directory, front, back, *, local=False):
             print(json.dumps(row,sort_keys=True),file=stream,flush=True)
             os.fsync(stream.fileno())
 
+        def execute(protocol, enabled, recovering):
+            with ExitStack() as stack:
+                workers = {k:stack.enter_context(launch(address,local))
+                           for k,address in [('origin',back),('gateway',front)]}
+                for role,channel in workers.items():
+                    info = channel.request(dict(nonce=nonce,local=local))
+                    require(hosts.setdefault(role,info) == info,'Guest restarted or changed')
+                metadata = verify_hosts(hosts,local)
+                if not rows:
+                    record(dict(at=lab.stamp(lab.utcnow()),hosts=metadata,
+                                topology='loopback' if local else 'three guests',
+                                gateway_cpus=metadata['gateway']['affinity'][:4],address_space_gib=8,journal='WAL',
+                                synchronous='FULL',warm=warm,offered=lab.STANDARD.rate))
+                ca, server, key = pair(lab.HOST)
+                root, origin, peer = pair(lab.ORIGIN)
+                options = dict(front=front,back=back,enabled=enabled,recovery=recovering)
+                for role, details in [('origin',dict(ca=root,server=origin)),
+                                      ('gateway',dict(ca=ca,server=server,back_ca=root,peer=peer))]:
+                    require(workers[role].request(dict(role=role,**options,**details)) == {'ready':True},
+                            'Worker not ready')
+                duration = recovery_seconds if recovering else seconds
+                result = asyncio.run(measure(front,workers['gateway'],ca,key,protocol,enabled,warm,duration,recovering))
+            return result
+
+        recoveries = []
         for protocol in ('http/1.1','h2'):
+            if recovery or profile=='full':
+                event = dict(protocol=protocol,**execute(protocol,True,True))
+                recoveries.append(event)
+                write(directory,'recovery-'+protocol.replace('/','-')+'.json',json.dumps(event,sort_keys=True)+'\n')
+                print(protocol,'rollback',event['rollback_ms'],'ms',flush=True)
             for number in range(1,repeats+1):
                 for enabled in ((False,True) if number%2 else (True,False)):
-                    with ExitStack() as stack:
-                        workers = {k:stack.enter_context(launch(address,local))
-                                   for k,address in [('origin',back),('gateway',front)]}
-                        for role,channel in workers.items():
-                            info = channel.request(dict(nonce=nonce,local=local))
-                            require(hosts.setdefault(role,info) == info,'Guest restarted or changed')
-                        metadata = verify_hosts(hosts,local)
-                        if not rows:
-                            record(dict(at=lab.stamp(lab.utcnow()),hosts=metadata,
-                                        topology='loopback' if local else 'three guests',
-                                        gateway_cpus=metadata['gateway']['affinity'][:4],address_space_gib=8,journal='WAL',
-                                        synchronous='FULL',warm=warm,offered=lab.STANDARD.rate))
-                        ca, server, key = pair(lab.HOST)
-                        root, origin, peer = pair(lab.ORIGIN)
-                        options = dict(front=front,back=back,enabled=enabled)
-                        for role, details in [('origin',dict(ca=root,server=origin)),
-                                              ('gateway',dict(ca=ca,server=server,back_ca=root,peer=peer))]:
-                            require(workers[role].request(dict(role=role,**options,**details)) == {'ready':True},
-                                    'Worker not ready')
-                        result = asyncio.run(measure(front,workers['gateway'],ca,key,protocol,enabled,warm,seconds))
+                    result = execute(protocol,enabled,False)
                     record(dict(protocol=protocol,trial=number,inspection=enabled,**result))
                     print(protocol,number,'monitor' if enabled else 'baseline',result['rate'],'requests/s',flush=True)
     require(identity(nonce) == hosts['client'],'Client changed during capture')
     report = dict(profile=profile,topology=rows[0]['topology'],production_approved=False,
                   completed_trials=len(rows)-1,sha256=hashlib.sha256(raw.read_bytes()).hexdigest())
+    report['throughput_misses'] = [dict(protocol=r['protocol'],trial=r['trial'],
+                                       inspection=r['inspection'],rate=r['rate'])
+                                   for r in rows[1:] if r['rate'] < 250]
     if profile != 'smoke':
         report.update(summary(rows,profile=='full'))
+    if recoveries:
+        report.update(recovery=recoveries,recovery_limits_met=rollback.summarize(recoveries,recovery_seconds))
+        report['combined_limits_met'] = (profile=='full' and not local and report['all_pairs_met']
+                                         and report['recovery_limits_met'])
     write(directory,'report.json',json.dumps(report,indent=2,sort_keys=True)+'\n')
     return report
 
@@ -320,6 +357,7 @@ if __name__ == '__main__':
         parser.add_argument('--gateway')
         parser.add_argument('--origin')
         parser.add_argument('--loopback',action='store_true')
+        parser.add_argument('--recovery',action='store_true',help='include signed rollback in smoke or short runs (automatic for full)')
         args = parser.parse_args()
         if args.loopback:
             if args.gateway or args.origin or args.profile != 'smoke':
@@ -327,4 +365,4 @@ if __name__ == '__main__':
             args.gateway = args.origin = '127.0.0.1'
         elif not args.gateway or not args.origin:
             parser.error('Supply both dedicated guest addresses.')
-        print(json.dumps(run(args.profile,args.output,args.gateway,args.origin,local=args.loopback),indent=2))
+        print(json.dumps(run(args.profile,args.output,args.gateway,args.origin,local=args.loopback,recovery=args.recovery),indent=2))
