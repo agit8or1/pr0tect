@@ -19,7 +19,11 @@ from .policy import literal_path
 from .sources import Sources
 from .management import PRIVATE
 from .profile import Invalid
-from .transport import MAX_HEADERS, Message, Refused, forward, read_request, send_response
+from .transport import (MAX_HEADERS, IdleClose, Message, OriginSession, Refused, _tokens,
+                        forward, read_request, send_response)
+
+SESSION_REQUESTS = 32
+NEXT_REQUEST_TIMEOUT = 5
 
 LABEL = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
 FIELDS = {'host', 'address', 'port', 'listen', 'mode', 'profile', 'cert', 'key', 'ca'}
@@ -132,9 +136,9 @@ class WebService:
         self.reasons = dict(method=0, size=0, rule=0, uninspected=0,
                             source_allow=0, source_reputation=0, source_country=0, unmapped=0)
 
-    async def upstream(self, request):
+    async def upstream(self, request, session=None):
         return await forward(request, self.origin, self.trust, address=self.cfg['address'],
-                             authority=self.cfg['host'])
+                             authority=self.cfg['host'], session=session)
 
     async def check(self):
         try:
@@ -194,9 +198,20 @@ class WebService:
             await self.server.wait_closed()
             self.server = None
 
-    async def exchange(self, reader, writer):
+    async def exchange(self, reader, writer, index, session, identity):
         cfg = self.cfg
-        conn, request = await read_request(reader, writer, cfg['host'], int(cfg['listen']))
+        try:
+            async with asyncio.timeout(NEXT_REQUEST_TIMEOUT if index else None):
+                conn, request = await read_request(reader, writer, cfg['host'], int(cfg['listen']), idle=bool(index))
+        except asyncio.TimeoutError:
+            if index:
+                raise IdleClose from None
+            raise
+        if identity is not self.front or (self.expiry and datetime.now(timezone.utc) >= self.expiry):
+            raise Refused(503)
+        # Never discard buffered bytes and then interpret them as another request.
+        persistent = (not conn.trailing_data[0] and
+                      _tokens(request.head.headers, b'connection') == {b'keep-alive'})
         self.last = datetime.now(timezone.utc).isoformat(timespec='seconds')
         cfg = self.cfg
         methods = (b'GET', b'HEAD', b'POST') if cfg['profile'] == 'forms' else (b'GET', b'HEAD')
@@ -223,18 +238,34 @@ class WebService:
             if cfg['mode'] == 'block':
                 self.blocked += 1
                 raise Refused(403)
-        response = await self.upstream(request)
-        send_response(writer, conn, response)
+        response = await self.upstream(request, session if persistent or index else None)
+        again = send_response(writer, conn, response, reuse=persistent and index + 1 < SESSION_REQUESTS)
         self.delivered += 1
         self.problem = 'Server returned an error. Check the application.' if response.head.status_code >= 500 else ''
 
+        return again
+
     async def handle(self, reader, writer):
         task = asyncio.current_task()
+        session = None
         try:
             if len(self.tasks) >= 16 or (self.expiry and datetime.now(timezone.utc) >= self.expiry):
                 raise Refused(503)
             self.tasks.add(task)
-            await asyncio.wait_for(self.exchange(reader, writer), 12)
+            session = OriginSession() if self.protocol == 'https' else None
+            identity = self.front
+            for index in range(SESSION_REQUESTS):
+                if index and identity is not self.front:
+                    break
+                if not await asyncio.wait_for(self.exchange(reader, writer, index, session, identity), 12):
+                    break
+                # Bound slow clients without appending a second response on timeout.
+                try:
+                    await asyncio.wait_for(writer.drain(), 5)
+                except (OSError, asyncio.TimeoutError):
+                    break
+        except IdleClose:
+            pass
         except (Refused, h11.ProtocolError, OSError, asyncio.TimeoutError) as exc:
             status = exc.status if isinstance(exc, Refused) else (400 if isinstance(exc, h11.RemoteProtocolError) else 502)
             if status != 403:
@@ -243,6 +274,8 @@ class WebService:
                 self.problem = 'Request failed. Check server connectivity, limits and certificates.'
             writer.write(f'HTTP/1.1 {status} Refused\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'.encode())
         finally:
+            if session:
+                session.close()
             writer.close()
             self.tasks.discard(task)
 

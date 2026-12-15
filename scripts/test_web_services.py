@@ -491,3 +491,95 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(cleared['routes'][0]['sources'])
             await self.web.action('block', key)
             self.assertIn(b'200 OK', await self.request())
+
+    async def persistent_origin(self):
+        """A disposable TLS origin for sequential, length-delimited requests."""
+        server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        server.load_cert_chain(self.root / 'server.pem')
+        self.origin_connections = 0
+        self.origin_requests = 0
+
+        async def serve(reader, writer):
+            self.origin_connections += 1
+            try:
+                while True:
+                    head = await asyncio.wait_for(reader.readuntil(b'\r\n\r\n'), 8)
+                    size = next((int(line.split(b':', 1)[1]) for line in head.split(b'\r\n')
+                                 if line.lower().startswith(b'content-length:')), 0)
+                    if not 0 <= size <= 8192:
+                        return
+                    data = await asyncio.wait_for(reader.readexactly(size), 5)
+                    self.origin_requests += 1
+                    body = data or b'lab response'
+                    writer.write(b'HTTP/1.1 200 OK\r\nContent-Length: ' + str(len(body)).encode()
+                                 + b'\r\n\r\n')
+                    if not head.startswith(b'HEAD '):
+                        writer.write(body)
+                    await writer.drain()
+                    if b'connection: close' in head.lower():
+                        return
+            except (asyncio.TimeoutError, asyncio.IncompleteReadError, OSError):
+                pass
+            finally:
+                writer.close()
+
+        origin = await asyncio.start_server(serve, '127.0.0.2', 0, ssl=server)
+        self.addCleanup(origin.close)
+        return str(origin.sockets[0].getsockname()[1])
+
+    async def test_keep_alive_rechecks_policy_and_reuses_only_one_client_session(self):
+        with self.isolated(), self.subTest(transport='https'):
+            port = await self.persistent_origin()
+            review = await self.web.action('test', dict(self.cfg, port=port, mode='monitor'))
+            state = await self.web.action('apply', dict(id=review['ticket']))
+            key = state['routes'][0]['id']
+            ctx = ssl.create_default_context(cadata=self.cfg['ca'])
+            connections = self.origin_connections
+            async with asyncio.timeout(10):
+                for client in range(2):
+                    reader, writer = await asyncio.open_connection('127.0.0.1', int(self.cfg['listen']),
+                        ssl=ctx, server_hostname=self.cfg['host'])
+                    try:
+                        for method in ('GET', 'GET', 'POST'):
+                            if method == 'POST':
+                                await self.web.action('block', dict(id=key))
+                            writer.write(f"{method} / HTTP/1.1\r\nHost: {self.cfg['host']}\r\nConnection: keep-alive\r\nContent-Length: 0\r\n\r\n".encode())
+                            await writer.drain()
+                            head = await reader.readuntil(b'\r\n\r\n')
+                            if method == 'GET':
+                                self.assertIn(b'200 OK', head)
+                                self.assertEqual(await reader.readexactly(12), b'lab response')
+                            else:
+                                self.assertIn(b'403 Refused', head)
+                                self.assertEqual(await reader.read(), b'')
+                        self.assertEqual(self.origin_connections, connections + client + 1)
+                    finally:
+                        writer.close()
+                        await writer.wait_closed()
+            row = self.web.snapshot()['routes'][0]
+            self.assertEqual((row['delivered'], row['blocked'], row['errors']), (4, 2, 0))
+
+    async def test_http_session_cap_and_idle_close(self):
+        with self.isolated():
+            cfg = await self.plain_origin()
+            review = await self.web.action('test', cfg)
+            await self.web.action('apply', dict(id=review['ticket']))
+            async with asyncio.timeout(10):
+                for idle in (False, True):
+                    with patch('pr0tect.web_services.SESSION_REQUESTS', 2), \
+                            patch('pr0tect.web_services.NEXT_REQUEST_TIMEOUT', 0.2):
+                        reader, writer = await asyncio.open_connection('127.0.0.1', int(cfg['listen']))
+                        try:
+                            for index in range(1 if idle else 2):
+                                writer.write(f"GET / HTTP/1.1\r\nHost: {cfg['host']}\r\nConnection: keep-alive\r\n\r\n".encode())
+                                await writer.drain()
+                                head = await reader.readuntil(b'\r\n\r\n')
+                                self.assertIn(b'200 OK', head)
+                                self.assertEqual(b'connection: close' in head.lower(), index == 1)
+                                self.assertEqual(await reader.readexactly(12), b'lab response')
+                            self.assertEqual(await reader.read(), b'')
+                        finally:
+                            writer.close()
+                            await writer.wait_closed()
+            row = self.web.snapshot()['routes'][0]
+            self.assertEqual((row['delivered'], row['errors']), (3, 0))
