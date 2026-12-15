@@ -209,5 +209,7 @@ def send_response(writer, conn, message, *, reuse=False):
     if message.body:
         chunks.append(conn.send(h11.Data(data=message.body)))
     chunks.append(conn.send(h11.EndOfMessage()))
-    writer.writelines(chunks)
+    # EndOfMessage can produce an empty buffer. A zero-length tail must
+    # never keep a plain socket's write queue open after the response.
+    writer.writelines([chunk for chunk in chunks if chunk])
     return reuse and conn.our_state is h11.DONE and conn.their_state is h11.DONE

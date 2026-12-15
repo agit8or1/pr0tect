@@ -57,7 +57,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(self.cleanup)
 
     async def cleanup(self):
-        await self.web.close()
+        await asyncio.wait_for(self.web.close(), 10)
 
     def isolated(self):
         return patch('pr0tect.web_services.PRIVATE', (ipaddress.ip_network('127.0.0.2/32'),))
@@ -342,7 +342,10 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             await echo(reader, writer)
 
         server = await asyncio.start_server(count, '127.0.0.2', 0)
-        self.addAsyncCleanup(server.wait_closed)
+        async def closed():
+            await asyncio.wait_for(server.wait_closed(), 5)
+
+        self.addAsyncCleanup(closed)
         self.addCleanup(server.close)
         return dict(self.cfg, protocol='http', port=str(server.sockets[0].getsockname()[1]),
                     listen=free_port(), cert='', key='', ca='')
@@ -351,6 +354,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         reader, writer = await asyncio.open_connection('127.0.0.1', int(cfg['listen']))
         try:
             writer.write(f"{method} /headers HTTP/1.1\r\nHost: {cfg['host']}\r\nConnection: close\r\n\r\n".encode())
+            await writer.drain()
             return await asyncio.wait_for(reader.read(), 5)
         finally:
             writer.close()

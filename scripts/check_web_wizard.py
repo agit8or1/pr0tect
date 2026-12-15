@@ -31,13 +31,13 @@ class Wizard(fixtures.WebTests):
         # values may contain disposable authentication or certificate data.
         async def progress():
             while True:
-                await asyncio.sleep(15)
+                await asyncio.sleep(3)
                 for task in asyncio.all_tasks():
                     frame = task.get_coro()
                     while frame is not None:
                         code = getattr(frame, 'cr_code', None)
                         current = getattr(frame, 'cr_frame', None)
-                        if code and current and code.co_filename.endswith(('check_web_wizard.py', 'test_web_services.py')):
+                        if code and current and code.co_filename.endswith(('check_web_wizard.py', 'test_web_services.py', 'web_services.py', 'transport.py', 'lab.py')):
                             print('wizard wait line', current.f_lineno, flush=True)
                         frame = getattr(frame, 'cr_await', None)
         diagnostic = asyncio.create_task(progress())
