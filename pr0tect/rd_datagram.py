@@ -36,6 +36,8 @@ class Companion(asyncio.DatagramProtocol):
             data = sock.recv(4097)
             if 0<len(data)<=4096:
                 self.transport.sendto(data,peer)
+                if parent.observation and parent.observation.live():
+                    parent.observation.transport['udp_received'] += 1
         except BlockingIOError:
             return
         except OSError:
@@ -71,6 +73,8 @@ class Companion(asyncio.DatagramProtocol):
                 expiry.cancel()
             self.paths[peer] = (sock,self.loop.call_later(30,self.drop,peer),parent,parent.paths[client])
             sock.send(data)
+            if parent.observation and parent.observation.live():
+                parent.observation.transport['udp_sent'] += 1
             if fresh:
                 item.record(client,'forwarded','UDP association opened')
         except OSError:

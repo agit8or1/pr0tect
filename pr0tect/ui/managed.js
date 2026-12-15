@@ -134,7 +134,7 @@ function render(){
  for(const link of document.querySelectorAll('nav button'))link.setAttribute('aria-current',link.dataset.action===(page==='liveWizard'?'service':page)?'page':'false');
  for(const link of document.querySelectorAll('nav button'))link.classList.toggle('active',link.getAttribute('aria-current')==='page');
  if(page==='history'){showHistory();return;}
- if(page==='appCheck'){ $('gatewayView').innerHTML=applicationView();return; }
+ if(page==='appCheck'){ $('gatewayView').innerHTML=applicationView();observeClients('read');return; }
  if(page==='policy'){ $('gatewayView').innerHTML=policyView()+restrictionView();return; }
  if(page==='events'){
   $('gatewayView').innerHTML=logView();logData=null;logAction('reload');return;
@@ -173,6 +173,8 @@ document.addEventListener('click',e=>{
   if(checkedService){appReport=null;visit('appCheck');}
   return;
  }
+ if(cmd==='observe')return observeClients(key);
+ if(cmd==='exportObservation'&&clientReport)return downloadLocal('client-traffic','json',clientReport);
  if(cmd==='runChecks')return runApplicationChecks();
  if(cmd==='exportChecks'&&appReport)return downloadLocal('service-check','json',appReport);
  if(cmd==='restriction')return restrictionAction(key);
@@ -229,6 +231,7 @@ document.addEventListener('change',event=>{
  if(!preset){$('presetHint').textContent='';return;}
  const [kind,port,listen,path,hint]=preset;
  $('lr-kind').value=kind;$('lr-port').value=listen;$('lr-upstream').value=port;$('lr-path').value=path;
+ $('lr-methods').value=event.target.value==='exchange'?'GET HEAD POST OPTIONS':'GET HEAD POST';
  $('presetHint').textContent=hint;
  protocolFields();
 });

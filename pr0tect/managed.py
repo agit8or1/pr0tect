@@ -74,6 +74,8 @@ class GatewayAdmin(LocalHTTP):
                 raise Refused(400)
             action = head.target[10:].decode()
             result = await self.listeners.request(action,message.body,getattr(message,'session_key',None))
+            if action == 'application-observe' and 'change' in result:
+                self.history.record(message.operator,'observation-'+result.pop('change'),result['service'])
             if action in ('start','enable','stop','remove','block','unblock','policy','reject-restriction','approve-restriction','rollback-restriction'):
                 self.history.record(message.operator,action,result.pop('changed',''),
                                     'failed' if 'error' in result else 'completed')

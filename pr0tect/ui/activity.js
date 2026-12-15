@@ -172,7 +172,9 @@ function applicationView(){
  ' Record the actual server and client versions. No credentials are sent.</p><div class="customForm">'+
  '<label>Server build<input id="serverBuild" inputmode="decimal" placeholder="Numeric version"></label>'+
  '<label>Client version<input id="clientBuild" inputmode="decimal" placeholder="Numeric version"></label></div>'+
- button('runChecks','Run origin checks','primary')+'<div id="checkReport" role="status"></div></section>';
+ button('runChecks','Run origin checks','primary')+'<div id="checkReport" role="status"></div></section>'+
+ '<section class="surface"><h2>Observe client traffic</h2><p>Enter the versions above and start before connecting a test client. Counts cover all clients on this listener for up to two hours. Use an isolated service. Results stay in memory until replaced or the gateway restarts.</p>'+
+ '<div id="observation" role="status">Reading listener…</div></section>';
 }
 async function runApplicationChecks(){
  const s=checkedService, area=$('checkReport');
@@ -190,4 +192,50 @@ async function runApplicationChecks(){
    '<p>Still unverified · '+esc(report.unverified.join(', '))+'</p>'+button('exportChecks','Export results');
  }catch(e){area.textContent=e.message;}
  finally{delete area.dataset.busy;}
+}
+
+let clientReport=null;
+function observationView(o){
+ const refresh=button('observe:read','Refresh counts');
+ if(!o)return '<p>No client observation recorded.</p>'+button('observe:start','Start observation','primary')+refresh;
+ const live=o.state==='observing';
+ const row=(label,value)=>'<div class="gatewayRow"><span>'+esc(label)+'</span><b>'+esc(String(value))+'</b></div>';
+ let html='<h3>'+esc(o.state)+' · '+o.elapsed_seconds+' seconds</h3><p>Server '+esc(o.server_build)+' · client '+esc(o.client_version)+' · versions entered by operator</p>';
+ if(o.workflows){
+  const labels={owa:'OWA pages',sign_in:'OWA sign-in',sign_out:'OWA sign-out',autodiscover:'Autodiscover',sync_options:'ActiveSync OPTIONS',sync_post:'ActiveSync POST'};
+  for(const [key,label] of Object.entries(labels)){
+   const c=o.workflows[key];
+   html+=row(label,c.success+' OK · '+c.redirect+' redirects · '+c.challenge+' HTTP 401 · '+c.denied+' denied locally · '+c.other+' other');
+  }
+  html+='<p>Confirm sign-in, message readback, sign-out, returned settings and both sync stages on the client. A successful HTTP response alone cannot confirm these steps.</p>';
+ }else{
+  const t=o.transport;
+  html+=row('New TCP connections',t.opened)+row('Still open at last count',t.active)+row('Traffic in both directions',t.bidirectional)+
+   row('Longest TCP connection',t.longest_seconds+' seconds')+row('Closed TCP connections',t.closed)+row('Idle timeouts',t.idle_timeouts)+
+   row('Paired UDP datagrams',t.udp_sent+' to origin · '+t.udp_received+' to client')+
+   '<p>Confirm sign-in, reconnection and negotiated UDP on the native client. A new TCP connection may belong to another user. Desktop contents are outside inspection scope.</p>';
+ }
+ return html+'<div class="actions">'+refresh+(live?button('observe:stop','Stop observation'):button('observe:start','Replace with new observation'))+
+  button('exportObservation','Export counts')+'</div>';
+}
+async function observeClients(action){
+ const area=$('observation'), s=checkedService;
+ if(!s||!area||area.dataset.busy)return;
+ area.dataset.busy='1';
+ const request={name:s.name,expected:s.version,action};
+ if(action!=='read')request.previous=clientReport?.observation?.run||null;
+ if(action==='start'){
+  request.build=$('serverBuild').value.trim();
+  request.client=$('clientBuild').value.trim();
+ }
+ area.textContent='Reading listener…';
+ try{
+  const result=await customerRequest('live/application-observe',JSON.stringify(request));
+  if(!area.isConnected)return;
+  if(result.error)throw Error(result.error);
+  clientReport={...result,gateway:data.software?.current||'source'};
+  area.innerHTML=observationView(result.observation);
+ }catch(e){
+  area.innerHTML='<p>'+esc(e.message)+'</p>'+button('observe:read','Refresh counts');
+ }finally{delete area.dataset.busy;}
 }

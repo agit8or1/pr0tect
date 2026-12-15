@@ -96,6 +96,8 @@ def change(routes, action, data, session):
     except BaseException:
         item.restriction = previous
         raise
+    if item.observation:
+        item.observation.finish('restriction changed')
     item.version = secrets.token_hex(12)
     item.proposal = None
     routes.pending = {k:v for k,v in routes.pending.items() if v[2] is not item}

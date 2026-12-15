@@ -94,6 +94,9 @@ class RoadmapFeatures(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(TimeoutError):
                 await asyncio.wait_for(loop.sock_recv(sock,100),0.08)
             self.item.server=Mock(wait_closed=AsyncMock())
+            reply=await self.routes.request('application-observe',json.dumps(dict(name='private',
+                expected=self.item.version,action='start',previous=None,build='10.0',client='10.1')).encode())
+            self.assertEqual(reply['observation']['transport']['udp_sent'],0)
             self.item.paths['127.0.0.1']={object()}
             await loop.sock_sendto(sock,b'during',dest)
             self.assertEqual(await asyncio.wait_for(loop.sock_recv(sock,100),2),b'during')
@@ -102,6 +105,8 @@ class RoadmapFeatures(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(TimeoutError):
                 await asyncio.wait_for(loop.sock_recv(sock,100),0.08)
             self.assertFalse(udp.companion.paths)
+            counts=self.item.observation.snapshot()['transport']
+            self.assertEqual((counts['udp_sent'],counts['udp_received']),(1,1))
 
     async def test_end_to_end_stream(self):
         self.assertTrue((await exercise(1))['reconnected'])

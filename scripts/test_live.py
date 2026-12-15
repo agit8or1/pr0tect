@@ -181,12 +181,16 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
         self.assertIn('error',await self.request('test',**dict(self.cfg,allow='0.0.0.0/0')))
         review = await self.request('test',**self.cfg)
         await self.request('enable',ticket=review['ticket'])
+        from pr0tect.service_checks import Observation
+        observation=Observation('rd','1.2','2.3','test')
+        self.routes.items['portal'].observation=observation
         reader,writer = await asyncio.open_connection('127.0.0.1',self.cfg['port'])
         self.assertEqual(await reader.readexactly(9),b'connected')
         writer.write(b'hello')
         self.assertEqual(await reader.readexactly(5),b'hello')
         writer.close()
         self.assertIsNone(self.routes.snapshot()['services'][0]['fingerprint'])
+        self.assertEqual(observation.snapshot()['transport']['bidirectional'],1)
 
     async def test_udp_dns_allowed_and_invalid(self):
         class Resolver(asyncio.DatagramProtocol):
@@ -277,6 +281,38 @@ class LiveProtection(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(activity.summary()['hours'][-1]['waf'],1001)
         with patch.object(live.time,'time',return_value=25*3600):
             self.assertFalse(any('waf' in h for h in activity.summary()['hours']))
+
+    async def test_observation_counts_real_only_and_stops(self):
+        await self.enable()
+        service = self.routes.items['portal']
+        base = dict(name='portal',expected=service.version)
+        async def observe(op, **fields):
+            return await self.routes.request('application-observe',
+                json.dumps(dict(base,action=op,**fields)).encode())
+        self.assertIsNone((await observe('read'))['observation'])
+        args = dict(build='15.2.1',client='16.0',previous=None)
+        first = (await observe('start',**args))['observation']
+        self.assertIn('error',await observe('start',**args))
+        await self.request('application-check',**base,product='exchange',build='15.2.1',client='16.0')
+        self.assertEqual(first['workflows'],(await observe('read'))['observation']['workflows'])
+        request=b'GET /owa/PRIVATE?secret=PRIVATE HTTP/1.1\r\nHost: app.example\r\nCookie: PRIVATE\r\n\r\n'
+        self.assertIn(b'200 OK',await self.send(request))
+        self.filter.blocked.return_value=True
+        self.assertIn(b'403',await self.send(request))
+        self.assertIn('error',await observe('stop',previous='stale'))
+        result=(await observe('stop',previous=first['run']))['observation']
+        self.assertEqual(result['workflows']['owa']['success'],1)
+        self.assertEqual(result['workflows']['owa']['denied'],1)
+        self.assertFalse(result['native_verified'])
+        self.assertNotIn('PRIVATE',json.dumps(result))
+        await self.send(request)
+        self.assertEqual(result,(await observe('read'))['observation'])
+        args['previous']=first['run']
+        next_run=(await observe('start',**args))['observation']
+        self.assertNotEqual(first['run'],next_run['run'])
+        self.assertIn('error',await observe('stop',previous=first['run']))
+        await service.stop()
+        self.assertEqual((await observe('read'))['observation']['state'],'listener stopped')
 
     async def test_application_checks_distinguish_components_and_authentication(self):
         await self.enable()

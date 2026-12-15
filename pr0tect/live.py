@@ -146,6 +146,7 @@ class Listener:
         self.server = None
         self.tasks = set()
         self.paths = {}
+        self.observation = None
         self.routes = None
         self.companion = None
         self.counts = Counter(forwarded=0,blocked=0,errors=0,waf=0)
@@ -250,11 +251,17 @@ class Listener:
         loop = asyncio.get_running_loop()
         last = loop.time()
 
+        observation = self.observation
+        token = observation.opened() if observation else None
+        timed_out = False
+
         async def copy(src, dst):
             nonlocal last
             while chunk := await src.read(32768):
                 dst.write(chunk)
                 await asyncio.wait_for(dst.drain(), 30)
+                if token:
+                    observation.moved(token,1 if src is reader else 2)
                 last = loop.time()
             if dst.can_write_eof():
                 dst.write_eof()
@@ -267,12 +274,15 @@ class Listener:
             while pending:
                 remaining = idle - (loop.time() - last)
                 if remaining <= 0:
+                    timed_out = True
                     return
                 done, pending = await asyncio.wait(pending, timeout=remaining,
                                                    return_when=asyncio.FIRST_COMPLETED)
                 if any(not task.result() for task in done):
                     return
         finally:
+            if token:
+                observation.closed(token,timed_out)
             self.paths[peer].discard(writer)
             if not self.paths[peer]:
                 del self.paths[peer]
@@ -283,16 +293,24 @@ class Listener:
 
     async def exchange(self, reader, writer):
         conn, req = await read_request(reader, writer, self.c['host'], self.c['port'])
+        observation = self.observation
+        key = service_checks.workflow(req.head) if observation and observation.live() else None
         if not permitted(req,self.c['methods'].split()):
+            if key:
+                observation.response(key,None)
             raise Refused(403)
         peer = writer.get_extra_info('peername')[0]
         if not self.firewall:
             raise Refused(503)
         if await self.firewall.blocked(req,peer,self.bind,self.c['port']):
+            if key:
+                observation.response(key,None)
             denied = Refused(403)
             denied.reason = 'WAF'
             raise denied
         response = await self.web(req,peer)
+        if key:
+            observation.response(key,response.head.status_code)
         send_response(writer,conn,response)
         self.record(peer, 'forwarded', 'Origin response', response.head.status_code)
         await writer.drain()
@@ -347,6 +365,8 @@ class Listener:
         self.error = ''
 
     async def stop(self):
+        if self.observation:
+            self.observation.finish('listener stopped')
         if self.server:
             self.server.close()
         for task in list(self.tasks):
@@ -441,6 +461,8 @@ class Routes:
             print('Could not remove expired restriction from storage',flush=True)
             return
         item.restriction = None
+        if item.observation:
+            item.observation.finish('restriction expired')
         if self.history:
             self.history.record('system','Restriction expired',item.c['name'])
 
@@ -507,6 +529,8 @@ class Routes:
 
     async def change(self, action, data):
         self.pending = {k:v for k,v in self.pending.items() if v[0] > time.monotonic()}
+        if action == 'application-observe':
+            return service_checks.observe(self,data)
         if action == 'application-check':
             return await service_checks.report(self,data)
         if action == 'events':
@@ -547,6 +571,8 @@ class Routes:
                 item.c = previous
                 raise
             item.allow, item.deny = allow, deny
+            if item.observation:
+                item.observation.finish('policy changed')
             item.version = secrets.token_hex(12)
             self.pending = {k:v for k,v in self.pending.items() if v[2] is not item}
             if action == 'policy':
