@@ -139,3 +139,16 @@ For the slowest inspected reads, the inspector itself averaged 0.042 ms on HTTP/
 The last two columns overlap the other measurements. Prior audit overlap counts time waiting on the previous request's audit receipt on the same connection after client dispatch. Timer overlap counts time coincident with a gateway timer waking at least two milliseconds late. It can include normal work or scheduling delays and cannot establish a cause. The two columns must not be added to total latency.
 
 Reproduce with `PYTHONPATH=. python scripts/capacity_profile.py` on an isolated Linux runner with sufficient CPUs. Use `python scripts/timing_report.py` to reconcile the published tables. Instrumentation adds overhead. The original dedicated capacity requirements still apply.
+
+## December 15 regression check
+
+The [candidate](https://github.com/agit8or1/pr0tect/commit/3cb0dc7de5377bd5b3d2dc1ed30c4792bfb7667c) missed the HTTP/2 throughput target and all four HTTP/1.1 added latency limits on this shared runner. These are synthetic gateway measurements. The Add service listener has a separate HTTP/1.1 implementation.
+
+| Run | Protocol | Requests/s off | Requests/s on | Added read p95 ms | Added JSON p95 ms | Added read p99 ms | Added JSON p99 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Before snapshot timestamp](capacity-precheck-20261215.jsonl) | HTTP/1.1 | 259.602 | 252.306 | −72.714 | −50.865 | −64.244 | −74.668 |
+| Before snapshot timestamp | HTTP/2 | 252.607 | 243.273 | −51.660 | −45.137 | −54.795 | −55.103 |
+| [Candidate](capacity-smoke-20261215.jsonl) | HTTP/1.1 | 253.166 | 254.270 | +36.387 | +28.169 | +20.124 | +18.825 |
+| Candidate | HTTP/2 | 220.905 | 230.671 | −236.582 | −264.906 | −31.414 | −227.129 |
+
+Each four-second interval used 200 connections and recorded all 1,040 requests. Inspection-on runs had zero audit losses, gaps or errors. The disabled controls recorded the expected inspection gaps. Baseline rates and scheduling delays varied substantially, so negative differences cannot establish a benefit. Both runs used the smoke profile. Dedicated paired trials and recovery measurements remain required.
