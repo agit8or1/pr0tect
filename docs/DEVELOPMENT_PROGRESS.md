@@ -4,19 +4,21 @@
 
 **Hold installation.** The roadmap still records 95/103. See the eight open items below. The next testing checkpoint is December 21. VM commands failed during sandbox loopback initialization. No installed service, logs or VM resources were inspected. No local deployment or reboot was attempted.
 
-[Hosted run 150](https://github.com/agit8or1/pr0tect/actions/runs/49590418010) passed at [ecb4bf3](https://github.com/agit8or1/pr0tect/commit/ecb4bf3f74c2b8589f9fc7eed30218800b667f4d). Python discovery ran 383 tests in 217.892 seconds with 376 passes, seven skips and zero failures. Live Chrome, offline dashboard, private upgrade and reversal, and second-runner restore passed. The origin matrix was skipped. The new live route archive tests ran in the Python suite. The second-runner exercise covers the separate configuration backup.
+[Hosted run 157](https://github.com/agit8or1/pr0tect/actions/runs/49596269775) passed at [4ab6419](https://github.com/agit8or1/pr0tect/commit/4ab6419b770b9f8a88f14b4f3967c800294d3b88). Python discovery ran 390 tests in 241.579 seconds with 383 passes, seven skips and zero failures. Live Chrome, the offline dashboard, private upgrade and reversal and second-runner restore passed. The IIS, Apache and Nginx matrix was skipped. The second-runner exercise uses the configuration backup. Live route archive tests ran in the Python suite.
 
-The authenticated browser test exercised first-run setup and MFA, failed connection and correction, initial zero counts, adding a path rule, monitoring and enforcement, certificate replacement and loss of origin connectivity. Socket tests covered invalid replacement keys, storage failure, JSON contracts, restart and encrypted offline route recovery. Follow the [live operator guide](WEB_SERVICES.md) for current controls. Older entries below describe the state at their listed revisions.
+Chrome exercised first-run MFA, connection correction, initial zero counts, live source controls, path restrictions, monitoring, blocking, certificate replacement, origin failure and explicit HTTP onboarding. Earlier HTTP checks stalled waiting for a connection to close. Removing empty response buffers resolved the observed stall. Browser and socket checks passed again in runs 155–157.
+
+The [live operator guide](WEB_SERVICES.md) covers network allow lists, local reputation and country mappings, requests, certificate delivery and encrypted route backups. The optional issuer hook consumes certificates supplied by an external issuer. The [startup fallback](TEST_INSTALL.md#startup-fallback-on-systemd) has isolated Linux launcher tests. An installed systemd recovery exercise remains open. Later sections are historical entries from their respective revisions.
 
 ### Live HTTPS smoke measurement
 
-The [hosted listener job](https://github.com/agit8or1/pr0tect/actions/runs/49590418010/job/152705943068) measured 960 verified responses in 2.2016 seconds at 436.05 requests/s with eight clients. The origin received 880 requests. The gateway denied 80. No unexpected response or listener error was recorded.
+The [hosted listener job](https://github.com/agit8or1/pr0tect/actions/runs/49596269775/job/152727016396) measured 960 verified responses in 3.549 seconds at 270.50 requests/s with eight clients. The origin received 880 requests and the gateway denied 80. No unexpected response or listener error was recorded.
 
 | Request | Count | p50 ms | p95 ms | p99 ms |
 | --- | ---: | ---: | ---: | ---: |
-| Read | 640 | 18.143 | 18.869 | 26.181 |
-| Valid JSON | 240 | 17.907 | 19.012 | 28.411 |
-| Policy refusal | 80 | 9.377 | 9.856 | 15.183 |
+| Read | 640 | 29.212 | 30.106 | 30.932 |
+| Valid JSON | 240 | 28.984 | 29.674 | 30.442 |
+| Policy refusal | 80 | 15.020 | 15.755 | 15.977 |
 
 These are absolute timings with fresh TLS connections, shared resources and no inspection-off baseline. The [reproduction procedure](WEB_SERVICES.md#measure-the-live-https-listener) is separate from P6-05.
 
@@ -24,7 +26,7 @@ These are absolute timings with fresh TLS connections, shared resources and no i
 
 1. Confirm the branch and preserve local changes. Inspect VM resources, unit health and sanitized logs when shell access works. Rehearse in new directories on loopback.
 2. Test offline restoration of routes plus operator recovery on separate disposable machines. Check startup after an interrupted upgrade and after certificate expiry.
-3. Continue issuer-driven renewal, automatic upgrade reversal, HTTP listeners, live source controls and additional WAF coverage. Explicit certificate replacement and exact path or JSON rules address only part of that work.
+3. Rehearse an actual issuer hook and a failed systemd trial on disposable hosts. Verify supported application workflows, upstream compatibility, source classifications and non-web traffic separately. Keep the management interface private.
 4. Collect target-lab evidence and independent signed findings before reconsidering installation.
 
 ## 2026-12-15 · December 21 rehearsal
