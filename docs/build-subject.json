@@ -99,7 +99,7 @@
     "pr0tect/ui/sizing.css": "9ed60b7006bc583e4e265089e18cb7865e3a3f0537bbb9d226b9c04a54c94af6",
     "pr0tect/ui/sizing.js": "4cd794e07c4dd7b79c6f2947eabd218b42432b5a57b60e500342f3e9dddd1d15",
     "pr0tect/ui/views.css": "37734d9c3efc9374d1f110d35a86c6e5682e8ec0c49e535502cd0cfd669f9202",
-    "pr0tect/ui/wizard.js": "5406e4215c3c364fc67c6a65fdfd477079752e9c5d7b66864787ec965cff283e",
+    "pr0tect/ui/wizard.js": "e69fc1b1a32e616ded24759b53e332b858f524e50be7e876456387cea0ffc13a",
     "pr0tect/update_lab.py": "a024f69660468c4c96130375ef079abb1f48ae90745d75803119c5fc42669d28",
     "pr0tect/validation.py": "eee4c06a2f396f9a75e5ab4d704ac5b67093dd11d966e87919d02f11ee6e63d3",
     "pr0tect/verification.py": "66267537185b7b6d94bcc876d97eadc3da1992e6f6b7cbeb29bf9fecbe3a7776",
@@ -110,7 +110,7 @@
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "097bc2eeb1f820f1947a032560581af430d2b6519cb6792e3f989fbbdfeb2a82"
   },
-  "package_sha256": "963de00acaf685e39c757c9e7f21785956edb6c3080f1fdf0d0254a59357d5c2",
+  "package_sha256": "c74459ad503302ee3cf310d63525b7b6f3e48eec8d146b326aca3f2c8b03a8d4",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -120,6 +120,6 @@
     "hyperframe": "6.1.0",
     "qrcode": "8.2"
   },
-  "revision": "3cb0dc7de5377bd5b3d2dc1ed30c4792bfb7667c",
+  "revision": "a62a17228c3cb0297d1c4e9fa53f4e199dbca9af",
   "schema": "pr0tect-reviewed-build-v1"
 }

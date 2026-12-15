@@ -35,3 +35,7 @@ Source review of pr0tect/web_services.py and pr0tect/ui/wizard.js confirms the i
 - Next session should verify local Git status and branch divergence before updating any checkout. Check the installed unit and sanitized health information read-only. Run disposable listener and browser checks, then exercise restart and recovery with separate state. Do not use installed data as a fixture.
 
 No new acceptance credit. The eight criteria above and the live deployment gaps remain open for December 21.
+
+## Package verification follow-up
+
+The first dashboard change failed the container checks because the private QA inventory still identified the prior wizard. Recomputed the file table and canonical subject for a62a172 after reproducing both prior hashes and the original wizard hash. Only pr0tect/ui/wizard.js changed inside the package. Consult the verification run for the pin update before relying on container or restore results. No independent review or production approval is implied.
