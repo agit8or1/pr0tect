@@ -1,0 +1,10 @@
+{
+    "previous": "0.1.0-beta.6",
+    "offered": "0.1.0-beta.7",
+    "revision": "487fb50afbaceda9faf2ac72d68aa3ec21690374",
+    "package_sha256": "2a89dd2e58846266a2b84f721280a2b0f3f8c5bd769d0735c62a2681f3112dcb",
+    "channel": "main",
+    "tip": "8f68f397564b6393902623be42b07d10a3366f62",
+    "recheck": "current",
+    "installer_hashes": "verified"
+}

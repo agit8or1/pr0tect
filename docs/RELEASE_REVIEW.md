@@ -89,3 +89,24 @@ sudo -u pr0tect /usr/bin/python3 -I - "$(cat docs/build-subject.json)" < scripts
 ```
 
 The second command checks the selected application file table and revision, compares installed Python distribution metadata with direct pins and lists additional packages. It also checks the installed Debian packages for ModSecurity, CRS and Certbot. A missing host dependency, changed pin or mismatched application returns a nonzero exit code. Review unpinned distributions separately. This records local metadata and files on disk. It cannot authenticate the checkout, attest loaded process memory, verify dependency binaries or replace signed independent findings.
+
+## Verify the public update path
+
+For a new beta, run the following checks from a complete checkout with the project dependencies. Use the previous and proposed main commit IDs in that order. The examples use the beta.6 and beta.7 publications.
+
+```bash
+before=586eb5b73e411d388124250536367e2a17019118
+after=8f68f397564b6393902623be42b07d10a3366f62
+python scripts/review_build.py
+PYTHONPATH=.:scripts python scripts/check_published_update.py --offline "$before" "$after"
+```
+
+The offline check reads committed files, verifies ancestry and checks that the version increases. It compares the fresh and repair instructions with both pinned scripts and the selected package. Run the online check once the proposed commit is public on main.
+
+```bash
+PYTHONPATH=.:scripts python scripts/check_published_update.py "$before" "$after"
+```
+
+The online check requires the expected tip to still be current. It downloads both public archives into temporary directories, verifies their file tables, checks the installer hashes, and exercises the updater without an independent signature policy. It never executes a downloaded script, selects a package or restarts a gateway. Signed-policy installations still require valid release evidence.
+
+The [beta.7 verification](gateway-evidence/publication.json) recorded a beta.7 offer for beta.6 and a current result for beta.7. This verifies discovery and package integrity. Installation, restart and rollback on a field VM remain separate tests.
