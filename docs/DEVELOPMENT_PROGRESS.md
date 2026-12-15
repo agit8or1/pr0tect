@@ -108,3 +108,7 @@ The first HTTP rehearsal stalled while a loopback client waited for the end of t
 [Run 155](https://github.com/agit8or1/pr0tect/actions/runs/49595660004) passed the live Chrome and HTTPS smoke job after removing empty response write buffers. Chrome exercised explicit plaintext HTTP in addition to the HTTPS onboarding and replacement flow.
 
 Source c41cb49485365114e4915deb3dcfcc2374d1f218 adds a one-shot launcher for systemd updates. The prior build is selected before starting the candidate. A successful listener and package check selects the candidate for future starts. See [startup fallback](TEST_INSTALL.md#startup-fallback-on-systemd). Verify with the Linux subprocess tests on the pin revision. No installed service was restarted. An authorized isolated systemd upgrade and recovery rehearsal remains outstanding.
+
+## December 15 · Per-listener source controls
+
+Source fb5fd2d80cc295e76ce3d8379b3dbf769c4a8fb5 adds [IPv4 policy and country mapping](WEB_SERVICES.md#restrict-client-networks-and-countries) to HTTP and HTTPS services. Client identity comes from the socket peer. No feed is required. Monitoring records violations and blocking refuses requests before forwarding. Check the hosted browser and socket tests for configuration, restart and enforcement. Installation remains on hold pending the eight roadmap gaps and operational validation.
