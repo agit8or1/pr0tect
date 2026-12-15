@@ -4,6 +4,8 @@
 
 Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, correct time and outbound HTTPS. The service opens **Dashboard** after login. [Add and test a real HTTPS or TLS service](LIVE_SERVICES.md). Live listeners are opt-in. The installed app does not start the synthetic lab. Fresh installations use the pinned installer to add Git, ModSecurity, OWASP CRS and Certbot. The Certbot timer is enabled. [Check metrics, protocol support and certificate enrollment](PROTECTION.md). The management page is available from your private network. Do not expose it to the internet. [Full acceptance status](TEST_READINESS.md)
 
+For new cloud-image guests, see [headless VM provisioning and reboot checks](APPLIANCE.md).
+
 ## Existing installation · Upgrade to live service protection
 
 **Try [Software updates](#github-software-updates) first.** Use the repair command only for migration, missing system packages or recovery. Build `0744423b98` adds [optional signed web updates](RELEASE_REVIEW.md#signed-web-updates) and retains [service presets, temporary restrictions and appliance migration](MANAGED_ROADMAP.md) alongside [traffic history, live policy editing and admin history](PROTECTION.md#investigate-traffic). From build `7cc9d2d63a` use **Check GitHub → Install & restart**.

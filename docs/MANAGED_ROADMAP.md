@@ -44,7 +44,15 @@ The gateway never logs in to a firewall. [appliance_lease.sh](../scripts/applian
 
 On the appliance console run `sh appliance_lease.sh opnsense SUFFIX` or `sh appliance_lease.sh pfsense SUFFIX`. Enter the exact reviewed IPv4 address and the Unix expiry shown in the gateway. Verify the table and address before approval. Enter rejects. Ctrl+C requests early removal. Keep the console open until removal is confirmed. The helper checks membership and never flushes a table. Reloads can discard runtime changes. A crash or forced termination can prevent cleanup. Independently verify removal and inspect stale locks in /var/run before reusing a table. The local and appliance lifecycles are separate. Reversing one does not reverse the other.
 
+### Interrupted appliance leases
+
+The helper records the owning process, platform, exact address and expiry under a private temporary lock in `/var/run`. It checks membership during the lease. Failed cleanup leaves the ownership record for review. If the console was lost, verify exclusive control of the table and the original approved restriction before running `sh appliance_lease.sh opnsense SUFFIX recover` or `sh appliance_lease.sh pfsense SUFFIX recover`. Enter the original address. Recovery refuses a different family, an address mismatch or a live owner. Press Enter to cancel. Type `REMOVE` only after verifying the displayed expiry and address. The helper checks removal before releasing the lock. It leaves other entries alone.
+
+Recovery cannot identify a new owner that independently reused the same address. Stop if another writer, a ruleset reload or a reboot may have changed ownership. Missing records or interrupted recovery require manual inspection. No recovery task runs in the background. [Console tests](../scripts/test_appliance_lease.py) exercise both labels against temporary files.
+
 ## Provisioning and encrypted transfer · F5-01
+
+For a new headless guest, [create a private configuration CD and verify first boot, reboot and inactive recovery](APPLIANCE.md). For existing cloud-init automation, use the plain user data option below.
 
 From the matching checkout generate user data with `python3 scripts/appliance_config.py proxmox > user-data`. Substitute `hyper-v` or `vmware` for those guest families. Use a dedicated Ubuntu 24.04 cloud image with cloud-init, console access, outbound HTTPS, systemd and one eligible private IPv4 address. Supply the generated user data through your hypervisor's cloud-init datasource. It checks the guest virtualization family, verifies the pinned installer and checks service startup. KVM detection alone does not establish Proxmox host identity. No SSH keys, host credentials or setup links are embedded. On the guest console use `sudo /usr/local/sbin/pr0tect-admin setup-link` for an unenrolled appliance. Check the certificate fingerprint before using the link. The command refuses existing accounts.
 
