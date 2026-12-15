@@ -108,11 +108,11 @@
     "pr0tect/web-rules-v2.json": "9a9ddd5075fe5d7298a8e8e2d3fd9003bc10db499caaf1d9f7c308e8f51e3ccd",
     "pr0tect/web_backup.py": "53f04af307d0fdfbb8752cf2fd2d96990146d0afed7ab531bdc77f1f979b204a",
     "pr0tect/web_renew.py": "4ecd0fcc261487c4b8d9dc49619b4a8e6d324b85c22abbb7b2d72bf9c2a255dd",
-    "pr0tect/web_services.py": "ac1a3986227262f94fc6b2ae2a633871b6c971b6274cbaea08fbed0bb0730bc2",
+    "pr0tect/web_services.py": "c2ac0744e1f291cad2692399fb5355f9ca157ed8f492a3d0fad216261f7f6729",
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "097bc2eeb1f820f1947a032560581af430d2b6519cb6792e3f989fbbdfeb2a82"
   },
-  "package_sha256": "be01361136f09828c664dcc820bc958147e18c4e8d4ad84a7e3a3dace8f1bae7",
+  "package_sha256": "1d6bd73e199edae304d59a71344596147351c4e93c58e17dbded880ad5ea4c27",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -122,6 +122,6 @@
     "hyperframe": "6.1.0",
     "qrcode": "8.2"
   },
-  "revision": "27f65da3942ae4add678a76bff4e1148bf7f8091",
+  "revision": "51ad56f722cad5d31d58fccf16878e0b7d776c2e",
   "schema": "pr0tect-reviewed-build-v1"
 }

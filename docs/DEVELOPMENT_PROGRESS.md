@@ -118,3 +118,7 @@ Source fb5fd2d80cc295e76ce3d8379b3dbf769c4a8fb5 adds [IPv4 policy and country ma
 ## December 15 · Finding and using the login page
 
 Source 27f65da3942ae4add678a76bff4e1148bf7f8091 adds the read-only pr0tect-admin url command for updated installations. [Find the login page](TEST_INSTALL.md#find-the-login-page) also covers older installations. The authenticated browser rehearsal now covers logout, returning with a fresh MFA code and the /login bookmark. Check the corresponding hosted run. No installed credentials, setup links or server addresses are included here.
+
+## December 15 · Sequential HTTP/1.1 connections
+
+Source 51ad56f722cad5d31d58fccf16878e0b7d776c2e adds opt-in keep-alive with bounded requests, per-request inspection, idle cleanup and per-client upstream TLS reuse. The listener smoke run now records both fresh and persistent modes. Compare actual response counts, denied requests, handshake counts and latency before drawing conclusions. Hosted measurements cannot satisfy P6-05.
