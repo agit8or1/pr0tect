@@ -62,6 +62,25 @@ If a saved listener cannot restart because its port is occupied, resolve the con
 
 The gateway checks the DNS name, validity dates and key pair before saving. A failed validation or database write leaves the prior identity in place. Verify client trust separately. To reverse a change, upload the previous valid pair from secure storage. The gateway does not retain a certificate history or contact an issuer for renewal.
 
+## Back up live HTTPS routes
+
+Run the following from the matching source checkout with its Python environment as the account that owns the private test data. Set `KEY_FILE` to a new file in a private key store, `ARCHIVE` to a new backup filename on separate storage, `ROUTE_DIR` to the test directory containing `routes.sqlite` and `STAGING_DIR` to a new offline directory. Use local filesystems supporting hard links. Prepare parent directories with owner-only access.
+
+```sh
+# Once per backup key
+python -m pr0tect.web_backup keygen "$KEY_FILE"
+
+# Choose a new archive name for each snapshot
+python -m pr0tect.web_backup save "$KEY_FILE" "$ARCHIVE" "$ROUTE_DIR"
+
+# Rehearse recovery without activating any listener
+python -m pr0tect.web_backup restore "$KEY_FILE" "$ARCHIVE" "$STAGING_DIR"
+```
+
+The read-only snapshot includes saved routes, rule settings, issuer certificates and unencrypted gateway keys **inside the encrypted archive**. It excludes operators, MFA, session state, counters, lab policies and application binaries. Keep the AES-256-GCM key separately and retain it for the lifetime of the backups. Losing it prevents recovery. Do not upload either file to support channels.
+
+Restore authenticates the archive, checks the settings and writes an inactive database under an owner-only directory. Existing destinations are refused. The restored database contains plaintext key material. Secure or dispose of the staging directory after testing. Verify the expected route count, certificate validity, server trust, ports and matching application revision on an isolated recovery VM before considering activation. Restoring an older archive can also restore old policy or revoked credentials. This command never starts a service or replaces an installation.
+
 ## Reproduce the checks
 
 Run from the checkout with the pinned runtime dependencies. The browser test additionally uses Playwright and Chromium. Set CHROME_BIN if needed.

@@ -5,11 +5,16 @@ import ipaddress
 import json
 from pathlib import Path
 import socket
+import subprocess
+import sys
 import ssl
 import tempfile
 import unittest
 from unittest.mock import patch
 
+from cryptography.exceptions import InvalidTag
+
+from pr0tect import web_backup
 from pr0tect.certificates import _issue, _read, PEM
 from pr0tect.lab import echo
 from pr0tect.profile import Invalid
@@ -270,3 +275,63 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             await self.web.action('remove-rule', remove)
             await self.web.action('block', dict(id=key))
             self.assertIn(b'200 OK', await self.request())
+
+    async def test_encrypted_offline_listener_recovery(self):
+        with self.isolated():
+            result = await self.web.action('test', dict(self.cfg, mode='monitor'))
+            active = await self.web.action('apply', dict(id=result['ticket']))
+            identity = active['routes'][0]['id']
+            await self.web.action('add-rule', dict(id=identity, method='GET',
+                                  path='/headers', kind='request', field=''))
+            await self.web.action('block', dict(id=identity))
+            change = self.replacement(identity)
+            await self.web.action('replace', change)
+            key, archive = self.root / 'backup.key', self.root / 'routes.enc'
+            target = self.root / 'recovered'
+            cli = [sys.executable, '-m', 'pr0tect.web_backup']
+            subprocess.run([*cli, 'keygen', key], check=True, capture_output=True)
+            self.assertEqual(key.stat().st_mode & 0o077, 0)
+            self.assertEqual(web_backup.save(self.root / 'state', key, archive), 1)
+            sealed = archive.read_bytes()
+            self.assertFalse(any(value in sealed for value in
+                                 (b'PRIVATE KEY', self.cfg['host'].encode(), identity.encode())))
+            with self.assertRaises(FileExistsError):
+                web_backup.save(self.root / 'state', key, archive)
+            damaged = self.root / 'damaged'
+            damaged.write_bytes(sealed[:-1] + bytes([sealed[-1] ^ 1]))
+            with self.assertRaises(InvalidTag):
+                web_backup.restore(damaged, key, target)
+            other = self.root / 'other.key'
+            subprocess.run([*cli, 'keygen', other], check=True, capture_output=True)
+            with self.assertRaises(InvalidTag):
+                web_backup.restore(archive, other, target)
+            self.assertFalse(target.exists())
+            key.chmod(0o644)
+            with self.assertRaises(ValueError):
+                web_backup.restore(archive, key, target)
+            key.chmod(0o600)
+            with self.assertRaises(FileExistsError):
+                web_backup.restore(archive, key, self.root / 'state')
+            self.assertEqual(web_backup.restore(archive, key, target), 1)
+            self.assertEqual(target.stat().st_mode & 0o077, 0)
+            self.assertEqual((target / 'routes.sqlite').stat().st_mode & 0o077, 0)
+            self.assertTrue(self.web.routes[identity].server.is_serving())
+            await self.web.close()
+            self.web = WebServices(target, '127.0.0.1')
+            self.assertFalse(self.web.routes)
+            await self.web.restore()
+            self.assertEqual(self.web.routes[identity].status()['blocked'], 0)
+            self.assertIn(b'403 Refused', await self.request())
+            self.assertIn(b'200 OK', await self.request(path='/'))
+
+    async def test_empty_backup_cli_does_not_create_routes(self):
+        key, archive = self.root / 'routes.key', self.root / 'empty.enc'
+        target = self.root / 'inactive'
+        cli = [sys.executable, '-m', 'pr0tect.web_backup']
+        for args in [('keygen', key), ('save', key, archive, self.root / 'state'),
+                     ('restore', key, archive, target)]:
+            subprocess.run([*cli, *args], check=True, capture_output=True)
+        restored = WebServices(target, '127.0.0.1')
+        self.addAsyncCleanup(restored.close)
+        await restored.restore()
+        self.assertEqual(restored.snapshot()['routes'], [])
