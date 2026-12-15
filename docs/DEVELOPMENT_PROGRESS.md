@@ -1,0 +1,25 @@
+# Standalone development handoff
+
+## 2026-12-15 · December 21 rehearsal
+
+Hold production installation. Work only on codex/p1-service-inventory. Preserve the installed instance. Use disposable state, synthetic clients and loopback listeners.
+
+Baseline fb656a98b37196ed7df7708d1014f5f9b4353222. [Verification run 136](https://github.com/agit8or1/pr0tect/actions/runs/49551004936) succeeded. Previous operator report of 370 passes and 8 skips awaits reproduction. Local commands failed before execution during sandbox loopback initialization. VM resources, checkout, logs, installed version and service health remain unknown.
+
+Recounted [roadmap](roadmap.json) entries with development at 100, CI and lab evidence and no blocker. 95/103 qualify and zero carry production approval. Evidence flags alone cannot verify deployment behavior.
+
+- P6-05 needs dedicated capacity and recovery trials. [December 15 smoke results](CAPACITY.md#december-15-regression-check) for 3cb0dc7 show 254.270 HTTP/1.1 and 230.671 HTTP/2 requests/s with inspection. All four HTTP/1.1 latency deltas exceeded budget.
+- P6-08 needs independent signed assessment.
+- F1-03 and F7-04 need real RD Gateway clients and reconnection trials.
+- F4-06 needs isolated OPNsense and pfSense checks.
+- F5-01 needs provisioning and recovery on three hypervisors.
+- F5-05 needs a VM with at least 40 vCPUs.
+- F7-03 needs an isolated Exchange deployment.
+
+## Live application work
+
+Source review of pr0tect/web_services.py and pr0tect/ui/wizard.js confirms the installed wizard uses its own HTTPS listener. It checks method and body size. Synthetic gateway benchmarks and Atlas rules cannot establish live WAF coverage. Certificate replacement currently requires route removal. Track these gaps separately from the roadmap score.
+
+1. Improve certificate visibility and connection guidance in the wizard. Exercise the [browser and socket checks](WEB_SERVICES.md#reproduce-the-checks) on the resulting revision.
+2. Verify replacement and renewal with disposable certificates, including failed rotation, restart and rollback. Test live HTTP and HTTPS policies independently of lab traffic.
+3. Run [readiness](TEST_READINESS.md#reproduce-the-check) with isolated storage. Record exact revision, pass, failure and skip totals, recovery results and separate capacity results for each listener. Keep all secrets and raw logs out of this file.
