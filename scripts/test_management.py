@@ -140,7 +140,24 @@ class PrivateControl(unittest.IsolatedAsyncioTestCase):
             security = dict(auth, **{'Content-Type':'application/json','X-Pr0tect-Session':'fixture'})
             self.assertEqual((await asyncio.to_thread(call, '/api/security/status',auth,b'{}'))[0],403)
             self.assertEqual((await asyncio.to_thread(call, '/api/security/status',security,b'{}'))[0],200)
+            sessions = app.authorization.sessions
+            key, (user,peer,start,last) = next(iter(sessions.items()))
+            aged = (user,peer,start-1800,last-1800)
+            sessions[key] = aged
+            self.assertEqual((await asyncio.to_thread(call, '/api/state',auth))[0],200)
+            self.assertEqual(app.authorization.sessions[key],aged)
+            activity = '/api/security/activity'
+            self.assertEqual((await asyncio.to_thread(call,activity,auth,b'{}'))[0],403)
+            self.assertEqual(app.authorization.sessions[key],aged)
+            self.assertEqual((await asyncio.to_thread(call,activity,security,b'{}'))[0],200)
+            renewed = app.authorization.sessions[key]
+            self.assertEqual(renewed[:3],aged[:3])
+            self.assertGreater(renewed[3],aged[3])
             self.assertEqual((await asyncio.to_thread(call, '/logout', auth, b''))[0],303)
+            for age,idle in [(3601,3601),(28801,1)]:
+                app.authorization.sessions[key] = (user,peer,start-age,last-idle)
+                self.assertEqual((await asyncio.to_thread(call,activity,security,b'{}'))[0],401)
+                self.assertNotIn(key,app.authorization.sessions)
             self.assertEqual((await asyncio.to_thread(call, '/api/state', auth))[0],401)
         with patch('pr0tect.access._now',return_value=90):
             _,cookie,_ = await asyncio.to_thread(call, '/login', headers, login(3))

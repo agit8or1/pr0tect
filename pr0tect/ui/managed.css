@@ -61,7 +61,7 @@
 .sigTotals button{width:100%;text-align:left}
 .sigTotals small{display:block;color:var(--muted);line-height:1.45}
 .sigTotals button:hover strong{color:var(--blue)}
-#gatewayView .prefNav,#prefBody .actions{flex-wrap:wrap;display:flex;gap:8px}
+#gatewayView .prefNav,#prefBody .actions,#gatewayView>.surface>.actions{flex-wrap:wrap;display:flex;gap:8px}
 #prefBody{min-width:0;overflow-wrap:anywhere}
 #prefBody .gatewayRow{flex-wrap:wrap}
 #prefBody .gatewayRow[hidden]{display:none}

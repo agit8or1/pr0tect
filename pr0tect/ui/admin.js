@@ -24,8 +24,8 @@ function securityPage(){
  ${field('deny','Block','Separate entries with commas or line breaks.')}
  <small>${s.denied} denied requests since startup</small></section>
  <section class="surface"><h2>Sign-in & sessions</h2><p>Signed in as ${esc(s.operator)} · MFA required</p>
- <p>Five failed attempts lock an account for one minute. Sessions expire after eight hours.</p>
- ${choice('idle','Idle timeout',[5,15,30,60].map(n=>[n,n+' minutes']))}
+ <p>Five failed attempts lock an account for one minute. Keyboard, pointer and wheel activity extends the idle timer. Sign in again after eight hours.</p>
+ ${choice('idle','Idle timeout',[5,15,30,60,120,240].map(n=>[n,n+' minutes']))}
  <p>${s.sessions} active sessions</p>${button('security:revoke','Sign out other sessions')}</section></div>
  <section class="surface"><h2>GeoIP blocking</h2><p>${s.entries} local mappings · No external IP lookups</p>
  ${choice('mode','Country policy',[['off','Off'],['block','Block selected countries'],['allow','Allow selected countries only']])}

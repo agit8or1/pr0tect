@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.6",
+      "date": "2026-12-15",
+      "title": "Longer dashboard sessions",
+      "changes": [
+        "Use a 60-minute idle default and support two and four hours. Preserve saved policies.",
+        "Count active editing and navigation toward idle time. Wrap settings buttons on phones."
+      ]
+    },
+    {
       "version": "0.1.0-beta.5",
       "date": "2026-12-15",
       "title": "Signature inventory and smaller dashboard text",

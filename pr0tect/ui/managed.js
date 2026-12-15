@@ -104,6 +104,17 @@ function overview(){
  hourly()+
  panel('Protected services','service','Manage',rows.map(s=>row(s.name+' · '+s.kind.toUpperCase(),s.running?'Listening':'Stopped','service',s.running?'teal':'amber')).join('')||'<p>Start with a website, TLS relay, private TCP or DNS service.</p>'+button('firewall','View firewall instructions','link'))+'</div>';
 }
+// Only deliberate input extends idle time. Background polling never does.
+let nextActivity=0;
+function recordActivity(event){
+ const now=performance.now();
+ if(!event.isTrusted||document.hidden||now<nextActivity)return;
+ nextActivity=now+30000;
+ customerRequest('security/activity','{}').catch(()=>{nextActivity=0;});
+}
+for(const name of ['keydown','pointerdown','wheel','touchmove','input']){
+ document.addEventListener(name,recordActivity,{capture:true,passive:true});
+}
 async function refresh(){
  const before=page;
  try{

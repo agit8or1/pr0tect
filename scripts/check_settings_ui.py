@@ -42,6 +42,7 @@ async def check():
             page = await browser.new_page()
             page.set_default_timeout(5000)
             errors = []
+            activity = []
             page.on('pageerror',lambda e:errors.append(str(e)))
             async def handle(route):
                 req = route.request
@@ -50,6 +51,8 @@ async def check():
                 headers = [(k.encode(),v.encode()) for k,v in req.headers.items()]
                 head = SimpleNamespace(method=req.method.encode(),target=req.url[len(app.url):].encode(),headers=headers)
                 message = SimpleNamespace(session_key=b'test',operator='tester',head=head,body=req.post_data_buffer or b'')
+                if head.target==b'/api/security/activity':
+                    activity.append(head.method)
                 if head.target.startswith(b'/api/security/'):
                     kind,body = app.authorization.controls(message,'127.0.0.1',None,'tester')
                 else:
@@ -117,6 +120,12 @@ async def check():
             await expect(page.locator('#prefBody')).to_contain_text('Create a blocking signature')
             await click('security')
             await expect(page.locator('#gatewayView')).to_contain_text('Network access')
+            await expect(page.locator('#sec-idle')).to_have_value('60')
+            await page.select_option('#sec-idle','120')
+            await click('security:save')
+            await expect(page.locator('#toast')).to_contain_text('Security settings saved')
+            assert app.authorization.security.policy.config['idle']==120
+            assert activity and all(method==b'POST' for method in activity)
             assert app.settings.config['threshold']==25 and not errors,errors
             await browser.close()
 

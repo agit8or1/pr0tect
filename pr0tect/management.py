@@ -141,7 +141,8 @@ class Sessions:
                     if self.history:
                         self.history.record(user,'Sign out')
                     return redirect('')
-                if head.target not in (b'/api/service/status', b'/api/live/status', b'/api/live/events', b'/api/state'):
+                if head.target not in (b'/api/service/status', b'/api/live/status', b'/api/live/events', b'/api/state',
+                                        b'/api/security/activity'):
                     self.sessions[key] = (*session[:3], now)
                 message.operator = user
                 if head.target.startswith((b'/api/software/', b'/api/live/')):
@@ -169,6 +170,10 @@ class Sessions:
         security = self.security
         try:
             data = json.loads(message.body,object_pairs_hook=_unique)
+            if head.target == b'/api/security/activity' and data == {}:
+                if key in self.sessions:
+                    self.sessions[key] = (*self.sessions[key][:3], time.monotonic())
+                return 'application/json', b'{}'
             if head.target == b'/api/security/save':
                 security.apply(data,peer)
                 if self.history:

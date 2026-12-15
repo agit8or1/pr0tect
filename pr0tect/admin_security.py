@@ -9,7 +9,7 @@ import tempfile
 
 from .profile import Invalid, _shape, _unique
 
-DEFAULT = dict(allow='', deny='', countries='', mode='off', unknown=False, mapping='', idle=15)
+DEFAULT = dict(allow='', deny='', countries='', mode='off', unknown=False, mapping='', idle=60)
 LIMIT = 256 * 1024
 
 
@@ -50,7 +50,7 @@ class Policy:
     def __init__(self, config, base):
         _shape(config, set(DEFAULT))
         if (any(type(config[k]) is not type(v) for k,v in DEFAULT.items())
-                or config['idle'] not in (5,15,30,60) or config['mode'] not in ('off','allow','block')):
+                or config['idle'] not in (5,15,30,60,120,240) or config['mode'] not in ('off','allow','block')):
             raise Invalid('Invalid security settings.')
         self.raw = json.dumps(config,sort_keys=True).encode()
         if len(self.raw)>LIMIT:
