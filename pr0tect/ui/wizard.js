@@ -341,13 +341,30 @@ function webHealth(r){
   r.running?'No client requests seen. Send a request through the gateway, then choose Refresh.':'Client traffic unknown. Restore the listener first.';
  return `<p>${result}${checked}</p><p>${traffic}</p>`;
 }
+function webTotals({routes,failed}){
+ const total=key=>routes.reduce((sum,r)=>sum+r[key],0);
+ const running=routes.filter(r=>r.running);
+ return [
+  ['Listening',running.length],
+  ['Stopped',routes.length-running.length+Object.keys(failed).length],
+  ['Enforcing policy',running.filter(r=>r.mode==='block').length],
+  ['Responses relayed',total('delivered')],
+  ['Matched policy',total('matches')],
+  ['Denied by policy',total('blocked')],
+  ['Request errors',total('errors')]
+ ];
+}
 function webHome(){
  const {routes,failed,address,as_of}=data.web;
  return `<div class="titlebar"><div><h1>HTTPS services</h1>
  <p>Gateway ${esc(address)} · Snapshot ${esc(timeLabel(as_of))}</p>
- <p>Counts since listener startup · Choose Refresh for current results. Lab traffic, decoys and connection checks are excluded.</p></div>
+ <p>Choose Refresh for current results. Lab traffic, decoys and connection checks are excluded.</p></div>
  <div class="wizActions">${button('web:status','Refresh')}${button('web:new','+ Add service','primary')}</div></div>
  <div role="status" id="webMessage"></div>
+ <section class="surface onboard" aria-label="Live HTTPS totals">
+ <h2>Live HTTPS totals</h2>
+ ${dl(webTotals(data.web))}
+ <p>Each listener counts from its latest start. Removing a listener removes its counts. Policy matches include both monitored and blocked requests.</p></section>
  ${!routes.length&&!Object.keys(failed).length?`<section class="surface"><h2>No services connected</h2>
  <p>Choose Add service to check your first website. Start in monitoring mode to see what would be blocked. You control when clients reach the gateway.</p>
  <p>Have the website name, private server IP, certificate chain and private key ready.</p></section>`:''}
