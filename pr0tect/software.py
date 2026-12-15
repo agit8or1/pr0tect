@@ -21,6 +21,7 @@ import ssl
 import http.client
 import zipfile
 
+from . import release_trust
 from .profile import Invalid, _unique
 
 PROJECT = 'agit8or1/pr0tect'
@@ -28,6 +29,7 @@ BRANCH = 'codex/live-service-wizard'
 API = f'https://api.github.com/repos/{PROJECT}'
 HEAD = f'{API}/git/ref/heads/{BRANCH}'
 MANIFEST = f'https://raw.githubusercontent.com/{PROJECT}/' + '{}/docs/build-subject.json'
+EVIDENCE = MANIFEST.replace('build-subject.json', 'release-evidence.json')
 ARCHIVE = f'https://codeload.github.com/{PROJECT}/zip/'
 LIMIT = 4 * 1024 * 1024
 
@@ -193,6 +195,7 @@ def prepare_environment(dest, release):
 
 
 class Software:
+    trust_path = None
     browser = False
     reviewer = None
 
@@ -202,6 +205,8 @@ class Software:
         self.link = self.root / 'start'
         record = metadata(release)
         self.current = identity(record)
+        self.require_signed = 'evidence' in record
+        self.evidence = record.get('evidence')
         self.previous = None
         if 'previous' in record:
             name = record['previous']
@@ -210,8 +215,42 @@ class Software:
         self.lock = asyncio.Lock()
         self.review = None
 
+    def trust(self):
+        try:
+            config = release_trust.policy(self.trust_path)
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+            self.require_signed = True
+            raise UpdateError('Cannot verify local release policy. Check trusted keys and file permissions.') from None
+        if config is not None:
+            self.require_signed = True
+        elif self.require_signed:
+            raise UpdateError('Release policy missing. Restore the trusted keys before updating.')
+        return config
+
+    def authorize(self, evidence, target, config):
+        if config != self.trust():
+            raise UpdateError('Release policy changed. Start a new review.')
+        if config is None:
+            return None
+        try:
+            return release_trust.validate(evidence, target, config)
+        except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
+            raise UpdateError('Build blocked. Check publisher and reviewer signatures, findings and revoked revisions.') from None
+
     def status(self):
-        return dict(current=self.current['revision'], channel=BRANCH,
+        running_review = None
+        try:
+            config = self.trust()
+            mode = 'required' if config else 'development'
+        except UpdateError:
+            mode = 'blocked'
+        else:
+            if config and self.evidence:
+                try:
+                    running_review = self.authorize(self.evidence, self.current, config)
+                except UpdateError:
+                    pass
+        return dict(current=self.current['revision'], channel=BRANCH, trust=mode, running_review=running_review,
                     rollback=identity(metadata(self.previous))['revision'] if self.previous else None,
                     restart=self.link.resolve() != self.release / 'run')
 
@@ -219,6 +258,8 @@ class Software:
         self.review = None
         if table(self.release / 'app') != self.current['package_sha256']:
             raise UpdateError('Installed files differ from the verified package. Inspect the VM and run the pinned repair installer.')
+        config = self.trust()
+        evidence = None
         if action == 'check':
             # Resolve the branch once and fetch an immutable manifest, never a cached branch file.
             try:
@@ -243,17 +284,31 @@ class Software:
             doc = json.loads(download(MANIFEST.format(tip), 256 * 1024), object_pairs_hook=_unique)
             require(doc['project'] == PROJECT and doc['schema'] == 'pr0tect-reviewed-build-v1')
             target = identity(doc)
-            if target['package_sha256'] == self.current['package_sha256']:
+            if config:
+                try:
+                    local = self.trust_path.parent / 'reviews' / (target['revision'] + '.json')
+                    raw = release_trust.local_file(local, 4096)
+                    if raw is None:
+                        raw = download(EVIDENCE.format(tip), 4096)
+                    packet = json.loads(raw, object_pairs_hook=_unique)
+                except (OSError, ValueError, RecursionError):
+                    raise UpdateError('Signed review unavailable for this build. No files changed.') from None
+                evidence = dict(manifest=doc, packet=packet)
+            reviewed_at = self.authorize(evidence, target, config)
+            if target['package_sha256'] == self.current['package_sha256'] and (not config or target == self.current):
                 return dict(state='current')
             newer(tip,self.current['revision'],target['revision'])
         else:
             require(action == 'previous' and self.previous)
-            target = identity(metadata(self.previous))
+            previous = metadata(self.previous)
+            target = identity(previous)
+            evidence = previous.get('evidence')
+            reviewed_at = self.authorize(evidence, target, config)
         code = secrets.token_hex(24 if self.browser else 6)
         operation = 'install' if action == 'check' else 'rollback'
-        self.review = (operation, target, code, time.monotonic() + 180)
+        self.review = (operation, target, code, time.monotonic() + 180, evidence, config)
         if self.browser:
-            return dict(state='review', operation=operation, ticket=code, **target)
+            return dict(state='review', operation=operation, ticket=code, reviewed_at=reviewed_at, **target)
         print(f"pr0tect {operation} {target['revision']} · one-time code {code}", flush=True)
         return dict(state='review', operation=operation, **target)
 
@@ -264,6 +319,8 @@ class Software:
                 and hmac.compare_digest(code, review[2].encode())):
             raise UpdateError('Review expired or confirmation code incorrect. Start a new review and confirm within three minutes.')
         target = review[1]
+        evidence, config = review[4:]
+        self.authorize(evidence, target, config)
         fd = os.open(self.root, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -281,14 +338,21 @@ class Software:
                         for file in ('operators.py', 'management.py', 'live.py', 'managed.py', 'ui/managed.html', 'ui/managed.js', 'ui/admin.js', 'ui/listeners.js', 'ui/login.html'):
                             require((app / 'pr0tect' / file).is_file())
                     require(table(app) == target['package_sha256'])
+                    self.authorize(evidence, target, config)
                     if (app / 'requirements.txt').read_bytes() != (self.release / 'app/requirements.txt').read_bytes():
                         prepare_environment(dest, self.release)
                     else:
                         (dest / 'env').symlink_to((self.release / 'env').resolve())
                     shutil.copy2(self.release / 'run', dest / 'run')
-                    (dest / 'build.json').write_text(json.dumps(dict(target, previous=self.release.name)))
+                    record = dict(target, previous=self.release.name)
+                    if config:
+                        record['evidence'] = evidence
+                    (dest / 'build.json').write_text(json.dumps(record))
                 require(not app.is_symlink() and table(app) == target['package_sha256'])
                 require(not (dest / 'run').is_symlink() and (dest / 'run').is_file())
+                record = metadata(dest)
+                require(identity(record) == target and record.get('evidence') == evidence)
+                self.authorize(evidence, target, config)
                 subprocess.run([str(dest / 'env/bin/python'), '-EsB', '-m', 'pr0tect', 'gateway-demo'],
                                cwd=app, timeout=60, check=True, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -307,6 +371,8 @@ class Software:
                 with tempfile.TemporaryDirectory(dir=self.root) as temp:
                     link = Path(temp) / 'start'
                     link.symlink_to(dest / 'run')
+                    require(record == metadata(dest))
+                    self.authorize(evidence, target, config)
                     os.replace(link, self.link)
             except BaseException:
                 if fresh and self.link.resolve() != dest / 'run':

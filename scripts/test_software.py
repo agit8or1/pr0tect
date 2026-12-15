@@ -38,7 +38,98 @@ class Updates(unittest.TestCase):
         self.run_test = self.enterContext(patch.object(subprocess, 'run'))
         self.enterContext(patch('builtins.print'))
 
+    def signed(self, result='reviewed'):
+        import hashlib
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from pr0tect.publisher import public
+        from sign_review import prepare
+        publisher, reviewer = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
+        self.up.trust_path = self.root / 'release-trust.json'
+        self.cfg = dict(publisher=public(publisher), reviewer=public(reviewer), revoked=[])
+        self.policy = self.enterContext(patch.object(sw.release_trust, 'policy',
+                                                     side_effect=lambda path: json.loads(json.dumps(self.cfg))))
+        (self.app / 'pr0tect/release_trust.py').write_text('# verification')
+        files = {str(f.relative_to(self.app)): hashlib.sha256(f.read_bytes()).hexdigest()
+                 for f in self.app.rglob('*') if f.is_file()}
+        self.doc.update(files=files, requirements={}, package_sha256=sw.table(self.app))
+        self.packet = prepare(self.doc, reviewer, publisher=public(publisher), result=result,
+                              findings=b'private review', signature=prepare(self.doc, publisher)['build_signature'])
+
+    def test_signed_install_retains_review_and_blocks_unsigned_rollback(self):
+        self.signed()
+        self.up.browser = True
+        response = self.up.check('check')
+        self.assertEqual(response['reviewed_at'], self.packet['assessment']['reviewed_at'])
+        self.up.select('install', response['ticket'].encode())
+        new = sw.Software(self.link.resolve().parent)
+        new.trust_path = self.up.trust_path
+        self.assertEqual(new.status()['running_review'], response['reviewed_at'])
+        self.assertNotIn(self.cfg['publisher'], json.dumps(new.status()))
+        self.assertEqual(new.check('check')['state'], 'current')
+        with self.assertRaises(sw.UpdateError):
+            new.check('previous')
+        self.cfg = None
+        self.assertEqual(new.status()['trust'], 'blocked')
+        with self.assertRaises(sw.UpdateError):
+            new.check('check')
+
+    def test_open_review_blocked(self):
+        self.signed('findings-open')
+        with self.assertRaises(sw.UpdateError):
+            self.up.check('check')
+        self.run_test.assert_not_called()
+
+    def test_revocation_during_review(self):
+        self.signed()
+        code = self.review()
+        self.cfg['revoked'].append(self.revision)
+        with self.assertRaises(sw.UpdateError):
+            self.up.select('install', code)
+        with self.assertRaises(sw.UpdateError):
+            self.up.check('check')
+        self.run_test.assert_not_called()
+
+    def test_key_rotation_during_probe(self):
+        self.signed()
+        self.run_test.side_effect = lambda *a, **kw: self.cfg.update(reviewer='f'*64)
+        with self.assertRaises(sw.UpdateError):
+            self.up.select('install', self.review())
+        self.assertEqual(self.link.resolve(), self.base / 'run')
+
+    def test_invalid_release_file_or_signature(self):
+        self.signed()
+        original = self.packet
+        for packet in (None, dict(original, build_signature='0'*128),
+                       dict(original, review_signature='0'*128), dict(original, extra=True)):
+            self.packet = packet
+            with self.assertRaises(sw.UpdateError):
+                self.up.check('check')
+        self.packet = original
+        self.doc['files']['requirements.txt'] = '1'*64
+        with self.assertRaises(sw.UpdateError):
+            self.up.check('check')
+        self.run_test.assert_not_called()
+
+    def test_malformed_local_policy_never_allows_update(self):
+        path = self.up.trust_path = self.root / 'release-trust.json'
+        path.write_text('{}')
+        self.assertEqual(self.up.status()['trust'], 'blocked')
+        path.unlink()
+        path.symlink_to(self.base / 'run')
+        with self.assertRaises(sw.UpdateError):
+            self.up.check('check')
+        self.run_test.assert_not_called()
+
+    def test_offline_packet(self):
+        self.signed()
+        with patch.object(sw.release_trust, 'local_file', return_value=json.dumps(self.packet).encode()) as read:
+            self.packet = None
+            self.review()
+            read.assert_called_once_with(self.root / 'reviews' / (self.revision + '.json'), 4096)
+
     def fetch(self, url, limit):
+        if url == sw.EVIDENCE.format('c'*40):
+            return json.dumps(self.packet).encode()
         if url == sw.HEAD:
             return json.dumps(dict(ref='refs/heads/' + sw.BRANCH, object=dict(sha='c'*40))).encode()
         if url.startswith(sw.API + '/compare/'):

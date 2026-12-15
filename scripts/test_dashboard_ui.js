@@ -163,3 +163,12 @@ vm.runInNewContext(source,context);
 click('software');
 assert.match($('workspacePage').innerHTML,/Check GitHub/);
 assert.match($('workspacePage').innerHTML,/Review rollback/);
+assert.match($('workspacePage').innerHTML,/Development channel/);
+for(const [trust, message] of [['required',/Running build review verified/],['blocked',/Updates blocked/]]){
+  initial.software={...initial.software,browser:true,automatic:true,trust,running_review:'2026-01-01T00:00:00Z'};
+  $('initial').textContent=JSON.stringify(initial);
+  vm.runInNewContext(source,context);
+  click('software');
+  assert.match($('workspacePage').innerHTML,message);
+  assert.doesNotMatch($('workspacePage').innerHTML,/terminal code/);
+}

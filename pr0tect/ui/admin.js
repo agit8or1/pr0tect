@@ -72,6 +72,7 @@ function softwarePage(){
  }else if(r?.state==='review'){
   panel=`<h2>${r.operation==='install'?'Review GitHub build':'Review rollback'}</h2>
    <p>Revision <code>${esc(r.revision)}</code></p><p>Package SHA-256 <code>${esc(r.package_sha256)}</code></p>
+   ${r.reviewed_at?'<p>Publisher and reviewer signatures verified · '+esc(r.reviewed_at)+'</p>':''}
    ${s.browser?`<p>Confirm within three minutes. ${s.automatic?'The gateway will restart and disconnect active clients.':'Restart the service manually after switching.'} Your signed-in administrator session authorizes this change.</p>`:
    `<p>Compare the revision with your terminal.</p><label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>`}
    <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,s.automatic?(r.operation==='install'?'Install & restart':'Roll back & restart'):r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;
@@ -83,7 +84,7 @@ function softwarePage(){
  }
  return title+`<section class="surface softwarePanel"><h2>Running build · ${esc(s.current.slice(0,12))}</h2>
  <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
- <p>Manual updates trust this development branch. These builds have no independent release signature. New system packages require a VM administrator.</p></section>
+ <p>${s.trust==='blocked'?'Updates blocked. Check the local release policy.':s.trust==='required'?'Updates and rollbacks require publisher and reviewer signatures. '+(s.running_review?'Running build review verified · '+esc(s.running_review)+'.':'Running build has no verified review under this policy.'):'Development channel. Updates trust GitHub without independent release signatures.'} New system packages require a VM administrator.</p></section>
  <section class="surface softwarePanel">${panel}</section>`;
 }
 async function softwareAction(key){

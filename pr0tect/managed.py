@@ -48,6 +48,7 @@ class GatewayAdmin(LocalHTTP):
         self.restart = None
         if self.software:
             self.software.browser = True
+            self.software.trust_path = config / 'release-trust.json'
         self.gateway_revision = self.software.current['revision'] if self.software else 'source'
 
     def state(self):

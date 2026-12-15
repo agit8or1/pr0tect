@@ -9,14 +9,12 @@ import re
 import subprocess
 
 from pr0tect.coverage import fingerprint
-from pr0tect.profile import Invalid, _shape, _unique, _utc
-from pr0tect.publisher import verify
-from pr0tect.store import stamp, utcnow
+from pr0tect.profile import Invalid, _unique
+from pr0tect.release_trust import BUILD, REVIEW, check
+from pr0tect.store import utcnow
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = ROOT/'docs/build-subject.json'
-BUILD = 'pr0tect-reviewed-build-v1'
-REVIEW = 'pr0tect-independent-review-v1'
 
 
 def subject(root=ROOT):
@@ -47,28 +45,6 @@ def subject(root=ROOT):
         dependencies[package] = version
     return dict(schema=BUILD, project='agit8or1/pr0tect', revision=revision[1],
                 package_sha256=table.hexdigest(), requirements=dependencies, files=hashes)
-
-
-def check(packet, candidate, findings, *, publisher_key, reviewer_key, now):
-    """Public keys are pinned independently by the operator, never inherited from the packet."""
-    _shape(packet, {'build_signature','assessment','review_signature'})
-    decision = packet['assessment']
-    _shape(decision, {'subject','findings','reviewed_at','result'})
-    if (not all(isinstance(k,str) and re.fullmatch('[a-f0-9]{64}',k)
-                for k in (publisher_key,reviewer_key)) or publisher_key == reviewer_key):
-        raise Invalid('Two distinct trusted public keys are required.')
-    if not all(isinstance(packet[k],str) and re.fullmatch('[a-f0-9]{128}',packet[k])
-               for k in ('build_signature','review_signature')):
-        raise Invalid('Expected detached signatures.')
-    verify(publisher_key, BUILD, candidate, packet['build_signature'])
-    verify(reviewer_key, REVIEW, decision, packet['review_signature'])
-    if (decision['subject'] != fingerprint(candidate) or not findings.strip()
-            or decision['findings'] != hashlib.sha256(findings).hexdigest()
-            or decision['result'] not in ('findings-open','reviewed')
-            or not isinstance(decision['reviewed_at'],str) or _utc(decision['reviewed_at']) > now):
-        raise Invalid('Review subject, date or findings mismatch.')
-    return dict(verified=True, result=decision['result'], subject=decision['subject'],
-                reviewed_at=decision['reviewed_at'], checked=stamp(now), deployment_authorized=False)
 
 
 def bounded_file(path, limit):
