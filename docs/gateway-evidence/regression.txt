@@ -1,6 +1,6 @@
-Development source c92a7a5, package inventory ec43079
+Development source 8e1f4b6, package inventory f36e1c4
 Python unittest discovery, scripts directory
-Ran 484 tests in 387.645s
+Ran 491 tests in 412.109s
 
 OK (skipped=9)
 
@@ -117,6 +117,12 @@ test_crs_inventory.Inventory.test_bad_digest ok
 test_crs_inventory.Inventory.test_chain ok
 test_crs_inventory.Inventory.test_disagree ok
 test_crs_inventory.Inventory.test_invalid ok
+test_crs_inventory.ResponseLease.test_cancellation_does_not_reuse_pending_transaction ok
+test_crs_inventory.Reviews.test_aggregate_dimensions ok
+test_crs_inventory.Reviews.test_damaged_review_history_does_not_get_overwritten ok
+test_crs_inventory.Reviews.test_review_metadata_only_and_conflict ok
+test_crs_inventory.ScopedRule.test_argument_exception_never_suppresses_other_routes_or_rules ok
+test_crs_inventory.TimeWindows.test_private_totals_and_expiry ok
 test_crs_inventory.WorkerTests.test_failed_file ok
 test_crs_inventory.WorkerTests.test_policy_and_rollback ok
 test_custom.CustomChecks.test_exact_match_size_media_and_privacy ok
@@ -273,6 +279,7 @@ test_live.LiveProtection.test_frontend_rotation_and_custom_rule ok
 test_live.LiveProtection.test_history_bounded_and_hours_expire ok
 test_live.LiveProtection.test_history_private_and_policy_hot_apply ok
 test_live.LiveProtection.test_observation_counts_real_only_and_stops ok
+test_live.LiveProtection.test_outbound_policy ok
 test_live.LiveProtection.test_policy_edits_preserve_listener_and_discard_stale_reviews ok
 test_live.LiveProtection.test_rate_and_deny ok
 test_live.LiveProtection.test_reject_invalid_destinations_and_trust ok

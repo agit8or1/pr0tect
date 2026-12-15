@@ -25,6 +25,10 @@ Under **TLS certificates**, check the issuer, expiry, SHA-256 fingerprint and or
 - **Created signatures** counts local creations in seven days, including subsequently deleted rules. The enabled count is current. Custom blocks count matched requests since process startup.
 - Under **Custom rules**, choose an HTTPS listener, method and exact path. The gateway compares the decoded path without the query string. Enable the saved rule to deny matching requests before forwarding. Rules start disabled. Disable before deletion. Use **Service policies** for rate, method and source controls.
 
+## Development response inspection
+
+On the development branch, choose **Ruleset management → HTTPS policy**. Outbound threshold 0 preserves request-only behavior. Start at 4 in monitoring and review the two response checks before selecting blocking. When the gateway withholds a response, the request has already reached the origin. Do not automatically repeat a write. See [response behavior and finding reviews](GATEWAY_ACCEPTANCE.md#response-policies-and-review-decisions) for limits and the rollback procedure.
+
 ## AI and alerts
 
 Both integrations start off. The AI tab takes an OpenAI API key and model. **Analyze traffic now** sends the sum of 24 hourly buckets for forwarded, blocked, WAF and error counts. This manual action may incur charges. Review the returned advice independently. It cannot edit policies.

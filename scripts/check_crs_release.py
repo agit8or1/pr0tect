@@ -7,7 +7,9 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 from pr0tect.gateway_settings import Settings
-from pr0tect.rulesets import Rulesets
+from pr0tect.rulesets import DEFAULT, Rulesets
+from pr0tect.inventory import RULES
+from pr0tect.profile import Invalid
 
 
 def counts(manifest):
@@ -37,7 +39,30 @@ async def check():
         await fw.start()
         try:
             before = counts(fw.manifest)
+            levels = {}
+            for level in range(1,5):
+                candidate = await run('policy',service='portal',policy=dict(DEFAULT,level=level,outbound=4))
+                levels[level] = [t for t in candidate['tests'] if t['service']=='portal']
+                assert [t['blocked'] for t in levels[level]]==[False,True,False,True]
+            assert fw.state['current']['policies']=={}
+            policy = await run('policy',service='portal',policy=dict(DEFAULT,outbound=4))
+            await run('approve',ticket=policy.pop('ticket'))
+            outbound = counts(fw.pools['portal'].manifest)
+            assert outbound['accepted']==before['ids']
             release = await run('check')
+            # Alter only the disposable staging copy between review and approval.
+            tamper = await run('stage')
+            folder = fw.folder/fw.pending['config']['release']['folder']
+            changed = next((folder/RULES).glob('REQUEST-*.conf'))
+            changed.write_bytes(changed.read_bytes()+b'\n# integrity test\n')
+            try:
+                await run('approve',ticket=tamper['ticket'])
+            except Invalid as exc:
+                assert 'integrity mismatch' in str(exc),str(exc)
+                assert counts(fw.manifest)==before and counts(fw.pools['portal'].manifest)==outbound
+                assert fw.status()['updated'] is None and fw.status()['error']
+            else:
+                raise AssertionError('Changed file passed release review')
             preview = await run('stage')
             assert counts(fw.manifest)==before
             assert preview['digest']==release['latest']['digest']
@@ -45,10 +70,24 @@ async def check():
             after = counts(fw.manifest)
             assert after['version']==release['latest']['version']
             assert fw.status()['workers']['']['ready']
+            staged_outbound = counts(fw.pools['portal'].manifest)
+            assert staged_outbound['accepted']==after['ids']
+            for sample in (policy,preview):
+                listing, = [r for r in sample['tests'] if r['test']=='directory listing']
+                assert listing['blocked'] and '950130' in listing['response_ids']
+            # Reconstruct both pools from the persisted selection before rollback.
+            await fw.close()
+            fw = Rulesets(root)
+            await fw.start()
+            assert counts(fw.manifest)==after
+            assert counts(fw.pools['portal'].manifest)==staged_outbound
             undo = await run('rollback')
             result = await run('approve',ticket=undo['ticket'])
             assert counts(fw.manifest)==before
-            report = dict(before=before,staged=after,preview=preview,rollbackVerified=True,
+            assert counts(fw.pools['portal'].manifest)==outbound
+            report = dict(levelTests=levels,outbound=dict(before=outbound,staged=staged_outbound,policy=policy),
+                          before=before,staged=after,preview=preview,rollbackVerified=True,changedFileRejected=True,
+                          restartVerified=True,
                           history=result['history'],checked=result['checked'],updated=result['updated'])
             (out/'release.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
             print(before['version'],after['version'],fw.manifest['package'],'rollback verified')

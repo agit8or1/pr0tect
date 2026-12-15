@@ -11,13 +11,15 @@ The previous 216 was a count of inbound SecRule entries carrying an ID, message 
 | CRS version | 3.3.5-2 | 4.31.0 |
 | Rule files under rules/ | 32 | 27 |
 | Request files accepted by each worker | 25 | 18 |
-| Response files present, unloaded | 7 | 9 |
+| Response files unloaded by default | 7 | 9 |
 | Additional setup files accepted | 1 | 1 |
 | Unique IDs including setup | 634 | 637 |
-| IDs in accepted files including setup | 536 | 468 |
+| IDs in default accepted files including setup | 536 | 468 |
+| Files accepted with outbound enabled, excluding setup | 32 | 27 |
+| IDs in accepted files with outbound enabled, including setup | 634 | 637 |
 | Effective or active rules | Unknown | Unknown |
 
-There are 535 request IDs, 98 response IDs and one setup ID in the installed package. The 634 entries comprise 624 SecRule and 10 SecAction directives. The parser attached 167 chain continuations to their parents. Two optional Apache exclusion templates under /etc are present, hashed and explicitly outside the gateway load sequence. The gateway's own request processor and parser guards are separate from CRS. No outbound bodies are submitted for inspection. The library reports file acceptance. Conditional chains, skips, target changes, scoring and service policies can still change what evaluates on a request.
+There are 535 request IDs, 98 response IDs and one setup ID in the installed package. The 634 entries comprise 624 SecRule and 10 SecAction directives. The parser attached 167 chain continuations to their parents. Two optional Apache exclusion templates under /etc are present, hashed and explicitly outside the gateway load sequence. The gateway's own request processor and parser guards are separate from CRS. Service-specific outbound inspection is opt-in. The default pool continues to submit requests only. The library reports file acceptance. Conditional chains, skips, target changes, scoring and service policies can still change what evaluates on a request.
 
 [File SHA-256 values, accepted filenames, distribution, release preview and rollback record](gateway-evidence/release.json)
 
@@ -40,6 +42,16 @@ Installed attack tag counts include protocol 67, SQL injection 49, XSS 30, discl
 5. Keep a new website private during review. HTTPS starts in blocking mode. To monitor before exposure, select the service, preview monitoring and approve. Custom blocks and listener admission still run. Review matches, test representative legitimate traffic, then preview and approve blocking. PL 1 and threshold 5 were observed in the installed package. Higher levels can increase false positives. Higher thresholds tolerate more score before blocking. A test that cannot demonstrate the requested decision prevents activation.
 6. Keep exceptions narrow. One attack ID may be excluded per dedicated service policy at an exact simple route, optionally for just one ARGS name. Use **Preview restoring defaults** to remove the dedicated policy before deleting a listener. Up to eight dedicated policies are supported. Each uses two additional native processes. Allow capacity for the replacement pools during validation.
 
+## Response policies and review decisions
+
+Use **Settings → Ruleset management → HTTPS policy**. Existing service policies without an outbound value retain request-only inspection. An outbound threshold of 0 disables response processing. Select monitoring, set outbound to 4, and preview the service before enabling blocking. Read the disclosure and ordinary-response results. Unlike an inbound block, a withheld reply means the origin has already processed the request. Verify application side effects before retrying anything.
+
+With response inspection enabled the listener asks the origin for identity encoding. The worker retains the same native transaction from request admission through response phases 3 and 4. Responses are buffered within the existing 4 MiB limit before delivery. The gateway compares the native buffer length with the received length. An encoded body or a length mismatch is an inspection gap. Blocking withholds it and monitoring allows it. There is no decompression or streaming fallback. Worker or IPC failure prevents delivery and retires the affected lease. Slow origins occupy inspection workers, so perform capacity testing before exposure.
+
+**Threats & trends → Reviews** shows the latest 200 reviewed findings. Click a matched event and choose **Mark false positive** or **Confirm threat**. Use **Reopen** to return it for review. This records a label and audit entry. It never edits a policy. The restricted local review file contains an event identifier, service, rule IDs when available, decision, actor and timestamps. It omits client IPs, route fingerprints, headers and payloads. Unreadable review storage disables writes and raises a warning. Earlier raw events still expire normally.
+
+**HTTPS traffic** separates country and network restrictions. The **Origin P95** drill-down reports upstream exchange failures, the TLS subset, outbound decisions and withheld responses for the selected window. This is separate from the front-end TLS handshake count, which remains unavailable.
+
 ## Dashboard evidence
 
 Screenshots show the actual management renderer and measurements from a disposable loopback listener. The test uses temporary state, a test certificate, a separate origin and a management transport adapter. No synthetic records are imported into the running installation.
@@ -50,17 +62,21 @@ Screenshots show the actual management renderer and measurements from a disposab
 | 1600 × 900 | 1600 × 900 | [PNG](gateway-evidence/dashboard-1600x900.png) |
 | 1366 × 768 | 1366 × 768 | [PNG](gateway-evidence/dashboard-1366x768.png) |
 | 1280 × 720 | 1280 × 720 | [PNG](gateway-evidence/dashboard-1280x720.png) |
-| 390 × 740 | 390 × 1726 | Mobile scrolling allowed |
+| 390 × 740 | 390 × 1762 | Mobile scrolling allowed |
 
 - Request totals and traffic bars use HTTPS minute buckets for 1h and hourly buckets for 24h, 7d and 30d. They include the current partial bucket. Older periods without a checkpoint cannot be recovered. Totals survive orderly restart. WAF blocks are a subset of blocked requests. Some decisions occur before a complete request exists, including source admission and invalid framing.
 - Threats, details, latency distributions, IP counts and per-service activity use HTTPS records from the last 1,000 listener decisions across protocols since startup, capped at 30 days in the dashboard. Older detail may be unavailable even when totals remain. IP addresses are direct peers. A restart changes the keyed path fingerprints. Headers, raw paths, cookies, credentials, query strings and bodies are omitted. Exported events include IP addresses.
-- WAF time includes queue and IPC. Gateway time starts after TLS admission. Origin timing covers the forwarding exchange. CPU is sampled across consecutive Linux host readings. Disk and memory are host measurements. Refresh runs every ten seconds on visible overview pages.
+- WAF time includes queue and IPC and excludes origin wait time. Gateway time starts after TLS admission. Origin timing covers the forwarding exchange. CPU is sampled across consecutive Linux host readings. Disk and memory are host measurements. Refresh runs every ten seconds on visible overview pages.
 - Threat matches are distinct logged attack IDs per request. Internal parser guards and score evaluation IDs can appear in the event detail without contributing to attack categories. The worker cannot report every unlogged match or guarantee complete inspection of a particular content format. Match history is resolved against the selected CRS version.
 - Service checks show the last successful explicit probe in the current listener instance. A stale or failed check requires operator review. A healthy listener with blocking remains **Blocking · route unverified** until external routing and direct-origin controls can be established independently.
 
 ## Test record
 
-[Full discovery results](gateway-evidence/regression.txt) · 475 passed, 9 skipped, no failures or errors in 387.645 seconds. The skips require opt-in native labs, disposable hosts or optional media tools. The first run failed the build inventory and dashboard heading assertions. Both were corrected and rerun. The separate eight-test inventory run includes two checks added after discovery started, covering expiry and scoped argument exceptions. The settings browser check, 32-case TLS and UI check, signed release cycle, roadmap consistency and private package verification passed separately.
+[Full discovery results](gateway-evidence/regression.txt) · 482 passed, 9 skipped, no failures or errors in 412.109 seconds. Skips require opt-in native labs, disposable hosts or optional media tools. The standalone 12-test inventory and review run, both Playwright checks, signed release cycle, roadmap consistency and private package verification passed separately.
+
+[End-to-end response tests](../scripts/test_live.py) use a disposable TLS origin. They verify that the origin sees one request, the WAF withholds the sample directory listing at outbound threshold 4, and the client receives it in monitoring or at threshold 5. They also verify identity negotiation, compressed-response gaps, safe replies, no response content in the event log and zero origin delivery on request blocks. The native cancellation test discards a worker awaiting the origin, then checks replacement on the next inspection.
+
+[Signed release results](gateway-evidence/release.json) include both pool manifests. Rules 950130 and 959100 matched the directory-listing test on both CRS versions. The clean reply passed. An intentional edit to a staged rule after preview invalidated approval and preserved both selected worker pools and the last-update timestamp. A new staging cycle passed. Approval preserved the service policy. Recreating the isolated manager restored both selected pools from disk. Rollback restored the initial request-only and outbound manifests. The levelTests records show the same four decisions at PL 1 through 4 on the installed package. Ordinary traffic passed and both suspicious request and disclosure response were denied. These are native development tests and do not establish a general data loss prevention guarantee.
 
 [32 isolated TLS observations](gateway-evidence/validation.json) include origin receipt, HTTP status, elapsed milliseconds, observed IDs, decision and verdict. All 20 expected rejections had zero origin receipts. Nine were WAF decisions, six listener policy decisions, three framing errors, one size refusal and one source quota refusal. All eight expected forwards received HTTP 200 after origin receipt. Four unscored samples reached the origin. These are URL and template indicators and two XML cases. They do not certify SSRF, SSTI or XXE prevention.
 
@@ -84,9 +100,9 @@ PYTHONPATH=.:scripts python scripts/review_build.py
 | Area | Limits and remaining work |
 | --- | --- |
 | Runtime evidence | The catalog applies to the selected worker pair. No direct inspection of the deployed processes. No exact effective or active count. Generic removal by tag, message or complex conditional updates cannot be resolved to definite per-request states. Optional Apache templates remain unloaded. Arbitrary nested includes and engine overrides are unsupported. |
-| Coverage | Request phases only. No response inspection or outbound threshold enforcement. No dedicated vulnerability intelligence feed, general XML protection guarantee or automatic virtual patch generation. One scoped exception per service. Exceptions must be tested on the chosen engine version. |
-| Updates | Manual check with a seven-day warning. No scheduled revocation polling or separate signed revocation list. The signature check uses the published key and available revocation information. Preview uses two test inputs per host and policy. It cannot determine every behavioral change or exercise actual application workflows. Selection replacement is atomic on disk but power loss and concurrent administrative changes need more field testing. |
-| Observability | No persisted raw event history, durable false-positive review queue, TLS handshake failure totals or separate country-block breakdown. No full per-transaction anomaly score trace. Basic attention indicators are evaluated on demand and lack an incident lifecycle, adaptive baselines or a delivery guarantee. |
+| Coverage | Outbound inspection buffers bounded identity-encoded responses. It does not decompress or stream. No dedicated vulnerability intelligence feed, general XML protection guarantee or automatic virtual patch generation. One scoped exception per service. Exceptions must be tested on the chosen engine version. |
+| Updates | Manual check with a seven-day warning. No scheduled revocation polling or separate signed revocation list. The signature check uses the published key and available revocation information. Preview uses two request inputs per host and policy plus two response cases where enabled. It cannot determine every behavioral change or exercise actual application workflows. Selection replacement is atomic on disk but power loss and concurrent administrative changes need more field testing. |
+| Observability | No persisted raw event history or complete front-end TLS handshake failure totals. Reviews are bounded and have no external case-management integration. No full per-transaction anomaly score trace. Basic attention indicators are evaluated on demand and lack an incident lifecycle, adaptive baselines or a delivery guarantee. |
 | Validation | Current tests do not prove robustness against all exploit variants, authentication abuse, normalization differences, multipart parsers, rate-limit bypasses or smuggling variants. They do not cover every control, accessibility mode or browser. Field routing, direct-origin bypass checks, recovery under load and independent security review remain open. |
 
 ## Exact change list relative to the beta.6 main branch
@@ -111,6 +127,7 @@ PYTHONPATH=.:scripts python scripts/review_build.py
 - pr0tect/live.py
 - pr0tect/managed.py
 - pr0tect/rulesets.py
+- pr0tect/transport.py
 - pr0tect/ui/activity.js
 - pr0tect/ui/admin.js
 - pr0tect/ui/listeners.js
