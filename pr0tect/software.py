@@ -129,6 +129,55 @@ def installed():
         return None
 
 
+def trial_launcher(dest, previous):
+    """Arm the last known launcher before executing a one-shot systemd candidate."""
+    require(dest.parent == previous.parent and dest != previous)
+    require(re.fullmatch('[a-zA-Z0-9_-][a-zA-Z0-9._-]*', previous.name))
+    path = dest / 'trial'
+    with path.open('x') as out:
+        out.write("""#!/bin/bash
+set -euo pipefail
+umask 077
+trial="$(readlink -f "$0")"
+dir="$(dirname "$trial")"
+root="$(dirname "$dir")"
+previous="$root/@PREVIOUS@/run"
+[[ -f "$previous" && ! -L "$previous" && "$root/start" -ef "$trial" ]]
+tmp="$(mktemp -d "$root/.fallback.XXXXXXXX")"
+trap 'rm -f -- "$tmp/start"; rmdir -- "$tmp"' EXIT
+ln -s -- "$previous" "$tmp/start"
+mv -Tf -- "$tmp/start" "$root/start"
+rmdir -- "$tmp"
+trap - EXIT
+export PR0TECT_TRIAL="$dir"
+exec "$dir/env/bin/python" -I -c 'import os,signal,sys;signal.alarm(120);os.execv("/bin/bash",["bash",*sys.argv[1:]])' "$dir/run" "$@"
+""".replace('@PREVIOUS@', previous.name))
+        out.flush()
+        os.fsync(out.fileno())
+    path.chmod(0o700)
+    return path
+
+
+def accept_trial(manager, server, web):
+    """Commit the launcher only after the authenticated service binds its listeners."""
+    import signal
+    trial = os.environ.get('PR0TECT_TRIAL')
+    if not trial:
+        return
+    require(os.environ.get('PR0TECT_SYSTEMD') == '1' and manager and str(manager.release) == trial)
+    require(manager.previous and manager.link.is_symlink() and
+            manager.link.resolve() == manager.previous / 'run')
+    require(server.is_serving() and web is not None and not web.failed)
+    require(all(route.server and route.server.is_serving() for route in web.routes.values()))
+    require(table(manager.release / 'app') == manager.current['package_sha256'])
+    with tempfile.TemporaryDirectory(dir=manager.root) as temp:
+        link = Path(temp) / 'start'
+        link.symlink_to(manager.release / 'run')
+        os.replace(link, manager.link)
+    signal.alarm(0)
+    os.environ.pop('PR0TECT_TRIAL', None)
+
+
 class Software:
     def __init__(self, release):
         self.release = release
@@ -225,12 +274,16 @@ class Software:
                                cwd=app, timeout=60, check=True, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 require(table(app) == target['package_sha256'])
+                candidate = dest / 'run'
+                if fresh and os.environ.get('PR0TECT_SYSTEMD') == '1':
+                    require(b'def accept_trial(' in (app / 'pr0tect/software.py').read_bytes())
+                    candidate = trial_launcher(dest, self.release)
                 with tempfile.TemporaryDirectory(dir=self.root) as temp:
                     link = Path(temp) / 'start'
-                    link.symlink_to(dest / 'run')
+                    link.symlink_to(candidate)
                     os.replace(link, self.link)
             except BaseException:
-                if fresh and self.link.resolve() != dest / 'run':
+                if fresh and self.link.resolve().parent != dest:
                     shutil.rmtree(dest)
                 raise
         finally:

@@ -371,7 +371,7 @@ function softwarePage(){
  if(!s)return title+'<section class="surface"><h2>Installer required</h2><p>Run the installed preview as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
  let panel='';
  if(s.restart||r?.state==='restart'){
-  panel=data.managed?'<h2>Restart to switch builds</h2><p>Run <code>sudo systemctl restart pr0tect</code> and reload. Wizard settings are restored after fresh checks.</p>':'<h2>Restart to switch builds</h2><p>Stop the preview with Ctrl+C, then run <code>~/.local/share/pr0tect-demo/start</code>. This discards the temporary session.</p>';
+  panel=data.managed?'<h2>Restart to switch builds</h2><p>Run <code>sudo systemctl restart pr0tect</code> and reload. For a new build, startup failure before acceptance leaves the previous build selected. Verify the running revision after restart.</p>':'<h2>Restart to switch builds</h2><p>Stop the preview with Ctrl+C, then run <code>~/.local/share/pr0tect-demo/start</code>. This discards the temporary session.</p>';
  }else if(r?.state==='review'){
   panel=`<h2>${r.operation==='install'?'Review GitHub build':'Review rollback'}</h2>
    <p>Revision <code>${esc(r.revision)}</code></p><p>Package SHA-256 <code>${esc(r.package_sha256)}</code></p>

@@ -404,7 +404,7 @@ async def launch(state, inventory, args):
             with os.fdopen(os.open(args.export, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600), 'wb') as output:
                 output.write(data)
             return {'report': str(args.export.absolute())}
-        from .software import installed
+        from .software import accept_trial, installed
         dashboard.software = installed()
         if os.environ.get('PR0TECT_SYSTEMD') == '1':
             from .management import configure
@@ -417,6 +417,7 @@ async def launch(state, inventory, args):
             dashboard.service_plan = Path.home() / 'services.json'
             await restore(dashboard.services, dashboard.service_plan)
         url = await dashboard.start(args.port)
+        accept_trial(dashboard.software, dashboard.server, dashboard.web)
         if dashboard.service_plan:
             print(f'pr0tect service ready at {url}', flush=True)
         else:

@@ -70,6 +70,12 @@ The service starts at boot and restarts after unexpected termination. The dedica
 
 Choose **Admin → Software updates → Check GitHub**. Review the revision and package SHA-256. Compare with the local journal, enter its one-time code within three minutes and select **Install update**. The next launch changes only after the file and gateway checks succeed. Run `sudo systemctl restart pr0tect` on the VM and reload. Use **Review rollback** to switch back to the preceding application version following the same confirmation process. Rollback does not restore data. Never share journal codes.
 
+### Startup fallback on systemd
+
+Only updates staged by a build that includes the trial launcher use automatic startup fallback. Existing installations with older launchers require the original manual rollback procedure until updated. On an authorized service restart, the trial launcher first selects the previous build for the next start. It then runs the candidate with a 120-second startup deadline. The candidate must bind management and all saved web listeners, and its installed package must still match the reviewed digest. Only then does it select itself for later starts.
+
+If the trial exits before acceptance or the startup deadline expires, systemd's restart policy launches the previous build. Confirm the running revision and inspect sanitized unit health before attempting another update. Keep a separate tested backup. A service port conflict can affect both builds. This mechanism cannot undo database changes, fix an invalid prior launcher or detect a failure after startup acceptance. It does not apply to manual reversals or the foreground demo.
+
 If the GitHub API is unavailable, the updater can compare the published manifest. A cached match cannot establish the latest revision or authorize installation. For DNS, TLS or connectivity errors, check the VM's access to api.github.com, raw.githubusercontent.com and codeload.github.com over HTTPS. For a local integrity mismatch, inspect unexpected changes before repairing. A new review invalidates earlier confirmation codes.
 
 Only the pr0tect development branch is queried, on demand. The installer pins a fixed build. Subsequent updates trust the GitHub repository and its file table. They lack independent release signatures. Dependency changes require a new compatible installation. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
