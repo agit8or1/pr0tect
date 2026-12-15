@@ -6,12 +6,12 @@ Use a dedicated Ubuntu 24.04 VM with systemd, a stable private IPv4 address, cor
 
 ## Existing installation · Upgrade to live service protection
 
-**Try [Software updates](#github-software-updates) first.** Use the repair command only for migration, missing system packages or recovery. Build `27ad2ce1c5` adds [service presets, temporary restrictions and appliance migration](MANAGED_ROADMAP.md) alongside [traffic history, live policy editing and admin history](PROTECTION.md#investigate-traffic). From build `7cc9d2d63a` use **Check GitHub → Install & restart**.
+**Try [Software updates](#github-software-updates) first.** Use the repair command only for migration, missing system packages or recovery. Build `0744423b98` adds [optional signed web updates](RELEASE_REVIEW.md#signed-web-updates) and retains [service presets, temporary restrictions and appliance migration](MANAGED_ROADMAP.md) alongside [traffic history, live policy editing and admin history](PROTECTION.md#investigate-traffic). From build `7cc9d2d63a` use **Check GitHub → Install & restart**.
 
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to install the live gateway branch and retain existing accounts. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/4a0906867aaf24b04969f6ef0b259d8d789e8e88/scripts/install-service.sh -o "$f"; echo "28a66c3447340f7e23acd0defcc99d8e3e934ebd80853c27b5f468502cc51464  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/937321a2bda26f1c7169107e0e3ec3c998f56b46/scripts/install-service.sh -o "$f"; echo "270d15c192b5b5d777ba2d4ba8e05d577751583553fd7965e00273caceb5e13c  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -40,7 +40,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/4a0906867aaf24b04969f6ef0b259d8d789e8e88/scripts/install-service.sh -o "$f"; echo "28a66c3447340f7e23acd0defcc99d8e3e934ebd80853c27b5f468502cc51464  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/937321a2bda26f1c7169107e0e3ec3c998f56b46/scripts/install-service.sh -o "$f"; echo "270d15c192b5b5d777ba2d4ba8e05d577751583553fd7965e00273caceb5e13c  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin security**.
@@ -86,7 +86,7 @@ sudo journalctl -u pr0tect -n 30 --no-pager -o cat | grep 'one-time code' | tail
 
 The updater checks github.com via Git HTTPS first. If both Git and the GitHub API are unavailable, the updater can compare the published manifest. A cached match cannot establish the latest revision or authorize installation. For DNS, TLS or connectivity errors, check the VM's access to api.github.com, raw.githubusercontent.com and codeload.github.com over HTTPS. For a local integrity mismatch, inspect unexpected changes before repairing. A new review invalidates earlier confirmation codes.
 
-Only the pr0tect `codex/live-service-wizard` branch is queried, on demand. The installer pins a fixed build. Subsequent updates trust the GitHub repository and its file table. They lack independent release signatures. Changed pinned Python wheels are staged in a separate environment. New host packages or migration from another channel require the VM installer. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
+Only the pr0tect `codex/live-service-wizard` branch is queried, on demand. The installer pins a fixed build. By default, subsequent updates trust GitHub and the pinned file table. [Signed web updates](RELEASE_REVIEW.md#signed-web-updates) can require separate publisher and reviewer signatures. No independently signed release is available yet. Changed pinned Python wheels are staged in a separate environment. New host packages or migration from another channel require the VM installer. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
 
 ## Two-guest recovery rehearsal
 

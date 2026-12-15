@@ -54,6 +54,27 @@ Review [operator traffic controls](TRAFFIC.md) for administrator authorization, 
 
 The [offline verifier](../scripts/review_build.py) rebuilds the package table from the checked-out tracked files, compares the pinned digest and checks every entry in the inventory. The file table hashes each package path in sorted order followed by a zero byte and the file's lowercase hexadecimal SHA-256. The subject digest covers the entire inventory as sorted compact JSON.
 
-A detached packet can contain a publisher signature over the subject and a separate reviewer signature over the assessment. The assessment binds the subject digest, SHA-256 of the original findings bytes, UTC review time and one of two outcomes, `findings-open` or `reviewed`. The [signature domains](../scripts/review_build.py) separate the two roles. Obtain both Ed25519 public keys through independent trusted channels. A packet cannot supply either trust anchor. The checker preserves open findings and never authorizes deployment. Distinct keys alone cannot establish independence of the people controlling them.
+A detached packet can contain a publisher signature over the subject and a separate reviewer signature over the assessment. The assessment binds the subject digest, SHA-256 of the original findings bytes, UTC review time and one of two outcomes, `findings-open` or `reviewed`. The [signature domains](../pr0tect/release_trust.py) separate the two roles. Obtain both Ed25519 public keys through independent trusted channels. A packet cannot supply either trust anchor. The checker preserves open findings and never authorizes deployment. Distinct keys alone cannot establish independence of the people controlling them.
 
 Keep the report and keys outside the public repository. Only a digest, timestamp and result are returned. The [tests](../scripts/test_release_review.py) use disposable keys and fictional findings. There is no release signing identity in this repository.
+
+## Signed web updates
+
+The managed gateway defaults to the development channel. **Software updates** shows whether signatures are required, whether a saved review verifies under the current policy, or whether a configuration error blocks updates. Enabling enforcement before a reviewed build is available blocks installation. This repository ships no trusted keys or independent approval.
+
+1. Obtain the publisher and independent reviewer's Ed25519 public keys separately. Verify the identities outside GitHub. Each key must be 64 lowercase hexadecimal characters representing 32 raw bytes.
+2. On the VM, create a root-owned file at `/etc/pr0tect/release-trust.json` with group `pr0tect` and mode `0640`. Use the following structure, replacing both placeholders. Use an atomic rename for changes so the policy stays in place.
+
+   ```json
+   {
+     "publisher": "<publisher public key>",
+     "reviewer": "<reviewer public key>",
+     "revoked": []
+   }
+   ```
+
+3. The publisher and independent reviewer use [sign_review.py](../scripts/sign_review.py) on the same inventory. Verify the completed packet against the private report with [review_build.py](../scripts/review_build.py) before distributing it. Keep private keys and the report offline. Store only the detached JSON packet in `/etc/pr0tect/reviews/<40-character-app-revision>.json` with the same ownership and permissions. Use a root-owned directory with group `pr0tect` and mode `0750`. If that file is absent the updater looks for `docs/release-evidence.json` at the exact GitHub commit containing the inventory. A malformed local packet blocks the update. The packet limit is 4096 bytes.
+4. Use **Check GitHub** and review the revision and timestamp before **Install & restart**. The updater checks the signed report digest and result. Only the offline verifier compares the actual findings. The service rejects open findings, future dates, changed manifests and invalid signatures. Rollback checks saved evidence against the current keys, so the first signed installation cannot roll back to an unsigned build.
+5. To withdraw a revision, add its full application commit hash to `revoked`. This blocks future selection and does not stop a running gateway. A key change invalidates previous reviews under the old key. Preserve verified backups and the policy for recovery. The repair installer refuses to replace a gateway with a configured policy.
+
+This controls web update selection. It does not attest the initial installer, operating system, Python environment or health of the host. The running service must already be trusted. A signed review does not establish production readiness.
