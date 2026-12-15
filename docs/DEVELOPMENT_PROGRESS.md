@@ -94,3 +94,7 @@ Continue with isolated host recovery, renewal through an authorized issuer, auto
 Source fffb2f65cdb5a7eb9a826f7ce82beb0af302f7de adds private HTTP/1.1 from client to gateway and gateway to origin. HTTPS remains the default for existing and new routes. The management listener remains HTTPS. See the [operator procedure](WEB_SERVICES.md#add-an-isolated-http-service). Browser and loopback regression cases cover HTTP selection, policy enforcement and persistence. Check the package pin run for executed results.
 
 The dedicated VM command sandbox still fails before execution. The installation hold and the eight open criteria remain in effect.
+
+## December 15 · Automatic deployment of renewed certificates
+
+Source 4be4d81ff124f583d4fe94a008eced236abe4181 adds a local issuer deploy hook and a service-side renewal queue. See [issuer delivery](WEB_SERVICES.md#automate-renewed-certificate-delivery). The issuer is optional and remains responsible for issuance. A private key is staged only in the service database. Pending renewals are excluded from backups. Tests exercise service startup, live reload, rejection and persistence. Review the matching verification run before assigning evidence. No public CA or production service was contacted.
