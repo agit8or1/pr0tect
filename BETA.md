@@ -1,8 +1,8 @@
-# pr0tect v0.1.0-beta.2
+# pr0tect v0.1.0-beta.3
 
-**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/794e13e3646915c6b197f12c547282af89f54f16) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Existing beta.1 guests need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
+**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/b1b9c924c8e1e530d61ffe9306c039784375157c) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
 
-The pinned package SHA-256 is `9d58c805d108efb01bcf5e2703a2072d2a7ee1b733b2c671ee34bed80443821c`. The package revision precedes the installer and documentation commits by design.
+The pinned package SHA-256 is `db49f1936c378c28d9d0be6d73261d04cafba577165166254ddf20a57bd0b512`. The package revision precedes the installer and documentation commits by design.
 
 ## Start testing
 

@@ -2,6 +2,11 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.3
+
+- Keep the version at the bottom of the gateway menu across desktop, compact and mobile widths. Select it to open Software updates.
+- Display progress, a timestamp and explicit results for GitHub checks. Review and install remain separate actions.
+
 ## v0.1.0-beta.2
 
 - Consolidated gateway and web lab development on `main`. New managed builds check that branch for updates.

@@ -1,6 +1,6 @@
 # Managed gateway settings
 
-Open **Settings** on the private management dashboard. These controls apply to the standalone gateway in v0.1.0-beta.2. Use an isolated VM, a trusted management certificate and disposable credentials during testing.
+Open **Settings** on the private management dashboard. These controls apply to the standalone gateway in v0.1.0-beta.3. Use an isolated VM, a trusted management certificate and disposable credentials during testing.
 
 ## Users and sessions
 
@@ -32,3 +32,5 @@ The gateway stores secrets in the service-only file `listeners/settings.v1`. Val
 ## Updates
 
 Use **Software updates** to review the selected revision, source branch and activation history. See the [installation guide](TEST_INSTALL.md) for upgrades and recovery. Use **Firewall & setup** for network guidance. This release does not change firewall rules automatically.
+
+Select the version at the bottom of the menu to open Software updates. **Check GitHub** shows progress, the result and a local timestamp. An available update needs confirmation before installation.
