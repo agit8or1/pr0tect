@@ -313,10 +313,29 @@ async function wizardAction(action,id,seconds){
 let webTicket=null, webBusy=false;
 const webMethods=r=>r.profile==='forms'?'GET, HEAD and POST':'GET and HEAD';
 const webPolicy=r=>webMethods(r)+' · Up to 64 KiB per request body';
+function webProbeAdvice(status){
+ if(status<300)return '';
+ if([301,302,303,307,308].includes(status))return 'Redirect received. The check did not follow it. Verify the destination in a browser.';
+ if(status===401||status===403)return 'Access restricted. The check sent no credentials. Test an authorized sign-in.';
+ if(status===404)return 'No page at /. Verify the site name and test the intended application path.';
+ if(status===405)return 'The server may not support HEAD. Test GET / in a browser.';
+ if(status===429)return 'Rate limited. Wait before checking again and review server limits.';
+ return 'Check the site name and server logs before directing clients here.';
+}
+function webCertificate(r,asOf){
+ const date=esc(r.expires);
+ const days=(Date.parse(r.expires)-Date.parse(asOf.slice(0,10)))/86400000;
+ const label='Gateway certificate expires '+date+' UTC';
+ if(!Number.isFinite(days))return 'Check the gateway certificate expiry manually.';
+ if(days<0||r.problem?.startsWith('Gateway certificate expired'))return '<strong role="alert">Gateway certificate expired '+date+' UTC.</strong>';
+ if(days>30)return label;
+ const when=days===0?'today':days===1?'tomorrow':'in '+days+' days';
+ return '<strong>'+label+' ('+when+').</strong> Renewal is manual. Plan a maintenance window to remove and add this service with a new certificate and key.';
+}
 function webHealth(r){
  const checked=r.checked_at?' · '+esc(timeLabel(r.checked_at)):'';
  const result=r.check_error?'Check failed · '+esc(r.check_error):r.checked?
-  'Last check · HTTP '+esc(r.checked)+(r.checked>=300?' · Confirm this response is expected.':''):
+  'Last check · HTTP '+esc(r.checked)+(r.checked>=300?' · '+webProbeAdvice(r.checked):''):
   'Server status unknown. Choose Check server to test the connection.';
  const traffic=r.last?'Last client request · '+esc(timeLabel(r.last)):
   r.running?'No client requests seen. Send a request through the gateway, then choose Refresh.':'Client traffic unknown. Restore the listener first.';
@@ -337,7 +356,7 @@ function webHome(){
  <div class="wizActions">${button('web:retry:'+esc(id),'Retry start','primary')}${button('web:remove:'+esc(id),'Remove')}</div></section>`).join('')}
  ${routes.map(r=>`<section class="surface onboard"><div class="heading"><h2>${esc(r.host)}</h2>
  <span class="badge ${r.running&&r.mode==='block'?'teal':'amber'}">${!r.running?'Stopped':r.mode==='block'?'Blocking':'Monitoring only'}</span></div>
- <p>${esc(address)}:${esc(r.listen)} → ${esc(r.address)}:${esc(r.port)} · Gateway certificate expires ${esc(r.expires)}</p>
+ <p>${esc(address)}:${esc(r.listen)} → ${esc(r.address)}:${esc(r.port)} · ${webCertificate(r,as_of)}</p>
  <p>${esc(webPolicy(r))}. ${!r.running?'Blocking inactive. Restore the service before directing clients here.':r.mode==='block'?'Requests outside this policy are refused.':'Requests that break this policy are counted and forwarded. Policy blocking is off.'}</p>
  ${r.problem?'<strong role="alert">'+(r.running?'Last traffic warning · ':'')+esc(r.problem)+'</strong>':''}
  ${webHealth(r)}
@@ -411,8 +430,9 @@ async function webAction(command,id){
    $('webFields').hidden=true;
    $('webReview').hidden=false;
    $('webReview').innerHTML=`<h2>Review · Server reached · HTTP ${row.checked}</h2>
-    <p>Server TLS verified. ${row.checked>=300?'Confirm this response is expected before starting.':''} Starting checks the server again, then opens a private listener and saves the route across restarts. DNS and firewall settings stay unchanged.</p>
+    <p>Server TLS verified. ${webProbeAdvice(row.checked)} Starting checks the server again, then opens a private listener and saves the route across restarts. DNS and firewall settings stay unchanged.</p>
     ${dl([['Website',row.host],['Listen on',data.web.address+':'+row.listen],['Send to',row.address+':'+row.port],['Policy',webPolicy(row)],['Action',row.mode==='block'?'Block violations':'Record violations only']])}
+    <p>${webCertificate(row,row.checked_at)}</p>
     <p>Only traffic routed through this listener is checked. This policy does not inspect attack signatures.</p>
     <div class="wizActions">${button('web:back','Edit settings')}${button('web:apply',row.mode==='block'?'Start blocking':'Start monitoring','primary')}</div>`;
    notice.textContent='Review expires in two minutes.';
