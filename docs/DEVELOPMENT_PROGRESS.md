@@ -128,3 +128,15 @@ Source 51ad56f722cad5d31d58fccf16878e0b7d776c2e adds opt-in keep-alive with boun
 Source 0ffa941cb1664e294292473e7821a912af76ec6f introduces v0.1.0-dev.1. The menu and CLI use the same bundled version. The [version panel](TEST_INSTALL.md#version-and-revision-history) includes nine earlier unversioned Git revisions and separates version notes from actual installation events. The local record distinguishes staging, activation and starting a different revision. No local deployment or production approval.
 
 The hosted Chrome smoke job on [run 160](https://github.com/agit8or1/pr0tect/actions/runs/49601338654) recorded 960 expected responses in each mode, with 880 upstream TLS connections in fresh mode and 80 using sequential reuse. It measured 272.77 and 1188.32 requests/s respectively. These short closed-loop runs cannot establish dedicated capacity or inspection overhead.
+
+## December 15 · Pause before VM verification
+
+[Run 161](https://github.com/agit8or1/pr0tect/actions/runs/49602021584) passed on 9dbf3cbf9a28 with 390 tests passed, zero failed and seven skipped. Hosted loopback smoke measured 468.8 requests/s with fresh connections and 2,280.71 with reuse, 960 expected responses per mode. These rates describe the CI runner only. The recorded roadmap count remains 95/103. Production remains on hold.
+
+The operator used the update UI. The VM shell failed during sandbox loopback initialization before service inspection. The installed revision, selected launcher and any fallback remain unconfirmed. No service or installation changes were made in this session.
+
+Resume on codex/p1-service-inventory for the December 21 checkpoint.
+
+1. Preserve checkout changes and inspect systemd and the running build read-only. Compare against the private start link, build metadata and installation history. Keep sensitive details local. The last reviewed package is v0.1.0-dev.1 at 0ffa941cb166.
+2. Finish **About → Hardware and capacity**. The design draft remains outside the build. Use the dashboard's machine snapshot from sizing.hardware() and reuse sizeGateway in the UI. Show effective CPU and RAM, one-process HTTPS planning bars for portal, JSON API and downloads, with request frequency, connections and payload assumptions. Distinguish TCP/UDP session limits from measured throughput. Handle offline and undersized hosts without invented values. Test narrow screens, browser navigation and the sizing wizard link.
+3. Show running and next-launch revisions side by side in Software updates. Test missing targets, staged installs, failed startup and rollback in isolated directories. Refresh version notes and the QA inventory after verification. Keep the installed service untouched.
