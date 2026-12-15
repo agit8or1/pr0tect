@@ -1,6 +1,6 @@
 # Managed gateway settings
 
-Open **Settings** on the private management dashboard. These controls apply to the standalone gateway in v0.1.0-beta.3. Use an isolated VM, a trusted management certificate and disposable credentials during testing.
+Open **Settings** on the private management dashboard. These controls apply to the standalone gateway in v0.1.0-beta.4. Use an isolated VM, a trusted management certificate and disposable credentials during testing.
 
 ## Users and sessions
 

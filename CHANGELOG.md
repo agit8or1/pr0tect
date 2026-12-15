@@ -2,6 +2,11 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.4
+
+- Update [h2](https://github.com/advisories/GHSA-6hr6-w5qg-qmwg) to 4.4.1 and [hpack](https://github.com/advisories/GHSA-8v8h-hg4w-mvq2) to 4.2.0.
+- Pin cffi, pycparser and typing-extensions for replacement Python environments. Existing installations retain the previous build for rollback.
+
 ## v0.1.0-beta.3
 
 - Keep the version at the bottom of the gateway menu across desktop, compact and mobile widths. Select it to open Software updates.

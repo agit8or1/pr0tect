@@ -82,11 +82,12 @@ The build checks used 64-bit Linux, Python 3.12 with venv, ensurepip, SSL and SQ
 | --- | --- | --- |
 | cryptography | 50.0.0 | Certificates, AES-GCM, Ed25519 |
 | h11 | 0.16.0 | HTTP/1.1 transport |
-| h2 | 4.3.0 | HTTP/2 transport |
-| hpack | 4.1.0 | HTTP/2 header compression |
+| h2 | 4.4.1 | HTTP/2 transport |
+| hpack | 4.2.0 | HTTP/2 header compression |
 | hyperframe | 6.1.0 | HTTP/2 frames |
-| cffi | 2.1.1 | Transitive Python dependency |
-| pycparser | 3.0 | Transitive Python dependency |
+| cffi | 2.1.1 | Pinned Python dependency |
+| pycparser | 3.0 | Pinned Python dependency |
+| typing-extensions | 4.16.0 | Python compatibility |
 | libseccomp | ABI 2 | Optional Linux isolation for the synthetic classifiers |
 
 The [independent review packet](RELEASE_REVIEW.md) identifies the candidate by its package hash and lists the evidence a reviewer can evaluate.
