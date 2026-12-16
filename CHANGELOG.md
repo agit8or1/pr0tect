@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.13 · Main release
+
+- Prioritize service findings, applicable KEVs, unresolved versions and partial restrictions separately from global feed changes.
+- Match supported numeric Maven ranges, preserve imported components during edits and correlate CVE aliases with KEV, NVD and EPSS records.
+- Validate applicable signed mitigations in isolation. Allow service owners with platform access to opt into pending proposals. Keep retired templates suppressed for the same service binding.
+
 ## v0.1.0-beta.12 · Main release
 
 - Show live progress, source counts, elapsed time, last failures and scheduled retries without refreshing the page.
