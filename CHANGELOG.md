@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.20 · Main release
+
+- Reduce the sidebar from 35 destinations to 12. Open related tools above each page and search across sections with Ctrl+K.
+- Search synchronized service findings locally and prepare constrained route checks with independent model review, isolated controls and human approval.
+- See [navigation, model testing and upgrade notes](docs/BETA20.md).
+
 ## v0.1.0-beta.19 · Main release
 
 - Track CISA catalog additions, updates and removals. Correlate GitHub-reviewed package advisories with service and SBOM inventory.

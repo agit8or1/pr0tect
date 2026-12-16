@@ -1,5 +1,7 @@
 # pr0tect gateway installation and operations
 
+See the [beta.20 menu guide](BETA20.md) for current tool locations. In older versions **Updates** is called **Software updates**.
+
 > **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
 
 [Inbound WAF, private TCP, UDP DNS, metrics and automatic certificate renewal](PROTECTION.md)
@@ -85,7 +87,7 @@ Switch clients only after those checks pass. Remove old direct origin forwarding
 - **Stop** disconnects existing clients and prevents restart of that listener. **Edit** on a stopped listener lets you change client policy and replace certificates. Blank file fields retain existing material. Review and re-enable, then verify externally. **Remove** deletes a stopped service configuration and its stored key.
 - Schedule certificate expiry reminders outside the app. Use [Certbot enrollment](PROTECTION.md#automatic-renewal-for-listener-certificates) for automatic listener renewal. The management certificate is separate from listener certificates. Inspect it with `sudo openssl x509 -in /etc/pr0tect/dashboard.crt -noout -dates -fingerprint -sha256`. Preserve a matching address SAN, ownership root:pr0tect and mode 0640 when replacing the management certificate and key. Restart and verify the fingerprint from the console.
 - Use [account recovery and security settings](TEST_INSTALL.md#lost-access-to-an-existing-account) for lost MFA, operator enrollment and local GeoIP data. All enrolled operators are administrators. Management is default-open to reachable clients until restricted.
-- **Software updates → Check GitHub** verifies ancestry over Git HTTPS. Follow the [upgrade instructions](TEST_INSTALL.md#github-software-updates) for your installed build. Plan for disconnected clients, then check the selected build, restored listeners and an allowed and denied request. Updates trust the development branch and lack independent signatures.
+- **Updates → Check GitHub** verifies ancestry over Git HTTPS. Follow the [upgrade instructions](TEST_INSTALL.md#github-software-updates) for your installed build. Plan for disconnected clients, then check the selected build, restored listeners and an allowed and denied request. Updates trust the development branch and lack independent signatures.
 
 ## Back up and restore
 

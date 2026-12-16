@@ -1,5 +1,7 @@
 # Managed gateway settings
 
+See the [beta.20 menu guide](BETA20.md) for current tool locations. In older versions **Updates** is called **Software updates**.
+
 > **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
 
 > See [development preview and acceptance results](DEVELOPMENT_GATEWAY.md) for tenant networks, shared HTTPS, backend pools, private RD Gateway pairs and Threat Intelligence. The following notes describe the earlier release.
@@ -43,6 +45,6 @@ The gateway stores secrets in the service-only file `listeners/settings.v1`. Val
 
 ## Updates
 
-Use **Software updates** to review the selected revision, source branch and activation history. See the [installation guide](TEST_INSTALL.md) for upgrades and recovery. Use **Firewall & setup** for network guidance. This release does not change firewall rules automatically.
+Use **Updates** to review the selected revision, source branch and activation history. See the [installation guide](TEST_INSTALL.md) for upgrades and recovery. Use **Firewall & setup** for network guidance. This release does not change firewall rules automatically.
 
 Select the version at the bottom of the menu to open Software updates. **Check GitHub** shows progress, the result and a local timestamp. An available update needs confirmation before installation.
