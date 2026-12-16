@@ -13,6 +13,7 @@ import time
 from urllib.parse import unquote_to_bytes
 
 from . import intel_feeds as feeds, patches
+from .uploads import Uploads
 from .coverage import fingerprint
 from .gateway_settings import post, require
 from .profile import Invalid, _unique
@@ -47,6 +48,7 @@ class Intelligence:
         if self.path.exists():
             self.state=json.loads(self.path.read_bytes(),object_pairs_hook=_unique)
             require(self.state['schema']==1,'Unsupported intelligence state.')
+        self.uploads=Uploads(self)
         self.state['pack']=self.pack['version']
         self.state.setdefault('rates',[0,0])
         self.state.setdefault('provider_check',None)
@@ -230,7 +232,12 @@ class Intelligence:
             job=jobs[source]
             sync[source]=('Paused' if job['paused'] else 'Syncing' if job['running'] else
                           'Retry due' if job['error'] else 'Queued' if source not in self.recent else 'Ready')
-        return dict(templates=len(self.pack['rules']),template_cves=len({t['cve'] for t in self.pack['rules'] if t['cve']}),
+        upload=self.uploads.status()
+        return dict(upload_signatures=upload['worker']['signatures'] if upload['ready'] else None,
+                    upload_enabled=upload['enabled'],upload_loading=upload['loading'],
+                    upload_services=len(upload['services']),upload_stale=upload['stale'],
+                    upload_error=bool(upload['error'] or any(not r['attached'] for r in upload['services'].values())),
+                    templates=len(self.pack['rules']),template_cves=len({t['cve'] for t in self.pack['rules'] if t['cve']}),
                     sync=sync,active_job=next((k for k,j in jobs.items() if j['running']),None),cve_checks=sum(r['library']=='custom-cve' and r['state']!='retired' for r in rules),review={k:len(v) for k,v in self.review_queue().items()},cves=self.sources.get('cve',{}).get('count'),kev=self.sources.get('kev',{}).get('count'),
                     pending=sum(r['state']=='pending' for r in rules),last=max(times,default=None),
                     due=min((j['due'] for j in jobs.values() if not j['paused']),default=None),
@@ -244,7 +251,7 @@ class Intelligence:
         assets=self.active_assets()
         keys=state['rules']
         service=self.services()
-        return dict(at=now(),summary=self.summary(),sources=self.sources,urls=feeds.SOURCES,
+        return dict(at=now(),summary=self.summary(),uploads=self.uploads.status(),sources=self.sources,urls=feeds.SOURCES,
                     assets={k:dict({a:b for a,b in v.items() if a!='components'},imports=len(v['components'])-1) for k,v in assets.items()},
                     findings=[r for r in self.findings if r['service'] in assets][:500],
                     jobs=state['jobs'],events=state['events'],progress=self.progress,
@@ -607,6 +614,9 @@ class Intelligence:
         state=self.state
         require(type(d) is dict)
         if command=='read':
+            return self.view()
+        if command=='uploads':
+            self.uploads.command(d,actor)
             return self.view()
         if command=='products':
             return dict(rows=await asyncio.to_thread(feeds.products,self.folder,d['term']))

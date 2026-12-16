@@ -18,9 +18,10 @@ function detailsFor(id){
  <p>${rows.length} retained HTTPS events · paths are private fingerprints · timestamps are local</p>`+
  rows.map(e=>`<article><b>${esc(e.service)} · ${esc(e.reason)} · ${e.status||'No response'}</b>
  <p>${when(e.time)} · ${esc(e.client)} · ${esc(e.route||'No path')} · ${fmt(e.ms,' ms')}</p>
+ ${e.upload?'<p>Upload · '+esc(e.upload)+' · '+esc(e.upload_mode)+' · '+fmt(e.upload_ms,' ms')+'</p>':''}
  ${e.origin_failure?'<p>Origin failure · '+esc(e.origin_failure)+'</p>':''}
  ${e.response?'<p>'+esc('Origin replied '+e.origin_status+' · '+(e.response==='response'?'Response inspected':'Inspection gap · '+e.response)+' · '+(e.result==='blocked'?'Withheld':'Delivered')+' · Response IDs '+(e.response_ids.join(', ')||'none reported'))+'</p>':''}
- ${e.ids?esc('CRS '+e.crs+' · '+e.mode+' · '+fmt(e.waf_ms,' ms')+' · IDs '+(e.ids.join(', ')||'none reported')):'No completed inspection'}
+ ${e.ids?esc('CRS '+e.crs+' · '+e.mode+' · '+fmt(e.waf_ms,' ms')+' · IDs '+(e.ids.join(', ')||'none reported')):'No completed CRS inspection'}
  ${e.findings.map(f=>'<p>'+esc([f.id,f.category,f.severity,...f.cves].join(' · '))+'</p>').join('')}
  ${e.ids?.length||e.reason.startsWith('Custom rule ')?reviewControls(e):''}</article>`).join('');
  document.body.append(modal);modal.addEventListener('close',()=>modal.remove());modal.showModal();
@@ -94,6 +95,11 @@ function operations(){
  if(!web.length)alertRow('amber','No running HTTPS service','HTTP inspection has no live listener.','Add a service or check stopped listeners.');
  if(!w.ready&&w.errors.length)alertRow('coral','Worker validation',w.errors.join(' '),'Review package integrity.');
  if(o.review_error)alertRow('amber','Finding reviews unavailable',o.review_error,'Check storage permissions.');
+ const av=data.intelligence;
+ if(av?.upload_enabled&&(av.upload_error||av.upload_stale||(!av.upload_signatures&&!av.upload_loading)))
+  alertRow(av.upload_signatures?'amber':'coral','Upload inspection',av.upload_stale?'Daily database is stale.':'Check the scanner and service assignments.','Open Upload protection for details.');
+ const malware=events.filter(e=>e.upload==='detected');
+ if(malware.length)alertRow('coral','Malware in uploads',malware.length+' detections in this window.','Review the service and whether requests reached the origin.',malware);
  if(r.error)alertRow('coral','Ruleset operation failed',r.error,'Review Ruleset management.');
  const stale=!r.stable_checked||o.at-r.stable_checked>7*86400;
  if(stale)alertRow('amber','Signature freshness unknown','No successful check in seven days.','Check official releases in Ruleset management.');
@@ -212,7 +218,7 @@ function coverageBar(c){
  ${['rce','sqli','xss'].map(t=>link(t,t==='sqli'?'SQLi':t.toUpperCase(),c?(c.categories[t]||0):null)).join('')}
  <button data-action="intel:managed">Managed templates <b>${fmt(data.intelligence?.templates)}</b></button>
  ${button('prefs:catalog','All rules →','link')}
- ${c?.cves.length?`<div class="coverageNames"><span>Named in loaded rules</span>${c.cves.slice(0,4).map(id=>button('coverage:'+id,esc(id),'link')).join('')}${c.cves.length>4?button('coverage:cve','View all CVEs','link'):''}</div>`:''}</div>`;
+ <div class="coverageNames">${malwareBadge(data.intelligence)}${c?.cves.length?`<span>Named in loaded rules</span>${c.cves.slice(0,4).map(id=>button('coverage:'+id,esc(id),'link')).join('')}${c.cves.length>4?button('coverage:cve','View all CVEs','link'):''}`:''}</div></div>`;
 }
 
 async function coverageDetails(key){

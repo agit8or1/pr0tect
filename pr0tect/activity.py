@@ -89,7 +89,7 @@ class Activity:
                 window[result] += 1
                 if 'ids' in trace:
                     window['inspected'] += 1
-                if (reason=='Inspection unavailable' or trace.get('response') in ('encoded','incomplete')
+                if (reason=='Inspection unavailable' or trace.get('upload') in ('unavailable','unsupported') or trace.get('response') in ('encoded','incomplete')
                         or (result=='forwarded' and 'ids' not in trace)):
                     window['gaps'] += 1
                 if trace.get('response'):

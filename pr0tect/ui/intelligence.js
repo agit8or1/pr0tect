@@ -1,6 +1,6 @@
 // Authenticated management pages. Only public mitigation metadata can reach a model.
 const intelPages={overview:'Overview',setup:'Sync wizard',review:'Feed changes',priorities:'Service findings',builder:'Build CVE check',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
- custom:'Custom Rules',ai:'AI rule assistant',queue:'Approval Queue',gaps:'Protection Gaps',jobs:'Schedules',history:'Update History'};
+ uploads:'Upload protection',custom:'Custom Rules',ai:'AI rule assistant',queue:'Approval Queue',gaps:'Protection Gaps',jobs:'Schedules',history:'Update History'};
 let intelTab='overview', intelState, intelOffset=0, intelRequest=0, intelSelection='';
 function intelMenu(){
  return '<details id="intelMenu"><summary>Threat Intelligence</summary>'+Object.entries(intelPages).map(([k,v])=>
@@ -112,6 +112,7 @@ function intelFields(d){
  const templates=d.pack.rules.map(r=>r.name);
  const pagebody=html=>'<section class="surface intelPanel">'+html+'</section>';
  const jobs=Object.entries(d.jobs);
+ if(intelTab==='uploads')return pagebody(uploadPage(d.uploads,pick,services.length));
  if(intelTab==='builder')return pagebody(`<h2>Build a CVE check</h2>
  <p>Use a published CVE or CISA KEV and a documented HTTP mitigation. A matching path can include legitimate requests. This check cannot identify every exploit or replace a vendor fix.</p>
  ${field('cve','CVE identifier',selectedCve)}${action('lookup','Read advisory')}
@@ -241,7 +242,13 @@ async function intelAction(action,key){
  let payload={},command=action;
  msg.textContent='Working…';
  try{
-  if(action==='products'){
+  if(action==='uploads'){
+   const remove=key.startsWith('remove-');
+   if((remove||['setup','block','monitor','stop'].includes(key))&&!confirm(remove?'Remove upload inspection for '+key.slice(7)+'?':key==='setup'?'Download the private scanner and enable six-hour signature updates on this VM?':key==='stop'?'Stop local scanning and automatic updates?':'Change upload protection to '+key+' for '+read('service')+'?')){
+    msg.textContent='No changes.';return;
+   }
+   payload={action:remove?'off':key,service:remove?key.slice(7):['monitor','block'].includes(key)?read('service'):''};
+  }else if(action==='products'){
    payload={term:read('product')};
   }else if(action==='pick-product'){
    const record=productOptions[Number(key)];
@@ -385,9 +392,11 @@ async function intelAction(action,key){
   intelState=result;
   data.intelligence=result.summary;
   $('intelBody').innerHTML=intelFields(result);
+  if(intelTab==='uploads')uploadControls(result.uploads);
   paintSync(result);
   $('intelSuspend').textContent=result.summary.suspended?'Resume monitoring':'Suspend patch engine';
   msg.textContent=action==='read'?'':command==='test-provider'?'Both models returned valid JSON.':action==='generate'?'Suggestion ready in Approval Queue.':'Saved · '+action;
+  if(action==='uploads')msg.textContent=['setup','sync','load'].includes(key)?'Load requested. Follow scanner status below.':'Upload settings saved.';
   if(intelTab==='priorities')return intelAction('group',findingFilter);
   if(['database','library'].includes(intelTab))return intelAction('search');
  }catch(e){msg.textContent=e.message;}
@@ -416,7 +425,7 @@ document.addEventListener('input',e=>{
  }
  $('ti-rule-count').textContent=count+' matching templates';
 });
-document.addEventListener('change',e=>{if(e.target.id==='ti-scope')intelAction('group',findingFilter);if(e.target.id==='ti-service'){intelSelection=e.target.value;if(['builder','ai'].includes(intelTab))return;$('intelBody').innerHTML=intelFields(intelState);}});
+document.addEventListener('change',e=>{if(e.target.id==='ti-scope')intelAction('group',findingFilter);if(e.target.id==='ti-service'){intelSelection=e.target.value;if(['builder','ai','uploads'].includes(intelTab))return;$('intelBody').innerHTML=intelFields(intelState);}});
 document.addEventListener('click',async e=>{
  const target=e.target.closest('[data-intel-id]');
  if(!target)return;

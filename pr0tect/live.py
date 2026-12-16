@@ -403,6 +403,13 @@ class Listener:
                 denied = Refused(403)
                 denied.reason = 'Custom rule '+rule
                 raise denied
+            if controls and getattr(controls,'uploads',None):
+                try:
+                    await controls.uploads.inspect(self,req,trace)
+                except Refused:
+                    if key:
+                        observation.response(key,None)
+                    raise
         async def fetch_origin(identity=False):
             trace['upstream'] = True
             started = time.perf_counter()

@@ -35,7 +35,7 @@ def document(state):
         return '\n'.join((ASSETS / name).read_text(encoding='utf-8') for name in names)
     return (bundle(['managed.html']).replace('@@NONCE@@',nonce)
             .replace('@@CSS@@',bundle(['dashboard.css','views.css','sizing.css','managed.css','operations.css']))
-            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','activity.js','settings.js','operations.js','rulesets.js','intelligence.js','managed.js']))
+            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','activity.js','settings.js','operations.js','rulesets.js','uploads.js','intelligence.js','managed.js']))
             .replace('@@DATA@@',json.dumps(state).replace('<',r'\u003c')).encode())
 
 
@@ -84,6 +84,8 @@ class GatewayAdmin(LocalHTTP):
         if head.method == b'GET' and not message.body:
             if head.target == b'/':
                 return 'text/html; charset=utf-8',document(dict(self.state(),token=self.token))
+            if head.target == b'/api/intelligence/uploads':
+                return 'application/json',json.dumps(self.intelligence.uploads.status()).encode()
             if head.target == b'/api/intelligence/status':
                 return 'application/json',json.dumps(self.intelligence.sync_status()).encode()
             if head.target == b'/api/software/progress' and self.software:
@@ -218,6 +220,7 @@ async def run(port):
             print(f'pr0tect service ready at {url}',flush=True)
             renew = asyncio.create_task(app.listeners.renew_loop())
             probes = asyncio.create_task(app.listeners.monitor_pools())
+            uploads = asyncio.create_task(app.intelligence.uploads.loop())
             scheduler = asyncio.create_task(app.intelligence.loop())
             guard = asyncio.create_task(app.intelligence.guard())
             try:
@@ -227,7 +230,8 @@ async def run(port):
                 probes.cancel()
                 scheduler.cancel()
                 guard.cancel()
-                await asyncio.gather(renew,probes,scheduler,guard,return_exceptions=True)
+                uploads.cancel()
+                await asyncio.gather(renew,probes,scheduler,guard,uploads,return_exceptions=True)
         finally:
             await app.close()
     finally:

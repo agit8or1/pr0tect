@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.17",
+      "date": "2026-12-16",
+      "title": "Verified malware signatures for HTTPS uploads",
+      "changes": [
+        "Set up a local ClamAV worker from the browser on Ubuntu 24.04 amd64. Verify database signatures and refresh every six hours.",
+        "Choose monitoring or blocking for each HTTPS service. Check request bodies before forwarding to the private origin.",
+        "View loaded malware signatures independently from OWASP rules, and filter upload decisions in Traffic log."
+      ]
+    },
+    {
       "version": "0.1.0-beta.16",
       "date": "2026-12-16",
       "title": "Grouped CVE mitigations",

@@ -368,6 +368,38 @@ async def browser(app,output,origin=None):
             await page.locator('.intelPanel').first.wait_for()
         async def ti(key):
             await page.locator('[data-action="ti:'+key+'"]').click()
+        await section('uploads')
+        await expect(page.locator('#avStatus')).to_contain_text('Scanner off')
+        await expect(page.locator('[data-action="ti:uploads:block"]')).to_be_disabled()
+        if os.environ.get('PR0TECT_CHECK_UPLOADS')=='1':
+            scanner=app.intelligence.uploads
+            task=asyncio.create_task(scanner.loop())
+            try:
+                async def change(key):
+                    page.once('dialog',lambda dialog:asyncio.create_task(dialog.accept()))
+                    await ti('uploads:'+key)
+                await change('setup')
+                await expect(page.locator('#avStatus')).to_contain_text('malware signatures',timeout=360000)
+                assert scanner.ready,scanner.error
+                print('Private database',scanner.manifest['signatures'],flush=True)
+                await change('monitor')
+                await expect(page.locator('#avAssignments')).to_contain_text('Monitor only')
+                await change('block')
+                await expect(page.locator('#avAssignments')).to_contain_text('Blocking')
+                await expect(page.locator('[data-action="ti:uploads:stop"]')).to_be_disabled()
+                await page.locator('#avStatus summary').click()
+                await page.screenshot(path=output/'upload-protection.png',full_page=True)
+                await page.locator('nav [data-action="dashboard"]').click()
+                await expect(page.locator('.coverageBar [data-action="intel:uploads"]')).to_contain_text(format(scanner.manifest['signatures'],','))
+                assert await page.evaluate('document.documentElement.scrollHeight<=innerHeight')
+                await page.locator('.coverageBar [data-action="intel:uploads"]').click()
+                await change('remove-portal')
+                await expect(page.locator('#avAssignments')).to_contain_text('No HTTPS services assigned')
+                await change('stop')
+                await expect(page.locator('#avStatus')).to_contain_text('Scanner off',timeout=20000)
+            finally:
+                task.cancel()
+                await asyncio.gather(task,return_exceptions=True)
         await section('overview')
         await expect(page.locator('.intelPanel')).to_contain_text('KEV')
         await section('setup')
