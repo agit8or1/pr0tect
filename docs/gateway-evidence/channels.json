@@ -1,0 +1,30 @@
+{
+  "heads": {
+    "main": "95c0b39aa0ca22ff8a8cd10979c51bfdd0beccfd",
+    "development": "5f9ebc018d8e57aff9bd24a2014d2e47d7e4be3a"
+  },
+  "checks": [
+    {
+      "version": "0.1.0-beta.9",
+      "revision": "4c54f5d9667d2fdfca66b4f94f34c117dec3eda2",
+      "channel": "main",
+      "decision": "current",
+      "offered": null
+    },
+    {
+      "version": "0.1.0-beta.10.dev.3",
+      "revision": "e6df8984ba253c7388162a3d6b13405ec6bfd827",
+      "channel": "development",
+      "decision": "review",
+      "offered": "adad6adad598e019b8eb8d7d7e2a4d1736b4d06a"
+    },
+    {
+      "version": "0.1.0-beta.10.dev.4",
+      "revision": "adad6adad598e019b8eb8d7d7e2a4d1736b4d06a",
+      "channel": "development",
+      "decision": "current",
+      "offered": null
+    }
+  ],
+  "installer_pins": "verified"
+}
