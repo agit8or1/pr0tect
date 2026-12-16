@@ -1,5 +1,7 @@
 # Contributing to pr0tect
 
+Follow the [AGIT0R engineering standards](docs/ENGINEERING.md) for all human and automated changes, audit evidence and remediation targets.
+
 The most useful contributions at this stage are a missing operator requirement, a legitimate workflow a rule must preserve or a measurable improvement to a roadmap item.
 
 ## Propose a change
