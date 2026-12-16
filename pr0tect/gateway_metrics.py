@@ -86,6 +86,31 @@ class Operations:
             events.pop()
         return [e for e in events if e['kind']=='https']
 
+    def coverage(self):
+        fw = self.app.firewall
+        services = [s.c['name'] for s in self.app.listeners.items.values()
+                    if s.server and s.c['kind']=='https']
+        pools = {name:fw.pools.get(name, fw.pools['']) for name in services or ['']}
+        ready = {name:p.manifest for name,p in pools.items() if p.manifest and p.health()['ready']}
+        if not ready:
+            return None, {}
+        assignments = {}
+        for name,manifest in ready.items():
+            for code in manifest['accepted_ids']:
+                if name:
+                    assignments.setdefault(code, []).append(name)
+                else:
+                    assignments.setdefault(code, [])
+        rows = [r for r in self.app.settings.signatures.values() if r['id'] in assignments]
+        counts = Counter(t for r in rows for t in set(r['tags']))
+        return dict(ids=len(assignments), tagged=sum(bool(r['tags']) for r in rows),
+                    categories=dict(counts), linked=sum(bool(r['cves']) for r in rows),
+                    cves=sorted({c for r in rows for c in r['cves']}),
+                    services=services, levels={k:m['settings'].get('level') for k,m in ready.items()},
+                    responses=sum(f.startswith('RESPONSE-') for f in (fw.manifest or {}).get('files',[])),
+                    unavailable=sorted(set(pools)-set(ready)),
+                    files=len({f for m in ready.values() for f in m['loaded'] if f in m['files']})), assignments
+
     def snapshot(self):
         rows = self.app.settings.signatures
         decisions = {r['event_id']:r['decision'] for r in self.reviews}
@@ -97,7 +122,7 @@ class Operations:
                                for i in ids if i in rows and rows[i]['tags']
                                and e.get('crs')==(self.app.firewall.manifest or {}).get('package')]))
         activity = self.app.listeners.activity
-        return dict(at=int(time.time()),started=activity.started,hardware=self.hardware(),series=activity.series(),
+        return dict(coverage=self.coverage()[0],at=int(time.time()),started=activity.started,hardware=self.hardware(),series=activity.series(),
                     limited=len(activity.events)==activity.events.maxlen,events=result,
                     rules=self.app.firewall.status(),reviews=self.reviews,review_error=self.review_error)
 
@@ -112,17 +137,11 @@ class Operations:
             for code in event.get('ids',[]):
                 hits[code]+=1
                 last.setdefault(code,event['time'])
-        services = [s.c['name'] for s in self.app.listeners.items.values() if s.server and s.c['kind']=='https']
         policies = fw.state['current']['policies']
-        assignments = {}
-        for service in services:
-            pool = fw.pools.get(service,fw.pools[''])
-            if pool.active and pool.manifest:
-                for code in pool.manifest['accepted_ids']:
-                    assignments.setdefault(code,[]).append(service)
+        settings['coverage'], assignments = self.coverage()
         for row in settings['signatures']:
             code = row['id']
-            row['loaded'] = row['loaded'] or code in assignments
+            row['loaded'] = code in assignments
             row.update(matches=hits[code] if row['loaded'] else None,last=last.get(code),
                        services=assignments.get(code,[]),
                        excluded=[k for k,p in policies.items() if p.get('rule')==code])

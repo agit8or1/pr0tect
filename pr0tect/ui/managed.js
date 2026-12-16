@@ -54,7 +54,7 @@ const icon = name => `<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"
 document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon));
 const navGroups=[
  ['Overview',['dashboard','Dashboard','grid'],['alerts','Needs attention','bell'],['traffic','Traffic','flow'],['events','Traffic log','logs']],
- ['Protection',['service','Protected services','server'],['rules','WAF & policies','shield'],['certs','Certificates','lock']],
+ ['Protection',['routing','Routing map','flow'],['service','Protected services','server'],['rules','WAF & policies','shield'],['certs','Certificates','lock']],
  ['Administration',['settings','Settings','grid'],['history','Admin history','clock'],['security','Admin security','shield'],['firewall','Firewall & setup','globe'],['sizing','VM sizing','cpu'],['software','Software updates','download']]
 ];
 $('navigation').innerHTML=navGroups.map(([title,...links])=>'<h3>'+title+'</h3>'+links.map(([id,label,sym])=>
@@ -76,6 +76,7 @@ function searchResults(){
 }
 function overview(){
  if(page==='dashboard'||page==='alerts')return operations();
+ if(page==='routing')return routingPage();
  const p=data.protection, rows=p.services, listening=rows.filter(s=>s.running).length;
  const count=k=>rows.reduce((n,s)=>n+(s.counts[k]||0),0);
  const panel=(title,link,label,body)=>'<section class="panel"><div class="panelTitle"><h2>'+title+'</h2><button class="link" data-action="'+link+'">'+label+icon('arrow')+'</button></div>'+body+'</section>';
@@ -157,6 +158,7 @@ document.addEventListener('click',e=>{
  if(!el)return;
  const [cmd,key,name]=el.dataset.action.split(':');
  if(cmd==='range'){horizon=+key;render();return;}
+ if(cmd==='coverage')return coverageDetails(key);
  if(cmd==='reviews')return showReviews();
  if(cmd==='drill')return detailsFor(+key);
  if(cmd==='crs')return rulesetAction(key);
@@ -165,6 +167,8 @@ document.addEventListener('click',e=>{
  if(cmd==='settings'||cmd==='prefs'){settingsTab=key||'users';return visit('settings');}
  if(['prefSave','account','rotate'].includes(cmd))return preferenceAction(cmd,key,name);
  if(cmd==='certs'){settingsTab='tls';return visit('settings');}
+ if(cmd==='routing'){visit('routing');return refresh();}
+ if(cmd==='useDraft'){if(livePending)return;protectAction('new');for(const [k,v] of Object.entries(draftRoute))if(v)$('lr-'+k).value=v;return;}
  if(cmd==='dashboard'){visit('dashboard');return refresh();}
  if(cmd==='search')return visit('search');
  if(cmd==='find'){

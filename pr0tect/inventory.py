@@ -114,6 +114,7 @@ def inventory(root, expected=None):
     folder = root/RULES
     files = sorted(folder.glob('*.conf'))
     errors, rows, controls, hashes = [], [], {}, {}
+    comment_cves = {}
     package = root/'var/lib/dpkg/info/modsecurity-crs.list'
     version = 'Unknown'
     modified = []
@@ -158,6 +159,10 @@ def inventory(root, expected=None):
         try:
             hashes[path.name] = sha(path)
             entries,config = parse(path)
+            for number, line in enumerate(path.read_text().splitlines(), 1):
+                if line.lstrip().startswith('#'):
+                    for cve in set(re.findall(r'\bCVE-\d{4}-\d{4,}\b', line.upper())):
+                        comment_cves.setdefault(cve, []).append([path.name, number])
             if config:
                 controls[path.name] = config
             rows.extend(entries)
@@ -168,6 +173,6 @@ def inventory(root, expected=None):
             errors.append('Package content changed: '+rel)
     counts = Counter(r['id'] for r in rows)
     errors.extend('Duplicate ID '+k for k,n in counts.items() if n>1)
-    return dict(modified=modified,extras=extras,package=version,source='dpkg modsecurity-crs' if package.exists() else 'Staged CRS',
+    return dict(comment_cves=comment_cves,modified=modified,extras=extras,package=version,source='dpkg modsecurity-crs' if package.exists() else 'Staged CRS',
                 files=[p.name for p in files],hashes=hashes,controls=controls,rows=rows,
                 ids=sorted(counts),errors=errors,loaded=[],ready=False,effective=None,active=None)

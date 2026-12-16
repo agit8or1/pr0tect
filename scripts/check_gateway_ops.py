@@ -98,6 +98,21 @@ async def browser(app,output):
         app.ops.hardware()
         await page.goto(app.url+'/')
         page.set_default_timeout(5000)
+        if not app.listeners.items:
+            await page.set_viewport_size(dict(width=1280,height=720))
+            await expect(page.locator('.opsHead')).to_contain_text('no HTTPS service running')
+            await expect(page.locator('.coverageBar')).to_contain_text('Default workers')
+            await page.locator('[data-action="coverage:cve"]').click()
+            await expect(page.locator('#coverageRows article')).to_have_count(app.ops.coverage()[0]['linked'])
+            await expect(page.locator('.coverageBody')).to_contain_text('Default workers only')
+            await page.locator('.coverageDetail form button').click()
+            await page.locator('nav [data-action="routing"]').click()
+            await expect(page.locator('#routeCards')).to_contain_text('No services configured')
+            await expect(page.locator('#routePreview .routeFlow li')).to_have_count(4)
+            assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            assert not errors, errors
+            await chromium.close()
+            return
         for w,h in [(1920,1080),(1600,900),(1366,768),(1280,720),(390,740)]:
             await page.set_viewport_size(dict(width=w,height=h))
             await page.locator('.opsHead').wait_for()
@@ -132,6 +147,27 @@ async def browser(app,output):
             await page.keyboard.press('Escape')
         await page.locator('.opsHead').wait_for()
         assert await page.locator('.opsBin i.blocked').first.evaluate('e=>e.getBoundingClientRect().width>0')
+        rows = [r for r in app.firewall.manifest['rows'] if r['loaded']]
+        linked = [r for r in rows if r['cves']]
+        named = sorted({v for r in linked for v in r['cves']})
+        for key,expected in [('loaded',len(rows)),('tagged',sum(bool(r['tags']) for r in rows)),
+                             ('linked',len(linked)),('cve',len(named))]:
+            control = page.locator(f'[data-action="coverage:{key}"]')
+            await expect(control.locator('b')).to_have_text(str(expected))
+            await control.click()
+            await expect(page.locator('#coverageRows article')).to_have_count(len(linked) if key=='cve' else expected)
+            await page.keyboard.press('Escape')
+        for cve in named[:4]:
+            await page.locator(f'[data-action="coverage:{cve}"]').click()
+            await expect(page.locator('#coverageQuery')).to_have_value(cve)
+            await page.select_option('#coverageService','portal')
+            await expect(page.locator('#coverageRows article')).to_have_count(sum(cve in r['cves'] for r in linked))
+            await page.fill('#coverageQuery','')
+            await expect(page.locator('#coverageRefs [data-ref]')).to_have_count(len(named))
+            await expect(page.locator('#coverageRows')).to_contain_text('Above policy level')
+            await page.locator('#coverageRefs [data-ref]').first.click()
+            await expect(page.locator('#coverageQuery')).to_have_value(named[0])
+            await page.locator('.coverageDetail form button').click()
         await page.locator('[data-action="prefs:catalog"]').first.click()
         await expect(page.locator('.sigRow')).to_have_count(len(app.firewall.manifest['ids']))
         await page.fill('#filterSignatures','CVE-2014-6271')
@@ -155,6 +191,29 @@ async def browser(app,output):
         await page.locator('[data-action="dashboard"]').first.click()
         await expect(page.locator('.opsService')).to_contain_text('Monitoring only')
         assert app.firewall.pools['portal'].manifest['settings']['outbound']==4
+        await expect(page.locator('[data-action="coverage:loaded"] b')).to_have_text(
+            str(len(app.firewall.pools['portal'].manifest['accepted_ids'])))
+        await page.locator('.opsGrid [data-action="routing"]').click()
+        service = app.listeners.snapshot()['services'][0]
+        flow = page.locator('#routeCards .routeFlow')
+        await expect(flow).to_contain_text(service['host'])
+        await expect(flow).to_contain_text(service['address']+':'+str(service['upstream']))
+        await expect(flow).to_contain_text('Monitoring')
+        await page.fill('#routeSearch','absent.example')
+        await expect(page.locator('#routeCards')).to_contain_text('No matching routes')
+        await page.fill('#routeSearch',service['host'])
+        await expect(flow).to_be_visible()
+        await page.screenshot(path=output/'routing.png')
+        await page.locator('details.routeCard summary').click()
+        for key,value in [('host','site.example'),('port',str(service['port'])),('address','10.1.2.3'),('upstream','9443')]:
+            await page.fill(f'[data-draft="{key}"]',value)
+        await expect(page.locator('#routePreview')).to_contain_text('Port assigned')
+        await page.set_viewport_size(dict(width=390,height=740))
+        assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        await page.locator('[data-action="useDraft"]').click()
+        await expect(page.locator('#lr-host')).to_have_value('site.example')
+        await expect(page.locator('#lr-upstream')).to_have_value('9443')
+        assert len(app.listeners.items)==1
         assert not errors,errors
         await chromium.close()
 
@@ -173,6 +232,10 @@ class Validation(LiveProtection):
         self.addAsyncCleanup(app.firewall.close)
         await app.firewall.start()
         app.settings.load_catalog(manifest=app.firewall.manifest)
+        default = app.ops.coverage()[0]
+        self.assertEqual(default['services'], [])
+        self.assertEqual(default['ids'],len(app.firewall.manifest['accepted_ids']))
+        await browser(app,output)
         self.http_only = True
         self.cfg['methods'] = 'GET HEAD POST'
         await self.enable()

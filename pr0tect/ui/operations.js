@@ -135,9 +135,9 @@ function operations(){
  const rps=o.at<=windowStart?null:(requests/(o.at-windowStart)).toFixed(2);
  const groups=['Category','Attack tag','Severity','Signature','Source','Target','Path','CVE','Review status','Decision','Service traffic','WAF latency'];
  const healthy=all.every(x=>x.ready);
- const name=healthy?(web.length?'Inspection running':'Ready · no HTTPS traffic route'):'Inspection unavailable';
+ const name=healthy?(web.length?'Inspection running':'Workers ready · no HTTPS service running'):'Inspection unavailable';
  if(page==='alerts')return '<h1>Needs attention</h1><section class="surface">'+(alerts.join('')||'<p>No current alerts.</p>')+'</section>';
- const ruleSummary=`${fmt(w.loaded)} / ${fmt(w.files)} rule files loaded · ${fmt(w.parsed)} IDs incl. setup`;
+ const ruleSummary=`${fmt(w.parsed)} IDs incl. setup · ${fmt(w.files)} files (${fmt(o.coverage?.responses)} response)`;
  return `<div class="opsHead"><div><h1>Gateway health</h1><span class="${healthy&&web.length?'teal':'amber'}">● ${name}</span></div>
  <div class="opsNote">HTTPS totals · ${events.length} detail records since restart<br>Since ${when(windowStart)}${events.length<requests?' · partial detail':''}</div>
  <div class="opsRange">${[[3600,'1h'],[86400,'24h'],[604800,'7d'],[2592000,'30d']].map(([n,label])=>button('range:'+n,label,horizon===n?'selected':'')).join('')}</div>
@@ -149,13 +149,14 @@ function operations(){
  <button data-action="prefs:catalog"><b>OWASP CRS ${esc(w.package||'Unknown')}</b><small>${ruleSummary}</small></button>
  <button data-action="prefs:rulesets"><b>${Object.keys(r.policies).length?'Per-service policies':'Inbound blocking defaults'}</b><small>${Object.keys(r.policies).length?'Review levels & thresholds':'PL '+fmt(w.settings.level)+' · threshold '+fmt(w.settings.threshold)} · Outbound ${web.filter(s=>r.workers[s.name]?.settings.response).length||'off'}</small></button>
  <button data-action="prefs:rulesets"><b>${stale?'Check signatures':'Checked '+new Date(r.checked*1000).toLocaleDateString()}</b><small>${r.updated?'Updated '+when(r.updated):'Last update unknown'}</small></button></div>
+ ${coverageBar(o.coverage)}
  <div class="opsGrid">
  <section><header><h2>HTTPS traffic</h2><span class="teal">Forwarded</span><span class="coral">Blocked</span><span class="amber">Errors</span></header>
  ${requests?trafficPlot(bins):'<div class="opsEmpty">No retained HTTPS requests in this window.</div>'}
  <footer>${count('Custom',e=>e.reason.startsWith('Custom rule'),'custom')}${count('Network',e=>e.reason==='Network policy','network')}${count('Country',e=>e.reason==='Country restriction','country')}${count('Rate limited',e=>e.reason==='Rate limit','rate')}${card('Sources',events,'',new Set(events.map(e=>e.client)).size)}</footer></section>
  <section><header><h2>Threats & trends</h2>${button('reviews','Reviews','link')}<span>${sources.size} attack source${sources.size===1?'':'s'}</span><select aria-label="Group matches" id="opsGroup">${groups.map(g=>`<option ${g===grouping?'selected':''}>${g}</option>`).join('')}</select></header>
  <div class="opsScroll">${rankings(events)}</div></section>
- <section><header><h2>Service health</h2><span>${web.length} HTTPS · ${active} connections · ${new Set(gaps.map(e=>e.service)).size} with gaps</span>${button('service','Manage','link')}</header>
+ <section><header><h2>Service health</h2><span>${web.length} HTTPS · ${active} connections · ${new Set(gaps.map(e=>e.service)).size} with gaps</span>${button('routing','Map','link')}${button('service','Manage','link')}</header>
  <div class="opsScroll">${services||'<p>No services configured. Add an HTTPS listener and verify its origin before routing traffic.</p>'}</div></section>
  <section><header><h2>Needs attention</h2><b class="amber">${alerts.length}</b>${button('alerts','All alerts','link')}</header>
  <div class="opsScroll">${alerts.join('')||'<p>No current alerts.</p>'}</div></section></div>
@@ -200,3 +201,77 @@ document.addEventListener('click',async e=>{
  }catch(error){area.querySelector('span').textContent=error.message;}
  finally{delete area.dataset.busy;}
 });
+
+function coverageBar(c){
+ const link=(key,label,n)=>`<button data-action="coverage:${key}">${esc(label)} <b>${fmt(n)}</b></button>`;
+ return `<div class="coverageBar" aria-label="Rule inventory">
+ <strong>${c?.services.length?'HTTPS workers':'Default workers'}</strong>
+ ${link('loaded','Loaded IDs',c?.ids)}${link('tagged','Attack-tagged',c?.tagged)}
+ ${link('cve','CVEs',c?.cves.length)}${link('linked','CVE-linked rules',c?.linked)}
+ ${['rce','sqli','xss'].map(t=>link(t,t==='sqli'?'SQLi':t.toUpperCase(),c?(c.categories[t]||0):null)).join('')}
+ ${button('prefs:catalog','All rules →','link')}
+ ${c?.cves.length?`<div class="coverageNames"><span>Named in loaded rules</span>${c.cves.slice(0,4).map(id=>button('coverage:'+id,esc(id),'link')).join('')}${c.cves.length>4?button('coverage:cve','View all CVEs','link'):''}</div>`:''}</div>`;
+}
+
+async function coverageDetails(key){
+ const dialog=document.createElement('dialog');
+ dialog.className='opsDetail coverageDetail';
+ dialog.setAttribute('aria-labelledby','coverageTitle');
+ dialog.innerHTML='<form method="dialog"><button class="ghost">Close</button></form><h2 id="coverageTitle">Signature coverage</h2><div class="coverageBody">Reading worker inventory…</div>';
+ document.body.append(dialog);
+ dialog.onclose=()=>dialog.remove();
+ dialog.showModal();
+ const body=dialog.querySelector('.coverageBody');
+ try{
+  const s=await customerRequest('settings/read','{}');
+  if(!dialog.isConnected)return;
+  if(s.error)throw Error(s.error);
+  const c=s.coverage;
+  if(!c)throw Error('No worker pair is ready. Review Ruleset management.');
+  const rows=s.signatures.filter(r=>r.loaded);
+  const notes=s.manifest.comment_cves||{};
+  const options=(list)=>list.map(v=>`<option>${esc(v)}</option>`).join('');
+  const tags=[...new Set(rows.flatMap(r=>r.tags))].sort();
+  const view=c.cves.includes(key)||['cve','linked'].includes(key)?'cve':tags.includes(key)?key:key==='tagged'?'tagged':'loaded';
+  body.innerHTML=`<p>CRS ${esc(s.manifest.package)} · ${c.ids} IDs in ${c.files} rule files plus setup · ${c.tagged} attack-tagged rules</p>
+   <p>${c.services.length?'Loaded by ready HTTPS workers.':'Default workers only. No HTTPS listener is running.'}
+   ${c.unavailable.length?'Unavailable: '+esc(c.unavailable.join(', '))+'.':''}
+   Loading includes controls and higher paranoia levels. Policies and exclusions determine which rules run.</p>
+   <div class="coverageFilters"><label>Show<select id="coverageView"><option value="loaded">All loaded IDs</option><option value="tagged">Attack signatures</option><option value="cve">CVE-linked rules</option>
+   ${tags.map(t=>`<option value="${esc(t)}">${esc(t.toUpperCase())} (${c.categories[t]})</option>`).join('')}</select></label>
+   <label>HTTPS service<select id="coverageService"><option value="">All ready workers</option>${options(c.services)}</select></label>
+   <label>Search<input type="search" id="coverageQuery" placeholder="CVE, rule ID or description"></label></div>
+   <div id="coverageRefs"></div><strong id="coverageTotal" role="status"></strong><div id="coverageRows"></div>`;
+  const select=$('coverageView'),query=$('coverageQuery'),service=$('coverageService');
+  select.value=view;
+  if(c.cves.includes(key))query.value=key;
+  function policyNote(r){
+   const names=service.value?[service.value]:c.services.length?r.services:[''];
+   const higher=names.filter(n=>c.levels[n]!=null&&Number(r.level)>c.levels[n]);
+   return higher.length?'<div class="amber">Above policy level · '+esc(higher.map(n=>(n||'Default')+' PL '+c.levels[n]).join(', '))+'</div>':'';
+  }
+  function draw(){
+   const mode=select.value,term=query.value.trim().toLowerCase();
+   const scoped=rows.filter(r=>!service.value||r.services.includes(service.value));
+   const refs=[...new Set(scoped.flatMap(r=>r.cves))].sort();
+   const found=scoped.filter(r=>(mode==='loaded'||(mode==='tagged'?r.tags.length:mode==='cve'?r.cves.length:r.tags.includes(mode)))&&
+    [r.id,r.label,r.severity,r.source,...r.categories,...r.tags,...r.cves,...r.refs].join(' ').toLowerCase().includes(term));
+   $('coverageRefs').innerHTML=mode==='cve'?`<p>These CVEs are named in rule metadata. A generic rule can detect other attacks. A reference alone does not guarantee prevention.</p>
+    <div class="actions">${refs.map(v=>`<button class="ghost" data-ref="${esc(v)}">${esc(v)}</button>`).join('')}</div>
+    <details><summary>Separate references in file comments (${Object.keys(notes).length})</summary>
+    <p>Includes historical notes and disabled examples. These references do not count as signatures or matches.</p>
+    ${Object.keys(notes).sort().map(v=>`<p><b>${esc(v)}</b> · ${esc(notes[v].map(([file,line])=>file+' L'+line).join(', '))}</p>`).join('')}</details>`:'';
+   $('coverageTotal').textContent=c.unavailable.includes(service.value)?'Worker unavailable for this service':found.length+' matching rule IDs';
+   $('coverageRows').innerHTML=found.map(r=>`<article><strong>${esc(r.id+' · '+r.label)}</strong>
+    <div>${esc([...r.cves,...r.categories,r.severity,'PL '+r.level].join(' · '))}</div>
+    <small>${esc(r.source)} · ${r.removed?'Removed by ID':esc(r.services.join(', ')||'No assigned listener')}</small>
+    ${policyNote(r)}${r.excluded.length?'<p>Scoped exceptions · '+esc(r.excluded.join(', '))+'</p>':''}
+    <details><summary>${fmt(r.matches)} retained matches · Details</summary>
+    ${esc([r.directive,'Last match '+when(r.last),...r.refs,...r.exclusions].join(' · '))}</details></article>`).join('');
+  }
+  $('coverageRefs').onclick=e=>{if(e.target.dataset.ref){query.value=e.target.dataset.ref;draw();query.focus();}};
+  select.onchange=()=>{query.value='';draw();};
+  service.onchange=query.oninput=draw;
+  draw();
+ }catch(error){body.textContent=error.message+' Close and retry after checking worker health.';}
+}

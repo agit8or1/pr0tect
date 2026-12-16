@@ -34,6 +34,12 @@ SecRuleRemoveById 123
         self.assertEqual(rows[0]['chain'],1)
         self.assertEqual(rows[0]['exclusions'],['!ARGS:a','ruleRemoveById=3'])
 
+    def test_comments_are_not_signatures(self):
+        self.file.write_text('# CVE-2020-9999 disabled example\nSecRule x y "id:12,msg:sample"')
+        m = inventory(self.root,[SETUP,RULES+'/'+self.file.name])
+        self.assertEqual(m['comment_cves'],{'CVE-2020-9999':[[self.file.name,1]]})
+        self.assertFalse(any(row['cves'] for row in m['rows']))
+
     def test_invalid(self):
         self.file.write_text('SecAction "id:2,pass"')
         failures = inventory(self.root,[SETUP,'missing'])['errors']

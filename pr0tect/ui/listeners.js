@@ -85,3 +85,70 @@ async function protectAction(key,name){
   else toast(e.message);
  }finally{livePending=false;}
 }
+
+// This diagram only reads listener state. It does not resolve DNS or contact origins.
+let routeSearch='',draftRoute={host:'',port:'',address:'',upstream:''};
+function routeDiagram(s,draft=false){
+ const web=s.kind==='https',tls=web||s.kind==='tls';
+ const proto=({https:'HTTPS',tls:'TLS relay',tcp:'TCP',dns:'DNS / UDP',rdudp:'RD Gateway UDP'})[s.kind];
+ const pools=data.ops.rules.workers,worker=pools[s.name]||pools[''];
+ const policy=worker?.settings||{};
+ const node=(symbol,title,main,hint)=>`<li><span>${icon(symbol)}${esc(title)}</span><strong>${esc(main)}</strong><small>${esc(hint)}</small></li>`;
+ const gate=draft?'Review policy':!s.running?'Stopped':!worker?.ready?'WAF unavailable':policy.mode==='monitor'?'Monitoring':'Blocking';
+ return `<ol class="routeFlow" aria-label="Connection path">
+ ${node('server',proto+' listener',data.protection.bind+':'+(s.port||'Port'),draft?'One service per port':s.running?'Listening':'Stopped')}
+ ${node(tls?'lock':'shield',tls?'TLS termination':'Client access',tls?s.host||'Domain name':s.allow,
+   web?'Match TLS name and HTTP Host':tls?'Match TLS name':'Allowed networks · no host match')}
+ ${node('shield',web?'HTTP inspection':'Transport policy',web?gate:proto,
+   web?(draft?'ModSecurity + OWASP CRS':'PL '+fmt(policy.level)+' · Response inspection '+(policy.response?'on':'off')):'No HTTP inspection')}
+ ${node('server',tls?'Encrypted origin':'Origin', (s.address||'Private IP')+':'+(s.upstream||'Port'),
+   tls?'Verify TLS name · '+(s.identity||s.host||'Set in service setup'):'Forward over '+(s.kind==='tcp'?'TCP':'UDP'))}
+ </ol>`;
+}
+function routeCards(){
+ const p=data.protection;
+ const rows=p.services.filter(s=>[s.name,s.host,s.port,s.address,s.upstream,s.identity,s.kind].join(' ').toLowerCase().includes(routeSearch.toLowerCase().trim()));
+ return rows.map(s=>`<section class="surface routeCard">
+  <div class="routeTitle"><h2>${esc(s.name)}</h2><span class="${s.running?'teal':'muted'}">${s.running?'Listening':'Stopped'}</span>
+  ${button('find:'+s.name,'Manage service','link')}</div>
+  ${routeDiagram(s)}
+  ${s.error?'<p class="coral">'+esc(s.error)+'</p>':''}
+  <div class="routeMeta"><span>Last origin check · ${when(s.checked)} · ${fmt(s.origin_ms,' ms')}</span>
+  <span>${s.active} active · ${s.counts.forwarded||0} forwarded · ${s.counts.blocked||0} blocked since start</span></div>
+  <details><summary>Access and certificate details</summary>
+  <p>Allowed · ${esc(s.allow)} · Denied · ${esc(s.deny||'None')} · Limit ${s.rate} connections per minute per IP</p>
+  ${s.expires?'<p>Certificate expires '+esc(s.expires)+' · '+esc(s.issuer)+'</p>':''}
+  ${s.kind==='https'?'<p>Methods · '+esc(s.methods)+'</p>'+button('prefs:rulesets','Inspect service policies','link'):''}</details></section>`).join('')||
+   '<section class="surface"><h2>'+(p.services.length?'No matching routes':'No services configured')+'</h2><p>'+(p.services.length?'Search by service, domain, IP address or port.':'Preview a route below or add a service. No requests are routed yet.')+'</p></section>';
+}
+function draftDiagram(){
+ const port=Number(draftRoute.port);
+ const assigned=data.protection.services.find(s=>s.port===port);
+ const warning=assigned?'Port assigned to '+assigned.name+'. Select another listener port.':
+  draftRoute.port&&(!Number.isInteger(port)||port<1024||port>65535||port===8787)?'Choose a listener port from 1024 to 65535 except 8787.':'';
+ return routeDiagram({...draftRoute,kind:'https'},true)+(warning?'<p class="amber">'+esc(warning)+'</p>':'');
+}
+function routingPage(){
+ const p=data.protection;
+ return `<div class="titlebar"><div><h1>Routing map</h1><p>${p.services.filter(s=>s.running).length} listening · ${p.services.length} configured</p></div>
+ <div class="wizActions">${button('refresh','Refresh')}${button('protect:new','+ Add service','primary')}</div></div>
+ <section class="surface routeIntro"><p>The listener port selects one service. HTTPS checks the domain before forwarding to the configured origin. Each domain needs its own listener port.</p>
+ <p>DNS and firewall forwarding are external. Verify them separately. ${button('firewall','Firewall setup','link')}</p>
+ ${p.failed.length?'<p class="coral">Could not restore '+esc(p.failed.join(', '))+'</p>':''}
+ ${p.services.length?`<label>Find a route<input id="routeSearch" type="search" placeholder="Domain, service, IP or port" value="${esc(routeSearch)}"></label>`:''}</section>
+ <div class="stack" id="routeCards">${routeCards()}</div>
+ <details class="surface routeCard" ${p.services.length?'':'open'}><summary>Preview a new HTTPS route</summary>
+ <p>Local draft only. No DNS lookup, network test or configuration change.</p>
+ <div class="customForm" id="routeDraft">${Object.entries({host:'Client domain',port:'Gateway port',address:'Private origin IPv4',upstream:'Origin port'}).map(([k,label])=>
+ `<label>${label}<input data-draft="${k}" value="${esc(draftRoute[k])}" maxlength="253" autocomplete="off"></label>`).join('')}</div>
+ <div id="routePreview">${draftDiagram()}</div>
+ ${button('useDraft','Continue to service setup','primary')}</details>`;
+}
+document.addEventListener('input',event=>{
+ const el=event.target;
+ if(el.id==='routeSearch'){routeSearch=el.value;$('routeCards').innerHTML=routeCards();}
+ if(el.dataset.draft&&Object.hasOwn(draftRoute,el.dataset.draft)){
+  draftRoute[el.dataset.draft]=el.value.trim();
+  $('routePreview').innerHTML=draftDiagram();
+ }
+});
