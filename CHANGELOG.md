@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.12 · Main release
+
+- Show live progress, source counts, elapsed time, last failures and scheduled retries without refreshing the page.
+- Queue missing publication date imports on upgrade. Discard incomplete NVD archives after failed downloads.
+- Highlight signature counts and recent CVEs without explicit mappings. Build a service-specific exact-path check from a synchronized advisory, test in isolation and require manual review.
+
 ## v0.1.0-beta.11 · Main release
 
 - Set up scheduled public feed checks in Threat Intelligence. Review new CVEs and KEV additions without explicit rule mappings.

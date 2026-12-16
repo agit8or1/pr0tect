@@ -99,6 +99,26 @@ async def browser(app,output):
         app.ops.hardware()
         await page.goto(app.url+'/')
         page.set_default_timeout(5000)
+        if os.getenv('PR0TECT_CHECK_LIVE_KEV')=='1':
+            await page.locator('#intelMenu summary').click()
+            await page.locator('nav [data-action="intel:jobs"]').click()
+            for name,job in app.intelligence.state['jobs'].items():
+                job['paused']=name!='kev'
+            loop=asyncio.create_task(app.intelligence.loop())
+            try:
+                await page.locator('[data-action="ti:run:kev"]').click()
+                await expect(page.locator('#ti-state-kev')).to_contain_text('stored',timeout=45000)
+                await expect(page.locator('#ti-state-kev')).to_contain_text('Scheduled',timeout=5000)
+                print(await page.locator('#ti-state-kev').inner_text())
+                print(await page.locator('#ti-times-kev').inner_text())
+                assert app.intelligence.state['jobs']['kev']['last']
+                assert app.intelligence.sources['kev']['count']>0
+                assert not errors,errors
+            finally:
+                loop.cancel()
+                await asyncio.gather(loop,return_exceptions=True)
+            await chromium.close()
+            return
         if not app.listeners.items:
             await page.set_viewport_size(dict(width=1280,height=720))
             await expect(page.locator('.opsHead')).to_contain_text('no HTTPS service running')
@@ -421,6 +441,10 @@ class Validation(LiveProtection):
         default = app.ops.coverage()[0]
         self.assertEqual(default['services'], [])
         self.assertEqual(default['ids'],len(app.firewall.manifest['accepted_ids']))
+        if os.getenv('PR0TECT_CHECK_LIVE_KEV')=='1':
+            # Use only this disposable gateway's database, never a supplied feed directory.
+            await browser(app,output)
+            return
         if 'PR0TECT_TEST_FEEDS' in os.environ:
             from pr0tect.intel_feeds import inspect_db
             path=Path(os.environ['PR0TECT_TEST_FEEDS'])

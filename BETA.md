@@ -1,16 +1,20 @@
-# pr0tect v0.1.0-beta.11
+# pr0tect v0.1.0-beta.12
 
-**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/19377051bc8353aa9874d6f448fe7b513ae637a8) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
+**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/1898ddc272899ba9d22854df79cd6900dc732a5c) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
 
-The pinned package SHA-256 is `ada865f3e2380a64912f9c385077054712d81db3b6f6ad9f303b9d22781a7858`. The package revision precedes the installer and documentation commits by design.
+The pinned package SHA-256 is `446ab74aeefc973860df878f02a5f7447a3351787996886e722a225530d74387`. The package revision precedes the installer and documentation commits by design.
 
-## New in beta.11
+## New in beta.12
+
+Open **Threat Intelligence → Schedules** for live synchronization status. The dashboard now highlights recent unmapped CVEs and KEV additions. See the [operator guide](docs/BETA12.md) for recovery and service-specific checks.
+
+## Beta.11
 
 See the [operator guide](docs/BETA11.md) for live upgrade steps, the feed sync wizard, signature review, AI connectivity checks and monthly usage.
 
-## Upgrading from beta.9 or beta.10
+## Upgrading from beta.9 through beta.11
 
-On a private test guest, take an encrypted VM snapshot. Open **Software updates → Check GitHub** and review the package above. Installation restarts the gateway. After the restart confirm beta.11 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
+On a private test guest, take an encrypted VM snapshot. Open **Software updates → Check GitHub** and review the package above. Installation restarts the gateway. After the restart confirm beta.12 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
 
 The gateway now starts background threat feed downloads. Check available storage and outbound access before upgrading. Review [feed behavior](docs/DEVELOPMENT_GATEWAY.md) and [remaining acceptance work](docs/TENANT_GATEWAY.md#resumable-checklist).
 
