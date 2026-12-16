@@ -73,7 +73,7 @@ def init(folder):
         db.executescript(SCHEMA)
 
 
-def fetch(url, path, maximum=160*1024**2):
+def fetch(url, path, maximum=160*1024**2, progress=None):
     digest = hashlib.sha256()
     with urlopen(Request(url,headers={'User-Agent':'pr0tect feed sync'}),timeout=60) as r, path.open('wb') as out:
         require(r.url.startswith('https://') and r.status==200,'HTTPS feed unavailable')
@@ -81,6 +81,8 @@ def fetch(url, path, maximum=160*1024**2):
             require(out.tell()+len(block)<=maximum,'Feed exceeds size limit')
             digest.update(block)
             out.write(block)
+            if progress and out.tell()%(4*1024**2)==0:
+                progress(f'Downloaded {out.tell()//1024**2:,} MiB')
         require(out.tell() and int(r.headers.get('Content-Length',out.tell()))==out.tell(),'Incomplete feed')
     return digest.hexdigest()
 
@@ -94,10 +96,10 @@ def nvd_file(part, folder):
     size=int(info['size'])
     require(0<size<=2*1024**3 and re.fullmatch('[a-f0-9]{64}',expected))
     path=folder/(part+'.gz')
-    if not path.exists():
-        fetch(url+'.json.gz',path)
     digest=hashlib.sha256()
     try:
+        if not path.exists():
+            fetch(url+'.json.gz',path)
         with gzip.open(path) as stream:
             while chunk:=stream.read(262144):
                 size-=len(chunk)
@@ -201,6 +203,7 @@ def store(folder,source,rows,digest,revision='',partial=False,part='',progress=l
             count+=1
             if count%10000==0:
                 progress(count)
+        progress(f'Comparing {count:,} incoming records')
         require(count or partial,'Empty feed refused')
         db.commit()
         db.execute('BEGIN IMMEDIATE')
@@ -215,6 +218,7 @@ def store(folder,source,rows,digest,revision='',partial=False,part='',progress=l
                       FROM records WHERE source=? AND id IN (SELECT id FROM changed)""",(now,source))
         if source not in ('epss','drop'):
             db.execute('DELETE FROM lookup WHERE rowid IN (SELECT rowid FROM records WHERE source=? AND id IN (SELECT id FROM changed))',(source,))
+        progress('Writing changes and rebuilding search indexes')
         for table in ('products','aliases','records'):
             db.execute('DELETE FROM '+table+' WHERE source=? AND id IN (SELECT id FROM changed)',(source,))
         db.execute('INSERT INTO records SELECT ?,i.* FROM incoming i JOIN changed USING(id)',(source,))
@@ -263,7 +267,9 @@ def sync(folder,source,full=False,progress=lambda message:None):
             full=True
         done=dict(db.execute('SELECT part,digest FROM parts WHERE source=?',(source,)))
     if source=='cve':
+        progress('Fetching the official CVE List and checking its file inventory')
         tip,delta,rows=git_cves(folder,prior['revision'] if prior and not full else '')
+        progress('Reading changed CVEs' if delta else 'Reading all CVE years')
         return store(folder,source,rows,tip,tip,delta,progress=progress)
     if source=='nvd':
         years=[str(n) for n in range(2002,datetime.now(timezone.utc).year+1)]
@@ -272,14 +278,16 @@ def sync(folder,source,full=False,progress=lambda message:None):
         for year in years+['modified']:
             if year in done and not full and year!='modified':
                 continue
-            progress('Verifying NVD '+year)
+            progress('Downloading and verifying NVD '+year)
             path,digest=nvd_file(year,folder)
             count=store(folder,source,nvd_rows(path),digest,year,True,year,progress)
             path.unlink(missing_ok=True)
         return count
     with tempfile.TemporaryDirectory(dir=folder) as name:
         path=Path(name)/'data'
-        digest=fetch(SOURCES[source],path)
+        progress('Downloading source')
+        digest=fetch(SOURCES[source],path,progress=progress)
+        progress('Validating and reading records')
         return store(folder,source,decode(source,path),digest,progress=progress)
 
 
@@ -380,6 +388,19 @@ def search(folder,source,term='',offset=0,critical=False,exploited=False):
         query+=" AND r.id IN (SELECT id FROM records WHERE source='kev')"
     with connect(folder/'feeds.sqlite') as db:
         return [dict(r) for r in db.execute(query+' ORDER BY r.id LIMIT 50 OFFSET ?',args+[offset])]
+
+
+def mitigation_record(folder,key):
+    require(isinstance(key,str) and len(key)<=40 and CVE.fullmatch(key),'Choose a valid CVE identifier.')
+    with connect(folder/'feeds.sqlite') as db:
+        rows={r['source']:r for r in db.execute(
+            "SELECT source,updated,data FROM records WHERE id=? AND source IN ('cve','kev')",(key,))}
+    require(rows,'Synchronize this CVE or KEV record before building a check.')
+    source='cve' if 'cve' in rows else 'kev'
+    row=rows[source]
+    if source=='cve':
+        require(json.loads(row['data']).get('status')=='PUBLISHED','Only published CVEs are eligible.')
+    return dict(source=source,updated=row['updated'],digest=hashlib.sha256(row['data'].encode()).hexdigest())
 
 
 def detail(folder,source,key):

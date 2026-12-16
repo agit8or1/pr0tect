@@ -1,20 +1,99 @@
 // Authenticated management pages. Only public mitigation metadata can reach a model.
-const intelPages={overview:'Overview',setup:'Sync wizard',review:'Signature review',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
+const intelPages={overview:'Overview',setup:'Sync wizard',review:'Signature review',builder:'Build CVE check',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
  custom:'Custom Rules',ai:'AI Rule Generator',queue:'Approval Queue',gaps:'Protection Gaps',jobs:'Schedules',history:'Update History'};
 let intelTab='overview', intelState, intelOffset=0, intelRequest=0, intelSelection='';
 function intelMenu(){
  return '<details id="intelMenu"><summary>Threat Intelligence</summary>'+Object.entries(intelPages).map(([k,v])=>
  `<button class="navItem" data-action="intel:${k}"><span>${v}</span></button>`).join('')+'</details>';
 }
+let selectedCve='';
 function intelSummary(i){
  if(!i)return '';
- const metrics=[['CVE records',i.cves,'database'],['KEV',i.kev,'library'],['Critical',i.critical,'gaps'],
-  ['New CVEs to review · 7d',i.review?.cve,'review:cve'],['KEVs to review · 7d',i.review?.kev,'review:kev'],['AI rules',i.ai,'ai'],['Pending',i.pending,'queue'],['Gaps',i.gaps,'gaps'],
-  ['Feeds',i.failures?i.failures+' errors':i.sources+' synced','jobs']];
- return `<div class="intelSummary">${metrics.map(([label,value,k])=>`<button data-action="intel:${k}">${label} <b>${value==null?'Unknown':esc(value.toLocaleString())}</b></button>`).join('')}
+ const count=(source,value)=>value==null?(i.sync?.[source]||'Unknown'):value.toLocaleString();
+ const tile=(action,label,n)=>`<button data-action="${action}"><span>${label}</span><b>${esc(n)}</b></button>`;
+ const metrics=[['Critical',i.critical,'gaps'],['AI rules',i.ai,'ai'],['Pending',i.pending,'queue'],['Gaps',i.gaps,'gaps'],
+  ['Feeds',i.active_job?i.active_job.toUpperCase()+' running':i.failures?i.failures+' errors':i.sources+' synced','jobs']];
+ return `<section class="intelSummary" aria-label="Threat intelligence">
+ <div class="intelCounts">
+ ${tile('intel:database','CVE records',count('cve',i.cves))}
+ ${tile('intel:library','Known exploited',count('kev',i.kev))}
+ ${tile('coverage:tagged','Loaded attack signatures',fmt(data.ops.coverage?.tagged))}
+ ${tile('intel:review:cve','CVEs to review · 7d',count('cve',i.review?.cve))}
+ ${tile('intel:review:kev','KEVs to review · 7d',count('kev',i.review?.kev))}
+ ${tile('intel:queue','Custom CVE checks',fmt(i.cve_checks))}
+ </div><div class="intelLinks">
+ ${button('intel:builder','+ Build CVE check','link')}
+ ${metrics.map(([label,value,k])=>`<button data-action="intel:${k}">${label} <b>${fmt(value)}</b></button>`).join('')}
  <button data-action="intel:jobs">Last sync <b>${i.last?new Date(i.last*1000).toLocaleDateString():'Never'}</b></button>
- <button data-action="intel:jobs">Next <b>${i.due?new Date(i.due*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Paused'}</b></button></div>`;
+ <button data-action="intel:jobs">Next <b>${i.due?new Date(i.due*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Paused'}</b></button>
+ </div></section>`;
 }
+function buildLink(r){
+ return ['cve','kev'].includes(r.source)&&/^CVE-[0-9]{4}-[0-9]{4,}$/.test(r.id)?button('intel:builder:'+r.id,'Build check','link'):'';
+}
+function syncLine(d,k){
+ const j=d.jobs[k],count=d.sources[k]?.count;
+ const elapsed=Math.max(0,d.at-(j.started||d.at));
+ const state=j.running?'Running · '+(d.progress[k]||'Starting')+' · '+Math.floor(elapsed/60)+'m '+elapsed%60+'s':
+  j.paused?'Paused':j.due<=d.at?'Queued':j.error?'Retry scheduled':'Scheduled';
+ return k.toUpperCase()+' · '+state+(count==null?'':' · '+count.toLocaleString()+' stored');
+}
+function syncTimes(j){
+ return 'Last success '+(j.last?when(j.last):'Never')+' · Next '+(j.paused?'Paused':j.running?'After completion':when(j.due))+
+  (j.error?' · Last failure: '+j.error:'');
+}
+function paintSync(d){
+ const banner=$('ti-live');
+ if(!banner)return;
+ const names=Object.keys(d.jobs),running=names.find(k=>d.jobs[k].running);
+ const queued=names.filter(k=>!d.jobs[k].paused&&!d.jobs[k].running&&d.jobs[k].due<=d.at);
+ const failed=names.filter(k=>d.jobs[k].error&&!d.jobs[k].running);
+ banner.classList.toggle('running',!!running);
+ banner.textContent=(running?syncLine(d,running):'Scheduler idle')+
+  (queued.length?' · Queued '+queued.join(', ').toUpperCase():'')+
+  (failed.length?' · Last attempt failed for '+failed.join(', ').toUpperCase():'')+
+  ' · Updated '+new Date(d.at*1000).toLocaleTimeString();
+ for(const k of names){
+  const j=d.jobs[k],line=$('ti-state-'+k),times=$('ti-times-'+k);
+  if(line)line.textContent=syncLine(d,k);
+  const review=$('ti-review-'+k);
+  if(review){
+   const state=j.running?'Syncing':j.paused?'Paused':j.error?'Retry due':'Queued';
+   const total=(d.review||d.summary?.review)?.[k];
+   review.textContent=j.running||j.paused||j.error||total==null?state:'Ready';
+   const count=document.querySelector('#intelBody [data-action="ti:list:'+k+'"]');
+   count.textContent=(k==='kev'?'New KEVs':'New CVEs')+' · '+fmt(total);
+  }
+  if(times)times.textContent=syncTimes(j);
+  for(const op of ['run','retry','pause','resume']){
+   const b=document.querySelector('#intelBody [data-action="ti:'+op+':'+k+'"]');
+   if(!b)continue;
+   b.disabled=j.running;
+   if(intelTab==='jobs'){
+    const toggle=op==='pause'||op==='resume';
+    b.dataset.action='ti:'+(toggle?(j.paused?'resume':'pause'):(j.error?'retry':'run'))+':'+k;
+    b.textContent=toggle?(j.paused?'Resume':'Pause'):(j.error?'Retry':'Run now');
+   }
+  }
+ }
+}
+let syncPolling=false;
+setInterval(async()=>{
+ const node=$('ti-live'),version=intelRequest;
+ if(!node||syncPolling||document.hidden||page!=='intelligence')return;
+ syncPolling=true;
+ try{
+  const res=await fetch('/api/intelligence/status',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});
+  if(!res.ok)throw Error();
+  const status=await res.json();
+  if(node.isConnected&&version===intelRequest)paintSync(status);
+ }catch{
+  if(node.isConnected&&version===intelRequest){
+   node.classList.remove('running');
+   node.textContent='Live status unavailable · showing last snapshot. Check connectivity or sign in again.';
+  }
+ }finally{syncPolling=false;}
+},2000);
 function intelFields(d){
  const field=(id,label,value='',type='text')=>`<label>${label}<input type="${type}" id="ti-${id}" value="${esc(value)}"></label>`;
  const select=(id,label,values,chosen)=>`<label>${label}<select id="ti-${id}">${values.map(v=>`<option ${chosen===v?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
@@ -26,6 +105,16 @@ function intelFields(d){
  const templates=d.pack.rules.map(r=>r.name);
  const pagebody=html=>'<section class="surface intelPanel">'+html+'</section>';
  const jobs=Object.entries(d.jobs);
+ if(intelTab==='builder')return pagebody(`<h2>Build a CVE check</h2>
+ <p>Use a published CVE or CISA KEV and a documented HTTP mitigation. A matching path can include legitimate requests. This check cannot identify every exploit or replace a vendor fix.</p>
+ ${field('cve','CVE identifier',selectedCve)}${action('lookup','Read advisory')}
+ <div id="ti-advisory"></div>
+ ${pick}
+ ${services.length?`<div class="customForm">${select('verb','HTTP method',['GET','POST'])}${field('path','Exact path without query')}</div>
+ <label>Mitigation reference and reason<textarea id="ti-reason" maxlength="320"></textarea></label>
+ <p>Tests run in isolation. A successful check enters Approval Queue. Monitoring and blocking require separate decisions.</p>
+ ${action('build-check','Test and submit for review')}`:''}
+ ${button('intel:queue','Approval queue')}`);
  if(intelTab==='setup')return pagebody(`
  <div id="ti-choose"><h2>1 of 2 · Choose automatic checks</h2>
  <p>The scheduler runs without an open browser. Selected jobs run now and repeat. Unselected jobs keep their current settings. Pause them in Schedules.</p>
@@ -36,18 +125,19 @@ function intelFields(d){
  <p>Allow several GiB for the initial sync. Signature checks do not install rules. AI generation and IP reputation approval are separate.</p>
  ${action('back','Back')}${action('setup','Enable and sync now')}</div>`);
  if(intelTab==='review')return pagebody(`<h2>Signature review · last seven UTC dates</h2>
- <p>New CVE publications and CISA Known Exploited Vulnerabilities (KEV) additions without an explicit reference in the installed CRS catalog or managed pack. Lists may overlap. Generic rules may apply. Check service versions and vendor fixes before proposing a patch.</p>
+ <p>CVE sync · <span id="ti-review-cve"></span> · KEV sync · <span id="ti-review-kev"></span> ${button('intel:jobs','View schedules','link')}</p>
+ <p>New CVE publications and CISA Known Exploited Vulnerabilities (KEV) additions without an explicit reference in the installed CRS catalog or managed pack. Lists may overlap. Service-specific checks stay in the global review lists because they cover a single service. Generic rules may apply. Check service versions and vendor fixes before proposing a patch.</p>
  ${action('list:cve','New CVEs · '+fmt(d.summary.review?.cve))}${action('list:kev','New KEVs · '+fmt(d.summary.review?.kev))}
  ${button('intel:gaps','Check affected services')}<div id="ti-results"></div>`);
  if(intelTab==='overview')return pagebody(`${button('intel:setup','Set up automatic sync','primary')}
  <p>Honeypot · Lab only. The separate loopback sensor is unavailable in the managed gateway. Its observations are excluded here.</p><h2>Source health</h2><p>Public advisory records and reputation entries do not add WAF signatures. Missing sources remain unknown. Current population is retained offline.</p>
- ${Object.entries(d.urls).map(([k,v])=>`<div class="gatewayRow"><span><strong>${k.toUpperCase()}</strong> · ${fmt(d.sources[k]?.count)} records<br><small>${esc(v)} · ${when(d.sources[k]?.at)}</small></span>${action('run:'+k,'Sync')}</div>`).join('')}`);
+ ${Object.entries(d.urls).map(([k,v])=>`<div class="gatewayRow"><span><strong id="ti-state-${k}"></strong><br><small>${esc(v)} · <span id="ti-times-${k}"></span></small></span>${action('run:'+k,'Sync')}</div>`).join('')}`);
  if(['database','library'].includes(intelTab))return pagebody(`<div class="customForm">${select('source','Source',Object.keys(d.urls),intelTab==='database'?'cve':'kev')}
  ${field('term','ID or text')}<label><input id="ti-critical" type="checkbox">CVSS ≥ 9</label><label><input id="ti-kev" type="checkbox">Known exploited</label></div>
  <div class="actions">${action('search','Search')}${action('prev','Previous')}${action('next','Next')}</div><div id="ti-results"></div>`);
  if(intelTab==='jobs')return pagebody('<p>Times are local. The scheduler runs without an open browser. Source downloads can be large. IP reputation imports require approval by starting the paused DROP job.</p>'+jobs.map(([k,j])=>`
- <article><b>${k.toUpperCase()} · ${j.paused?'Paused':j.running?'Running · '+esc(d.progress[k]||'Starting'):'Scheduled'}</b>
- <p>Last success ${when(j.last)} · Next ${j.paused?'Paused':when(j.due)} · ${esc(j.error)}</p>
+ <article><b id="ti-state-${k}"></b>
+ <p id="ti-times-${k}"></p>
  <div class="actions">${field('interval-'+k,'Minutes',j.interval/60,'number')}${action('save:'+k,'Save interval')}${action((j.error?'retry:':'run:')+k,j.error?'Retry':'Run now')}${action((j.paused?'resume:':'pause:')+k,j.paused?'Resume':'Pause')}</div></article>`).join(''));
  if(intelTab==='history')return pagebody(d.events.map(e=>`<p>${esc([when(e.at),e.actor,e.action,e.name,e.reason].join(' · '))}</p>`).join('')||'No operations recorded.');
  if(intelTab==='managed')return pagebody(`<h2>Signed path restrictions · Pack ${d.pack.version}</h2>
@@ -93,7 +183,8 @@ function intelFields(d){
  <label><input type="checkbox" id="ti-human" ${p.human?'checked':''}>Require human approval</label></div>
  <p>Automatic blocking applies only to this service and signed template. All AI decisions require human review. Shadow hits prevent promotion. Restarting resets observation.</p>${action('policy','Save policy')}`:''}
  ${d.rules.map(r=>`<article><b>${esc([r.library,r.service,r.rule.name,r.rule.method,r.rule.route,r.state].join(' · '))}</b>
- <p>${r.attached?'Service binding current':'Service changed or removed'} · ${r.observed.samples||0} observations · ${r.observed.hits||0} matches · ${r.test.controls} isolated controls · ${r.test.mean_ns} ns</p>
+ ${r.library==='custom-cve'?`<p>${esc(r.rule.source.source.toUpperCase())} · ${esc(r.rule.risk)} · Exact path only · Manual review required</p>`:''}
+  <p>${r.attached?'Service binding current':'Service changed or removed'} · ${r.observed.samples||0} observations · ${r.observed.hits||0} matches · ${r.test.controls} isolated controls · ${r.test.mean_ns} ns</p>
  <div class="actions">${r.state==='retired'?'':(r.state==='block'?action('monitor:'+r.id,'Roll back to monitor'):r.state==='monitor'?action('block:'+r.id,'Review for blocking'):action('monitor:'+r.id,'Monitor'))+action('false-positive:'+r.id,'False positive and retire')+action('retired:'+r.id,'Retire')}</div></article>`).join('')}`);
 }
 
@@ -106,7 +197,12 @@ async function intelAction(action,key){
  let payload={},command=action;
  msg.textContent='Working…';
  try{
-  if(['confirm','back','setup'].includes(action)){
+  if(action==='lookup'||action==='build-check'){
+   const cve=read('cve').toUpperCase();
+   if(!/^CVE-[0-9]{4}-[0-9]{4,}$/.test(cve))throw Error('Enter a valid CVE identifier.');
+   if(action==='lookup'){command='detail';payload={source:'cve',key:cve};}
+   else payload={service:read('service'),cve,path:read('path'),method:read('verb'),reason:read('reason')};
+  }else if(['confirm','back','setup'].includes(action)){
    const sources=Array.from(document.querySelectorAll('#ti-choose input:checked'),el=>el.value);
    if(action==='back'||action==='confirm'){
     if(!sources.length&&action==='confirm')throw Error('Select at least one source.');
@@ -155,39 +251,52 @@ async function intelAction(action,key){
    }
    throw Error(result.error);
   }
+  if(command==='detail'){
+   const records=result.rows.filter(r=>['cve','kev'].includes(r.source));
+   $('ti-advisory').innerHTML=records.map(r=>`<article><strong>${esc(r.id)} · ${esc(r.source.toUpperCase())}</strong><p>${esc(r.title)}</p><p>${esc(r.data.action||'')}</p>${(r.data.references||[]).map(ref=>`<p>${esc(ref)}</p>`).join('')}</article>`).join('');
+   msg.textContent=records.length?'Review applicability before proposing a check.':'No synchronized record. Check Schedules.';
+   return;
+  }
+  if(command==='build-check'){
+   data.intelligence=result.summary;
+   return openIntel('queue');
+  }
   if(command==='setup')return openIntel('jobs');
   if(command==='unmapped'){
    const nav=(k,label)=>button('ti:'+k+':'+key,label,'ghost');
-   $('ti-results').innerHTML=result.rows.map(r=>`<article><button class="link" data-intel-id="${esc(r.id)}" data-source="${esc(r.source)}">${esc(r.id)}</button> · ${esc(r.day)} · ${esc(r.title)}</article>`).join('')+
+   $('ti-results').innerHTML=result.rows.map(r=>`<article><button class="link" data-intel-id="${esc(r.id)}" data-source="${esc(r.source)}">${esc(r.id)}</button> ${buildLink(r)} · ${esc(r.day)} · ${esc(r.title)}</article>`).join('')+
     (intelOffset?nav('newer','Previous'):'')+(intelOffset+50<result.total?nav('older','Next'):'');
    msg.textContent=key.toUpperCase()+' · '+result.total+' without a mapped signature';
    return;
   }
   if(command==='search'){
-   $('ti-results').innerHTML=result.rows.map((r,n)=>`<article><button class="link" data-intel-id="${esc(r.id)}" data-source="${esc(r.source)}">${esc(r.id)}</button> · ${fmt(r.score)} · ${esc(r.updated)}<p>${esc(r.title)}</p></article>`).join('');
+   $('ti-results').innerHTML=result.rows.map((r,n)=>`<article><button class="link" data-intel-id="${esc(r.id)}" data-source="${esc(r.source)}">${esc(r.id)}</button> ${buildLink(r)} · ${fmt(r.score)} · ${esc(r.updated)}<p>${esc(r.title)}</p></article>`).join('');
    msg.textContent=result.rows.length+' results starting at '+(intelOffset+1);
    return;
   }
   intelState=result;
   data.intelligence=result.summary;
   $('intelBody').innerHTML=intelFields(result);
+  paintSync(result);
   $('intelSuspend').textContent=result.summary.suspended?'Resume monitoring':'Suspend patch engine';
   msg.textContent=action==='read'?'':action==='test-provider'?'Both models returned valid JSON.':action==='generate'?'Suggestion ready in Approval Queue.':'Saved · '+action;
   if(['database','library'].includes(intelTab))return intelAction('search');
  }catch(e){msg.textContent=e.message;}
 }
 function openIntel(tab,source){
+ if(tab==='builder')selectedCve=source||'';
  if(tab==='custom'){settingsTab='custom';return visit('settings');}
  intelTab=tab;page='intelligence';menu(false);
  $('gatewayView').classList.remove('ops');
  $('intelMenu').open=true;
  document.querySelectorAll('nav button').forEach(b=>{const active=b.dataset.action==='intel:'+tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});
- $('gatewayView').innerHTML=`<div class="titlebar"><h1>${intelPages[tab]}</h1><div class="actions">${button('ti:read','Refresh')}<button class="ghost" id="intelSuspend" data-action="ti:suspend" disabled>Checking status</button></div></div><p id="intelMessage" role="status"></p><div id="intelBody"></div>`;
+ $('gatewayView').innerHTML=`<div class="titlebar"><h1>${intelPages[tab]}</h1><div class="actions">${button('ti:read','Refresh')}<button class="ghost" id="intelSuspend" data-action="ti:suspend" disabled>Checking status</button></div></div>${['overview','jobs','setup','review'].includes(tab)?'<div id="ti-live" class="syncBanner"></div>':''}<p id="intelMessage" role="status"></p><div id="intelBody"></div>`;
  intelAction('read').then(()=>{if($('intelSuspend')&&intelState)$('intelSuspend').disabled=false;
+  if(tab==='builder'&&intelTab===tab&&source&&$('ti-advisory'))intelAction('lookup');
   if(tab==='review'&&intelTab===tab&&source&&$('ti-results'))intelAction('list',source);});
  window.scrollTo(0,0);
 }
-document.addEventListener('change',e=>{if(e.target.id==='ti-service'){intelSelection=e.target.value;$('intelBody').innerHTML=intelFields(intelState);}});
+document.addEventListener('change',e=>{if(e.target.id==='ti-service'){intelSelection=e.target.value;if(intelTab==='builder')return;$('intelBody').innerHTML=intelFields(intelState);}});
 document.addEventListener('click',async e=>{
  const target=e.target.closest('[data-intel-id]');
  if(!target)return;

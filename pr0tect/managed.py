@@ -84,6 +84,8 @@ class GatewayAdmin(LocalHTTP):
         if head.method == b'GET' and not message.body:
             if head.target == b'/':
                 return 'text/html; charset=utf-8',document(dict(self.state(),token=self.token))
+            if head.target == b'/api/intelligence/status':
+                return 'application/json',json.dumps(self.intelligence.sync_status()).encode()
             if head.target == b'/api/software/progress' and self.software:
                 step = self.software.progress if self.software.lock.locked() else None
                 return 'application/json', json.dumps(dict(step=step)).encode()

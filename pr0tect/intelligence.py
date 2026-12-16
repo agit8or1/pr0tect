@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import subprocess
 import tempfile
 import time
 from urllib.parse import unquote_to_bytes
@@ -56,6 +57,9 @@ class Intelligence:
         for n,(name,period) in enumerate(PERIOD.items()):
             job=self.state['jobs'].setdefault(name,dict(interval=period,due=now()+45+n*15,last=None,
                     paused=name in ('ai','drop'),running=False,error='',failures=0))
+            # Older installations already have records but no publication index.
+            if name in ('kev','cve') and name in self.sources and name not in self.recent and not job['paused'] and not job['error']:
+                job['due']=now()
             if job['running']:
                 job.update(running=False,due=now(),error='Interrupted. Retry scheduled.')
         self.save()
@@ -93,6 +97,12 @@ class Intelligence:
         return {k:[r for r in rows if r['day']>=start and r['id'] not in linked]
                 for k,rows in self.recent.items()}
 
+    def sync_status(self):
+        jobs=self.state['jobs']
+        at=now()
+        return dict(at=at,jobs={k:dict(j) for k,j in jobs.items()},progress=dict(self.progress),
+                    sources=self.sources,review={k:len(v) for k,v in self.review_queue().items()})
+
     def summary(self):
         jobs=self.state['jobs']
         rules=list(self.state['rules'].values())
@@ -100,7 +110,12 @@ class Intelligence:
         valid=[r for r in self.findings if r['service'] in assets]
         times=[v['at'] for v in self.sources.values()]
         critical={(r['service'],r['cve']) for r in valid if r['status']=='affected' and (r['score'] or 0)>=9}
-        return dict(review={k:len(v) for k,v in self.review_queue().items()},cves=self.sources.get('cve',{}).get('count'),kev=self.sources.get('kev',{}).get('count'),
+        sync={}
+        for source in ('kev','cve'):
+            job=jobs[source]
+            sync[source]=('Paused' if job['paused'] else 'Syncing' if job['running'] else
+                          'Retry due' if job['error'] else 'Queued' if source not in self.recent else 'Ready')
+        return dict(sync=sync,active_job=next((k for k,j in jobs.items() if j['running']),None),cve_checks=sum(r['library']=='custom-cve' and r['state']!='retired' for r in rules),review={k:len(v) for k,v in self.review_queue().items()},cves=self.sources.get('cve',{}).get('count'),kev=self.sources.get('kev',{}).get('count'),
                     pending=sum(r['state']=='pending' for r in rules),last=max(times,default=None),
                     due=min((j['due'] for j in jobs.values() if not j['paused']),default=None),
                     failures=sum(bool(j['error']) for j in jobs.values()),sources=len(self.sources),
@@ -114,7 +129,7 @@ class Intelligence:
         assets=self.active_assets()
         keys=state['rules']
         service=self.services()
-        return dict(summary=self.summary(),sources=self.sources,urls=feeds.SOURCES,
+        return dict(at=now(),summary=self.summary(),sources=self.sources,urls=feeds.SOURCES,
                     assets={k:{a:b for a,b in v.items() if a!='components'} for k,v in assets.items()},
                     findings=[r for r in self.findings if r['service'] in assets][:500],
                     jobs=state['jobs'],events=state['events'],progress=self.progress,
@@ -150,13 +165,35 @@ class Intelligence:
         require(rule is not None,'Select a signed mitigation.')
         return rule
 
-    async def propose(self,service,name,actor,ai=None):
+    async def build_check(self,service,d,actor):
+        require(set(d)=={'service','cve','path','method','reason'} and service in self.services(),
+                'Choose an HTTPS service and a documented mitigation.')
+        path=d['path']
+        patches.validate_literal(path,d['method'])
+        reason=d['reason']
+        require(isinstance(reason,str) and 12<=len(reason.strip())<=320 and reason.isprintable(),
+                'Explain the documented mitigation in 12–320 characters.')
+        expected=binding(self.services()[service])
+        record=await asyncio.to_thread(feeds.mitigation_record,self.folder,d['cve'])
+        rule=dict(kind='manual-cve',name=d['cve'],cve=d['cve'],method=d['method'],route=path,prefix=False,
+                  source=record,risk=reason.strip())
+        require(service in self.services() and binding(self.services()[service])==expected,'Service changed.')
+        await self.propose(service,d['cve'],actor,custom=rule)
+
+    async def propose(self,service,name,actor,ai=None,custom=None):
         item=self.services()[service]
         expected=binding(item)
-        rule=dict(self.template(name))
+        rule=dict(custom or self.template(name))
         if ai:
             rule['method']=ai['method']
-        report=await asyncio.to_thread(patches.isolated,rule)
+        try:
+            report=await asyncio.to_thread(patches.isolated,rule)
+        except (ValueError, OSError, RuntimeError, subprocess.SubprocessError):
+            raise Invalid('Isolated rule validation failed. Check the path, worker and CRS installation.') from None
+        if custom:
+            require(report.get('native'),'Native WAF validation is required for a custom CVE check.')
+            require(rule['source']==await asyncio.to_thread(feeds.mitigation_record,self.folder,name),
+                    'The advisory changed. Review the source and try again.')
         require(self.services().get(service) is item and expected==binding(item),'Service changed.')
         require(not self.state['suspend'] and (not ai or self.state['ai']['enabled']),'Automation suspended.')
         require(not any(r['service']==service and r['rule']['route']==rule['route'] and r['state']!='retired'
@@ -166,9 +203,9 @@ class Intelligence:
         require(len(self.state['rules'])<512,'Rule history limit reached.')
         key=secrets.token_hex(8)
         p=self.state['policies'].get(service,POLICY)
-        trusted=not ai and p.get('binding')==expected and p['template']==name
+        trusted=not ai and not custom and p.get('binding')==expected and p['template']==name
         mode='monitor' if trusted and not p['human'] and p['mode'] in ('monitor','block') else 'pending'
-        self.state['rules'][key]=dict(id=key,service=service,library='ai' if ai else 'managed',
+        self.state['rules'][key]=dict(id=key,service=service,library='custom-cve' if custom else 'ai' if ai else 'managed',
                  created=now(),version=self.pack['version'],rule=rule,state=mode,binding=expected,
                  test=report,review=ai or {},false_positive=False,author=actor,prior='pending')
         self.event('Proposed · '+mode,key,actor)
@@ -196,6 +233,9 @@ class Intelligence:
         require(p['start']<=time.gmtime().tm_hour<p['end'],'Outside the UTC maintenance window.')
         require(stat.get('samples',0)>=p['samples'] and now()-stat['start']>=3600*p['hours'] and not stat['slow']
                 and not stat['hits'],'Collect a clean observation window. Review every shadow hit before promotion.')
+        if r['library']=='custom-cve':
+            require(r['rule']['source']==await asyncio.to_thread(feeds.mitigation_record,self.folder,r['rule']['cve']),
+                    'The source record changed. Retire this check and review the advisory again.')
         result=await asyncio.to_thread(patches.isolated,r['rule'])
         require(result['native'] and r['test'].get('native')==result['native'],
                 'Independent native controls are missing or changed. Repeat the proposal.')
@@ -341,15 +381,22 @@ class Intelligence:
                         return
         else:
             loop=asyncio.get_running_loop()
-            def report(value):
-                loop.call_soon_threadsafe(self.progress.__setitem__,name,str(value))
+            def publish(text):
+                if self.state['jobs'][name]['running']:
+                    self.progress[name]=text
             for source in (['cve','nvd'] if name=='reconcile' else [name]):
+                def report(value,source=source):
+                    text=f'{value:,} records processed' if type(value) is int else str(value)
+                    loop.call_soon_threadsafe(publish,source.upper()+' · '+text)
+                publish(source.upper()+' · Connecting')
                 await asyncio.to_thread(feeds.sync,self.folder,source,name=='reconcile',report)
                 self.sources=await asyncio.to_thread(feeds.inspect_db,self.folder)
                 if source in ('cve','kev'):
                     self.recent=await asyncio.to_thread(feeds.recent,self.folder)
+                publish(source.upper()+' · Matching service inventory')
                 await self.correlate()
             if name=='reconcile':
+                publish('Verifying database integrity and counts')
                 await asyncio.to_thread(feeds.verify_db,self.folder)
             if name in ('cve','kev','osv','reconcile'):
                 await self.stage_gaps()
@@ -371,7 +418,7 @@ class Intelligence:
 
     async def run(self,name):
         job=self.state['jobs'][name]
-        job.update(running=True)
+        job.update(running=True,started=now())
         self.save()
         try:
             await self.job(name)
@@ -387,7 +434,7 @@ class Intelligence:
             self.event('Completed',name)
         finally:
             self.progress.pop(name,None)
-            job['running']=False
+            job.update(running=False,finished=now())
             self.save()
 
     async def loop(self):
@@ -397,7 +444,9 @@ class Intelligence:
             jobs=self.state['jobs']
             eligible=[k for k,j in jobs.items() if not j['paused'] and j['due']<=now()]
             if eligible:
-                await self.run(min(eligible,key=lambda k:jobs[k]['due']))
+                await self.run(min(eligible,key=lambda k:(
+                    0 if k=='kev' and k not in self.recent else 1 if k=='cve' and k not in self.recent else 2,
+                    jobs[k]['due'])))
                 continue
             try:
                 await asyncio.wait_for(self.wake.wait(),10)
@@ -503,6 +552,8 @@ class Intelligence:
             self.wake.set()
         elif command=='test-provider':
             await self.test_provider()
+        elif command=='build-check':
+            await self.build_check(service,d,actor)
         elif command=='propose':
             await self.propose(service,key,actor)
         elif command=='generate':

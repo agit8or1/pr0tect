@@ -34,6 +34,26 @@ class Records(unittest.TestCase):
         self.assertEqual(len(feeds.detail(folder,'cve',key)[0]['history']),1)
         feeds.verify_db(folder)
 
+    def test_interrupted_nvd_download_is_discarded(self):
+        def partial(url,path,*_):
+            if url.endswith('.meta'):
+                path.write_text('size:123\nsha256:'+'0'*64)
+            else:
+                path.write_bytes(b'incomplete')
+                raise Invalid('Incomplete feed')
+        with tempfile.TemporaryDirectory() as tmp,patch.object(feeds,'fetch',side_effect=partial):
+            with self.assertRaises(Invalid):
+                feeds.nvd_file('modified',Path(tmp))
+            self.assertFalse((Path(tmp)/'modified.gz').exists())
+
+    def test_unsigned_pack_changes_refused(self):
+        rule=dict(patches.load_pack()['rules'][0],route='/other')
+        with self.assertRaises(Invalid):
+            patches.native_check(rule,[],rule['method'])
+        with self.assertRaises(Invalid):
+            patches.native_check(dict(rule,kind='manual-cve',name='CVE-2026-12345',method='GET',
+                                      prefix=False,route='/bad path'),[],'GET')
+
     def test_pack_tamper(self):
         raw=Path(patches.__file__).with_name('managed_pack.json').read_bytes()
         with self.assertRaises(Invalid):
@@ -84,6 +104,56 @@ class Live(unittest.IsolatedAsyncioTestCase):
 
     async def get(self,path):
         return await self.send(f'GET {path} HTTP/1.1\r\nHost: app.example\r\n\r\n'.encode())
+
+    async def test_missing_dates_requeued_after_upgrade(self):
+        for source in ('kev','cve'):
+            feeds.store(self.i.folder,source,[('CVE-2026-12345','Fixture','2026-01-01',None,{})],'old')
+            self.i.state['jobs'][source].update(due=3000000000,paused=source=='kev')
+        self.i.save()
+        with feeds.connect(self.i.folder/'feeds.sqlite') as db:
+            db.execute('DELETE FROM dated_sources')
+        restored=Intelligence(self.app,self.routes.folder)
+        self.assertLess(restored.state['jobs']['cve']['due'],3000000000)
+        self.assertEqual(restored.summary()['sync']['kev'],'Paused')
+        self.assertEqual(restored.summary()['sync']['cve'],'Queued')
+        self.assertNotIn('cve',restored.summary()['review'])
+
+    @unittest.skipUnless(Path('/var/lib/dpkg/info/modsecurity-crs.list').exists(),'Requires native CRS')
+    async def test_service_cve_check(self):
+        args=dict(service='portal',cve='CVE-2026-12345',path='/private/export',method='GET',
+                  reason='Synthetic documented mitigation')
+        with self.assertRaises(Invalid):
+            await self.call('build-check',**args)
+        feeds.store(self.i.folder,'cve',[(args['cve'],'Fixture','2026-01-01',None,dict(status='PUBLISHED'))],'a')
+        for path in ('/','/*','/unsafe?query','/../other','/health'):
+            with self.assertRaises(Invalid):
+                await self.call('build-check',**dict(args,path=path))
+        await self.call('build-check',**args)
+        with self.assertRaises(Invalid):
+            await self.call('build-check',**args)
+        key,r=next(iter(self.i.state['rules'].items()))
+        self.assertEqual(r['state'],'pending')
+        self.assertEqual(r['test']['native']['controls'],6)
+        restored=Intelligence(self.app,self.routes.folder)
+        self.assertEqual(restored.summary()['cve_checks'],1)
+        await self.call('decision',name=key,op='monitor')
+        self.assertIn(b'200 OK',await self.get(args['path']))
+        self.assertEqual(self.i.tallies[key]['hits'],1)
+        with self.assertRaises(Invalid):
+            await self.i.promote(r,'scheduler',True)
+        await self.call('decision',name=key,op='pending')
+        await self.call('decision',name=key,op='monitor')
+        self.i.state['policies']['portal']=dict(POLICY,samples=100)
+        for _ in range(100):
+            self.assertIn(b'200 OK',await self.get('/ordinary'))
+        self.i.tallies[key]['start']-=3600*POLICY['hours']+1
+        await self.call('decision',name=key,op='block')
+        before=len(self.received)
+        self.assertIn(b'403',await self.get(args['path']))
+        self.assertEqual(len(self.received),before)
+        self.assertIn(b'200 OK',await self.get(args['path']+'/other'))
+        await self.call('decision',name=key,op='retired')
+        self.assertIn(b'200 OK',await self.get(args['path']))
 
     async def test_approval(self):
         await self.call('propose',service='portal',name='dotenv')
@@ -196,6 +266,29 @@ class Live(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn(b'Authorization:',headers)
             self.assertNotIn('app.example',json.dumps(data))
         self.assertEqual(next(iter(self.i.state['rules'].values()))['state'],'pending')
+
+    async def test_live_progress_is_read_only_and_sanitized(self):
+        started=asyncio.Event()
+        finish=asyncio.Event()
+        async def work(name):
+            self.i.progress[name]='Checking source'
+            started.set()
+            await finish.wait()
+        self.i.state['token']='never-return-this'
+        with patch.object(self.i,'job',side_effect=work):
+            task=asyncio.create_task(self.i.run('kev'))
+            await started.wait()
+            status=self.i.sync_status()
+            self.assertTrue(status['jobs']['kev']['running'])
+            self.assertEqual(status['progress']['kev'],'Checking source')
+            self.assertNotIn(self.i.state['token'],json.dumps(status))
+            finish.set()
+            await task
+        final=self.i.sync_status()
+        self.assertTrue(status['jobs']['kev']['running'])
+        self.assertFalse(final['jobs']['kev']['running'])
+        self.assertNotIn('kev',final['progress'])
+        self.assertIsNotNone(final['jobs']['kev']['last'])
 
     async def test_jobs(self):
         await self.call('schedule',name='kev',op='pause')

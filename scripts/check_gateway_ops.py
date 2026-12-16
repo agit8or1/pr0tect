@@ -137,6 +137,8 @@ async def browser(app,output):
             dims = await page.evaluate('[document.documentElement.scrollWidth,document.documentElement.scrollHeight]')
             print(w,h,dims,flush=True)
             if w>390:
+                await expect(page.locator('.intelCounts')).to_be_in_viewport(ratio=1)
+                await expect(page.locator('.intelCounts button')).to_have_count(6)
                 await page.screenshot(path=output/f'dashboard-{w}x{h}.png')
                 assert dims[1]<=h
             assert dims[0]<=w
@@ -286,6 +288,25 @@ async def browser(app,output):
         await section('library')
         await expect(page.locator('#ti-source')).to_have_value('kev')
         await section('jobs')
+        await page.fill('#ti-interval-kev','95')
+        ready=asyncio.Event()
+        done=asyncio.Event()
+        async def work(name):
+            app.intelligence.progress[name]='Validating records'
+            ready.set()
+            await done.wait()
+        with patch.object(app.intelligence,'job',side_effect=work):
+            task=asyncio.create_task(app.intelligence.run('kev'))
+            await ready.wait()
+            try:
+                await expect(page.locator('#ti-live')).to_contain_text('Validating records')
+                await expect(page.locator('[data-action="ti:run:kev"]')).to_be_disabled()
+                await expect(page.locator('#ti-interval-kev')).to_have_value('95')
+            finally:
+                done.set()
+                await task
+            await expect(page.locator('#ti-state-kev')).to_contain_text('Scheduled')
+            await expect(page.locator('#ti-interval-kev')).to_have_value('95')
         await ti('pause:kev')
         await page.locator('[data-action="ti:resume:kev"]').wait_for()
         await ti('resume:kev')
@@ -329,6 +350,20 @@ async def browser(app,output):
         await page.select_option('#ti-template','confluence-setup')
         await ti('manual')
         await expect(page.locator('#intelMessage')).to_contain_text('Saved')
+        from pr0tect import intel_feeds as feeds
+        feeds.store(app.intelligence.folder,'cve',[('CVE-2026-12345','Fixture','2026-01-01',None,dict(status='PUBLISHED'))],'test')
+        await section('database')
+        await page.locator('[data-action="intel:builder:CVE-2026-12345"]').click()
+        await expect(page.locator('#ti-advisory')).to_contain_text('Fixture')
+        await page.fill('#ti-path','/')
+        await page.fill('#ti-reason','Test documented mitigation')
+        await ti('build-check')
+        await expect(page.locator('#intelMessage')).to_contain_text('literal')
+        await expect(page.locator('#ti-reason')).to_have_value('Test documented mitigation')
+        await page.fill('#ti-path','/restricted/export')
+        await ti('build-check')
+        await expect(page.locator('#intelBody')).to_contain_text('custom-cve',timeout=15000)
+        await expect(page.locator('#intelBody')).to_contain_text('Manual review required')
         await section('history')
         await expect(page.locator('#intelBody')).to_contain_text('monitor')
         await ti('suspend')

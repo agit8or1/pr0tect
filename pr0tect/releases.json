@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.12",
+      "date": "2026-12-16",
+      "title": "Dashboard intelligence and CVE check builder",
+      "changes": [
+        "Track live feed activity, elapsed time, source counts and scheduled retries.",
+        "Prioritize missing publication indexes and show feed and signature counts on the dashboard.",
+        "Build, test and review a service-specific HTTP mitigation from a synchronized CVE or KEV."
+      ]
+    },
+    {
       "version": "0.1.0-beta.11",
       "date": "2026-12-16",
       "title": "Live software upgrade progress",

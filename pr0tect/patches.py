@@ -1,4 +1,4 @@
-"""Signed path mitigations. No executable rule text or model-supplied expressions."""
+"""Signed path mitigations and manual CVE checks. No executable rule text or model-supplied expressions."""
 import json
 from pathlib import Path
 import re
@@ -73,19 +73,33 @@ def load_pack():
     return read_pack(Path(__file__).with_name('managed_pack.json').read_bytes())
 
 
+def validate_literal(path,method):
+    require(isinstance(path,str) and re.fullmatch(r'/[A-Za-z0-9._/-]{2,120}',path)
+            and not any(v in ('','.','..') for v in path[1:].split('/')) and '..' not in path
+            and path not in ('/settings','/health'),'Use one literal application path without wildcards, query or trailing slash.')
+    require(method in ('GET','POST'),'Choose GET or POST.')
+
+
 def native_check(rule,controls,method):
-    """Compile the signed template independently in this isolated native CRS process."""
+    """Compile a verified pack template or a strictly literal manual check in isolation."""
     import ctypes
     from .waf_worker import Engine
-    template=next((r for r in load_pack()['rules'] if r['name']==rule['name']),None)
-    require(template and rule['method'] in ('GET','POST','ANY') and
-            dict(template,method=rule['method'])==rule,'Not a signed template.')
+    if rule.get('kind')=='manual-cve':
+        require(rule['prefix'] is False and method==rule['method'] and re.fullmatch(r'CVE-[0-9]{4}-[0-9]{4,}',rule['name']))
+        validate_literal(rule['route'],method)
+        method_test='@streq '+method
+        path_test='@streq '+rule['route']
+    else:
+        template=next((r for r in load_pack()['rules'] if r['name']==rule['name']),None)
+        require(template and rule['method'] in ('GET','POST','ANY') and
+                dict(template,method=rule['method'])==rule,'Not a signed template.')
+        methods='(?:GET|HEAD|PUT|POST|DELETE|PATCH|OPTIONS)' if rule['method']=='ANY' else rule['method']
+        method_test='@rx ^'+methods+'$'
+        path_test='@rx ^'+re.escape(rule['route'])+('(?:/|$)' if rule['prefix'] else '$')
     engine=Engine(Path('/'))
     error=ctypes.c_char_p()
-    pattern=re.escape(rule['route'])+('(?:/|$)' if rule['prefix'] else '$')
-    methods='(?:GET|HEAD|PUT|POST|DELETE|PATCH|OPTIONS)' if rule['method']=='ANY' else rule['method']
-    config=(f'SecRule REQUEST_METHOD "@rx ^{methods}$" "id:10008,phase:1,deny,status:403,log,chain"\n'
-            f'SecRule REQUEST_FILENAME "@rx ^{pattern}" "t:none"\n')
+    config=(f'SecRule REQUEST_METHOD "{method_test}" "id:10008,phase:1,deny,status:403,log,chain"\n'
+            f'SecRule REQUEST_FILENAME "{path_test}" "t:none"\n')
     require(engine.lib.msc_rules_add(engine.rules,config.encode(),ctypes.byref(error))>=0,
             'Template compilation failed')
     for path,expected in controls:
