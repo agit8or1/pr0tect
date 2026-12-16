@@ -193,13 +193,14 @@ assert.doesNotMatch($('navigation').innerHTML,/Software updates/);
 context.window.setInterval=()=>0;
 $("modeLabel").parentElement=new Element();
 initial.token='test-session';
-initial.software={history:[{action:'install',at:'2026-12-15',version:'<unsafe>',revision:'c'.repeat(40)}],current:'a'.repeat(40),channel:'codex/p1-service-inventory',rollback:'b'.repeat(40)};
+initial.software={history:[{action:'install',at:'2026-12-15',version:'<unsafe>',revision:'c'.repeat(40)}],current:'a'.repeat(40),channel:'main',rollback:'b'.repeat(40)};
 $('initial').textContent=JSON.stringify(initial);
 vm.runInNewContext(source,context);
 click('software');
 assert.match($('workspacePage').innerHTML,/Check GitHub/);
 assert.match($('workspacePage').innerHTML,/Review rollback/);
-assert.match($('workspacePage').innerHTML,/Development channel/);
+assert.match($('workspacePage').innerHTML,/Updates trust GitHub without independent release signatures/);
+assert.match($('workspacePage').innerHTML,/Check the published gateway package on main/);
 for(const [trust, message] of [['required',/Running build review verified/],['blocked',/Updates blocked/]]){
   initial.software={...initial.software,browser:true,automatic:true,trust,running_review:'2026-01-01T00:00:00Z'};
   $('initial').textContent=JSON.stringify(initial);

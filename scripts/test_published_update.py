@@ -37,3 +37,7 @@ class Publication(unittest.TestCase):
         target['revision'] = 'e'*40
         with self.assertRaises(software.Invalid):
             verify()
+
+    def test_legacy_browser_candidate_probe(self):
+        from pr0tect import managed, waf
+        self.assertIs(managed.Firewall, waf.Firewall)

@@ -2,6 +2,11 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.8
+
+- Restore the WAF startup check used when staging an update from older builds. If the beta.7 candidate test failed, check GitHub again and review beta.8.
+- Exercise the previous updater against the packaged candidate in an isolated folder.
+
 ## v0.1.0-beta.7
 
 - Add worker inventory checks, signed CRS previews, policy controls and optional response inspection.

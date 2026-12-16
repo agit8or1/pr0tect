@@ -2,6 +2,10 @@
 
 **Beta v0.1.0-beta.7 · Partial implementation, isolated validation only.** The development build uses native ModSecurity workers. The installed systemd gateway was neither changed nor interrogated for traffic. These figures describe the host packages and the development worker pair. A field operator still needs to verify routing, origin isolation and application compatibility. No production or pilot approval is implied.
 
+## Beta.8 update compatibility
+
+The beta.6 browser updater requires the candidate to expose `pr0tect.managed.Firewall`. Beta.7 failed this probe after discovery. Beta.8 restores it. The [isolated staging check](../scripts/check_candidate.py) reproduced the beta.7 failure and successfully staged beta.8 from both beta.6 and beta.7. Each run used the previous updater, the committed package and host rules, and stopped after verifying the disposable trial link. No systemd restart was attempted. The inventory, screenshots and original file list below cover the preceding WAF work.
+
 ## What changed in the inventory
 
 The previous 216 was a count of inbound SecRule entries carrying an ID, message and attack tag. That filter omitted controls, initialization, chained metadata and response files. The replacement reads the dpkg package list, checks expected files and packaged rule content, then compares independently generated worker manifests. A different worker manifest fails admission. The worker's native library identifies itself as **ModSecurity v3.0.12 (Linux)**. Ubuntu Noble provided `libmodsecurity3t64 3.0.12-1.1build2` and `modsecurity-crs 3.3.5-2` through the distribution archive. There was no local package drift in this run.
