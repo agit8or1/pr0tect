@@ -14,6 +14,7 @@ from urllib.parse import unquote_to_bytes
 
 from . import intel_feeds as feeds, patches, assessments, intel_lab
 from .uploads import Uploads
+from . import advisory_drafts
 from .network_feed import Reputation, load as network_reload
 from .coverage import fingerprint
 from .gateway_settings import post, require
@@ -265,32 +266,47 @@ class Intelligence:
         require(rule is not None,'Select a signed mitigation.')
         return rule
 
-    async def build_check(self,service,d,actor):
-        require(set(d)=={'service','cve','path','method','reason'} and service in self.services(),
+    async def build_check(self,service,d,actor,*,assist=False):
+        fields={'service','cve','path','method','reason'}
+        if assist:
+            fields.add('labels')
+        require(set(d)==fields and service in self.services(),
                 'Choose an HTTPS service and a documented mitigation.')
         require(isinstance(d['path'],str) and len(d['path'])<=1024,'Enter up to eight exact paths.')
         routes=[line.strip() for line in d['path'].splitlines() if line.strip()]
         require(1<=len(routes)<=8 and len(set(routes))==len(routes),'Enter one to eight distinct paths.')
         for path in routes:
             patches.validate_literal(path,d['method'])
-        path=routes[0]
         reason=d['reason']
         require(isinstance(reason,str) and 12<=len(reason.strip())<=320 and reason.isprintable(),
                 'Explain the documented mitigation in 12–320 characters.')
         expected=binding(self.services()[service])
         record=await asyncio.to_thread(feeds.mitigation_record,self.folder,d['cve'])
-        rule=dict(kind='manual-cve',name=d['cve'],cve=d['cve'],method=d['method'],route=path,prefix=False,
+        review=None
+        cfg=self.state['ai']
+        if assist:
+            def current():
+                item=self.services().get(service)
+                require(item and binding(item)==expected and cfg is self.state['ai'] and not self.state['suspend'],
+                        'Service or provider changed. Retry after reviewing the current settings.')
+            options=advisory_drafts.choices(routes,d['labels'])
+            review=await advisory_drafts.review(self,service,d['cve'],d['method'],options,current)
+            routes=[routes[i-1] for i in review['include']]
+        rule=dict(kind='manual-cve',name=d['cve'],cve=d['cve'],method=d['method'],route=routes[0],prefix=False,
                   source=record,risk=reason.strip())
+        if review:
+            rule['controls']=review['controls']
         if len(routes)>1:
             rule['additional']=routes[1:]
         require(service in self.services() and binding(self.services()[service])==expected,'Service changed.')
-        await self.propose(service,d['cve'],actor,custom=rule)
+        await self.propose(service,d['cve'],actor,ai=review,custom=rule)
 
     async def propose(self,service,name,actor,ai=None,custom=None,*,pending_only=False):
         item=self.services()[service]
         expected=binding(item)
         pool=self.pool_for(service)
         rule=dict(custom or self.template(name))
+        config=self.state['ai']
         if ai:
             rule['method']=ai['method']
         try:
@@ -302,7 +318,7 @@ class Intelligence:
             require(rule['source']==await asyncio.to_thread(feeds.mitigation_record,self.folder,name),
                     'The advisory changed. Review the source and try again.')
         require(self.pool_for(service) is pool and self.services().get(service) is item and expected==binding(item),'Service or workers changed.')
-        require(not self.state['suspend'] and (not ai or self.state['ai']['enabled']),'Automation suspended.')
+        require(not self.state['suspend'] and (not ai or self.state['ai'] is config and config['enabled']),'Automation suspended.')
         require(not any(r['service']==service and patches.overlaps(r['rule'],rule) and r['state']!='retired'
                         for r in self.state['rules'].values()),'Duplicate or conflicting mitigation.')
         require(not any(r['service']==service and patches.overlaps(dict(route=r['path']),rule)
@@ -312,7 +328,7 @@ class Intelligence:
         p=self.state['policies'].get(service,POLICY)
         trusted=not pending_only and not ai and not custom and p.get('binding')==expected and p['template']==name
         mode='monitor' if trusted and not p['human'] and p['mode'] in ('monitor','block') else 'pending'
-        self.state['rules'][key]=dict(id=key,service=service,library='custom-cve' if custom else 'ai' if ai else 'managed',
+        self.state['rules'][key]=dict(id=key,service=service,library='ai' if ai else 'custom-cve' if custom else 'managed',
                  created=now(),version=self.pack['version'],rule=rule,state=mode,binding=expected,
                  test=report,review=ai or {},false_positive=False,author=actor,prior='pending')
         history=self.state['events']
@@ -356,7 +372,7 @@ class Intelligence:
         require(p['start']<=time.gmtime().tm_hour<p['end'],'Outside the UTC maintenance window.')
         require(stat.get('samples',0)>=p['samples'] and now()-stat['start']>=3600*p['hours'] and not stat['slow']
                 and not stat['hits'],'Collect a clean observation window. Review every shadow hit before promotion.')
-        if r['library']=='custom-cve':
+        if r['rule'].get('kind')=='manual-cve':
             require(r['rule']['source']==await asyncio.to_thread(feeds.mitigation_record,self.folder,r['rule']['cve']),
                     'The source record changed. Retire this check and review the advisory again.')
         pool=self.pool_for(service)
@@ -409,6 +425,8 @@ class Intelligence:
             if model in ('gpt-5.4','gpt-5.4-mini'):
                 payload['reasoning_effort']='none'
         if config['provider']=='local':
+            if isinstance(prompt,advisory_drafts.ChoicePrompt):
+                payload['response_format']=prompt.format_spec()
             connection=http.client.HTTPConnection('127.0.0.1',11434,timeout=60)
             try:
                 connection.request('POST','/v1/chat/completions',json.dumps(payload),{'Content-Type':'application/json'})
@@ -644,6 +662,8 @@ class Intelligence:
             return self.view()
         if command=='lab':
             return await intel_lab.run(self,d,actor)
+        if command=='research':
+            return advisory_drafts.research(self,d)
         if command=='categories':
             return assessments.categories(self,d)
         if command=='kev-changes':
@@ -754,8 +774,8 @@ class Intelligence:
             self.wake.set()
         elif command=='test-provider':
             await self.test_provider()
-        elif command=='build-check':
-            await self.build_check(service,d,actor)
+        elif command in ('build-check','draft-check'):
+            await self.build_check(service,d,actor,assist=command=='draft-check')
         elif command=='propose':
             await self.propose(service,key,actor)
         elif command=='generate':
@@ -780,6 +800,13 @@ class Intelligence:
                     r['false_positive']=True
                     op='retired'
                 if op=='monitor':
+                    if r['state']=='pending' and r['rule'].get('kind')=='manual-cve':
+                        revision=await asyncio.to_thread(feeds.mitigation_record,self.folder,r['rule']['cve'])
+                        item=self.services().get(r['service'])
+                        require(item and r['binding']==binding(item) and r['state']=='pending'
+                                and r['rule']['source']==revision and r['test'].get('native')
+                                and r['test']['digest']==fingerprint(r['rule']),
+                                'Advisory, service or tested rule changed. Retire this proposal and rebuild it.')
                     require(not r['false_positive'] and r['state']!='retired' and not state['suspend'])
                 require(r['state']!='retired','Retired rule. Create a new proposal.')
                 if op=='monitor' and r['state']=='block':

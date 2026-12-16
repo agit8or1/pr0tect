@@ -96,8 +96,6 @@
  .routeFlow li+li::after{top:-14px;left:50%;transform:translateX(-40%) rotate(135deg)}
  .routeMeta span:last-child{margin:0}
 }
-#intelMenu summary{cursor:pointer;padding:10px 12px;color:var(--blue);font-weight:600}
-#intelMenu button{padding-left:24px}
 .intelCounts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;background:var(--card)}
 .intelCounts button{display:grid;gap:3px;align-content:center}
 .intelCounts button+button{border-left:1px solid var(--line)}

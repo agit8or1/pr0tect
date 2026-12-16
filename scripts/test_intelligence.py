@@ -301,6 +301,14 @@ class Live(unittest.IsolatedAsyncioTestCase):
         for key in ('available','critical','exploited','affected','gaps'):
             self.assertEqual(info[key],1,key)
         self.assertEqual(info['partial'],0)
+        for question in ('Research the latest Jenkins vulnerabilities','Review all uncovered KEVs',
+                         'CVE-2024-23897','Critical gaps'):
+            report=await self.call('research',question=question)
+            self.assertEqual(report['total'],1)
+            self.assertEqual(report['rows'][0]['cve'],cve)
+        self.assertEqual((await self.call('research',question='unknown Jenkins'))['total'],0)
+        with self.assertRaises(Invalid):
+            await self.call('research',question='   ')
         self.assertEqual((info['kev_gap'],info['kev_open'],info['critical_gap'],info['uncovered']),(1,1,1,1))
         self.assertEqual(self.i.priorities(dict(group='uncovered',term='jenkins'))['total'],1)
         self.assertEqual(self.i.priorities(dict(group='uncovered',term='other'))['total'],0)
@@ -458,6 +466,69 @@ class Live(unittest.IsolatedAsyncioTestCase):
         self.assertIn(b'200 OK',await self.get('/.env'))
         await self.call('suspend',value=True)
         self.assertTrue(self.i.state['suspend'])
+
+    def draft(self):
+        code='CVE-2026-12345'
+        feeds.store(self.i.folder,'cve',[(code,'UNTRUSTED advisory text','2026-01-01',None,
+            dict(status='PUBLISHED',description='private data'))],'a')
+        return dict(service='portal',cve=code,path='/private-one/export\n/private-two/report',
+                    method='GET',reason='Internal documentation secret',
+                    labels=[dict(purpose='export',usage='restricted'),dict(purpose='other',usage='shared')])
+
+    @unittest.skipUnless(Path('/var/lib/dpkg/info/modsecurity-crs.list').exists(),'Requires native CRS')
+    async def test_draft_approval_and_reversal(self):
+        await self.call('provider',config=dict(PROVIDER,enabled=True,model='first',reviewer='second'))
+        data=self.draft()
+        first=dict(include=[1],risk='medium',control='account')
+        second=dict(include=[1],risk='high',control='static')
+        with patch.object(self.i,'provider',side_effect=[first,second]) as model:
+            await self.call('draft-check',**data)
+        prompts=[call.args[1] for call in model.call_args_list]
+        self.assertEqual(len(prompts),2)
+        for text in prompts:
+            for secret in ('private-one','private-two','app.example','portal','UNTRUSTED','secret'):
+                self.assertNotIn(secret,text)
+        key,r=next(iter(self.i.state['rules'].items()))
+        self.assertEqual((r['state'],r['library'],r['review']['risk']),('pending','ai','high'))
+        self.assertEqual(r['test']['native']['controls'],10)
+        self.assertEqual(patches.paths(r['rule']),('/private-one/export',))
+        self.assertIn(b'200 OK',await self.get('/private-one/export'))
+        await self.call('decision',name=key,op='monitor')
+        with self.assertRaises(Invalid):
+            await self.i.promote(r,'scheduler',True)
+        self.i.state['policies']['portal']=dict(POLICY,samples=100)
+        for _ in range(100):
+            self.assertIn(b'200 OK',await self.get('/ordinary'))
+        self.i.tallies[key]['start']-=3600*POLICY['hours']+1
+        await self.call('decision',name=key,op='block')
+        before=len(self.received)
+        self.assertIn(b'403',await self.get('/private-one/export'))
+        self.assertEqual(len(self.received),before)
+        self.assertIn(b'200 OK',await self.get('/private-two/report'))
+        await self.call('decision',name=key,op='monitor')
+        self.assertIn(b'200 OK',await self.get('/private-one/export'))
+        await self.call('decision',name=key,op='pending')
+        feeds.store(self.i.folder,'cve',[(data['cve'],'changed','2026-02-01',None,dict(status='PUBLISHED'))],'b')
+        with self.assertRaisesRegex(Invalid,'changed'):
+            await self.call('decision',name=key,op='monitor')
+        self.assertEqual(r['state'],'pending')
+
+    async def test_ineligible_drafts(self):
+        await self.call('provider',config=dict(PROVIDER,enabled=True,model='first',reviewer='second'))
+        args=self.draft()
+        vote=dict(include=[1],risk='low',control='static')
+        for invalid in (dict(include=[True]),dict(include=[2]),dict(include=[1,1]),dict(include=[]),
+                        dict(risk='invalid'),dict(control='arbitrary'),dict(unexpected='x')):
+            with patch.object(self.i,'provider',return_value=dict(vote,**invalid)),self.assertRaises(Invalid):
+                await self.call('draft-check',**args)
+        args['labels'][1]['usage']='routine'
+        with patch.object(self.i,'provider',side_effect=[vote,dict(vote,include=[2])]),self.assertRaisesRegex(Invalid,'disagree'):
+            await self.call('draft-check',**args)
+        args['labels'][0]['purpose']='not-approved'
+        with patch.object(self.i,'provider') as model,self.assertRaises(Invalid):
+            await self.call('draft-check',**args)
+        model.assert_not_called()
+        self.assertFalse(self.i.state['rules'])
 
     async def test_models(self):
         await self.call('provider',config=dict(PROVIDER,provider='openai',model='first',reviewer='second',

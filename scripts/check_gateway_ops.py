@@ -100,8 +100,8 @@ async def browser(app,output,origin=None):
         await page.goto(app.url+'/')
         page.set_default_timeout(5000)
         if os.getenv('PR0TECT_CHECK_LIVE_KEV')=='1':
-            await page.locator('#intelMenu summary').click()
-            await page.locator('nav [data-action="intel:jobs"]').click()
+            await page.locator('nav [data-action="intel:overview"]').click()
+            await page.locator('#workspaceLinks [data-action="intel:jobs"]').click()
             for name,job in app.intelligence.state['jobs'].items():
                 job['paused']=name!='kev'
             loop=asyncio.create_task(app.intelligence.loop())
@@ -162,9 +162,22 @@ async def browser(app,output,origin=None):
             if w>390:
                 await expect(page.locator('.intelCounts')).to_be_in_viewport(ratio=1)
                 await expect(page.locator('.intelCounts button')).to_have_count(6)
+                assert await page.locator('nav button').count() <= 12
+                assert await page.locator('#navigation').evaluate('n=>n.scrollHeight<=n.clientHeight')
+                await expect(page.locator('#workspaceLinks')).to_be_hidden()
                 await page.screenshot(path=output/f'dashboard-{w}x{h}.png')
                 assert dims[1]<=h
             assert dims[0]<=w
+        await page.locator('#toggle').click()
+        await expect(page.locator('#toggle')).to_have_attribute('aria-expanded','true')
+        await page.screenshot(path=output/'mobile-menu.png')
+        await page.locator('nav [data-action="rules"]').click()
+        await expect(page.locator('#toggle')).to_have_attribute('aria-expanded','false')
+        await page.locator('#workspaceLinks [data-action="prefs:catalog"]').click()
+        await expect(page.locator('#filterSignatures')).to_be_visible()
+        assert await page.locator('#workspaceLinks').evaluate('n=>n.scrollWidth<=n.clientWidth')
+        await page.locator('#toggle').click()
+        await page.locator('nav [data-action="dashboard"]').click()
         await page.set_viewport_size(dict(width=1366,height=768))
         await expect(page.locator('.opsCards b').first).to_have_text(str(len(app.listeners.activity.events)))
         await expect(page.locator('.opsService')).to_contain_text('Blocking')
@@ -344,7 +357,8 @@ async def browser(app,output,origin=None):
         await expect(page.locator('#results [data-action="prefs:rulesets"]')).to_be_visible()
         async def guide(key):
             await page.locator('[data-action="guide:'+key+'"]').click()
-        await page.locator('nav [data-action="protect:new"]').click()
+        await page.locator('nav [data-action="service"]').click()
+        await page.locator('#workspaceLinks [data-action="protect:new"]').click()
         await guide('next')
         await expect(page.locator('#lr-result')).to_contain_text('Complete')
         await page.fill('#lr-name','guided')
@@ -378,9 +392,14 @@ async def browser(app,output,origin=None):
         await page.locator('[data-action="net:list"]').click()
         await page.locator('#net-local option').first.wait_for(state='attached')
         await expect(page.locator('#net-local')).to_contain_text('lo')
-        await page.locator('#intelMenu summary').click()
         async def section(key):
-            await page.locator('nav [data-action="intel:'+key+'"]').click()
+            parent=('rules' if key in ('uploads','network','managed') else
+                    'intel:ai' if key in ('ai','lab','builder','queue') else
+                    'intel:priorities' if key in ('categories','kev','priorities','gaps') else 'intel:overview')
+            await page.locator(f'nav [data-action="{parent}"]').click()
+            if parent!='intel:'+key:
+                await page.locator(f'#workspaceLinks [data-action="intel:{key}"]').click()
+            await expect(page.locator('nav .active')).to_have_attribute('data-action',parent)
             await page.locator('.intelPanel').first.wait_for()
         async def ti(key):
             await page.locator('[data-action="ti:'+key+'"]').click()
@@ -559,6 +578,10 @@ async def browser(app,output,origin=None):
         await page.uncheck('#ti-auto')
         await ti('provider')
         await expect(page.locator('#intelBody')).to_contain_text('Scheduled suggestions off')
+        await page.fill('#ti-question','Research Jenkins vulnerabilities')
+        await ti('research')
+        await expect(page.locator('#researchRows')).to_contain_text('CVE-2024-23897')
+        await page.screenshot(path=output/'research.png')
         await page.select_option('#ti-template','git-config')
         with patch.object(app.intelligence,'provider',side_effect=[dict(template='git-config',method='GET'),dict(approve=True)]):
             await ti('generate')
@@ -579,6 +602,20 @@ async def browser(app,output,origin=None):
         await section('database')
         await page.locator('[data-action="intel:builder:CVE-2026-12345"]').click()
         await expect(page.locator('#ti-advisory')).to_contain_text('Fixture')
+        await page.fill('#ti-path','/candidate/export\n/public/status')
+        await page.fill('#ti-reason','Documented operator restriction')
+        await ti('label-paths')
+        await page.select_option('#ti-purpose-0','export')
+        await page.select_option('#ti-usage-0','restricted')
+        await page.screenshot(path=output/'draft.png')
+        vote=dict(include=[1],risk='medium',control='account')
+        with patch.object(app.intelligence,'provider',side_effect=[vote,vote]):
+            page.once('dialog',lambda d:asyncio.create_task(d.accept()))
+            await ti('draft-check')
+            await expect(page.locator('#intelBody')).to_contain_text('AI draft',timeout=20000)
+        await expect(page.locator('#intelBody')).not_to_contain_text('/public/status')
+        await section('builder')
+        await page.fill('#ti-cve','CVE-2026-12345')
         await page.fill('#ti-path','/')
         await page.fill('#ti-reason','Test documented mitigation')
         await ti('build-check')

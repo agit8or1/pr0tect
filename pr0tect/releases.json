@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.20",
+      "date": "2026-12-16",
+      "title": "Simpler navigation and reviewed CVE drafts",
+      "changes": [
+        "Find related tools on each page or use search to open them directly.",
+        "Search synchronized findings and draft a service check with two models. Review test results before approving a change."
+      ]
+    },
+    {
       "version": "0.1.0-beta.19",
       "date": "2026-12-16",
       "title": "Service coverage, KEV monitoring and isolated rule tests",

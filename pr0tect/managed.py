@@ -120,7 +120,7 @@ class GatewayAdmin(LocalHTTP):
             try:
                 data=json.loads(message.body,object_pairs_hook=_unique)
                 result=await self.intelligence.request(action,data,message.operator)
-                if action not in ('read','search','detail','unmapped','products','assessment','categories','kev-changes'):
+                if action not in ('read','search','detail','unmapped','products','assessment','research','categories','kev-changes'):
                     self.history.record(message.operator,'Intelligence '+action)
             except Invalid as exc:
                 result=dict(error=str(exc))

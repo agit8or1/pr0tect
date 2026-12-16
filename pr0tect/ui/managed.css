@@ -85,3 +85,10 @@ html:root{font-size:clamp(13px,.89vw,14px)}
 #setupGuide{scroll-margin-top:70px}
 #aiOptions{margin:14px 0}
 #aiOptions summary{cursor:pointer;padding:10px 0}
+
+#navigation h3{padding-top:clamp(6px,1.5vh,18px);padding-bottom:5px}
+#navigation .navItem{height:clamp(32px,4.7vh,43px);margin-bottom:2px}
+#workspaceLinks:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;padding:10px var(--pad) 0}
+#workspaceLinks button{color:inherit;padding:7px 10px;font-size:.93rem;font-weight:550}
+#workspaceLinks button[aria-current]{color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,transparent)}
+@media(max-width:945px){#navigation .navItem{height:42px}#workspaceLinks button{min-height:40px}}

@@ -100,6 +100,12 @@ def exercise(rule,worker=None):
             checks.append((pattern.replace('{user}','two/parts'),False))
         if ':' in pattern:
             checks.append((pattern.split(':')[0]+'ordinary',False))
+    families={'account':('/account/profile','/account/preferences'),
+              'application':('/api/status','/api/catalog'),
+              'static':('/assets/site.css','/images/logo.png')}
+    for name in rule.get('controls',[]):
+        require(name in families,'Unknown fixture family')
+        checks.extend((path,False) for path in families[name])
     samples=[]
     for path,expected in checks:
         actual=matches(rule,path,method)

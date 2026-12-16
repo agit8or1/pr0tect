@@ -2,10 +2,6 @@
 const intelPages={overview:'Overview',categories:'Attack categories',kev:'KEV monitoring',lab:'Rule testing lab',setup:'Sync wizard',review:'Feed changes',priorities:'Protection coverage',builder:'Build CVE check',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
  network:'IP reputation',uploads:'Upload protection',custom:'Custom Rules',ai:'AI rule assistant',queue:'Approval Queue',gaps:'Protection Gaps',jobs:'Schedules',history:'Update History'};
 let intelTab='overview', intelState, intelOffset=0, intelRequest=0, intelSelection='';
-function intelMenu(){
- return '<details id="intelMenu"><summary>Threat Intelligence</summary>'+Object.entries(intelPages).map(([k,v])=>
- `<button class="navItem" data-action="intel:${k}"><span>${v}</span></button>`).join('')+'</details>';
-}
 let selectedCve='',findingFilter='affected',productOptions=[],serviceRows=[];
 const findingLabels={uncovered:'No active check',monitoring:'Detection only',awaiting:'Pending approval',tested:'Tested template',
  kev_gap:'KEV without check',kev_open:'KEV without block',critical_gap:'Critical without check',affected:'Affected · vendor action',kev:'Known exploited',critical:'Critical',missing:'No blocking check',
@@ -130,7 +126,7 @@ function intelFields(d){
  ${services.length?`<div class="customForm">${select('verb','HTTP method',['GET','POST'])}<label>Exact paths · one per line<textarea id="ti-path" rows="4" maxlength="1024"></textarea></label></div>
  <label>Mitigation reference and reason<textarea id="ti-reason" maxlength="320"></textarea></label>
  <p>Enter up to eight paths without queries or wildcards. They share a method, approval and rollback. Tests run in isolation. A successful check enters Approval Queue. Monitoring and blocking require separate decisions.</p>
- ${action('build-check','Test and submit for review')}`:''}
+ <div class="actions">${action('build-check','Test and submit for review')}${d.config.enabled?action('label-paths','Draft with AI'):button('intel:ai','Configure AI')}</div><div id="draftOptions"></div>`:''}
  ${button('intel:queue','Approval queue')}`);
  if(intelTab==='setup')return pagebody(`
  <div id="ti-choose"><h2>1 of 2 · Choose automatic checks</h2>
@@ -224,8 +220,12 @@ function intelFields(d){
 
   <p>Use zero for unknown token prices. Rates apply to both models. Changing models requires another test.</p>
   ${action('provider','Save provider & schedule')}</details>
+  <h2>Research service findings</h2>
+  <p>Search the current inventory locally. Try a vendor, CVE, RCE, SQL injection, XSS, SSRF, critical, uncovered, KEVs or uncertain. Results follow risk priority. Questions never go to a model.</p>
+  <div class="customForm">${field('question','What should I review?','Review uncovered KEVs','search')}${action('research','Search inventory')}</div>
+  <div id="researchRows"></div>
   <h2>Find a protection gap</h2>
-  <p>Research synchronized advisories by vendor, product or CVE. Each suggestion requires a signed mitigation, two model reviews and lab validation. Only signed metadata and numeric risk signals can reach a model.</p>
+  <p>Research synchronized advisories by vendor, product or CVE. Use a signed mitigation or provide a documented list of exact paths. AI suggestions require two models, isolated testing and human review.</p>
   <div class="actions">${button('intel:priorities:kev_gap','Exploited without checks · '+fmt(d.summary.kev_gap))}${button('intel:priorities:uncovered','Search uncovered findings')}${button('intel:lab','Test a rule')}</div>
   <h2>Draft a rule</h2>
   <p>Choose a service and a signed mitigation. You can propose it directly or ask AI to narrow it to one HTTP method. An administrator reviews the proposal before deployment.</p>
@@ -245,7 +245,9 @@ function intelFields(d){
  <label><input type="checkbox" id="ti-human" ${p.human?'checked':''}>Require human approval</label></div>
  <p>Automatic blocking applies only to this service and signed template. All AI decisions require human review. Shadow hits prevent promotion. Restarting resets observation.</p>${action('policy','Save policy')}`:''}
  ${d.rules.map(r=>`<article><b>${esc([r.library,r.service,r.rule.name,r.rule.method,r.state].join(' · '))}</b><ul>${restrictionPaths(r.rule)}</ul>
- ${r.library==='custom-cve'?`<p>${esc(r.rule.source.source.toUpperCase())} · ${esc(r.rule.risk)} · Exact paths only · Manual review required</p>`:''}
+ ${r.rule.kind==='manual-cve'?`<p>${esc(r.rule.source.source.toUpperCase())} · ${esc(r.rule.risk)} · Exact paths only · Manual review required</p>`:''}
+  ${r.review?.include?`<p>AI draft · ${esc(r.review.model)} and ${esc(r.review.reviewer)} agreed on paths ${r.review.include.join(', ')} of ${r.review.candidates.length} candidates. Estimated disruption risk · ${esc(r.review.risk)}. Verify legitimate workflows before approval.</p>
+  <details><summary>Review fixture outcomes</summary>${r.test.fixtures.map(f=>`<p>${esc(f.method+' '+f.path)} · ${f.matched?'Matched':'No match'}</p>`).join('')}</details>`:''}
   <p>${r.attached?'Service binding current':'Service changed or removed'} · ${r.observed.samples||0} observations · ${r.observed.hits||0} matches · ${r.test.controls} isolated controls · Tested CRS ${esc(r.test.native?.version||'unavailable')} · ${r.test.mean_ns} ns</p>
  <div class="actions">${r.state==='retired'?'':(r.state==='block'?action('monitor:'+r.id,'Roll back to monitor'):r.state==='monitor'?action('block:'+r.id,'Review for blocking'):action('monitor:'+r.id,'Monitor'))+action('false-positive:'+r.id,'False positive and retire')+action('retired:'+r.id,'Retire')}</div></article>`).join('')}`);
 }
@@ -259,7 +261,16 @@ async function intelAction(action,key){
  let payload={},command=action;
  msg.textContent='Working…';
  try{
-  if(action==='categories'){
+  if(['research','research-next','research-prev'].includes(action)){
+   command='research';
+   intelOffset=action==='research'?0:Math.max(0,intelOffset+(action==='research-next'?25:-25));
+   payload={question:read('question'),offset:intelOffset};
+  }else if(action==='label-paths'){
+   const paths=draftPaths();
+   if(!paths.length||paths.length>8||new Set(paths).size!==paths.length)throw Error('Enter one to eight distinct paths first.');
+   $('draftOptions').innerHTML=draftChoices(paths);
+   msg.textContent='Classify each path. No model calls have been made.';return;
+  }else if(action==='categories'){
    payload={service:read('service'),term:read('category')};
   }else if(action==='network-feed'){
    const remove=key.startsWith('remove-');
@@ -294,11 +305,16 @@ async function intelAction(action,key){
    if(action==='create-check')return openIntel('builder',row.cve);
    payload={service:row.service,name:row.template};
    command=action==='assist'?'generate':'propose';
-  }else if(action==='lookup'||action==='build-check'){
+  }else if(action==='lookup'||action==='build-check'||action==='draft-check'){
    const cve=read('cve').toUpperCase();
    if(!/^CVE-[0-9]{4}-[0-9]{4,}$/.test(cve))throw Error('Enter a valid CVE identifier.');
    if(action==='lookup'){command='detail';payload={source:'cve',key:cve};}
    else payload={service:read('service'),cve,path:read('path'),method:read('verb'),reason:read('reason')};
+   if(action==='draft-check'){
+    payload.labels=draftPaths().map((_,i)=>({purpose:read('purpose-'+i),usage:read('usage-'+i)}));
+    if(!confirm('Send the listed metadata to two models and test their proposal? This uses your AI allowance.')){msg.textContent='No changes.';return;}
+    msg.textContent='Requesting independent choices and running isolated tests…';
+   }
   }else if(['confirm','back','setup'].includes(action)){
    const sources=Array.from(document.querySelectorAll('#ti-choose input:checked'),el=>el.value);
    if(action==='back'||action==='confirm'){
@@ -370,6 +386,12 @@ async function intelAction(action,key){
    $('ti-products').innerHTML=result.rows.map((r,n)=>button('ti:pick-product:'+n,r.vendor+' · '+r.product)).join('');
    msg.textContent=result.rows.length?'Choose a product and vendor.':'No match. Check CVE sync or try a shorter name.';return;
   }
+  if(command==='research'){
+   serviceRows=result.rows;
+   $('researchRows').innerHTML=researchResults(result);
+   msg.textContent=result.total+' inventory matches · Filters · '+result.filters.join(', ');
+   return;
+  }
   if(command==='categories'){
    msg.textContent=result.ready?result.service+' · CRS '+result.version+' · '+result.policy.mode+' · PL '+fmt(result.policy.level):'No ready worker on this service. Check the listener and WAF.';
    $('categoryRows').innerHTML=result.rows.map(r=>`<article><strong>${esc(r.category)}</strong> · ${r.catalog?r.catalog+' catalog rules':'No mapping'} · ${fmt(r.loaded)} loaded
@@ -418,7 +440,7 @@ async function intelAction(action,key){
    msg.textContent=records.length?'Review applicability before proposing a check.':'No synchronized record. Check Schedules.';
    return;
   }
-  if(command==='build-check'){
+  if(command==='build-check'||command==='draft-check'){
    data.intelligence=result.summary;
    return openIntel('queue');
   }
@@ -456,8 +478,8 @@ function openIntel(tab,source){
  if(tab==='custom'){settingsTab='custom';return visit('settings');}
  intelTab=tab;page='intelligence';menu(false);
  $('gatewayView').classList.remove('ops');
- $('intelMenu').open=true;
- document.querySelectorAll('nav button').forEach(b=>{const active=b.dataset.action==='intel:'+tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});
+ syncNavigation('intel:'+tab);
+ window.scrollTo(0,0);
  $('gatewayView').innerHTML=`<div class="titlebar"><h1>${intelPages[tab]}</h1><div class="actions">${button('ti:read','Refresh')}<button class="ghost" id="intelSuspend" data-action="ti:suspend" disabled>Checking status</button></div></div>${['overview','jobs','setup','review'].includes(tab)?'<div id="ti-live" class="syncBanner"></div>':''}<p id="intelMessage" role="status"></p><div id="intelBody"></div>`;
  intelAction('read').then(()=>{if($('intelSuspend')&&intelState)$('intelSuspend').disabled=false;
   if(tab==='builder'&&intelTab===tab&&source&&$('ti-advisory'))intelAction('lookup');
@@ -465,6 +487,7 @@ function openIntel(tab,source){
  window.scrollTo(0,0);
 }
 document.addEventListener('input',e=>{
+ if(e.target.id==='ti-path'&&$('draftOptions'))$('draftOptions').replaceChildren();
  if(e.target.id!=='ti-find-rule')return;
  const query=e.target.value.trim().toLowerCase();
  let count=0;
@@ -534,4 +557,33 @@ function networkPage(d,pick,available){
  ${Object.entries(n.services).map(([name,r])=>`<article><b>${esc(name)} · ${!r.attached?'Binding changed':!n.networks?'Unavailable':esc(r.mode)}</b>
  <p>${r.checked||0} checked · ${r.matches||0} listed peers since assignment or restart</p>
  ${button('ti:network-feed:remove-'+name,'Remove assignment')}</article>`).join('')||'<p>No services assigned.</p>'}`;
+}
+
+function draftPaths(){
+ return $('ti-path').value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+}
+
+function draftChoices(paths){
+ const choose=(id,label,items)=>`<label>${label}<select id="ti-${id}">${items.map(v=>`<option>${v}</option>`).join('')}</select></label>`;
+ return `<h3>Review the candidate paths</h3>
+ <p>Both models receive the public CVE identifier, HTTP method, numbered purpose and usage labels, and available risk scores and exploitation status. Paths, hostnames, advisory text and your notes stay local. Shared paths cannot be selected.</p>
+ ${paths.map((path,i)=>`<article><code>${i+1} · ${esc(path)}</code><div class="customForm">
+ ${choose('purpose-'+i,'Purpose',['other','administration','configuration','diagnostics','export','import','setup','upload'])}
+ ${choose('usage-'+i,'Legitimate use',['shared','routine','restricted'])}</div></article>`).join('')}
+ <p>Use restricted for operator-only routes, routine for ordinary workflows and shared to exclude the path. Only agreed paths enter the proposal. Nothing is deployed.</p>
+ ${button('ti:draft-check','Request two reviews and test','primary')}`;
+}
+
+function researchResults(d){
+ const ready=d.cve_ready&&d.analyzed&&d.inventoried;
+ return `<p>${d.inventoried} of ${d.services} HTTPS services inventoried · Last assessment ${when(d.analyzed)}.</p>
+ ${!ready?'<p>Coverage is unknown. Check source sync and service inventory.</p>':''}
+ ${!d.kev_ready?'<p>KEV data is unavailable. Check synchronization before drawing conclusions.</p>':''}
+ ${button('intel:gaps','Service inventory')}${button('intel:jobs','Check sources')}
+ ${d.rows.map((r,i)=>`<article><b>${esc(r.cve+' · '+r.service+' · '+r.product+' '+r.version)}</b>
+ <p>${esc(r.title)}</p><p>${esc(r.coverage)} · CVSS ${fmt(r.score)}${r.kev?' · Known exploited':''} · ${r.active} active path checks</p>
+ <p>${r.status==='unknown'?'Confirm product identity and version.':esc(r.action||'Verify the vendor fix. Review application paths before restricting access.')}</p>
+ <button class="link" data-intel-id="${esc(r.cve)}" data-source="cve">Source records</button>
+ ${r.status!=='affected'?'':r.mode?button('intel:queue','Review check'):button('ti:create-check:'+i,r.template?'Review signed mitigation':'Build a check')}</article>`).join('')||'<p>No matching findings. Missing data or unsupported version ranges can leave gaps.</p>'}
+ ${intelOffset?button('ti:research-prev','Previous'):''}${intelOffset+25<d.total?button('ti:research-next','Next'):''}`;
 }

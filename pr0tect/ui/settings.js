@@ -12,9 +12,12 @@ function signatureStats(){
   ['New signatures',s.new,'new','CRS additions · 7 days'],['Created signatures',s.created,'custom',s.enabled+' enabled now · creations over 7 days'],['Custom blocks',s.hits,'custom','Since gateway startup']];
  return '<section class="panel"><div class="panelTitle"><h2>Signature coverage</h2>'+button('prefs:catalog','Browse all '+s.total,'link')+'</div><div class="totals sigTotals">'+cards.map(([name,n,target,hint])=>'<div><button data-action="prefs:'+target+'">'+name+'<strong>'+n+'</strong><small>'+hint+'</small></button></div>').join('')+'</div><p>'+(!data.protection.waf?'Inspection unavailable. ':!data.protection.services.some(x=>x.running&&x.kind==='https')?'No HTTPS listener running. ':'')+'Installed counts include higher paranoia levels. Actual coverage depends on the active policy.</p></section>';
 }
+function currentPreference(){
+ return ['new','rce','cve','injection','sqli','xss'].includes(settingsTab)?'catalog':settingsTab;
+}
 function settingsShell(){
- const current=['new','rce','cve','injection','sqli','xss'].includes(settingsTab)?'catalog':settingsTab;
- return '<div class="titlebar"><h1>Settings</h1>'+button('prefs:'+settingsTab,'Reload')+'</div><div class="actions prefNav">'+settingsLinks.map(([id,label])=>button('prefs:'+id,label,id===current?'primary':'ghost')).join('')+'</div><div id="prefBody" class="stack" aria-live="polite">Loading…</div><section class="surface"><h2>Gateway administration</h2><div class="actions">'+button('security','Admin access & MFA')+button('service','Service policies')+button('firewall','Firewall & setup')+button('software','Software updates')+button('history','Audit history')+'</div></section>';
+ const label=settingsLinks.find(([id])=>id===currentPreference())?.[1]||'Settings';
+ return '<div class="titlebar"><h1>'+esc(label)+'</h1>'+button('prefs:'+settingsTab,'Reload')+'</div><div id="prefBody" class="stack" aria-live="polite">Loading…</div>';
 }
 function teamView(s){
  const link=s.link?'<label>Private link · shown once · expires in 15 minutes<input readonly id="inviteLink" value="'+esc(location.origin+s.link)+'"></label>':'';

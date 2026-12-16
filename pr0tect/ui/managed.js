@@ -52,12 +52,37 @@ const icons = {
 };
 const icon = name => `<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[name]}"/></svg></i>`;
 document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon));
+// Keep all tools searchable, but only show siblings of the current page.
 const navGroups=[
- ['Overview',['dashboard','Dashboard','grid'],['alerts','Needs attention','bell'],['traffic','Traffic','flow'],['events','Traffic log','logs']],
- ['Protection',['protect:new','Add service','server'],['routing','Routing map','flow'],['service','Protected services','server'],['rules','WAF & policies','shield'],['certs','Certificates','lock']],
- ['Administration',['customers','Customers','grid'],['settings','Settings','grid'],['history','Admin history','clock'],['security','Admin security','shield'],['firewall','Firewall & setup','globe'],['sizing','VM sizing','cpu'],['software','Software updates','download']]
+ ['Monitor',['dashboard','Dashboard','grid'],['alerts','Alerts','bell'],['events','Traffic','logs']],
+ ['Protection',['service','Services','server'],['routing','Routing','flow'],['rules','Rules','shield'],['intel:priorities','Coverage','globe'],['intel:overview','Threat feeds','download'],['intel:ai','AI & approvals','cpu']],
+ ['Manage',['customers','Customers','grid'],['settings','Settings','lock'],['software','Updates','download']]
 ];
-$('navigation').innerHTML=navGroups.map(([title,...links])=>(title==='Administration'?intelMenu():'')+'<h3>'+title+'</h3>'+links.map(([id,label,sym])=>
+const workspaces={
+ events:[['events','Traffic log'],['traffic','Summary']],
+ service:[['service','Services'],['protect:new','Add service'],['prefs:tls','Certificates']],
+ routing:[['routing','Routing map'],['firewall','Firewall setup']],
+ rules:[['rules','WAF & policies'],['prefs:catalog','Signatures'],['prefs:rulesets','Rulesets'],['prefs:custom','Custom rules'],['intel:managed','Managed rules'],['intel:uploads','Uploads'],['intel:network','IP reputation']],
+ 'intel:priorities':[['intel:priorities','Coverage'],['intel:gaps','Service inventory'],['intel:categories','Attack categories'],['intel:kev','Known exploits']],
+ 'intel:overview':[['intel:overview','Overview'],['intel:database','CVE database'],['intel:library','Threat library'],['intel:review','Changes'],['intel:setup','Set up sync'],['intel:jobs','Schedules'],['intel:history','Update history']],
+ 'intel:ai':[['intel:ai','AI assistant'],['intel:builder','Build CVE check'],['intel:lab','Test rules'],['intel:queue','Approvals']],
+ settings:[['prefs:users','Users & sessions'],['security','Admin security'],['prefs:ai','AI reports'],['prefs:alerts','Notifications'],['history','Audit history'],['sizing','VM sizing']]
+};
+function syncNavigation(id){
+ const parent=Object.keys(workspaces).find(k=>workspaces[k].some(([action])=>action===id))
+   ||({policy:'service',appCheck:'service'}[id])||id;
+ for(const link of $('navigation').querySelectorAll('button')){
+  const selected=link.dataset.action===parent;
+  link.classList.toggle('active',selected);
+  if(selected)link.setAttribute('aria-current',parent===id?'page':'location');
+  else link.removeAttribute('aria-current');
+ }
+ const bar=$('workspaceLinks'),links=workspaces[parent]||[];
+ bar.hidden=!links.length;
+ bar.innerHTML=links.map(([action,label])=>
+  `<button data-action="${action}"${id===action?' aria-current="page"':''}>${esc(label)}</button>`).join('');
+}
+$('navigation').innerHTML=navGroups.map(([title,...links])=>'<h3>'+title+'</h3>'+links.map(([id,label,sym])=>
  '<button class="navItem" data-action="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(sym)+'<span>'+esc(label)+'</span></button>').join('')).join('');
 
 const planner=sizingWizard($('gatewayView'),data.machine);
@@ -71,9 +96,16 @@ function row(label,value,target='service',tone=''){
 }
 function searchResults(){
  const value=$('query').value.toLowerCase().trim();
- const extra=[['Threat Intelligence',...Object.entries(intelPages).map(([k,label])=>['intel:'+k,label])],
-  ['Settings',...settingsLinks.map(([k,label])=>['prefs:'+k,label])]];
- const pages=[...navGroups,...extra].flatMap(([group,...links])=>links.filter(([id,label])=>[label,group,id==='intel:ai'?'OpenAI rule generator API models':id==='protect:new'?'wizard RD Gateway setup routing':''].join(' ').toLowerCase().includes(value)).map(([id,label])=>row(label,group,id)));
+ const aliases={software:'software updates',alerts:'needs attention',service:'protected services',traffic:'traffic summary',history:'admin history',firewall:'firewall & setup','intel:ai':'OpenAI rule generator API models','protect:new':'wizard RD Gateway setup routing'};
+ const pages=[];
+ for(const [group,...items] of navGroups)for(const [id,label] of items){
+  for(const [action,title] of workspaces[id]||[[id,label]]){
+   const [kind,key]=action.split(':');
+   const full=kind==='intel'?intelPages[key]:kind==='prefs'?settingsLinks.find(([k])=>k===key)?.[1]:null;
+   if([title,full,label,group,aliases[action],kind==='intel'?'Threat intelligence':''].join(' ').toLowerCase().includes(value))
+    pages.push(row(full||title,label===title?group:label,action));
+  }
+ }
  const services=data.protection.services.filter(s=>[s.name,s.host,s.kind,String(s.port)].some(v=>v.toLowerCase().includes(value)));
  $('results').innerHTML=services.map(s=>row(s.name,s.host+' · '+s.port,'find:'+s.name)).join('')+pages.join('')||'<p>No matches</p>';
 }
@@ -137,8 +169,7 @@ function firewall(){
 function render(){
  if(page==='intelligence')return openIntel(intelTab);
  $('gatewayView').classList.toggle('ops',page==='dashboard');
- for(const link of document.querySelectorAll('nav button'))link.setAttribute('aria-current',link.dataset.action===(page==='liveWizard'?'protect:new':page)?'page':'false');
- for(const link of document.querySelectorAll('nav button'))link.classList.toggle('active',link.getAttribute('aria-current')==='page');
+ syncNavigation(page==='settings'?'prefs:'+currentPreference():page==='liveWizard'?'protect:new':page);
  if(page==='settings'){$('gatewayView').innerHTML=settingsShell();preferenceAction('load');return;}
  if(page==='history'){showHistory();return;}
  if(page==='appCheck'){ $('gatewayView').innerHTML=applicationView();observeClients('read');return; }
