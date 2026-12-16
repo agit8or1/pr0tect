@@ -1,28 +1,32 @@
 // Authenticated management pages. Only public mitigation metadata can reach a model.
-const intelPages={overview:'Overview',setup:'Sync wizard',review:'Signature review',builder:'Build CVE check',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
+const intelPages={overview:'Overview',setup:'Sync wizard',review:'Feed changes',priorities:'Service findings',builder:'Build CVE check',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
  custom:'Custom Rules',ai:'AI Rule Generator',queue:'Approval Queue',gaps:'Protection Gaps',jobs:'Schedules',history:'Update History'};
 let intelTab='overview', intelState, intelOffset=0, intelRequest=0, intelSelection='';
 function intelMenu(){
  return '<details id="intelMenu"><summary>Threat Intelligence</summary>'+Object.entries(intelPages).map(([k,v])=>
  `<button class="navItem" data-action="intel:${k}"><span>${v}</span></button>`).join('')+'</details>';
 }
-let selectedCve='';
+let selectedCve='',findingFilter='affected',productOptions=[],serviceRows=[];
+const findingLabels={affected:'Affected · vendor action',kev:'Known exploited',critical:'Critical',missing:'No blocking check',
+ available:'Managed mitigation available',partial:'Partial restrictions',unmapped:'No dedicated check',unknown:'Version uncertain'};
+
 function intelSummary(i){
  if(!i)return '';
  const count=(source,value)=>value==null?(i.sync?.[source]||'Unknown'):value.toLocaleString();
  const tile=(action,label,n)=>`<button data-action="${action}"><span>${label}</span><b>${esc(n)}</b></button>`;
- const metrics=[['Critical',i.critical,'gaps'],['AI rules',i.ai,'ai'],['Pending',i.pending,'queue'],['Gaps',i.gaps,'gaps'],
+ const metrics=[['Critical',i.critical,'priorities:critical'],['AI rules',i.ai,'ai'],['Pending',i.pending,'queue'],['No block',i.gaps,'priorities:missing'],
   ['Feeds',i.active_job?i.active_job.toUpperCase()+' running':i.failures?i.failures+' errors':i.sources+' synced','jobs']];
  return `<section class="intelSummary" aria-label="Threat intelligence">
  <div class="intelCounts">
  ${tile('intel:database','CVE records',count('cve',i.cves))}
  ${tile('intel:library','Known exploited',count('kev',i.kev))}
  ${tile('coverage:tagged','Loaded attack signatures',fmt(data.ops.coverage?.tagged))}
- ${tile('intel:review:cve','CVEs to review · 7d',count('cve',i.review?.cve))}
- ${tile('intel:review:kev','KEVs to review · 7d',count('kev',i.review?.kev))}
- ${tile('intel:queue','Custom CVE checks',fmt(i.cve_checks))}
+ ${tile('intel:priorities:affected','Affected service CVEs',fmt(i.affected))}
+ ${tile('intel:priorities:kev','Applicable KEVs',fmt(i.exploited))}
+ ${tile('intel:gaps',i.services?'HTTPS inventory':'Add HTTPS service',i.inventoried+' / '+i.services)}
  </div><div class="intelLinks">
- ${button('intel:builder','+ Build CVE check','link')}
+ ${button('intel:review:cve','Unmapped CVEs 7d · '+count('cve',i.review?.cve),'link')}
+ ${button('intel:review:kev','KEVs 7d · '+count('kev',i.review?.kev),'link')}
  ${metrics.map(([label,value,k])=>`<button data-action="intel:${k}">${label} <b>${fmt(value)}</b></button>`).join('')}
  <button data-action="intel:jobs">Last sync <b>${i.last?new Date(i.last*1000).toLocaleDateString():'Never'}</b></button>
  <button data-action="intel:jobs">Next <b>${i.due?new Date(i.due*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Paused'}</b></button>
@@ -124,7 +128,7 @@ function intelFields(d){
  <div id="ti-confirm" hidden><h2>2 of 2 · Confirm downloads</h2><p id="ti-plan"></p>
  <p>Allow several GiB for the initial sync. Signature checks do not install rules. AI generation and IP reputation approval are separate.</p>
  ${action('back','Back')}${action('setup','Enable and sync now')}</div>`);
- if(intelTab==='review')return pagebody(`<h2>Signature review · last seven UTC dates</h2>
+ if(intelTab==='review')return pagebody(`<h2>Feed changes · last seven UTC dates</h2><p>For service-specific priorities, use ${button('intel:priorities','Service findings','link')}. These global lists are for research.</p>
  <p>CVE sync · <span id="ti-review-cve"></span> · KEV sync · <span id="ti-review-kev"></span> ${button('intel:jobs','View schedules','link')}</p>
  <p>New CVE publications and CISA Known Exploited Vulnerabilities (KEV) additions without an explicit reference in the installed CRS catalog or managed pack. Lists may overlap. Service-specific checks stay in the global review lists because they cover a single service. Generic rules may apply. Check service versions and vendor fixes before proposing a patch.</p>
  ${action('list:cve','New CVEs · '+fmt(d.summary.review?.cve))}${action('list:kev','New KEVs · '+fmt(d.summary.review?.kev))}
@@ -144,14 +148,27 @@ function intelFields(d){
  <p>Development signing key. Human review required for new logic. A path restriction cannot replace a vendor update.</p>${pick}
  ${d.pack.rules.map(t=>`<article><strong>${esc(t.name+' · '+(t.cve||'Generic')+' · '+t.route+(t.prefix?'/*':''))}</strong><p>${esc(t.risk)}</p><small>${esc(t.source)}</small>
  ${services.length?action('propose:'+t.name,'Test and propose'):''}</article>`).join('')}`);
+ if(intelTab==='priorities'){
+  const i=d.summary,missing=services.filter(name=>!d.assets[name]);
+  return pagebody(`<h2>Service findings</h2>
+   <p>${i.inventoried} of ${i.services} HTTPS services inventoried · Last analysis ${when(i.analyzed)}</p>
+   ${!services.length?pick:missing.length?`<p>Inventory needed for ${esc(missing.join(', '))}. ${button('intel:gaps','Add inventory')}</p>`:button('intel:gaps','Edit inventory')}
+   ${i.cves==null?button('intel:jobs','Check CVE synchronization'):''}
+   <p>Each finding represents one service and CVE. Prioritize vendor fixes even when a path restriction is blocking. Unknown versions and missing inventory need follow-up. An empty list cannot establish that a service is safe.</p>
+   <div class="actions">${Object.entries(findingLabels).map(([k,v])=>button('ti:group:'+k,v+' · '+fmt(i[({kev:'exploited',missing:'gaps'})[k]||k]),findingFilter===k?'primary':'ghost')).join('')}</div>
+   <div class="actions">${select('scope','Service',['All services',...services],'All services')}${action('analyze','Recheck inventory')}${button('intel:queue','Approval queue')}${button('intel:builder','Build CVE check')}</div>
+   <div id="ti-findings"></div>`);
+ }
  if(intelTab==='gaps'){
   const a=d.assets[intelSelection]||{};
-  return pagebody(pick+(services.length?`<div class="customForm">${['application','vendor','product','version','os','build'].map(k=>field(k,k.toUpperCase(),a[k]||'')).join('')}</div>
-  <label>CycloneDX components or SPDX packages (JSON, up to 500)<textarea id="ti-sbom"></textarea></label>
-  ${action('inventory','Save and correlate')}</p>`:'')+
-  '<p>Showing up to 500 prioritized candidates. Version uncertainty needs manual review. Affected systems need a vendor patch. Blocking of a vulnerability is unverified.</p>'+
-  d.findings.filter(r=>r.service===intelSelection).map(r=>`<article><b>${esc(r.id)} · ${r.kev?'KEV · ':''}${esc(r.status)}</b><p>${esc(r.product+' '+r.version+' · '+r.title)}</p>
-  ${esc(d.pack.rules.find(t=>t.cve===r.cve)?.name||'No mapped mitigation')} · ${esc(r.source)} · CVSS ${fmt(r.score)}</article>`).join(''));
+  return pagebody(`<h2>HTTPS service inventory</h2><p>Enter the installed product and vendor as listed by the CVE publisher. Search by product prefix to pick a matching name. Include the exact version from the application.</p>`+pick+(services.length?`<div class="customForm">${['application','vendor','product','version','os','build'].map(k=>field(k,k.toUpperCase(),a[k]||'')).join('')}</div>
+  ${action('products','Find product names')}<div id="ti-products"></div>
+  <details><summary>Software bill of materials · ${a.imports||0} imported components</summary>
+  <label>Replace with CycloneDX components or SPDX packages (JSON, up to 500)<textarea id="ti-sbom"></textarea></label>
+  <label><input type="checkbox" id="ti-clear">Remove previously imported components</label></details>
+  <label><input type="checkbox" id="ti-stage" ${a.stage?'checked':''}>Automatically queue validated signed mitigations for this service</label>
+  <p>New matches await approval. Previously authorized deployment policies still apply. Retired proposals stay retired.</p>
+  ${action('inventory','Save and correlate')}${button('intel:priorities','Service findings')}`:''));
  }
  if(intelTab==='ai'){
   const c=d.config,check=d.provider_check,j=d.jobs.ai,u=d.spend[d.month]||{};
@@ -197,7 +214,24 @@ async function intelAction(action,key){
  let payload={},command=action;
  msg.textContent='Working…';
  try{
-  if(action==='lookup'||action==='build-check'){
+  if(action==='products'){
+   payload={term:read('product')};
+  }else if(action==='pick-product'){
+   const record=productOptions[Number(key)];
+   $('ti-product').value=record.product;$('ti-vendor').value=record.vendor;
+   $('ti-products').replaceChildren();msg.textContent='Enter the installed version.';return;
+  }else if(['group','more-findings','prev-findings'].includes(action)){
+   if(action==='group')findingFilter=key||findingFilter;
+   intelOffset=action==='group'?0:Math.max(0,intelOffset+(action==='more-findings'?50:-50));
+   command='assessment';payload={group:findingFilter,offset:intelOffset};
+   if($('ti-scope').selectedIndex>0)payload.service=read('scope');
+  }else if(['prepare','assist','create-check'].includes(action)){
+   const row=serviceRows[Number(key)];
+   intelSelection=row.service;
+   if(action==='create-check')return openIntel('builder',row.cve);
+   payload={service:row.service,name:row.template};
+   command=action==='assist'?'generate':'propose';
+  }else if(action==='lookup'||action==='build-check'){
    const cve=read('cve').toUpperCase();
    if(!/^CVE-[0-9]{4}-[0-9]{4,}$/.test(cve))throw Error('Enter a valid CVE identifier.');
    if(action==='lookup'){command='detail';payload={source:'cve',key:cve};}
@@ -226,6 +260,8 @@ async function intelAction(action,key){
    if(!confirm('Apply this decision to the selected rule?')){msg.textContent='Cancelled';return;}
    command='decision';payload={name:key,op:action};
   }else if(action==='inventory'){
+   payload.stage=checked('stage');
+   payload.clear_components=checked('clear');
    for(const k of ['service','application','os','product','vendor','version','build','sbom'])payload[k]=read(k);
   }else if(action==='policy'){
    if(!checked('human')&&!confirm('Allow automatic decisions within this policy?')){msg.textContent='Cancelled';return;}
@@ -251,6 +287,30 @@ async function intelAction(action,key){
    }
    throw Error(result.error);
   }
+  if(command==='products'){
+   productOptions=result.rows;
+   $('ti-products').innerHTML=result.rows.map((r,n)=>button('ti:pick-product:'+n,r.vendor+' · '+r.product)).join('');
+   msg.textContent=result.rows.length?'Choose a product and vendor.':'No match. Check CVE sync or try a shorter name.';return;
+  }
+  if(command==='assessment'){
+   serviceRows=result.rows;
+   document.querySelectorAll('#intelBody [data-action^="ti:group:"]').forEach(b=>b.className=b.dataset.action==='ti:group:'+findingFilter?'primary':'ghost');
+   $('ti-findings').innerHTML=serviceRows.map((r,n)=>`<article>
+    <b>${esc(r.service)} · ${esc(r.product)} ${esc(r.version)} · ${esc(r.cve)}</b>
+    <p>${r.kev?'Known exploited · ':''}CVSS ${fmt(r.score)} · EPSS ${r.epss==null?'Unknown':(100*r.epss).toFixed(2)+'%'} · ${esc(r.source)} · ${esc(r.status)}</p>
+    <p>${esc(r.title)}</p>
+    ${r.action?`<p>CISA guidance · ${esc(r.action)}</p>`:''}
+    ${r.references.length?`<p>CRS catalog references · ${esc(r.references.join(', '))}. Coverage unverified.</p>`:''}
+    <p>${r.mode?'Check '+esc(r.mode)+' · '+esc(r.route)+' · ':''}${r.template?esc(r.risk)+' · '+(r.validated?'Isolated controls passed':'Validation unavailable'):'No signed mitigation mapped.'}</p>
+    <p>${r.status==='affected'?'Confirm vendor remediation and update the installed version.':'Confirm product identity and affected versions with the vendor.'}</p>
+    <button class="link" data-intel-id="${esc(r.id)}" data-source="${esc(r.source)}">Advisory</button>
+    ${r.mode?button('intel:queue','Review check'):r.status!=='affected'?'':r.template?button('ti:prepare:'+n,'Test and propose')+(intelState.config.enabled?button('ti:assist:'+n,'Suggest with AI'):''):button('ti:create-check:'+n,'Build documented check')}
+    </article>`).join('')+(intelOffset?button('ti:prev-findings','Previous'):'')+(intelOffset+50<result.total?button('ti:more-findings','Next'):'');
+   msg.textContent=intelState.summary.affected==null?'Waiting for a service inventory and successful CVE synchronization.':
+    findingLabels[findingFilter]+' · '+result.total+' recorded matches';
+   return;
+  }
+  if(['assist','prepare'].includes(action))return openIntel('queue');
   if(command==='detail'){
    const records=result.rows.filter(r=>['cve','kev'].includes(r.source));
    $('ti-advisory').innerHTML=records.map(r=>`<article><strong>${esc(r.id)} · ${esc(r.source.toUpperCase())}</strong><p>${esc(r.title)}</p><p>${esc(r.data.action||'')}</p>${(r.data.references||[]).map(ref=>`<p>${esc(ref)}</p>`).join('')}</article>`).join('');
@@ -280,10 +340,12 @@ async function intelAction(action,key){
   paintSync(result);
   $('intelSuspend').textContent=result.summary.suspended?'Resume monitoring':'Suspend patch engine';
   msg.textContent=action==='read'?'':action==='test-provider'?'Both models returned valid JSON.':action==='generate'?'Suggestion ready in Approval Queue.':'Saved · '+action;
+  if(intelTab==='priorities')return intelAction('group',findingFilter);
   if(['database','library'].includes(intelTab))return intelAction('search');
  }catch(e){msg.textContent=e.message;}
 }
 function openIntel(tab,source){
+ if(tab==='priorities')findingFilter=source||'affected';
  if(tab==='builder')selectedCve=source||'';
  if(tab==='custom'){settingsTab='custom';return visit('settings');}
  intelTab=tab;page='intelligence';menu(false);
@@ -296,7 +358,7 @@ function openIntel(tab,source){
   if(tab==='review'&&intelTab===tab&&source&&$('ti-results'))intelAction('list',source);});
  window.scrollTo(0,0);
 }
-document.addEventListener('change',e=>{if(e.target.id==='ti-service'){intelSelection=e.target.value;if(intelTab==='builder')return;$('intelBody').innerHTML=intelFields(intelState);}});
+document.addEventListener('change',e=>{if(e.target.id==='ti-scope')intelAction('group',findingFilter);if(e.target.id==='ti-service'){intelSelection=e.target.value;if(intelTab==='builder')return;$('intelBody').innerHTML=intelFields(intelState);}});
 document.addEventListener('click',async e=>{
  const target=e.target.closest('[data-intel-id]');
  if(!target)return;

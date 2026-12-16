@@ -54,6 +54,16 @@ class Records(unittest.TestCase):
             patches.native_check(dict(rule,kind='manual-cve',name='CVE-2026-12345',method='GET',
                                       prefix=False,route='/bad path'),[],'GET')
 
+    def test_numeric_maven_exceptions_and_unsupported_versions(self):
+        data=dict(defaultStatus='affected',versions=[
+            dict(version='2.442',lessThan='*',status='unaffected',versionType='maven'),
+            dict(version='2.426.3',lessThan='2.426.*',status='unaffected',versionType='maven')])
+        for v,expected in [('2.441','affected'),('2.442','unaffected'),('2.426.3','unaffected'),
+                           ('2.426.2','affected'),('2.442-rc','unknown'),('','unknown')]:
+            self.assertEqual(feeds.applicable(v,data),expected,v)
+        data['versions'].append(dict(version='1',lessThan='*',versionType='custom',status='affected'))
+        self.assertEqual(feeds.applicable('2.441',data),'unknown')
+
     def test_pack_tamper(self):
         raw=Path(patches.__file__).with_name('managed_pack.json').read_bytes()
         with self.assertRaises(Invalid):
@@ -154,6 +164,62 @@ class Live(unittest.IsolatedAsyncioTestCase):
         self.assertIn(b'200 OK',await self.get(args['path']+'/other'))
         await self.call('decision',name=key,op='retired')
         self.assertIn(b'200 OK',await self.get(args['path']))
+
+    async def test_findings_and_service_binding(self):
+        cve='CVE-2024-23897'
+        product=dict(product='Jenkins',vendor='Jenkins Project',
+                     versions=[dict(version='2.441',status='affected'),dict(version='2.442',status='unaffected')])
+        def store(source,key,data,score=None):
+            feeds.store(self.i.folder,source,[(key,'Fixture','2026-01-01',score,data)],source)
+        store('cve',cve,dict(status='PUBLISHED',affected=[product,product]),8)
+        store('nvd',cve,{},9.6)
+        store('kev',cve,dict(published='2026-01-01'))
+        store('epss',cve,{},0.6)
+        store('osv','package-test',dict(aliases=[cve],affected=[product]))
+        self.i.sources=feeds.inspect_db(self.i.folder)
+        self.assertIsNone(self.i.summary()['affected'])
+        self.assertEqual((await self.call('products',term='JENK'))['rows'][0]['vendor'],'jenkins project')
+        d=dict(service='portal',application='App',vendor='Jenkins Project',product='Jenkins',version='2.441',
+               build='',os='',sbom={'components':[{'name':'other','version':'1'}]})
+        await self.call('inventory',**d)
+        info=self.i.summary()
+        for key in ('available','critical','exploited','affected','gaps'):
+            self.assertEqual(info[key],1,key)
+        self.assertEqual(info['partial'],0)
+        self.assertEqual(self.i.state['rules'],{})
+        result=await self.call('assessment',group='kev')
+        self.assertEqual(result['total'],1)
+        row=result['rows'][0]
+        self.assertEqual(row['epss'],0.6)
+        self.assertEqual(row['template'],'jenkins-cli')
+        self.assertIsNone(row['mode'])
+        self.assertEqual((await self.call('assessment',group='unmapped'))['total'],0)
+        if row['validated']:
+            await self.call('inventory',**dict(d,stage=True))
+            self.assertEqual(self.i.summary()['pending'],1)
+            self.assertTrue(self.i.view()['assets']['portal']['stage'])
+            await self.call('policy',service='portal',policy=dict(POLICY,mode='stage',template='jenkins-cli'))
+            await self.call('analyze')
+            await self.call('analyze')
+            self.assertEqual(self.i.summary()['pending'],1)
+            rule=next(iter(self.i.state['rules'].values()))
+            self.assertEqual(rule['state'],'pending')
+            await self.call('decision',name=rule['id'],op='monitor')
+            self.assertEqual(self.i.summary()['gaps'],1)
+            self.assertEqual(self.i.summary()['partial'],0)
+            await self.call('decision',name=rule['id'],op='false-positive')
+            await self.call('analyze')
+            self.assertEqual(self.i.summary()['pending'],0)
+            self.assertEqual(len(self.i.state['rules']),1)
+        await self.call('inventory',**dict(d,version='2.442',sbom=''))
+        self.assertEqual(self.i.summary()['affected'],0)
+        self.assertEqual(self.i.view()['assets']['portal']['imports'],1)
+        await self.call('inventory',**dict(d,version='',sbom='',clear_components=True))
+        self.assertEqual(self.i.view()['assets']['portal']['imports'],0)
+        self.assertEqual(self.i.summary()['unknown'],1)
+        self.i.state['assets']['portal']['binding']='stale'
+        self.assertIsNone(self.i.summary()['affected'])
+        self.assertEqual(self.i.priorities({})['total'],0)
 
     async def test_approval(self):
         await self.call('propose',service='portal',name='dotenv')

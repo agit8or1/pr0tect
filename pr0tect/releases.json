@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.13",
+      "date": "2026-12-16",
+      "title": "Service-aware vulnerability assessment",
+      "changes": [
+        "Prioritize affected services, known exploitation and vendor updates from synchronized inventory.",
+        "Validate matching signed mitigations automatically and separate partial restrictions from unresolved findings."
+      ]
+    },
+    {
       "version": "0.1.0-beta.12",
       "date": "2026-12-16",
       "title": "Dashboard intelligence and CVE check builder",

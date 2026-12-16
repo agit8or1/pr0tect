@@ -416,28 +416,73 @@ def detail(folder,source,key):
         return result
 
 
-def applicable(build,a):
+def numeric_release(value):
+    """Only dotted, non-qualified numeric releases with unambiguous precedence."""
+    if not isinstance(value,str) or not re.fullmatch(r'(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){0,7}',value):
+        return None
+    result=tuple(map(int,value.split('.')))
+    return result+(0,)*(8-len(result))
+
+
+def in_version(build,entry):
     from .versions import semver
+    if entry.get('changes'):
+        return None
+    start=entry.get('version')
+    bounds=[k for k in ('lessThan','lessThanOrEqual') if k in entry]
+    if not bounds:
+        return True if start==build else None
+    if len(bounds)!=1:
+        return None
+    kind=entry.get('versionType')
+    parse={'semver':semver,'maven':numeric_release}.get(kind)
+    if not parse:
+        return None
+    version,lower=parse(build),parse(start)
+    if version is None or lower is None:
+        return None
+    end=entry[bounds[0]]
+    if end=='*':
+        return version>=lower
+    if kind=='maven' and isinstance(end,str) and end.endswith('.*') and bounds==['lessThan']:
+        base=numeric_release(end[:-2])
+        if base is None:
+            return None
+        width=len(end.split('.'))-1
+        return version>=lower and version[:width]==base[:width]
+    upper=parse(end)
+    if upper is None or upper<lower:
+        return None
+    return lower<=version and (version<upper or bounds==['lessThanOrEqual'] and version==upper)
+
+
+def applicable(build,a):
     if not build:
         return 'unknown'
     values=set()
+    uncertain=False
     for entry in a.get('versions',[]):
         if isinstance(entry,str):
             if build==entry:
                 values.add('affected')
             continue
-        start=entry.get('version')
-        if entry.get('changes'):
-            continue
-        if start==build:
+        match=in_version(build,entry)
+        if match is None:
+            uncertain=True
+        if match:
             values.add(entry.get('status'))
-        elif entry.get('versionType')=='semver' and semver(build) and semver(start):
-            for op in ('lessThan','lessThanOrEqual'):
-                bound=entry.get(op)
-                if bound and semver(bound) and semver(start)<=semver(build) and (
-                        semver(build)<semver(bound) or op=='lessThanOrEqual' and semver(build)==semver(bound)):
-                    values.add(entry.get('status'))
-    return 'affected' if values=={'affected'} else 'unknown'
+    if not values and not uncertain and a.get('versions'):
+        values.add(a.get('defaultStatus'))
+    return next(iter(values)) if len(values)==1 and values<={'affected','unaffected'} else 'unknown'
+
+
+def products(folder,term):
+    require(isinstance(term,str) and 2<=len(term.strip())<=100,'Enter at least two product characters.')
+    term=term.strip().lower()
+    with connect(folder/'feeds.sqlite') as db:
+        return [dict(row) for row in db.execute("""SELECT DISTINCT product,vendor FROM products
+            WHERE product>=? AND product<? AND source='cve' AND vendor NOT IN ('','unknown','n/a','[unknown]','unspecified')
+            ORDER BY product,vendor LIMIT 30""",(term,term+chr(0x10ffff)))]
 
 
 def components(data):
@@ -449,9 +494,13 @@ def components(data):
     require(isinstance(entries,list) and len(entries)<=500,'Import up to 500 components.')
     result=[]
     for row in [data,*entries]:
+        require(isinstance(row,dict),'Each inventory component must be an object.')
         vendor=row.get('vendor') or row.get('publisher') or row.get('supplier') or ''
         if isinstance(vendor,dict):
             vendor=vendor.get('name','')
+        purl=row.get('purl')
+        if isinstance(purl,str) and purl.startswith('pkg:pypi/'):
+            vendor='PyPI'
         part=dict(product=row.get('product') or row.get('name'),vendor=vendor,
                   version=row.get('version') or row.get('versionInfo',''))
         require(all(type(v) is str and len(v)<=200 for v in part.values()) and part['product'].strip(),
@@ -461,24 +510,41 @@ def components(data):
 
 
 def correlate(folder,assets):
-    found=[]
+    found={}
     with connect(folder/'feeds.sqlite') as db:
+        db.execute('BEGIN')
         for name,asset in assets.items():
             for comp in asset['components']:
                 for r in db.execute("""SELECT p.*,r.score,r.title FROM products p JOIN records r USING(source,id)
-                                       WHERE product=? ORDER BY p.source,p.id""",(comp['product'].lower(),)):
-                    vendor=comp['vendor'].lower()
+                                       WHERE product=? ORDER BY p.source,p.id""",(comp['product'].strip().lower(),)):
+                    vendor=comp['vendor'].strip().lower()
+                    if vendor and r['vendor'] not in ('','unknown','n/a','unspecified',vendor):
+                        continue
                     key=r['id']
-                    aliases=[a[0] for a in db.execute('SELECT cve FROM aliases WHERE source=? AND id=?',(r['source'],key))]
-                    cve=next(iter(aliases),key)
-                    match=vendor and vendor==r['vendor']
-                    status=applicable(comp['version'],json.loads(r['detail'])) if match else 'unknown'
-                    kev=db.execute("SELECT 1 FROM records WHERE source='kev' AND id=?",(cve,)).fetchone()
-                    entry=dict(service=name,product=comp['product'],version=comp['version'],status=status,
-                               id=key,source=r['source'],cve=cve,score=r['score'],kev=bool(kev),title=r['title'][:145])
-                    found.append(entry)
-                    require(len(found)<=50000,'Too many candidates. Narrow product names.')
-    return sorted(found,key=lambda r:(not r['kev'],r['status']!='affected',-(r['score'] or 0)))
+                    aliases={a[0] for a in db.execute('SELECT cve FROM aliases WHERE source=? AND id=?',(r['source'],key))}
+                    status=applicable(comp['version'],json.loads(r['detail'])) if vendor and vendor==r['vendor'] else 'unknown'
+                    for cve in sorted(aliases or {key}):
+                        if not CVE.fullmatch(cve):
+                            continue
+                        aux={a['source']:a for a in db.execute("""SELECT source,score,
+                            CASE WHEN source='cve' THEN json_extract(data,'$.status') END AS status,
+                            CASE WHEN source='kev' THEN json_extract(data,'$.action') END AS action
+                            FROM records WHERE source IN ('cve','nvd','epss','kev') AND id=?""",(cve,))}
+                        if 'cve' in aux and aux['cve']['status']=='REJECTED':
+                            continue
+                        score=max((v for v in [r['score'],*[aux[k]['score'] for k in ('cve','nvd') if k in aux]] if v is not None),default=None)
+                        entry=dict(service=name,product=comp['product'],version=comp['version'],status=status,
+                                   id=key,source=r['source'],cve=cve,score=score,kev='kev' in aux,
+                                   action=str(aux['kev']['action'] or '')[:400] if 'kev' in aux else '',
+                                   epss=aux['epss']['score'] if 'epss' in aux else None,title=r['title'][:145])
+                        pair=(name,cve)
+                        prior=found.get(pair)
+                        rank={'affected':2,'unknown':1,'unaffected':0}
+                        if not prior or rank[status]>rank[prior['status']]:
+                            found[pair]=entry
+                        require(len(found)<=50000,'Too many candidates. Narrow product names.')
+    return sorted((r for r in found.values() if r['status']!='unaffected'),
+                  key=lambda r:(r['status']!='affected',not r['kev'],-(r['score'] or 0),-(r['epss'] or 0),r['cve']))
 
 
 def verify_db(folder):

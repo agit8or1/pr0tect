@@ -121,3 +121,8 @@
 .syncBanner.running{color:var(--blue)}
 .syncBanner.running:before{content:"";display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:9px;vertical-align:middle}
 @media(prefers-reduced-motion:no-preference){.syncBanner.running:before{animation:upgradeSpin .85s linear infinite}}
+
+#intelBody .intelPanel .actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#intelBody .intelPanel .actions button{height:auto;min-height:34px;max-width:100%;padding:6px 10px;line-height:1.35;white-space:normal;margin:0}
+#intelBody .intelPanel .actions label{display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:100%}
+.opsHead [data-action="customers"]{margin-right:8px}

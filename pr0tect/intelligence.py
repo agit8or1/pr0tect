@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -51,6 +52,9 @@ class Intelligence:
         self.sources=feeds.inspect_db(self.folder)
         self.recent=feeds.recent(self.folder)
         self.findings=[]
+        self.analyzed=None
+        self.validation={}
+        self.match_lock=asyncio.Lock()
         self.progress={}
         self.tallies={}
         self.wake=asyncio.Event()
@@ -84,11 +88,86 @@ class Intelligence:
         items=self.services()
         return {k:v for k,v in self.state['assets'].items() if k in items and v['binding']==binding(items[k])}
 
-    async def correlate(self):
+    async def correlate(self,update=None):
+        async with self.match_lock:
+            assets=self.active_assets()
+            if update:
+                name,asset=update
+                assets[name]=asset
+            findings=await asyncio.to_thread(feeds.correlate,self.folder,assets)
+            # Validate only mapped, signed templates. No advisory text enters the matcher.
+            affected={f['cve'] for f in findings if f['status']=='affected'}
+            for template in self.pack['rules']:
+                if template['cve'] in affected and template['name'] not in self.validation:
+                    try:
+                        report=await asyncio.to_thread(patches.isolated,template)
+                        if report.get('native'):
+                            self.validation[template['name']]=report
+                    except (ValueError,OSError,subprocess.SubprocessError):
+                        self.event('Validation withheld',template['name'],reason='Check the native WAF worker.')
+            if update:
+                require(name in self.services() and asset['binding']==binding(self.services()[name]),'Service changed. Reload inventory.')
+                require(self.active_assets()|{name:asset}==assets,'Inventory changed. Try again.')
+                self.state['assets'][name]=asset
+            if assets==self.active_assets():
+                self.findings=findings
+                self.analyzed=now()
+
+    def assessment(self):
         assets=self.active_assets()
-        findings=await asyncio.to_thread(feeds.correlate,self.folder,assets)
-        if assets==self.active_assets():
-            self.findings=findings
+        services=self.services()
+        templates={t['cve']:t for t in self.pack['rules'] if t['cve']}
+        references={}
+        for row in self.app.settings.signatures.values():
+            for cve in row['cves']:
+                references.setdefault(cve,[]).append(row['id'])
+        rules={}
+        for rule in self.state['rules'].values():
+            service=rule['service']
+            if service not in assets or rule['state']=='retired' or rule['binding']!=assets[service]['binding']:
+                continue
+            pair=(service,rule['rule'].get('cve'))
+            priority={'pending':0,'monitor':1,'block':2}
+            if pair not in rules or priority[rule['state']]>priority[rules[pair]['state']]:
+                rules[pair]=rule
+        for f in self.findings:
+            service=f['service']
+            if service not in assets:
+                continue
+            template=templates.get(f['cve'])
+            rule=rules.get((service,f['cve']))
+            mode=rule['state'] if rule else None
+            if mode in ('monitor','block') and (self.state['suspend'] or not services[service].server):
+                mode='inactive'
+            name=template['name'] if template else None
+            yield dict(f,template=name,validated=name in self.validation,references=references.get(f['cve'],[]),mode=mode,
+                       risk=template['risk'] if template else '',route=rule['rule']['route'] if rule else None)
+
+    def priorities(self,query):
+        group=query.get('group','affected')
+        offset=query.get('offset',0)
+        service=query.get('service')
+        require(type(offset) is int and 0<=offset<=50000)
+        choices={'affected','kev','critical','missing','available','partial','unknown','unmapped'}
+        require(group in choices,'Choose an assessment filter.')
+        rows=[]
+        for row in self.assessment():
+            if service and service!=row['service']:
+                continue
+            if group=='unknown':
+                if row['status']=='unknown':
+                    rows.append(row)
+                continue
+            if row['status']!='affected':
+                continue
+            if (group=='affected' or group=='kev' and row['kev'] or
+                    group=='critical' and (row['score'] or 0)>=9 or
+                    group=='missing' and row['mode']!='block' or
+                    group=='available' and row['template'] or
+                    group=='partial' and row['mode']=='block' or
+                    group=='unmapped' and not row['template'] and not row['mode']):
+                rows.append(row)
+        return dict(rows=rows[offset:offset+50],total=len(rows))
 
     def review_queue(self):
         linked={c for r in self.app.settings.signatures.values() for c in r['cves']}
@@ -107,9 +186,22 @@ class Intelligence:
         jobs=self.state['jobs']
         rules=list(self.state['rules'].values())
         assets=self.active_assets()
-        valid=[r for r in self.findings if r['service'] in assets]
+        ready=bool(assets and 'cve' in self.sources and self.analyzed is not None)
+        totals=dict(affected=0,unknown=0,critical=0,exploited=0,available=0,partial=0,gaps=0,unmapped=0)
+        for row in self.assessment():
+            if row['status']!='affected':
+                totals['unknown']+=1
+                continue
+            totals['affected']+=1
+            totals['critical']+=int((row['score'] or 0)>=9)
+            totals['exploited']+=int(row['kev'])
+            totals['available']+=int(bool(row['template']))
+            totals['partial']+=int(row['mode']=='block')
+            totals['gaps']+=int(row['mode']!='block')
+            totals['unmapped']+=int(not row['template'] and not row['mode'])
+        if 'kev' not in self.sources:
+            totals['exploited']=None
         times=[v['at'] for v in self.sources.values()]
-        critical={(r['service'],r['cve']) for r in valid if r['status']=='affected' and (r['score'] or 0)>=9}
         sync={}
         for source in ('kev','cve'):
             job=jobs[source]
@@ -120,9 +212,8 @@ class Intelligence:
                     due=min((j['due'] for j in jobs.values() if not j['paused']),default=None),
                     failures=sum(bool(j['error']) for j in jobs.values()),sources=len(self.sources),
                     ai=sum(r['library']=='ai' for r in rules),suspended=self.state['suspend'],
-                    critical=len(critical) if assets and 'cve' in self.sources else None,
-                    gaps=len({(r['service'],r['cve']) for r in valid if r['status']=='affected'})
-                    if assets and 'cve' in self.sources else None)
+                    inventoried=len(assets),services=len(self.services()),analyzed=self.analyzed,
+                    **{k:v if ready else None for k,v in totals.items()})
 
     def view(self):
         state=self.state
@@ -130,7 +221,7 @@ class Intelligence:
         keys=state['rules']
         service=self.services()
         return dict(at=now(),summary=self.summary(),sources=self.sources,urls=feeds.SOURCES,
-                    assets={k:{a:b for a,b in v.items() if a!='components'} for k,v in assets.items()},
+                    assets={k:dict({a:b for a,b in v.items() if a!='components'},imports=len(v['components'])-1) for k,v in assets.items()},
                     findings=[r for r in self.findings if r['service'] in assets][:500],
                     jobs=state['jobs'],events=state['events'],progress=self.progress,
                     rates=state['rates'],provider_check=state['provider_check'],month=time.strftime('%Y-%m',time.gmtime()),
@@ -180,7 +271,7 @@ class Intelligence:
         require(service in self.services() and binding(self.services()[service])==expected,'Service changed.')
         await self.propose(service,d['cve'],actor,custom=rule)
 
-    async def propose(self,service,name,actor,ai=None,custom=None):
+    async def propose(self,service,name,actor,ai=None,custom=None,*,pending_only=False):
         item=self.services()[service]
         expected=binding(item)
         rule=dict(custom or self.template(name))
@@ -203,7 +294,7 @@ class Intelligence:
         require(len(self.state['rules'])<512,'Rule history limit reached.')
         key=secrets.token_hex(8)
         p=self.state['policies'].get(service,POLICY)
-        trusted=not ai and not custom and p.get('binding')==expected and p['template']==name
+        trusted=not pending_only and not ai and not custom and p.get('binding')==expected and p['template']==name
         mode='monitor' if trusted and not p['human'] and p['mode'] in ('monitor','block') else 'pending'
         self.state['rules'][key]=dict(id=key,service=service,library='custom-cve' if custom else 'ai' if ai else 'managed',
                  created=now(),version=self.pack['version'],rule=rule,state=mode,binding=expected,
@@ -402,19 +493,30 @@ class Intelligence:
                 await self.stage_gaps()
 
     def deployed(self,service,template):
-        return any(r['service']==service and r['rule']['name']==template and r['state']!='retired'
+        # A rejected or retired template stays suppressed for this binding until a human reopens it.
+        if service not in self.services():
+            return False
+        current=binding(self.services()[service])
+        return any(r['service']==service and r['rule']['name']==template and r['binding']==current
                    for r in self.state['rules'].values())
 
     async def stage_gaps(self):
         if self.state['suspend']:
             return
-        for service,p in list(self.state['policies'].items()):
-            if p['mode']=='manual' or service not in self.active_assets():
-                continue
-            t=self.template(p['template'])
-            if any(f['service']==service and f['cve']==t['cve'] and f['status']=='affected' for f in self.findings):
-                if not self.deployed(service,t['name']):
-                    await self.propose(service,t['name'],'scheduler')
+        for service,asset in list(self.active_assets().items()):
+            p=self.state['policies'].get(service,POLICY)
+            approved=p.get('binding')==asset['binding'] and p['mode']!='manual'
+            for t in self.pack['rules']:
+                authorized=approved and p['template']==t['name']
+                if not (authorized or asset.get('stage')) or not t['cve'] or t['name'] not in self.validation:
+                    continue
+                if self.active_assets().get(service)!=asset or self.deployed(service,t['name']):
+                    continue
+                if any(f['service']==service and f['cve']==t['cve'] and f['status']=='affected' for f in self.findings):
+                    try:
+                        await self.propose(service,t['name'],'scheduler',pending_only=not authorized)
+                    except Invalid:
+                        self.event('Staging withheld',service,reason='Check existing rules and service binding.')
 
     async def run(self,name):
         job=self.state['jobs'][name]
@@ -438,7 +540,11 @@ class Intelligence:
             self.save()
 
     async def loop(self):
-        await self.correlate()
+        try:
+            await self.correlate()
+            await self.stage_gaps()
+        except (OSError,ValueError,sqlite3.Error):
+            self.event('Analysis unavailable','inventory',reason='Check inventory and feed storage.')
         while True:
             self.wake.clear()
             jobs=self.state['jobs']
@@ -462,6 +568,16 @@ class Intelligence:
         state=self.state
         require(type(d) is dict)
         if command=='read':
+            return self.view()
+        if command=='products':
+            return dict(rows=await asyncio.to_thread(feeds.products,self.folder,d['term']))
+        if command=='assessment':
+            return self.priorities(d)
+        if command=='analyze':
+            await self.correlate()
+            await self.stage_gaps()
+            self.event('Inventory analysis','all services',actor)
+            self.save()
             return self.view()
         if command=='search':
             return dict(rows=await asyncio.to_thread(feeds.search,self.folder,**d))
@@ -509,11 +625,14 @@ class Intelligence:
             asset=dict(components=feeds.components(d),application=d['application'],os=d['os'],build=d['build'],
                        product=d['product'],version=d['version'],vendor=d['vendor'],binding=binding(self.services()[service]))
             require(all(type(v) is str and len(v)<=200 for k,v in asset.items() if k!='components'))
-            assets=dict(self.active_assets(),**{service:asset})
-            result=await asyncio.to_thread(feeds.correlate,self.folder,assets)
-            require(self.active_assets()|{service:asset}==assets and asset['binding']==binding(self.services()[service]))
-            state['assets'][service]=asset
-            self.findings=result
+            previous=self.active_assets().get(service)
+            asset['stage']=d.get('stage',(previous or {}).get('stage',False))
+            require(type(asset['stage']) is bool and type(d.get('clear_components',False)) is bool)
+            if previous and not d.get('sbom') and not d.get('clear_components',False):
+                asset['components'].extend(previous['components'][1:])
+            await self.correlate((service,asset))
+            self.save()
+            await self.stage_gaps()
         elif command=='policy':
             p=d['policy']
             require(set(p)==set(POLICY) and all(type(p[k]) is type(v) for k,v in POLICY.items()))

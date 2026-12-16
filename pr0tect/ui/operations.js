@@ -138,7 +138,7 @@ function operations(){
  const name=healthy?(web.length?'Inspection running':'Workers ready · no HTTPS service running'):'Inspection unavailable';
  if(page==='alerts')return '<h1>Needs attention</h1><section class="surface">'+(alerts.join('')||'<p>No current alerts.</p>')+'</section>';
  const ruleSummary=`${fmt(w.parsed)} IDs incl. setup · ${fmt(w.files)} files (${fmt(o.coverage?.responses)} response)`;
- return `<div class="opsHead"><div><h1>Gateway health</h1>${p.customers==null?'':button('customers',p.customers+' customers','link')}<span class="${healthy&&web.length?'teal':'amber'}">● ${name}</span></div>
+ return `<div class="opsHead"><div><h1>Gateway health</h1>${p.customers==null?'':button('customers',p.customers+(p.customers===1?' customer':' customers'),'link')}<span class="${healthy&&web.length?'teal':'amber'}">● ${name}</span></div>
  <div class="opsNote">HTTPS totals · ${events.length} detail records since restart<br>Since ${when(windowStart)}${events.length<requests?' · partial detail':''}</div>
  <div class="opsRange">${[[3600,'1h'],[86400,'24h'],[604800,'7d'],[2592000,'30d']].map(([n,label])=>button('range:'+n,label,horizon===n?'selected':'')).join('')}</div>
  ${button('protect:new','+ Add service','primary')}</div>
