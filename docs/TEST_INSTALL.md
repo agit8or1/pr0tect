@@ -8,12 +8,12 @@ For new cloud-image guests, see [headless VM provisioning and reboot checks](APP
 
 ## Existing installation · Upgrade to live service protection
 
-**Beta.8 uses main.** If Software updates shows `main`, use [Check GitHub](#github-software-updates). If the installed build still follows the previous wizard branch, use the pinned repair command below once to migrate. Back up the VM first, verify management access restrictions, retain console access and schedule downtime. The gateway process restarts. After signing in check for v0.1.0-beta.8 and gateway revision `7e187f3799`. See [Settings](SETTINGS.md) for users, signatures and certificate management.
+**Beta.9 uses main.** If Software updates shows `main`, use [Check GitHub](#github-software-updates). If the installed build still follows the previous wizard branch, use the pinned repair command below once to migrate. Back up the VM first, verify management access restrictions, retain console access and schedule downtime. The gateway process restarts. After signing in check for v0.1.0-beta.9 and gateway revision `4c54f5d966`. See [Settings](SETTINGS.md) for users, signatures and certificate management.
 
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to install the live gateway branch and retain existing accounts. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/e7b3734682c3311918f3e1be4b8eb410c973c42e/scripts/install-service.sh -o "$f"; echo "6176df5c7d78bc5e0e0baae988c63f1409a1ea817cc5f89966a6f6809d5c2550  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/573e44afcd5d9b74c752d587e629513faa47e351/scripts/install-service.sh -o "$f"; echo "972a8400fd748956a8d44d4f38fa34942ff214d23347822d824567b43607ea56  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -42,7 +42,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/e7b3734682c3311918f3e1be4b8eb410c973c42e/scripts/install-service.sh -o "$f"; echo "6176df5c7d78bc5e0e0baae988c63f1409a1ea817cc5f89966a6f6809d5c2550  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/573e44afcd5d9b74c752d587e629513faa47e351/scripts/install-service.sh -o "$f"; echo "972a8400fd748956a8d44d4f38fa34942ff214d23347822d824567b43607ea56  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin security**.

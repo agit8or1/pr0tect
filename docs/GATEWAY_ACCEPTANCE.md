@@ -1,6 +1,14 @@
-# Development gateway acceptance · 15 December 2026
+# Gateway acceptance · 16 December 2026
 
-**Beta v0.1.0-beta.7 · Partial implementation, isolated validation only.** The development build uses native ModSecurity workers. The installed systemd gateway was neither changed nor interrogated for traffic. These figures describe the host packages and the development worker pair. A field operator still needs to verify routing, origin isolation and application compatibility. No production or pilot approval is implied.
+**Beta v0.1.0-beta.9 · Partial implementation, isolated validation only.** The development build uses native ModSecurity workers. The installed systemd gateway was neither changed nor interrogated for traffic. These figures describe the host packages and the development worker pair. A field operator still needs to verify routing, origin isolation and application compatibility. No production or pilot approval is implied.
+
+## Beta.9 routing and signature coverage
+
+Open **Protection → Routing map** or **Service health → Map**. [View the map](gateway-evidence/routing.png). Search by service, domain, address or port. The listener port selects one service. HTTPS checks the TLS name and HTTP Host before forwarding over verified TLS. Shared-port virtual hosts are unsupported. External DNS, NAT and direct-origin controls remain unverified. Previewing a route uses browser memory only. **Continue to service setup** copies the draft into the existing form. Origin testing and approval remain separate.
+
+[Dashboard](gateway-evidence/dashboard-1280x720.png) shows the union of IDs in files loaded by ready worker pairs for running HTTPS services. With none running, it labels the default pool. Select a CVE, attack category or loaded ID count to inspect rules, scope by service and see which levels exceed policy. This installation loaded 536 IDs including 228 attack-tagged rules. Five rules name three CVEs. Rule 944240 requires PL2, above the default PL1. Fourteen distinct CVEs occur in source comments including historical notes. These comment references are listed separately and excluded from signature and event counts.
+
+The beta.9 run passed 62 focused Python tests, Playwright settings and operations checks, and offline JavaScript checks. Browser checks included empty and configured gateways, CVE drill-downs, response policy activation, route search, conflict warnings and draft transfer on mobile. Local beta.6, beta.7 and beta.8 updaters staged this package in disposable directories. The full discovery log below covers the earlier WAF changes.
 
 ## Beta.8 update compatibility
 
@@ -66,7 +74,7 @@ Screenshots show the actual management renderer and measurements from a disposab
 | 1600 × 900 | 1600 × 900 | [PNG](gateway-evidence/dashboard-1600x900.png) |
 | 1366 × 768 | 1366 × 768 | [PNG](gateway-evidence/dashboard-1366x768.png) |
 | 1280 × 720 | 1280 × 720 | [PNG](gateway-evidence/dashboard-1280x720.png) |
-| 390 × 740 | 390 × 1762 | Mobile scrolling allowed |
+| 390 × 740 | 390 × 1912 | Mobile scrolling allowed |
 
 - Request totals and traffic bars use HTTPS minute buckets for 1h and hourly buckets for 24h, 7d and 30d. They include the current partial bucket. Older periods without a checkpoint cannot be recovered. Totals survive orderly restart. WAF blocks are a subset of blocked requests. Some decisions occur before a complete request exists, including source admission and invalid framing.
 - Threats, details, latency distributions, IP counts and per-service activity use HTTPS records from the last 1,000 listener decisions across protocols since startup, capped at 30 days in the dashboard. Older detail may be unavailable even when totals remain. IP addresses are direct peers. A restart changes the keyed path fingerprints. Headers, raw paths, cookies, credentials, query strings and bodies are omitted. Exported events include IP addresses.

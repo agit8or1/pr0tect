@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.9
+
+- Open Protection → Routing map to trace services or draft an HTTPS route without contacting an origin. Each service still has its own listener port.
+- Explore loaded rule IDs, attack categories and named CVEs on the dashboard. Filter by service and review exceptions and higher paranoia levels.
+- [Screenshots and validation](docs/GATEWAY_ACCEPTANCE.md)
+
 ## v0.1.0-beta.8
 
 - Restore the WAF startup check used when staging an update from older builds. If the beta.7 candidate test failed, check GitHub again and review beta.8.
