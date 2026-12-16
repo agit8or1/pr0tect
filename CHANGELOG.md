@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.18 · Main release
+
+- Display attack-tagged rules as a subset of loaded OWASP conditional rules. Keep all loaded IDs and the malware database separate.
+- Show running HTTPS services with ready workers, virtual patches by source and mode, upload scanner assignments and distinct attack rule matches in retained traffic.
+- Exclude stopped services, maintenance, changed bindings and suspended patches from applicable counts. No policy or database changes are required.
+
 ## v0.1.0-beta.17 · Main release
 
 - Install a local ClamAV runtime from pinned Ubuntu packages through Upload protection. FreshClam checks every six hours. A replacement worker verifies and compiles the databases before activation.

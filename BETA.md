@@ -1,10 +1,14 @@
-# pr0tect v0.1.0-beta.17
+# pr0tect v0.1.0-beta.18
 
-**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/3ac8230a144cb74a6d0f7c00c41a59177a64a2c1) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
+**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/bc4840183bf8024be87507cc66d6d25dcfbf423d) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
 
-The pinned package SHA-256 is `2fedb1c1615f695dfcd2e1220633a05d63247a22dc55635e7aa1fa467e48b446`. The package revision precedes the installer and documentation commits by design.
+The pinned package SHA-256 is `630631c2b9055e150e1135c0e8df9214216a85382b0c29e37149715e58db42fe`. The package revision precedes the installer and documentation commits by design.
 
-## New in beta.17
+## New in beta.18
+
+Open [What gets checked?](docs/BETA18.md) on Gateway health. Compare attack-tagged OWASP rules with all loaded conditional rules, view policy levels and see which services use path checks and upload scanning.
+
+## Beta.17
 
 Open [Upload protection](docs/BETA17.md) under Threat Intelligence to set up a local malware signature database and assign HTTPS services. The browser can install the private scanner on Ubuntu 24.04 amd64 without root. Loading the database and enabling a service are separate steps.
 
@@ -32,9 +36,9 @@ Open **Threat Intelligence → Schedules** for live synchronization status. The 
 
 See the [operator guide](docs/BETA11.md) for live upgrade steps, the feed sync wizard, signature review, AI connectivity checks and monthly usage.
 
-## Upgrading from beta.9 through beta.16
+## Upgrading from beta.9 through beta.17
 
-On a private test guest, take an encrypted VM snapshot. Open **Software updates → Check GitHub** and review the package above. Installation restarts the gateway. After the restart confirm beta.17 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
+On a private test guest, take an encrypted VM snapshot. Open **Software updates → Check GitHub** and review the package above. Installation restarts the gateway. After the restart confirm beta.18 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
 
 The gateway now starts background threat feed downloads. Check available storage and outbound access before upgrading. Review [feed behavior](docs/DEVELOPMENT_GATEWAY.md) and [remaining acceptance work](docs/TENANT_GATEWAY.md#resumable-checklist).
 
