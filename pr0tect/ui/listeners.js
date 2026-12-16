@@ -41,7 +41,7 @@ function liveWizard(){
  field('ca','Optional origin CA bundle · PEM','','file')+field('cert','Listener certificate chain · PEM','','file')+
  field('key','Matching unencrypted private key · PEM','','file')+'</div>'+
  '<p id="lr-cert-tip">For automatic renewal, configure a Certbot certificate named pr0tect-SERVICE_ID on the VM first. Use a trusted management connection. '+(liveEdit?'Blank file fields retain the existing certificates and key.':'Leave the listener files blank to generate a 90-day self-signed certificate for private testing.')+' Verify its fingerprint before trusting it. Keys stay on this VM.</p>'+
- serviceRouteFields()+'<p id="lr-result" role="status"></p>'+button('protect:test','Test origin & review','primary')+button('recipe:port','Suggest free port')+button('recipe:save','Save template')+button('recipe:restore','Load template')+'</section></div>';
+ serviceRouteFields()+'<p id="lr-result" role="status"></p>'+button('protect:test','Test origin & review','primary')+button('recipe:port','Suggest free port')+button('recipe:save','Save template')+(liveEdit?'':button('recipe:restore','Load template')+button('recipe:draft','Save draft')+button('recipe:load','Load draft'))+'</section></div>';
 }
 async function protectAction(key,name){
  if(livePending||!data.protection)return;
@@ -316,6 +316,21 @@ document.addEventListener('click',async ev=>{
   $('lr-port').value=p;return;
  }
  const fields=['kind','upstream','methods','rate','algorithm','weight','recovery','interval','sticky'];
+ if(op==='draft'||op==='load'){
+  const name=prompt('Private draft ID · lowercase, digits and hyphens. Certificate files are never saved.');
+  if(!name)return;
+  const keys=[...fields,'network','name','host','port','address','path','identity','public','dispatch','prefix','exact','allow','deny','servers'];
+  const body={name};if(op==='draft')body.fields=Object.fromEntries(keys.map(k=>[k,$('lr-'+k).value]));
+  const r=await customerRequest('customers/draft',JSON.stringify(body));
+  if(r.error)throw Error(r.error);
+  if(op==='load'){
+   if(!r.fields?.name&&!r.fields?.kind)throw Error('Draft not found.');
+   for(const k of keys)if(k in r.fields)$('lr-'+k).value=r.fields[k];
+   for(const k of ['cert','key','ca'])$('lr-'+k).value='';
+   protocolFields();
+  }
+  toast(op==='draft'?'Private draft saved':'Loaded. Re-select certificate files before testing.');return;
+ }
  if(op==='save'){localStorage.setItem('pr0tect-profile',JSON.stringify(Object.fromEntries(fields.map(k=>[k,$('lr-'+k).value]))));toast('Browser template saved without network or identity fields');return}
  if(op==='restore'&&!liveEdit){
   const tpl=JSON.parse(localStorage.getItem('pr0tect-profile'));if(!tpl)throw Error('Save a template on this browser first.');

@@ -456,6 +456,10 @@ class Software:
                         record['evidence'] = evidence
                     (dest / 'build.json').write_text(json.dumps(record))
                 require(not app.is_symlink() and table(app) == target['package_sha256'])
+                # Earlier gateways interpret every MFA-enabled operator as a platform admin.
+                if self.browser and (Path.home()/'listeners/rbac-v1').exists():
+                    if not (app/'pr0tect/customers.py').is_file() or not (app/'pr0tect/ui/customers.html').is_file():
+                        raise UpdateError('This build lacks tenant access controls. Restore the matching pre-migration VM backup offline.')
                 require(not (dest / 'run').is_symlink() and (dest / 'run').is_file())
                 record = metadata(dest)
                 require(identity(record) == target and record.get('evidence') == evidence)

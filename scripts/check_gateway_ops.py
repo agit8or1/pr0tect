@@ -241,6 +241,17 @@ async def browser(app,output):
         await page.locator('[data-action="useDraft"]').click()
         await expect(page.locator('#lr-host')).to_have_value('site.example')
         await expect(page.locator('#lr-upstream')).to_have_value('9443')
+        await page.select_option('#lr-preset','wp')
+        await expect(page.locator('#lr-kind')).to_have_value('https')
+        await page.locator('[data-action="recipe:port"]').click()
+        assert int(await page.locator('#lr-port').input_value())!=service['port']
+        page.once('dialog',lambda dialog:asyncio.create_task(dialog.accept('testdraft')))
+        await page.locator('[data-action="recipe:draft"]').click()
+        await expect(page.locator('#toast')).to_contain_text('Private draft saved')
+        await page.fill('#lr-host','other.example')
+        page.once('dialog',lambda dialog:asyncio.create_task(dialog.accept('testdraft')))
+        await page.locator('[data-action="recipe:load"]').click()
+        await expect(page.locator('#lr-host')).to_have_value('site.example')
         assert len(app.listeners.items)==1
         await page.set_viewport_size(dict(width=1366,height=768))
         await page.locator('nav [data-action="routing"]').click()

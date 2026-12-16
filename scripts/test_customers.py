@@ -105,3 +105,69 @@ class Tenants(unittest.IsolatedAsyncioTestCase):
             writer.close()
             with self.assertRaises((OSError,ssl.SSLError)):
                 await asyncio.open_connection(service.bind,service.c['port'],ssl=trust,server_hostname='unknown.example')
+
+    async def test_session_boundary(self):
+        import hashlib
+        import time
+        from pr0tect.management import Security
+        auth=self.app.authorization
+        auth.security=Security(self.routes.folder/'security.policy')
+        auth.csrf=self.app.token
+        now=time.monotonic()
+        peer='127.0.0.1'
+        auth.sessions[hashlib.sha256(b'operator-test').digest()]=('audit',peer,now,now)
+        for path in ('/api/security/save','/api/security/status','/api/security/revoke','/api/live/status','/api/state'):
+            head=SimpleNamespace(method=b'GET' if path=='/api/state' else b'POST',target=path.encode(),
+                 headers=[(b'cookie',b'__Host-pr0tect=operator-test'),(b'content-type',b'application/json'),
+                          (b'origin',self.app.url.encode()),(b'x-pr0tect-session',self.app.token.encode())])
+            msg=SimpleNamespace(head=head,body=b'')
+            with self.assertRaises(Refused) as denied:
+                result=await auth.guard(msg,peer)
+                if result is None:
+                    await self.app.route(msg)
+            self.assertEqual(denied.exception.status,403)
+
+    async def test_private_source_groups(self):
+        port=test_live.free_port()
+        pairs=[]
+        for n in (1,2):
+            async def serve(reader,writer,value=n):
+                if await reader.read(32):
+                    writer.write(bytes([value]))
+                writer.close()
+            backend=await asyncio.start_server(serve,'127.0.0.3',0)
+            self.addCleanup(backend.close)
+            source='127.0.0.'+str(n)
+            network='net'+str(n)
+            await self.tenant(network,network=source+'/32')
+            cfg=dict(self.cfg,name=network,address='127.0.0.3',kind='tcp',port=port,allow=source,
+                     cert='',ca='',key='',upstream=backend.sockets[0].getsockname()[1],
+                     route=dict(network=network,dispatch='source'))
+            await self.add(cfg)
+            pairs.append((source,n))
+        for source,n in pairs:
+            reader,writer=await asyncio.open_connection('127.0.0.1',port,local_addr=(source,0))
+            writer.write(b'check')
+            self.assertEqual(await asyncio.wait_for(reader.read(8),2),bytes([n]))
+            writer.close()
+        bad=await self.request('test',**dict(cfg,name='overlap'))
+        self.assertIn('disjoint',bad['error'])
+
+    async def test_drain_fail_closed(self):
+        node=dict(address='127.0.0.2',port=self.cfg['upstream'],weight=1)
+        first=await self.add(dict(self.cfg,address='127.0.0.3',route=dict(algorithm='primary',servers=[node])))
+        self.assertTrue((await self.call(first)).endswith(b'ok'))
+        self.received.clear()
+        self.assertNotIn('error',await self.request('drain',name='portal',index=1,drain=True))
+        self.assertIn(b'503',await self.call(first))
+        self.assertFalse(self.received)
+        self.assertEqual(json.loads((self.routes.folder/'portal.json').read_bytes())['route']['draining'],[1])
+        self.assertNotIn('error',await self.request('drain',name='portal',index=1,drain=False))
+        self.assertTrue((await self.call(first)).endswith(b'ok'))
+        first.pool.nodes[0].update(healthy=True,active=2)
+        first.pool.algorithm='least'
+        first.pool.sticky=30
+        self.assertIs(first.pool.select(False,'client'),first.pool.nodes[1])
+        first.pool.nodes[1]['active']=4
+        self.assertIs(first.pool.select(False,'client'),first.pool.nodes[1])
+        self.assertIs(first.pool.select(False,'another'),first.pool.nodes[0])

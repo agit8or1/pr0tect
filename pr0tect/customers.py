@@ -159,6 +159,13 @@ class Customers:
                 continue
             row=s.status()
             row['layers']=self.layers(s)
+            if s.c['kind']=='https':
+                rules=self.app.firewall
+                row['inspection']=dict(ready=bool(rules.pools) and rules.available,
+                    policy=rules.state['current']['policies'].get(s.c['name'],{}),
+                    custom=[r['id'] for r in self.app.settings.config['rules'] if r['service']==s.c['name']],
+                    patches=[dict(template=r['rule']['name'],state=r['state']) for r in
+                        self.app.intelligence.view()['rules'] if r['attached'] and r['service']==s.c['name']])
             row['effective']={key:self.limit(s,key) for key in ('connections','max_body','rate')}
             row['effective']['rate']=min(s.c['rate'],row['effective']['rate'])
             row['alerts']=[]
@@ -177,7 +184,7 @@ class Customers:
         versions=[]
         with closing(sqlite3.connect(self.path)) as db:
             for v,k,t,n,at in db.execute('SELECT id,kind,owner,subject,at FROM versions ORDER BY id DESC'):
-                if platform or t in tenants:
+                if k!='draft' and (platform or t in tenants):
                     versions.append(dict(id=v,kind=k,owner=t,subject=n,at=at))
                     if len(versions)>=100:
                         break
@@ -189,6 +196,20 @@ class Customers:
     async def request(self,actor,action,d):
         role,ids=self.account(actor)
         platform=role=='platform'
+        if action=='draft':
+            if not platform:
+                raise Refused(403)
+            key=identifier(d['name'])
+            if 'fields' not in d:
+                return dict(fields=self.data.get(('draft',actor,key),{}))
+            fields=d['fields']
+            allowed={'kind','upstream','methods','rate','algorithm','weight','recovery','interval','sticky',
+                     'network','name','host','port','address','path','identity','public','dispatch','prefix','exact',
+                     'allow','deny','servers'}
+            require(type(fields) is dict and set(fields)<=allowed and
+                    all(type(v) is str and len(v)<=4096 for v in fields.values()))
+            self.set('draft',actor,key,fields,actor)
+            return dict(saved=True)
         if action=='read':
             return self.view(actor)
         if role=='auditor':

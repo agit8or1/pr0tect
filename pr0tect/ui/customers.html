@@ -41,11 +41,11 @@ function render(){
  }
 
  for(const s of ss){
- html+='<hr><b>'+e(s.name+' · '+s.kind+' · '+s.host)+'</b> · '+(s.running?'Listening':'Stopped')+' · '+s.active+' active · '+(s.counts.forwarded||0)+' forwarded · '+(s.counts.blocked||0)+' blocked<p>'+e((s.public_ip||'VIP unverified')+':'+(s.route.public_port||s.port)+' → '+s.bind+':'+s.port+' → '+s.pool.map(b=>b.address+':'+b.port+' '+(b.healthy==null?'Unchecked':b.healthy?'Healthy':'Failed')).join(', '))+'</p>'+e(s.alerts.join(' '));
+ html+='<hr><b>'+e(s.name+' · '+s.kind+' · '+s.host)+'</b> · '+(s.paused?'Policy disabled':s.running?'Listening':'Stopped')+' · '+s.active+' active · '+(s.counts.forwarded||0)+' forwarded · '+(s.counts.blocked||0)+' blocked<p>'+e((s.public_ip||'VIP unverified')+':'+(s.route.public_port||s.port)+' → '+s.bind+':'+s.port+' → '+s.pool.map(b=>b.address+':'+b.port+' '+(b.healthy==null?'Unchecked':b.healthy?'Healthy':'Failed')).join(', '))+'</p>'+e(s.alerts.join(' '));
  if(s.expires)html+='<p>Certificate expires '+e(s.expires)+' · SHA-256 '+e(s.fingerprint)+'</p>';
  if(['operator','platform','customer'].includes(d.role))html+=['probe',s.running?'stop':'start'].map(op=>'<button data-op="'+op+'" data-t="'+t+'" data-n="'+s.name+'">'+op+'</button>').join(' ');
  const layer={...s.layers.service};if(s.kind!=='https')delete layer.max_body;
- html+=box('Effective policy and origin','<p>The smallest limit wins. All deny lists apply. Unknown countries are blocked when filtering is enabled.</p>'+dump({effective:s.effective,allowed:s.allow,blocked:s.deny,...s.layers})+(['operator','auditor'].includes(d.role)?'':form('service',t,s.name,layer,'Save service policy')));
+ html+=box('Effective policy and origin','<p>The smallest limit wins. All deny lists apply. Unknown countries are blocked when filtering is enabled.</p>'+dump({effective:s.effective,allowed:s.allow,blocked:s.deny,inspection:s.inspection,...s.layers})+(['operator','auditor'].includes(d.role)?'':form('service',t,s.name,layer,'Save service policy')));
  }
  const ev=d.events.filter(x=>ss.some(s=>s.name===x.service));
  html+=box('Recent events · '+ev.length,'<pre>'+e(ev.map(x=>new Date(x.time*1000).toLocaleString()+' '+x.service+' '+x.client+' '+x.result+' '+x.reason).join('\n'))+'</pre>')+'</section>';

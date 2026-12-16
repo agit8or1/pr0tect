@@ -53,6 +53,8 @@ def main():
         print('Private setup key for', name, base64.b32encode(seed).decode(), flush=True)
         code = getpass.getpass('Current six-digit code: ')
         access.register(db, access.Login(TENANT, name, password, code), seed)
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='gateway_roles'").fetchone():
+            db.execute("INSERT OR REPLACE INTO gateway_roles VALUES(?,'platform','[]')",(name,))
     print('Administrator enrolled. Sign in with the NEXT authenticator code.')
 
 
