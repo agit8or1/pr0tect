@@ -1,0 +1,19 @@
+{
+  "at": 1797435165,
+  "concurrency": 4,
+  "requests": 100,
+  "origins": [
+    50,
+    50
+  ],
+  "host_cpus": 16,
+  "elapsed_seconds": 2.371,
+  "parent_cpu_seconds": 2.371,
+  "parent_peak_kib": 53600,
+  "child_peak_kib": 48832,
+  "median_ms": 86.49,
+  "p95_ms": 92.66,
+  "p99_ms": 104.56,
+  "requests_per_second": 42.18,
+  "scope": "Loopback TLS with native inbound CRS, two test origins, shared VM. No customer traffic."
+}

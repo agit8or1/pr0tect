@@ -1,6 +1,6 @@
 # Standalone gateway installation
 
-> **Development only.** The pinned installer URLs below require unpublished commits. Do not run these commands or provision appliances from this branch until published. See [private development testing](DEVELOPMENT_GATEWAY.md) for the local archive procedure. GitHub update checks on main cannot install this preview.
+> **Development only.** These pins target the private development preview. Use a disposable isolated guest only. Never repair an operating gateway with this preview. See [private development testing](DEVELOPMENT_GATEWAY.md) for the local archive procedure. GitHub update checks on main cannot install this preview.
 
 [Full deployment and operations guide](OPERATIONS.md) · [Firewall and NAT](OPERATIONS.md#configure-the-firewall) · [Fresh install](#fresh-install-and-enrollment)
 
@@ -10,12 +10,12 @@ For new cloud-image guests, see [headless VM provisioning and reboot checks](APP
 
 ## Existing installation · Upgrade to live service protection
 
-**The published beta.9 uses main.** If Software updates shows `main`, use [Check GitHub](#github-software-updates). If the installed build still follows the previous wizard branch, use the pinned repair command below once to migrate. Back up the VM first, verify management access restrictions, retain console access and schedule downtime. The gateway process restarts. After signing in check for the intended revision. This checkout targets `8ef3e8cfbe`. See [Settings](SETTINGS.md) for users, signatures and certificate management.
+**The published beta.9 uses main.** If Software updates shows `main`, use [Check GitHub](#github-software-updates). If the installed build still follows the previous wizard branch, use the pinned repair command below once to migrate. Back up the VM first, verify management access restrictions, retain console access and schedule downtime. The gateway process restarts. After signing in check for the intended revision. This checkout targets `e6df8984ba`. See [Settings](SETTINGS.md) for users, signatures and certificate management.
 
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to install the live gateway branch and retain existing accounts. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/b0836efc8a01c984968035eea39f4560c98b45fb/scripts/install-service.sh -o "$f"; echo "663f0895296fc4cf140ded675e16f30ac2c2ef48fe6d5fd2c3a4bf2e08a4bca3  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/42960506a4c8d34ab2673dce0d6caa5a3dc7aa63/scripts/install-service.sh -o "$f"; echo "990d9e83813a8b70c93bee8aec61e858ce9c6c93badf4fb948ffe269f6371ca7  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -44,7 +44,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/b0836efc8a01c984968035eea39f4560c98b45fb/scripts/install-service.sh -o "$f"; echo "663f0895296fc4cf140ded675e16f30ac2c2ef48fe6d5fd2c3a4bf2e08a4bca3  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/42960506a4c8d34ab2673dce0d6caa5a3dc7aa63/scripts/install-service.sh -o "$f"; echo "990d9e83813a8b70c93bee8aec61e858ce9c6c93badf4fb948ffe269f6371ca7  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin security**.
