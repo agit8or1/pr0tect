@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.10",
+      "date": "2026-12-16",
+      "title": "Tenant gateways, shared routing and threat intelligence",
+      "changes": [
+        "Use Customers to delegate access, review effective policies and set connection limits.",
+        "Share HTTPS endpoints, configure private RD Gateway pairs and manage origin pools.",
+        "Search synchronized advisories and stage monitored mitigations in Threat Intelligence.",
+        "All releases follow main. Back up the complete test VM before tenant migration."
+      ]
+    },
+    {
       "version": "0.1.0-beta.10.dev.4",
       "date": "2026-12-16",
       "title": "Channel-aware GitHub update discovery",

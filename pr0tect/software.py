@@ -155,9 +155,8 @@ def git(folder, *args):
 
 
 def channel_for(version):
-    if re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+-beta[.][0-9]+[.]dev[.][0-9]+',version or ''):
-        return 'development'
-    return BRANCH
+    # Only this historical preview shipped with development-channel discovery.
+    return 'development' if version == '0.1.0-beta.10.dev.4' else BRANCH
 
 
 def branch_ref(channel):

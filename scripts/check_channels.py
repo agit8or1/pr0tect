@@ -16,10 +16,10 @@ def probe(previous):
         data=json.loads(sw.download(sw.MANIFEST.format(tip),256*1024))
         sw.require(data['project']==sw.PROJECT and data['schema']=='pr0tect-reviewed-build-v1')
         targets[tip]=sw.identity(data)
-    verify_installers(tips['development'],targets[tips['development']])
+    verify_installers(tips['main'],targets[tips['main']])
+    sw.require(targets[tips['main']]==targets[tips['development']])
     rows=[]
-    for branch,tip,decision in [('main',tips['main'],'current'),('development',previous,'review'),
-                                ('development',tips['development'],'current')]:
+    for branch,tip,decision in [('main',tips['main'],'current'),('development',previous,'review')]:
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)
             release=package(root,targets[tip])

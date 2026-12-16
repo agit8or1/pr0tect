@@ -86,7 +86,7 @@ function softwarePage(){
  }
  return title+`<section class="surface softwarePanel"><h2>Running build · ${data.version?esc("v"+data.version)+" · ":""}${esc(s.current.slice(0,12))}</h2>
  <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
- <p>${s.channel==='development'?'Development preview for isolated VMs. Checks follow development. Verify a backup before installing.':'Release builds follow main. Development previews require a separate test installation.'}</p>
+ <p>${s.channel==='development'?'Development preview for isolated VMs. Checks follow development. Verify a backup before installing.':'All releases, including betas, are published on main. Back up the entire VM before installing.'}</p>
  <p>${s.trust==='blocked'?'Updates blocked. Check the local release policy.':s.trust==='required'?'Updates and rollbacks require publisher and reviewer signatures. '+(s.running_review?'Running build review verified · '+esc(s.running_review)+'.':'Running build has no verified review under this policy.'):'Updates trust GitHub without independent release signatures.'} New system packages require a VM administrator.</p></section>
  <section class="surface softwarePanel">${panel}
  ${softwareCheckedAt?'<p>Last GitHub check · '+esc(softwareCheckedAt)+'</p>':''}</section>

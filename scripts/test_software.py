@@ -312,7 +312,7 @@ class Updates(unittest.TestCase):
 
     def test_channels_isolated(self):
         self.assertEqual(self.up.status()['channel'],'main')
-        for version in ('0.1.0-beta.9','0.1.0','dev','0.1.0-beta.10.dev.test',None):
+        for version in ('0.1.0-beta.9','0.1.0-beta.10','0.1.0-beta.11.dev.1','0.1.0','dev','0.1.0-beta.10.dev.test',None):
             self.assertEqual(sw.channel_for(version),'main')
         with self.assertRaises(sw.Invalid):
             sw.git_tip('other')
