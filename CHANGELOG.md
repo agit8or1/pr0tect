@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.10 · Main release
+
+- Promote the tenant gateway, shared frontends, private RD Gateway pairs, backend pools and threat intelligence from the development previews.
+- Publish every beta and release on main. Existing beta.9 installations use their browser updater.
+- Back up the full guest before the role migration. See the [release notes](BETA.md) for recovery and test limits.
+
 ## v0.1.0-beta.10.dev.4 · Development branch
 
 - Select development for installed beta development previews. Continue using main for releases.

@@ -1,8 +1,14 @@
-# pr0tect v0.1.0-beta.9
+# pr0tect v0.1.0-beta.10
 
-**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/4c54f5d9667d2fdfca66b4f94f34c117dec3eda2) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
+**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/c4459b6d8d44a3f9008037f96c862bc674931e76) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
 
-The pinned package SHA-256 is `74d326ef68ef2b4a14dc34652eb352829b8f51d868e758a9103a20e20ff8909e`. The package revision precedes the installer and documentation commits by design.
+The pinned package SHA-256 is `53585314abb0f26ee000b7cc95187c9d5def09b7e6705ca2406a2d1c9f548432`. The package revision precedes the installer and documentation commits by design.
+
+## Upgrading from beta.9
+
+On a private test guest, take an encrypted VM snapshot. Open **Software updates → Check GitHub** and review the package above. Installation restarts the gateway. After the restart confirm beta.10 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
+
+The gateway now starts background threat feed downloads. Check available storage and outbound access before upgrading. Review [feed behavior](docs/DEVELOPMENT_GATEWAY.md) and [remaining acceptance work](docs/TENANT_GATEWAY.md#resumable-checklist).
 
 ## Start testing
 

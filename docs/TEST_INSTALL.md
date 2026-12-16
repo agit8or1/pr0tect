@@ -1,8 +1,8 @@
 # Standalone gateway installation
 
-> **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
+> **Tenant gateway guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
 
-> **Development only.** These pins target the private development preview. Use a disposable isolated guest only. Never repair an operating gateway with this preview. See [private development testing](DEVELOPMENT_GATEWAY.md) for the local archive procedure. GitHub update checks on main cannot install this preview.
+> **Beta.10 for isolated testing.** Use a dedicated test guest. Schedule downtime and take an encrypted VM snapshot before upgrading. The gateway starts background feed downloads. Leave space for the advisory index, revisions and staging files.
 
 [Full deployment and operations guide](OPERATIONS.md) · [Firewall and NAT](OPERATIONS.md#configure-the-firewall) · [Fresh install](#fresh-install-and-enrollment)
 
@@ -14,14 +14,12 @@ For new cloud-image guests, see [headless VM provisioning and reboot checks](APP
 
 ### One-time transition on a disposable VM
 
-**Beta.9 at `4c54f5d9667d` checks main.** The message that installed files match main is expected. It cannot discover development previews. Earlier previews through dev.3 also check main. No change to GitHub alone can switch the updater in those builds while main remains unchanged.
+Beta.9 already follows main. Open **Software updates → Check GitHub**. Review and install beta.10 when ready. The dev.4 preview follows development for this transition. After upgrading, verify **v0.1.0-beta.10 · c4459b6d8d44** and **agit8or1/pr0tect · main**. Check service health, routing, certificates and customer assignments. No reinstall is needed for a working beta.9 updater.
 
-Use the command below only on a disposable private clone after taking an encrypted VM snapshot. Isolate customer traffic, DNS, external integrations and network access first. The repair installs prerequisites and restarts the service. Keep console access. If a signed release policy is configured, do not remove it to install this preview. Use a fresh isolated VM instead.
-
-After startup verify **v0.1.0-beta.10.dev.4**, revision `adad6adad598`, and **agit8or1/pr0tect · development** under Software updates. Check GitHub should report the current preview or open a review for a newer development descendant. Do not use this procedure to update an operating gateway.
+Use the following repair procedure only for a legacy guest that cannot use the normal updater. It installs prerequisites and restarts the service. Keep management access private and retain console access. Never remove a signed update policy to install this beta.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/3e28db2c32fbfc13bb02bd3aa29f8d1278e3decd/scripts/install-service.sh -o "$f"; echo "fe84b018c9934c8c0a47f5ebb86fc2a4f3fb5e8e25bf60106751f636543c80b0  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/e985ef8eb67d62a47c972351845413f3717907e1/scripts/install-service.sh -o "$f"; echo "dab09e8637c2d9b8990f7fb16a0ffe6665317b2f485f1a5bbfb40e1a90b0c88c  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -50,7 +48,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/3e28db2c32fbfc13bb02bd3aa29f8d1278e3decd/scripts/install-service.sh -o "$f"; echo "fe84b018c9934c8c0a47f5ebb86fc2a4f3fb5e8e25bf60106751f636543c80b0  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/e985ef8eb67d62a47c972351845413f3717907e1/scripts/install-service.sh -o "$f"; echo "dab09e8637c2d9b8990f7fb16a0ffe6665317b2f485f1a5bbfb40e1a90b0c88c  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin security**.
@@ -104,7 +102,7 @@ sudo journalctl -u pr0tect -n 30 --no-pager -o cat | grep 'one-time code' | tail
 
 The updater checks github.com via Git HTTPS first. If both Git and the GitHub API are unavailable, the updater can compare the published manifest. A cached match cannot establish the latest revision or authorize installation. For DNS, TLS or connectivity errors, check the VM's access to api.github.com, raw.githubusercontent.com and codeload.github.com over HTTPS. For a local integrity mismatch, inspect unexpected changes before repairing. A new review invalidates earlier confirmation codes.
 
-On demand, release builds check `main` and previews from beta.10.dev.4 check `development`. The installer pins a fixed build. By default, subsequent updates trust GitHub and the pinned file table. [Signed web updates](RELEASE_REVIEW.md#signed-web-updates) can require separate publisher and reviewer signatures. No independently signed release is available yet. Changed pinned Python wheels are staged in a separate environment. New host packages or migration from another channel require the VM installer. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
+Every release checks `main` on demand. Only the historical dev.4 preview checks `development`. The installer pins a fixed build. By default, subsequent updates trust GitHub and the pinned file table. [Signed web updates](RELEASE_REVIEW.md#signed-web-updates) can require separate publisher and reviewer signatures. No independently signed release is available yet. Changed pinned Python wheels are staged in a separate environment. New host packages or migration from another channel require the VM installer. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
 
 ## Two-guest recovery rehearsal
 

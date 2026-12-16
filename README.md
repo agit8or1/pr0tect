@@ -1,8 +1,6 @@
-**[Update channel guide · 0.1.0-beta.10.dev.4](docs/UPDATE_CHANNELS.md)** · New preview builds check development. Beta.9 continues to check main.
+**[v0.1.0-beta.10 on main](BETA.md)** · [Install or upgrade](docs/TEST_INSTALL.md) · [Customer administration and routing](docs/TENANT_GATEWAY.md) · [Release policy](docs/UPDATE_CHANNELS.md)
 
-**[Tenant gateway · 0.1.0-beta.10.dev.3](docs/TENANT_GATEWAY.md)** · Development branch for isolated evaluation. Includes scoped roles, shared frontends, private RD Gateway pairs, routing policies and threat intelligence.
-
-**[v0.1.0-beta.9 · Acceptance report](docs/GATEWAY_ACCEPTANCE.md)** · [Main release v0.1.0-beta.9](BETA.md) · [Settings and TLS](docs/SETTINGS.md) · [Install or upgrade](docs/TEST_INSTALL.md)
+Every release, including each beta, is published on `main`. Beta.9 users can check for beta.10 under **Software updates → Check GitHub**. Back up the complete test VM first.
 
 <div align="center">
 

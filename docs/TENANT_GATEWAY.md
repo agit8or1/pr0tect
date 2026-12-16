@@ -1,6 +1,6 @@
 # Tenant gateway · 0.1.0-beta.10.dev.3
 
-Development branch only. Use an isolated private VM. No production readiness, HA, public firewall or native RD client sign-off. The [earlier preview](DEVELOPMENT_GATEWAY.md) documents the threat database, CRS compatibility and validation fixtures.
+Included in [beta.10 on main](../BETA.md). Use an isolated private VM. No production readiness, HA, public firewall or native RD client sign-off. The [earlier preview](DEVELOPMENT_GATEWAY.md) documents the threat database, CRS compatibility and validation fixtures.
 
 ## Operator guide
 
@@ -48,7 +48,7 @@ The default global service limit is 32. The portal allows up to 256, subject to 
 
 On first managed startup the gateway copies the operator SQLite database to a private pre-migration backup under the listener directory. The new gateway_roles table maps existing MFA administrators to platform access. The first enrollment and console recovery administrator receive platform access. The new customers.sqlite schema version 1 journals settings and policy revisions. Legacy services use the default customer. Existing tenant networks initialize matching customer records. Existing listener files, certificates, history and custom rules stay in place. A local rbac-v1 marker protects against reopening without the required databases. Keep all state and backups encrypted at rest.
 
-For a disposable test guest follow the [pinned installer guide](TEST_INSTALL.md). The dev.3 evidence below uses `e6df8984ba253c7388162a3d6b13405ec6bfd827`. The current development installer selects dev.4 at `adad6adad598e019b8eb8d7d7e2a4d1736b4d06a`. The managed updater on main cannot discover this development build. The beta.9 updater was tested using the locally archived GitHub revision. The fresh package test runs with an isolated home. Neither exercises a production systemd deployment.
+For a disposable test guest follow the [pinned installer guide](TEST_INSTALL.md). The dev.3 evidence below uses `e6df8984ba253c7388162a3d6b13405ec6bfd827`. The published beta.10 installer selects `c4459b6d8d44a3f9008037f96c862bc674931e76`. The beta.9 updater can discover beta.10 on main. The beta.9 updater was tested using the locally archived GitHub revision. The fresh package test runs with an isolated home. Neither exercises a production systemd deployment.
 
 Before upgrading take a consistent encrypted snapshot of the entire VM, including operator, listener, settings, ruleset, intelligence, certificate and launcher state. For policy rollback select a prior version under **Customers → Configuration history**. This records another revision. For pool maintenance use **Drain** or **Resume**. Listener transfer is an authenticated encrypted archive restored inactive. Recreate the authorized network settings on the destination first. This archive is not a full system backup. For binary rollback isolate the VM and restore the complete matching snapshot. Do not run an older gateway with a new operator database. Older code can give delegated accounts platform privileges. The browser updater rejects packages missing the customer implementation once migration has run.
 
