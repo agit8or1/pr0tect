@@ -103,13 +103,64 @@ class Operations:
                     assignments.setdefault(code, [])
         rows = [r for r in self.app.settings.signatures.values() if r['id'] in assignments and r['directive']=='SecRule']
         counts = Counter(t for r in rows for t in set(r['tags']))
-        return dict(ids=len(assignments), tagged=sum(bool(r['tags']) for r in rows),
+        return dict(ids=len(assignments), conditions=len(rows), tagged=sum(bool(r['tags']) for r in rows),
                     categories=dict(counts), linked=sum(bool(r['cves']) for r in rows),
                     cves=sorted({c for r in rows for c in r['cves']}),
                     services=services, levels={k:m['settings'].get('level') for k,m in ready.items()},
                     responses=sum(f.startswith('RESPONSE-') for f in (fw.manifest or {}).get('files',[])),
                     unavailable=sorted(set(pools)-set(ready)),
                     files=len({f for m in ready.values() for f in m['loaded'] if f in m['files']})), assignments
+
+    def service_checks(self):
+        """Count each worker ID once. PL metadata cannot prove execution."""
+        from .intelligence import binding
+        intel=self.app.intelligence
+        uploads=intel.uploads.status()
+        fw=self.app.firewall
+        active={}
+        for rule in intel.state['rules'].values():
+            if rule['state'] in ('block','monitor'):
+                active.setdefault(rule['service'],[]).append(rule)
+        result={}
+        cache={}
+        for name,item in intel.services().items():
+            running=bool(item.server and item.server.is_serving() and not self.app.customers.paused(item))
+            pool=fw.pools.get(name,fw.pools[''])
+            manifest=pool.manifest
+            waf=None
+            if running and manifest and pool.health()['ready']:
+                if id(manifest) not in cache:
+                    ids=set(manifest['accepted_ids'])
+                    rows={r['id']:r for r in manifest['rows'] if r['id'] in ids and r['directive']=='SecRule'}
+                    tagged=[r for r in rows.values() if r['tags']]
+                    removed=set(manifest.get('removed',[]))
+                    settings=manifest['settings']
+                    level=settings.get('level')
+                    levels=Counter(str(r['level']) for r in tagged if r['id'] not in removed)
+                    cache[id(manifest)]=dict(ids=len(ids),conditions=len(rows),tagged=len(tagged),
+                        removed=sum(r['id'] in removed for r in tagged),levels=dict(levels),
+                        within=sum(levels[str(i)] for i in range(1,level+1)) if level in (1,2,3,4) else None,
+                        mode=settings['mode'],level=level,response=settings['response'],package=manifest['package'])
+                waf=cache[id(manifest)]
+            attached=uploads['services'].get(name)
+            upload='off' if not attached else ('binding changed' if not attached['attached'] else
+                    'stopped' if not running else 'unavailable' if not uploads['ready'] else attached['mode'])
+            counts=Counter()
+            cves=set()
+            detached=0
+            for rule in active.get(name,[]):
+                if rule['binding']!=binding(item):
+                    detached+=1
+                elif running and not intel.state['suspend']:
+                    counts[rule['library']]+=1
+                    counts[rule['state']]+=1
+                    if rule.get('cve'):
+                        cves.add(rule['cve'])
+            custom=sum(r['enabled'] and r['service']==name for r in self.app.settings.config['rules']) if running else 0
+            result[name]=dict(custom=custom,waf=waf,running=running,upload=upload,
+                upload_mode=attached['mode'] if attached else None,
+                patches=dict(counts),patch_cves=len(cves),detached=detached)
+        return result
 
     def snapshot(self):
         rows = self.app.settings.signatures
@@ -122,7 +173,7 @@ class Operations:
                                for i in ids if i in rows and rows[i]['tags']
                                and e.get('crs')==(self.app.firewall.manifest or {}).get('package')]))
         activity = self.app.listeners.activity
-        return dict(coverage=self.coverage()[0],at=int(time.time()),started=activity.started,hardware=self.hardware(),series=activity.series(),
+        return dict(checks=self.service_checks(),coverage=self.coverage()[0],at=int(time.time()),started=activity.started,hardware=self.hardware(),series=activity.series(),
                     limited=len(activity.events)==activity.events.maxlen,events=result,
                     rules=self.app.firewall.status(),reviews=self.reviews,review_error=self.review_error)
 

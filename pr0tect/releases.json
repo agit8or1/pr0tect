@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.18",
+      "date": "2026-12-16",
+      "title": "See what each service checks",
+      "changes": [
+        "Open What gets checked? to compare running HTTPS services with ready WAF workers, custom policies, virtual patches and malware scanning.",
+        "Separate loaded OWASP rules, paranoia levels and observed matches. See when monitoring, maintenance or changed bindings affect inspection."
+      ]
+    },
+    {
       "version": "0.1.0-beta.17",
       "date": "2026-12-16",
       "title": "Verified malware signatures for HTTPS uploads",

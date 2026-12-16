@@ -1,6 +1,6 @@
 function malwareBadge(i){
- const status=i?.upload_signatures!=null?i.upload_signatures.toLocaleString():i?.upload_loading?'Loading':i?.upload_enabled?'Unavailable':'Set up';
- return '<button data-action="intel:uploads">Malware signatures <b>'+esc(status)+'</b> · '+(i?.upload_services||0)+' assigned</button>';
+ const status=i?.upload_signatures!=null?i.upload_signatures.toLocaleString():i?.upload_loading?'Loading':i?.upload_enabled?'Unavailable':'Off · Set up';
+ return '<button data-action="intel:uploads">Malware signatures <b>'+esc(status)+'</b> · '+Object.values(data.ops.checks||{}).filter(s=>['block','monitor'].includes(s.upload)).length+' scanning</button>';
 }
 function uploadStatus(u){
  const w=u.worker;

@@ -123,6 +123,9 @@ async def browser(app,output,origin=None):
             await page.set_viewport_size(dict(width=1280,height=720))
             await expect(page.locator('.opsHead')).to_contain_text('no HTTPS service running')
             await expect(page.locator('.coverageBar')).to_contain_text('Default workers')
+            await page.locator('[data-action="coverage:checks"]').click()
+            await expect(page.locator('.coverageBody')).to_contain_text('No services configured')
+            await page.keyboard.press('Escape')
             await page.locator('[data-action="coverage:cve"]').click()
             await expect(page.locator('#coverageRows article')).to_have_count(app.ops.coverage()[0]['linked'])
             await expect(page.locator('.coverageBody')).to_contain_text('Default workers only')
@@ -165,6 +168,13 @@ async def browser(app,output,origin=None):
         await page.set_viewport_size(dict(width=1366,height=768))
         await expect(page.locator('.opsCards b').first).to_have_text(str(len(app.listeners.activity.events)))
         await expect(page.locator('.opsService')).to_contain_text('Blocking')
+        await page.locator('[data-action="coverage:checks"]').click()
+        check=app.ops.service_checks()['portal']
+        await expect(page.locator('.coverageBody')).to_contain_text(str(check['waf']['tagged'])+' carry attack tags')
+        await expect(page.locator('.coverageBody')).to_contain_text('Upload scanning · off')
+        await expect(page.locator('.coverageBody')).to_contain_text('distinct OWASP attack rules matched')
+        await page.screenshot(path=output/'service-checks.png')
+        await page.keyboard.press('Escape')
         for item in ['Category','Signature','Severity','Path','Service traffic','WAF latency','Source']:
             await page.select_option('#opsGroup',label=item)
             await page.locator('.opsRank').first.click()
@@ -223,6 +233,8 @@ async def browser(app,output,origin=None):
             await page.locator('nav [data-action="dashboard"]').click()
             await expect(page.locator('[data-action="coverage:tagged"] b')).to_have_text(str(app.ops.coverage()[0]['tagged']))
         rows = [r for r in app.firewall.manifest['rows'] if r['loaded']]
+        await expect(page.locator('[data-action="coverage:tagged"]')).to_contain_text(
+            'of '+str(sum(r['directive']=='SecRule' for r in rows))+' OWASP')
         linked = [r for r in rows if r['cves'] and r['directive']=='SecRule']
         named = sorted({v for r in linked for v in r['cves']})
         for key,expected in [('loaded',len(rows)),('tagged',sum(bool(r['tags']) for r in rows if r['directive']=='SecRule')),
@@ -277,6 +289,10 @@ async def browser(app,output,origin=None):
         assert app.firewall.pools['portal'].manifest['settings']['outbound']==4
         await expect(page.locator('[data-action="coverage:loaded"] b')).to_have_text(
             str(len(app.firewall.pools['portal'].manifest['accepted_ids'])))
+        await page.locator('[data-action="coverage:checks"]').click()
+        await expect(page.locator('.coverageBody')).to_contain_text('Monitoring')
+        await expect(page.locator('.coverageBody')).to_contain_text('Requests and responses')
+        await page.keyboard.press('Escape')
         await page.locator('.opsGrid [data-action="routing"]').click()
         service = app.listeners.snapshot()['services'][0]
         flow = page.locator('#routeCards .routeFlow')

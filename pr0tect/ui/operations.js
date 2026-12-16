@@ -209,16 +209,50 @@ document.addEventListener('click',async e=>{
  finally{delete area.dataset.busy;}
 });
 
+function checkReport(){
+ const o=data.ops,i=data.intelligence;
+ const {events}=buckets(o);
+ const sections=data.protection.services.map(s=>{
+  const d=o.checks[s.name];
+  const title='<h3>'+esc(s.name)+' · '+esc(s.host||s.kind)+'</h3>';
+  if(s.kind!=='https')return title+'<p>Network service · HTTP content inspection does not apply.</p>';
+  if(!d)return title+'<p>Service data unavailable.</p>';
+  if(!d.running)return title+'<p>Stopped or in maintenance. No new HTTP requests inspected.</p>';
+  const w=d.waf,p=d.patches;
+  const rows=events.filter(e=>e.instance===s.instance);
+  const hits=new Set(rows.flatMap(e=>e.findings.map(f=>f.id)));
+  return title+(w?`<p><strong>OWASP CRS ${esc(w.package)} · ${w.mode==='monitor'?'Monitoring':'Blocking'}</strong>
+   · ${w.response?'Requests and responses':'Requests only'}</p>
+   <p>${w.ids} loaded IDs include ${w.conditions} conditional rules. <b>${w.tagged} carry attack tags</b>.
+   ${w.removed} attack rules removed by configuration.</p>
+   <p>At or below configured PL ${fmt(w.level)} · ${fmt(w.within)} attack rules with level tags.
+   ${Object.entries(w.levels).map(([k,n])=>/^([1-4])$/.test(k)?'PL '+k+' · '+n:'Unspecified · '+n).join(' / ')}</p>`:
+   '<p class="coral">WAF unavailable. Check worker health in Ruleset management.</p>')+
+   `<p>Custom path blocks · ${d.custom}. Virtual patches · ${p.block||0} blocking, ${p.monitor||0} monitoring
+   (${p.managed||0} managed, ${p['custom-cve']||0} manual, ${p.ai||0} AI) · ${d.patch_cves} distinct CVEs.
+   ${i.suspended?'Patch engine suspended.':''} ${d.detached?d.detached+' changed bindings require review.':''}</p>
+   <p>Upload scanning · <strong>${esc(d.upload)}</strong>
+   ${['block','monitor'].includes(d.upload)?i.upload_signatures?.toLocaleString()+' malware signatures for eligible bodies'+(i.upload_stale?' · Stale database':''):d.upload_mode?' · Review assignment and scanner status':' · Enable in Upload protection'}</p>
+   <p>Retained traffic · ${hits.size} distinct OWASP attack rules matched in ${rows.length} request records in the selected window.</p>`;
+ }).map(x=>'<article>'+x+'</article>').join('');
+ return `<p>As of ${when(o.at)}. Each rule can detect many variants. A unique threat total is unavailable.
+ Rules can overlap, skip requests or apply only to certain paths, methods and paranoia levels. A loaded rule may never run on a given request.</p>
+ <p>CVE records describe vulnerabilities. Only applicable, deployed checks inspect traffic. Templates await activation until assigned and approved.</p>
+ ${sections||'<p>No services configured. There is no current HTTPS traffic route.</p>'}`;
+}
 function coverageBar(c){
+ const checks=Object.values(data.ops.checks);
+ const running=checks.filter(s=>s.running);
+ const paths=running.reduce((sum,d)=>sum+d.custom+(d.patches.block||0)+(d.patches.monitor||0),0);
  const link=(key,label,n)=>`<button data-action="coverage:${key}">${esc(label)} <b>${fmt(n)}</b></button>`;
  return `<div class="coverageBar" aria-label="Rule inventory">
- <strong>${c?.services.length?'HTTPS workers':'Default workers'}</strong>
+ <strong>${running.length?'HTTPS workers':'Default workers'}</strong>
  ${link('loaded','Loaded IDs',c?.ids)}
- ${link('cve','CVEs',c?.cves.length)}${link('linked','CVE-linked rules',c?.linked)}
+ ${link('cve','Named CVEs',c?.cves.length)}${link('linked','CVE-linked rules',c?.linked)}
  ${['rce','sqli','xss'].map(t=>link(t,t==='sqli'?'SQLi':t.toUpperCase(),c?(c.categories[t]||0):null)).join('')}
  <button data-action="intel:managed">Managed templates <b>${fmt(data.intelligence?.templates)}</b></button>
  ${button('prefs:catalog','All rules →','link')}
- <div class="coverageNames">${malwareBadge(data.intelligence)}${c?.cves.length?`<span>Named in loaded rules</span>${c.cves.slice(0,4).map(id=>button('coverage:'+id,esc(id),'link')).join('')}${c.cves.length>4?button('coverage:cve','View all CVEs','link'):''}`:''}</div></div>`;
+ <div class="coverageNames"><button data-action="coverage:checks"><b>What gets checked?</b> · ${running.filter(s=>s.waf).length}/${checks.length} HTTPS with WAF · ${paths} path checks</button>${malwareBadge(data.intelligence)}${c?.cves.length?`<span>Named in loaded rules</span>${c.cves.slice(0,4).map(id=>button('coverage:'+id,esc(id),'link')).join('')}${c.cves.length>4?button('coverage:cve','View all CVEs','link'):''}`:''}</div></div>`;
 }
 
 async function coverageDetails(key){
@@ -230,6 +264,11 @@ async function coverageDetails(key){
  dialog.onclose=()=>dialog.remove();
  dialog.showModal();
  const body=dialog.querySelector('.coverageBody');
+ if(key==='checks'){
+  dialog.querySelector('h2').textContent='What gets checked?';
+  body.innerHTML=checkReport();
+  return;
+ }
  try{
   const s=await customerRequest('settings/read','{}');
   if(!dialog.isConnected)return;
@@ -241,7 +280,7 @@ async function coverageDetails(key){
   const options=(list)=>list.map(v=>`<option>${esc(v)}</option>`).join('');
   const tags=[...new Set(rows.flatMap(r=>r.tags))].sort();
   const view=c.cves.includes(key)||['cve','linked'].includes(key)?'cve':tags.includes(key)?key:key==='tagged'?'tagged':'loaded';
-  body.innerHTML=`<div class="actions">${button('crs:start','Check & update signatures','primary')}</div><p>CRS ${esc(s.manifest.package)} · ${c.ids} IDs in ${c.files} rule files plus setup · ${c.tagged} attack-tagged SecRule IDs</p>
+  body.innerHTML=`<div class="actions">${button('crs:start','Check & update signatures','primary')}</div><p>CRS ${esc(s.manifest.package)} · ${c.ids} IDs including ${c.conditions} conditional rules in ${c.files} rule files plus setup · ${c.tagged} attack-tagged SecRule IDs</p>
    <p>${c.services.length?'Loaded by ready HTTPS workers.':'Default workers only. No HTTPS listener is running.'}
    ${c.unavailable.length?'Unavailable: '+esc(c.unavailable.join(', '))+'.':''}
    Loading includes controls and higher paranoia levels. Policies and exclusions determine which rules run.</p>

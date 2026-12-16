@@ -20,7 +20,7 @@ function intelSummary(i){
  <div class="intelCounts">
  ${tile('intel:database','CVE records',count('cve',i.cves))}
  ${tile('intel:library','Known exploited',count('kev',i.kev))}
- ${tile('coverage:tagged','Loaded attack signatures',fmt(data.ops.coverage?.tagged))}
+ <button data-action="coverage:tagged"><span>Attack-tagged rules</span><div><b>${fmt(data.ops.coverage?.tagged)}</b> of ${fmt(data.ops.coverage?.conditions)} OWASP</div></button>
  ${tile('intel:priorities:affected','Affected service CVEs',fmt(i.affected))}
  ${tile('intel:priorities:kev','Applicable KEVs',fmt(i.exploited))}
  ${tile('intel:gaps',i.services?'HTTPS inventory':'Add HTTPS service',i.inventoried+' / '+i.services)}
