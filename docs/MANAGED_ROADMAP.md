@@ -112,3 +112,7 @@ The comparison flags direct successes followed by proxy failures. It looks for E
 ## Uncertain firewall additions
 
 If the appliance fails to confirm an addition, the console helper leaves the ownership record and reports an error. Inspect the dedicated table immediately. The entry may still be active. Verify ownership before using interrupted lease recovery. Automatic rollback applies only after confirmed addition.
+
+## Beta.19 coverage and lab follow-up
+
+Use the [acceptance report and remaining work](BETA19.md) for advisory sources, coverage evidence, optional IP filtering, AI restrictions and migration requirements.

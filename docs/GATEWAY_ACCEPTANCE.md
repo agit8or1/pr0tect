@@ -171,3 +171,7 @@ The subsequent version and update-screen change passed 28 version and software t
 - scripts/lab_package.sh
 - scripts/test_crs_inventory.py
 - scripts/test_live.py
+
+## Beta.19 intelligence acceptance
+
+See [the isolated verification report](BETA19.md) for measured feed synchronization, service correlation, lab controls, browser evidence and unresolved limitations.

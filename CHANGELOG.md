@@ -2,6 +2,14 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.19 · Main release
+
+- Track CISA catalog additions, updates and removals. Correlate GitHub-reviewed package advisories with service and SBOM inventory.
+- Search coverage by service, product, vendor, rule source, path and CVE. See pending, monitoring, partial, unknown and missing dedicated checks.
+- Run the signed pack or a single proposal in an isolated engine. Record fixture outcomes and timing. Keep lab actions separate from deployment.
+- Add opt-in HTTPS peer reputation filtering, protect the Threat Intelligence provider key on disk, and reject unapproved feed destinations.
+- Back up before schema version 2. See [upgrade and recovery](docs/BETA19.md).
+
 ## v0.1.0-beta.18 · Main release
 
 - Display attack-tagged rules as a subset of loaded OWASP conditional rules. Keep all loaded IDs and the malware database separate.

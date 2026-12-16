@@ -1,10 +1,14 @@
-# pr0tect v0.1.0-beta.18
+# pr0tect v0.1.0-beta.19
 
-**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/bc4840183bf8024be87507cc66d6d25dcfbf423d) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
+**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/9d7db69f0f9bb0410e905c851ce01622fe5dae0f) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
 
-The pinned package SHA-256 is `630631c2b9055e150e1135c0e8df9214216a85382b0c29e37149715e58db42fe`. The package revision precedes the installer and documentation commits by design.
+The pinned package SHA-256 is `1b4a5bfd707b56725b1b6637d60aa74a93d811f9f8ecedeae0793b7a4b62ad11`. The package revision precedes the installer and documentation commits by design.
 
-## New in beta.18
+## New in beta.19
+
+Read [the coverage, lab and recovery guide](docs/BETA19.md) before upgrading. The feed database migrates to version 2. Keep an encrypted snapshot of the complete VM. Check protection gaps and recent KEV changes, test a signed rule in isolation and configure optional HTTPS peer filtering.
+
+## Beta.18
 
 Open [What gets checked?](docs/BETA18.md) on Gateway health. Compare attack-tagged OWASP rules with all loaded conditional rules, view policy levels and see which services use path checks and upload scanning.
 
@@ -36,9 +40,9 @@ Open **Threat Intelligence → Schedules** for live synchronization status. The 
 
 See the [operator guide](docs/BETA11.md) for live upgrade steps, the feed sync wizard, signature review, AI connectivity checks and monthly usage.
 
-## Upgrading from beta.9 through beta.17
+## Upgrading from beta.9 through beta.18
 
-On a private test guest, take an encrypted VM snapshot. Open **Software updates → Check GitHub** and review the package above. Installation restarts the gateway. After the restart confirm beta.18 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
+On a private test guest, take an encrypted VM snapshot. Open **Software updates → Check GitHub** and review the package above. Installation restarts the gateway. After the restart confirm beta.19 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
 
 The gateway now starts background threat feed downloads. Check available storage and outbound access before upgrading. Review [feed behavior](docs/DEVELOPMENT_GATEWAY.md) and [remaining acceptance work](docs/TENANT_GATEWAY.md#resumable-checklist).
 
