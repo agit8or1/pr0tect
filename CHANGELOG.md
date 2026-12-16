@@ -2,6 +2,14 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.17 · Main release
+
+- Install a local ClamAV runtime from pinned Ubuntu packages through Upload protection. FreshClam checks every six hours. A replacement worker verifies and compiles the databases before activation.
+- Monitor or block request bodies and multipart form parts on assigned HTTPS services. Keep scanning decisions and coverage separate from CRS detections.
+- Show loaded malware signatures on the dashboard, report stale databases and search Traffic log by verdict.
+
+See [setup, measurements and rollback](docs/BETA17.md).
+
 ## v0.1.0-beta.16 · Main release
 
 - Add a second signed template pack for three vendor-documented CVE mitigations. Search by CVE, service product and path.

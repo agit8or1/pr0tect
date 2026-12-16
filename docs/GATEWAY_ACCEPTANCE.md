@@ -1,5 +1,6 @@
 # Gateway acceptance · 16 December 2026
 
+[Beta.17 HTTPS upload inspection evidence](BETA17.md)
 [Beta.16 service-bound CVE mitigation acceptance](BETA16.md)
 [Beta.14 guided setup and acceptance results](BETA14.md) supersede the older attack counts below.
 > **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).

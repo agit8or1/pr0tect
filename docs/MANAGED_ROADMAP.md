@@ -1,5 +1,6 @@
 # Managed gateway features and remaining field work
 
+[Beta.17 malware database and upload inspection](BETA17.md)
 [Beta.16 managed mitigation tests and field checks](BETA16.md)
 [Beta.14 acceptance and outstanding checks](BETA14.md) covers guided routing, provider setup and signed rule previews.
 

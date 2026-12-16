@@ -1,6 +1,6 @@
-**[v0.1.0-beta.16 on main](BETA.md)** · [Managed CVE checks](docs/BETA16.md) · [Update signatures](docs/UPDATE_CHANNELS.md#signature-updates) · [Guided setup](docs/BETA14.md) · [Install or upgrade](docs/TEST_INSTALL.md) · [Customer administration and routing](docs/TENANT_GATEWAY.md) · [Release policy](docs/UPDATE_CHANNELS.md)
+**[v0.1.0-beta.17 on main](BETA.md)** · [Upload protection](docs/BETA17.md) · [Managed CVE checks](docs/BETA16.md) · [Update signatures](docs/UPDATE_CHANNELS.md#signature-updates) · [Guided setup](docs/BETA14.md) · [Install or upgrade](docs/TEST_INSTALL.md) · [Customer administration and routing](docs/TENANT_GATEWAY.md) · [Release policy](docs/UPDATE_CHANNELS.md)
 
-Every release, including each beta, is published on `main`. Beta.9 through beta.15 users can check for beta.16 under **Software updates → Check GitHub**. Back up the complete test VM first.
+Every release, including each beta, is published on `main`. Beta.9 through beta.16 users can check for beta.17 under **Software updates → Check GitHub**. Back up the complete test VM first.
 
 <div align="center">
 
