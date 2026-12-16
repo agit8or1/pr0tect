@@ -1,7 +1,11 @@
 // A finite window over authenticated HTTPS event records. No synthetic samples.
 let horizon=3600,grouping='Category',drills=[];
-const when=t=>t?new Date(t*1000).toLocaleString():'Unknown';
-const fmt=(value,unit='')=>value==null?'Unknown':value+unit;
+const when=t=>t?new Date(t*1000).toLocaleString():'Not recorded';
+const fmt=(value,unit='')=>value==null?'Unavailable':value+unit;
+function timing(rows,field,q){
+ const value=percentile(rows,field,q);
+ return value==null?'No samples':fmt(value,' ms');
+}
 function percentile(rows,field,q){
  const v=rows.map(r=>r[field]).filter(Number.isFinite).sort((a,b)=>a-b);
  return v.length?v[Math.ceil(v.length*q)-1]:null;
@@ -109,7 +113,7 @@ function operations(){
  if(malware.length)alertRow('coral','Malware in uploads',malware.length+' detections in this window.','Review the service and whether requests reached the origin.',malware);
  if(r.error)alertRow('coral','Ruleset operation failed',r.error,'Review Ruleset management.');
  const stale=!r.stable_checked||o.at-r.stable_checked>7*86400;
- if(stale)alertRow('amber','Signature freshness unknown','No successful check in seven days.','Check official releases in Ruleset management.');
+ if(stale)alertRow('amber','Signature check due','No successful check in seven days.','Check official releases in Ruleset management.');
  else if(r.newer)alertRow('amber','Review CRS '+r.stable.version,'A newer signature release is available.','Choose Update signatures to verify and preview it.');
  for(const [k,v] of Object.entries(o.hardware))if(v>=90)alertRow('amber',k.toUpperCase()+' pressure',v+'% in use.','Review host capacity.');
  if(gaps.length)alertRow('coral','Inspection gaps',gaps.length+' affected events.','Check worker health and confirm that the origin honors identity encoding.',gaps);
@@ -158,8 +162,8 @@ function operations(){
  <div class="opsCards">${card('Requests',events,'',requests)}${card('Inspected',inspected,'blue',totals.inspected||0)}${card('Forwarded',events.filter(e=>e.result==='forwarded'),'teal',totals.forwarded||0)}
  ${card('Blocked',events.filter(e=>e.result==='blocked'),'coral',totals.blocked||0)}${card('WAF blocks',events.filter(e=>e.reason==='WAF'),'coral',totals.waf||0)}
  ${card('Attack matches',matches,'amber',matches.reduce((n,e)=>n+e.findings.length,0))}${count('Errors',e=>e.result==='errors','errors')}${card('Gaps',gaps,'',totals.gaps||0)}</div>
- <div class="opsStrip"><button data-action="prefs:rulesets"><b>${esc(w.engine||'Engine unknown')}</b><small>${total('workers')} workers · ${total('queue')} queued · ${total('rejected')} rejected · ${total('restarts')} restarts</small></button>
- <button data-action="prefs:catalog"><b>OWASP CRS ${esc(w.package||'Unknown')}</b><small>${ruleSummary}</small></button>
+ <div class="opsStrip"><button data-action="prefs:rulesets"><b>${esc(w.engine||'Engine unavailable')}</b><small>${total('workers')} workers · ${total('queue')} queued · ${total('rejected')} rejected · ${total('restarts')} restarts</small></button>
+ <button data-action="prefs:catalog"><b>OWASP CRS ${esc(w.package||'Unavailable')}</b><small>${ruleSummary}</small></button>
  <button data-action="prefs:rulesets"><b>${Object.keys(r.policies).length?'Per-service policies':'Inbound blocking defaults'}</b><small>${Object.keys(r.policies).length?'Review levels & thresholds':'PL '+fmt(w.settings.level)+' · threshold '+fmt(w.settings.threshold)} · Outbound ${web.filter(s=>r.workers[s.name]?.settings.response).length||'off'}</small></button>
  <button data-action="crs:start"><b>${r.newer?'Update signatures · '+esc(r.stable.version):'Check & update signatures'}</b><small>${r.updated?'Updated '+when(r.updated):'Preview before activation'}</small></button></div>
  ${coverageBar(o.coverage)}
@@ -176,9 +180,9 @@ function operations(){
  <div class="opsScroll">${alerts.join('')||'<p>No current alerts.</p>'}</div></section></div>
  <div class="opsStrip opsFoot"><span>Host now<b>CPU ${fmt(o.hardware.cpu,'%')} · RAM ${fmt(o.hardware.ram,'%')} · Disk ${fmt(o.hardware.disk,'%')}</b></span>
  <span>Mean rate<b>${fmt(rps,' req/s')}</b></span>
- ${drill('WAF timing',inspected,'WAF median / P95 / P99<b>'+[.5,.95,.99].map(q=>fmt(percentile(inspected,'waf_ms',q),' ms')).join(' / ')+'</b>')}
- ${drill('Origin timing and failures',events.filter(e=>e.upstream),'Origin P95 · '+(totals.origin_failed||0)+' failed<b>'+fmt(percentile(events,'origin_ms',.95),' ms')+'</b>', '', (totals.origin_tls||0)+' origin TLS failures · '+(totals.outbound||0)+' outbound decisions · '+(totals.withheld||0)+' withheld')}
- ${drill('Gateway latency',events,'Gateway P95<b>'+fmt(percentile(events,'ms',.95),' ms')+'</b>')}</div>`;
+ ${drill('WAF timing',inspected,'WAF median / P95 / P99<b>'+[.5,.95,.99].map(q=>timing(inspected,'waf_ms',q)).join(' / ')+'</b>')}
+ ${drill('Origin timing and failures',events.filter(e=>e.upstream),'Origin P95 · '+(totals.origin_failed||0)+' failed<b>'+timing(events,'origin_ms',.95)+'</b>', '', (totals.origin_tls||0)+' origin TLS failures · '+(totals.outbound||0)+' outbound decisions · '+(totals.withheld||0)+' withheld')}
+ ${drill('Gateway latency',events,'Gateway P95<b>'+timing(events,'ms',.95)+'</b>')}</div>`;
 }
 document.addEventListener('change',e=>{
  if(e.target.id==='opsGroup'){grouping=e.target.value;render();$('opsGroup').focus();}
@@ -237,7 +241,7 @@ function checkReport(){
    ${Object.entries(w.levels).map(([k,n])=>/^([1-4])$/.test(k)?'PL '+k+' · '+n:'Unspecified · '+n).join(' / ')}</p>`:
    '<p class="coral">WAF unavailable. Check worker health in Ruleset management.</p>')+
    `<p>Custom path blocks · ${d.custom}. Virtual patches · ${p.block||0} blocking, ${p.monitor||0} monitoring
-   (${p.managed||0} managed, ${p['custom-cve']||0} manual, ${p.ai||0} AI) · ${d.patch_cves} distinct CVEs.
+   (${p.managed||0} managed, ${p['custom-cve']||0} manual, ${p.ai||0} AI) · ${d.patch_cves} distinct CVEs. ${esc(d.patch_ids.join(', '))}
    ${i.suspended?'Patch engine suspended.':''} ${d.detached?d.detached+' changed bindings require review.':''}</p>
    <p>Upload scanning · <strong>${esc(d.upload)}</strong>
    ${['block','monitor'].includes(d.upload)?i.upload_signatures?.toLocaleString()+' malware signatures for eligible bodies'+(i.upload_stale?' · Stale database':''):d.upload_mode?' · Review assignment and scanner status':' · Enable in Upload protection'}</p>
@@ -251,16 +255,17 @@ function checkReport(){
 function coverageBar(c){
  const checks=Object.values(data.ops.checks);
  const running=checks.filter(s=>s.running);
+ const patchIds=new Set(running.flatMap(s=>s.patch_ids));
  const paths=running.reduce((sum,d)=>sum+d.custom+(d.patches.block||0)+(d.patches.monitor||0),0);
  const link=(key,label,n)=>`<button data-action="coverage:${key}">${esc(label)} <b>${fmt(n)}</b></button>`;
  return `<div class="coverageBar" aria-label="Rule inventory">
- <strong>${running.length?'HTTPS workers':'Default workers'}</strong>
+ <button data-action="coverage:policy" title="Unique attack-tagged IDs within the level of at least one running HTTPS service. Conditions and exceptions still apply."><strong>${running.length?'In policy':'Default workers'}</strong> <b>${fmt(c?.policy?.within)}</b> ${running.length?'attack rules':'in service'}</button>
  ${link('loaded','Loaded IDs',c?.ids)}
  ${link('cve','Named CVEs',c?.cves.length)}${link('linked','CVE-linked rules',c?.linked)}
  ${['rce','sqli','xss'].map(t=>link(t,t==='sqli'?'SQLi':t.toUpperCase(),c?(c.categories[t]||0):null)).join('')}
  <button data-action="intel:managed">Managed templates <b>${fmt(data.intelligence?.templates)}</b></button>
  ${button('prefs:catalog','All rules →','link')}
- <div class="coverageNames"><button data-action="coverage:checks"><b>What gets checked?</b> · ${running.filter(s=>s.waf).length}/${checks.length} HTTPS with WAF · ${paths} path checks</button>${malwareBadge(data.intelligence)}${c?.cves.length?`<span>Rule references</span>${c.cves.slice(0,4).map(id=>button('coverage:'+id,esc(id),'link')).join('')}${c.cves.length>4?button('coverage:cve','View all CVEs','link'):''}`:''}</div></div>`;
+ <div class="coverageNames"><button data-action="coverage:checks"><b>What gets checked?</b> · ${running.filter(s=>s.waf).length}/${checks.length} HTTPS with WAF · ${paths} path checks · ${patchIds.size} CVEs with patches</button>${malwareBadge(data.intelligence)}${c?.cves.length?`<span>Rule references</span>${c.cves.slice(0,4).map(id=>button('coverage:'+id,esc(id),'link')).join('')}${c.cves.length>4?button('coverage:cve','View all CVEs','link'):''}`:''}</div></div>`;
 }
 
 async function coverageDetails(key,initialService=""){
@@ -272,9 +277,14 @@ async function coverageDetails(key,initialService=""){
  dialog.onclose=()=>dialog.remove();
  dialog.showModal();
  const body=dialog.querySelector('.coverageBody');
- if(key==='checks'){
+ if(key==='checks'||key==='policy'){
   dialog.querySelector('h2').textContent='What gets checked?';
-  body.innerHTML=checkReport();
+  const c=data.ops.coverage, policy=c?.policy;
+  const count=policy?`<strong>${policy.within} unique attack rules within policy</strong> · ${policy.blocking} in at least one blocking policy · ${policy.monitor_only} in monitoring only`:'Policy counts unavailable. Check worker readiness and configured levels.';
+  body.innerHTML=`<p>${count}</p>
+   <p>Counts use ready workers on running HTTPS routes. The gateway counts a rule ID once across services and excludes ID removals and missing level tags. Conditions and exceptions still apply. A rule in a blocking policy can contribute to an anomaly score without blocking on its own.</p>
+   ${c?.unavailable.length?'<p>Missing workers for '+esc(c.unavailable.join(', '))+'</p>':''}
+   <p>Service findings count CVE and service pairs in saved inventory. ${data.intelligence.inventoried?'':'No inventory yet. Zero findings means no services assessed.'} CVE patches count distinct CVEs with a bound monitoring or blocking check. Their coverage depends on the matched path.</p>`+checkReport();
   body.onclick=e=>{
    const target=e.target.closest('[data-policy-rules]');
    if(target){dialog.close();dialog.remove();coverageDetails('tagged',target.dataset.policyRules);}

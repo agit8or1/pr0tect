@@ -9,23 +9,26 @@ const findingLabels={uncovered:'No active check',monitoring:'Detection only',awa
 
 function intelSummary(i){
  if(!i)return '';
- const count=(source,value)=>value==null?(i.sync?.[source]||'Unknown'):value.toLocaleString();
+ const count=(source,value)=>value==null?(i.sync?.[source]||'Sync needed'):value.toLocaleString();
+ // Counts are scoped to saved inventory. A pending analysis is not an empty result.
+ const assessed=value=>value!=null?value.toLocaleString():!i.inventoried?'0':i.cves==null?'Sync needed':'Pending';
+ const target=action=>!i.inventoried&&action.startsWith('priorities:')?'intel:gaps':'intel:'+action;
  const tile=(action,label,n)=>`<button data-action="${action}"><span>${label}</span><b>${esc(n)}</b></button>`;
  const metrics=[['Critical gaps',i.critical_gap,'priorities:critical_gap'],['Pending',i.pending,'queue'],
-  ['Uncovered',i.uncovered,'priorities:uncovered'],['Monitor',i.monitoring,'priorities:monitoring'],['Partial',i.partial,'priorities:partial'],['Uncertain versions',i.unknown,'priorities:unknown'],
+  ['Uncovered',i.uncovered,'priorities:uncovered'],['Detect only',i.monitoring,'priorities:monitoring'],['Partial blocks',i.partial,'priorities:partial'],['Version gaps',i.unknown,'priorities:unknown'],
   ['Feeds',i.active_job?i.active_job.toUpperCase()+' running':i.failures?i.failures+' errors':i.sources+' synced','jobs']];
  return `<section class="intelSummary" aria-label="Threat intelligence">
  <div class="intelCounts">
  ${tile('intel:database','CVE records',count('cve',i.cves))}
  ${tile('intel:kev','Known exploited',count('kev',i.kev))}
- <button data-action="coverage:tagged"><span>Attack-tagged rules</span><div><b>${fmt(data.ops.coverage?.tagged)}</b> of ${fmt(data.ops.coverage?.conditions)} OWASP</div></button>
- ${tile('intel:priorities:affected','Affected service CVEs',fmt(i.affected))}
- ${tile('intel:priorities:kev','Applicable KEVs',fmt(i.exploited))}
- ${tile('intel:gaps',i.services?'HTTPS inventory':'Add HTTPS service',i.inventoried+' / '+i.services)}
+ <button data-action="coverage:tagged"><span>Loaded attack rules</span><div><b>${fmt(data.ops.coverage?.tagged)}</b> of ${fmt(data.ops.coverage?.conditions)} OWASP</div></button>
+ ${tile(target('priorities:affected'),i.inventoried?'Service CVE findings':'CVEs · no inventory',assessed(i.affected))}
+ ${tile(target('priorities:kev'),i.inventoried?'Service KEV findings':'KEVs · no inventory',assessed(i.exploited))}
+ ${tile('intel:gaps',i.inventoried?'HTTPS inventory':i.services?'Set up inventory':'Add HTTPS service',i.inventoried+' / '+i.services)}
  </div><div class="intelLinks">
- ${button('intel:review:cve','Unmapped CVEs 7d · '+count('cve',i.review?.cve),'link')}
+ ${button('intel:review:cve','Unmapped 7d · '+count('cve',i.review?.cve),'link')}
  ${button('intel:kev','KEV changes 7d · '+count('kev',i.kev_changes),'link')}
- ${metrics.map(([label,value,k])=>`<button data-action="intel:${k}">${label} <b>${fmt(value)}</b></button>`).join('')}
+ ${metrics.map(([label,value,k])=>`<button data-action="${target(k)}">${label} <b>${esc(assessed(value))}</b></button>`).join('')}
  <button data-action="intel:jobs">Last sync <b>${i.last?new Date(i.last*1000).toLocaleDateString():'Never'}</b></button>
  <button data-action="intel:jobs">Next <b>${i.due?new Date(i.due*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Paused'}</b></button>
  </div></section>`;

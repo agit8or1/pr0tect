@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.22",
+      "date": "2026-12-16",
+      "title": "Checks in service and inventory results",
+      "changes": [
+        "See unique attack rules within the configured levels of running services, including blocking and monitoring assignments.",
+        "Count active CVE patches and show zero findings for empty inventory. Feed and worker failures remain visible."
+      ]
+    },
+    {
       "version": "0.1.0-beta.21",
       "date": "2026-12-16",
       "title": "Service rule coverage and match history",

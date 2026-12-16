@@ -109,7 +109,26 @@ class Operations:
         rows = list({r['id']:r for m in unique.values() for r in m['rows']
                      if r['id'] in assignments and r['directive']=='SecRule'}.values())
         counts = Counter(t for r in rows for t in set(r['tags']))
-        return dict(ids=len(assignments), conditions=len(rows), tagged=sum(bool(r['tags']) for r in rows),
+        # Union by ID across serving policies. A default pool alone sees no requests.
+        eligible: set[str] = set()
+        blocking: set[str] = set()
+        unknown_level = False
+        for manifest in unique.values() if services else ():
+            policy = manifest['settings']
+            level = policy.get('level')
+            if level not in (1, 2, 3, 4):
+                unknown_level = True
+                continue
+            accepted = set(manifest['accepted_ids']).difference(manifest.get('removed', ()))
+            levels = {str(i) for i in range(1, level + 1)}
+            within = {r['id'] for r in manifest['rows'] if r['id'] in accepted
+                      and r['directive']=='SecRule' and r['tags'] and r['level'] in levels}
+            eligible.update(within)
+            if policy['mode']=='block':
+                blocking.update(within)
+        policy_counts = None if unknown_level else dict(
+            within=len(eligible), blocking=len(blocking), monitor_only=len(eligible - blocking))
+        return dict(policy=policy_counts, ids=len(assignments), conditions=len(rows), tagged=sum(bool(r['tags']) for r in rows),
                     categories=dict(counts), linked=sum(bool(r['cves']) for r in rows),
                     cves=sorted({c for r in rows for c in r['cves']}),
                     services=services, levels={k:m['settings'].get('level') for k,m in ready.items()},
@@ -160,12 +179,13 @@ class Operations:
                 elif running and not intel.state['suspend']:
                     counts[rule['library']]+=1
                     counts[rule['state']]+=1
-                    if rule.get('cve'):
-                        cves.add(rule['cve'])
+                    cve = rule.get('rule', {}).get('cve') or rule.get('cve')
+                    if cve:
+                        cves.add(cve)
             custom=sum(r['enabled'] and r['service']==name for r in self.app.settings.config['rules']) if running else 0
             result[name]=dict(custom=custom,waf=waf,running=running,upload=upload,
                 upload_mode=attached['mode'] if attached else None,
-                patches=dict(counts),patch_cves=len(cves),detached=detached)
+                patches=dict(counts),patch_cves=len(cves),patch_ids=sorted(cves),detached=detached)
         return result
 
     def snapshot(self):

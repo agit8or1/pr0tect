@@ -38,9 +38,10 @@ class Checks(unittest.TestCase):
 
     def test_bindings_and_suspension(self):
         for i,state in enumerate(('monitor','block','pending','retired')):
-            self.rules[i]=dict(service='web',binding=binding(self.service),library='managed',state=state,cve='CVE-2024-1234')
+            self.rules[i]=dict(service='web',binding=binding(self.service),library='managed',state=state,rule=dict(cve='CVE-2024-1234'))
         self.assertEqual(self.read()['patches'],dict(monitor=1,block=1,managed=2))
         self.assertEqual(self.read()['patch_cves'],1)
+        self.assertEqual(self.read()['patch_ids'],['CVE-2024-1234'])
         self.intel.state['suspend']=True
         self.assertFalse(self.read()['patches'])
         self.intel.state['suspend']=False
@@ -81,8 +82,16 @@ class Checks(unittest.TestCase):
         self.assertEqual(row['by_service']['second']['matches'],1)
         self.assertEqual(data['coverage']['removals'],dict(web=['2'],second=['1']))
         self.assertEqual(data['coverage']['tagged'],3)
+        self.assertEqual(data['coverage']['policy'],dict(within=2,blocking=0,monitor_only=2))
+        second = fw.pools['second'].manifest
+        second['settings'] = dict(manifest['settings'],mode='block',level=3)
+        second['removed'] = ['2']
+        self.assertEqual(read()['coverage']['policy'],dict(within=2,blocking=2,monitor_only=0))
+        second['settings']['level'] = None
+        self.assertIsNone(read()['coverage']['policy'])
         self.app.customers.paused=lambda s:s is other
         self.assertEqual(read()['signatures'][0]['services'],['web'])
         self.service.server=NS(is_serving=lambda:False)
         self.assertEqual(read()['coverage']['services'],[])
+        self.assertEqual(read()['coverage']['policy']['within'],0)
         self.assertEqual(read()['signatures'][0]['services'],[])
