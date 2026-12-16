@@ -1,0 +1,58 @@
+name: Engineering checks
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Check dependency locks and workflow policy
+        run: python -I scripts/test_engineering.py
+      - name: Install isolated review tools
+        id: tools
+        run: |
+          python -m venv "$RUNNER_TEMP/review"
+          "$RUNNER_TEMP/review/bin/python" -m pip install --only-binary=:all: --require-hashes -r .github/locks/quality.txt
+          "$RUNNER_TEMP/review/bin/python" -m pip check
+          echo "$RUNNER_TEMP/review/bin" >> "$GITHUB_PATH"
+      - name: Check Python correctness and gateway security patterns
+        run: |
+          ruff check --isolated --select E9,F63,F7,F82 pr0tect scripts
+          ruff check --isolated --select S102,S307,S506,S701 pr0tect
+      - name: Audit each locked Python environment and generate CycloneDX inventories
+        if: "!cancelled() && steps.tools.outcome == 'success'"
+        run: |
+          set -eu
+          result=0
+          for file in .github/locks/{runtime,test,quality}.txt scripts/media-requirements.txt; do
+            name=$(basename "$file" .txt)
+            echo "Checking $file"
+            if ! pip-audit --strict --disable-pip --require-hashes --progress-spinner off -r "$file" --format cyclonedx-json --output "$RUNNER_TEMP/$name.cdx.json"; then
+              echo "::error::Audit failed or found advisories in $file"
+              result=1
+            fi
+          done
+          exit "$result"
+      - name: Retain dependency evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: python-inventories
+          path: ${{ runner.temp }}/*.cdx.json
+          if-no-files-found: error
+          retention-days: 35

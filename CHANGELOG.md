@@ -2,6 +2,11 @@
 
 This log tracks changes to the project.
 
+## Unreleased
+
+- Establish shared engineering and security review standards, independent audit cadences and private finding management.
+- Pin workflow actions and Linux CI dependency hashes. Add scheduled Python dependency audits, CycloneDX reports and static checks.
+
 ## v0.1.0-beta.21 · Main release
 
 - Inspect a service’s rule IDs by configured paranoia level and separate unknown levels and explicit removals.
