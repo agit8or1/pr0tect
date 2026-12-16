@@ -152,3 +152,14 @@ The [candidate](https://github.com/agit8or1/pr0tect/commit/3cb0dc7de5377bd5b3d2d
 | Candidate | HTTP/2 | 220.905 | 230.671 | −236.582 | −264.906 | −31.414 | −227.129 |
 
 Each four-second interval used 200 connections and recorded all 1,040 requests. Inspection-on runs had zero audit losses, gaps or errors. The disabled controls recorded the expected inspection gaps. Baseline rates and scheduling delays varied substantially, so negative differences cannot establish a benefit. Both runs used the smoke profile. Dedicated paired trials and recovery measurements remain required.
+
+### December 16 recovery regression
+
+The [local readiness run](TEST_READINESS.md#december-16-verification) on the v0.1.0-dev.2 candidate recorded these [rollback observations](rollback-load-20261216.jsonl).
+
+| Protocol | Background requests/s | Observations | Lost | Gaps | Rollback to HTTP 200 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HTTP/1.1 | 260.000 | 2,602 | 0 | 0 | 9.188 ms |
+| HTTP/2 | 258.714 | 2,602 | 0 | 0 | 543.768 ms |
+
+The isolated rollback fixture maintained 199 background connections in each case. Both rates exceeded 250 requests/s and the restored request completed within the recovery budget. This is a ten-second, shared-runner recovery exercise. It does not establish the 15-minute paired latency results, recovery on the target hardware, or live listener capacity.

@@ -58,6 +58,14 @@ The exercise checks generated tracking files, verifies the local package invento
 
 The separate hosted origins matrix runs six synthetic workflows against IIS on Windows and Apache and Nginx on Linux. It uses a temporary test identity, loopback bindings and disposable state, then removes those resources. For a development checkpoint, the existing repository workflow can be selected with the origins verification marker in a development-branch commit. Check each matrix job and its workflow result before recording compatibility. A skipped job confirms nothing about that server. These cases exercise the pilot gateway and onboarding fixture. The live Web services wizard has its own browser and socket checks. Passing one suite does not establish the other suite's coverage or equivalent protection on customer applications.
 
+## December 16 verification
+
+- Candidate [v0.1.0-dev.2](https://github.com/agit8or1/pr0tect/commit/4c8ac63d6a8f2f40f6bbaf89c3e97f1b390c28b7), pinned installer and package verified against their Git blobs and public downloads.
+- Local readiness exercise completed with exit 2 (**HOLD**). Python discovery ran 399 tests with 391 passes, eight skips and zero failures. Signed trial, rollback, operations recovery, timed HTTPS outage, DNS, mail, identity, infrastructure and brief synthetic RD Gateway transport exercised successfully.
+- [Pinned package CI](https://github.com/agit8or1/pr0tect/actions/runs/49813555574) passed. Hosted Python ran 399 tests with 392 passes, seven skips and zero failures. Browser onboarding, fresh install and private upgrade/reversal fixtures and second-runner restore passed.
+- [Hosted origins matrix](https://github.com/agit8or1/pr0tect/actions/runs/49813847320) recorded **6 of 6** synthetic workflows each for Apache, Nginx and IIS. This is pilot gateway compatibility evidence, with no claim of native customer application or live RD Gateway interoperability.
+- [Recovery regression](CAPACITY.md#december-16-recovery-regression) returned HTTP 200 after 9.188 ms and 543.768 ms, with zero losses or gaps at the measured rates. Dedicated capacity and independent review remain open.
+
 ## Outstanding acceptance evidence
 
 | Item | Remaining evidence |
