@@ -5,8 +5,8 @@ function rulesetView(s){
  const list=(name,value)=>`<details><summary>${esc(name)}</summary><pre class="ruleData">${esc(JSON.stringify(value,null,2))}</pre></details>`;
  return `<section class="surface"><h2>Ruleset management</h2><p>${esc(w.engine||'No worker report')} · ${esc(w.source||'Unknown source')} ${esc(w.package||'')} · ${fmt(w.loaded)} request files loaded.
  ${fmt(w.accepted_ids)} IDs occur in accepted files. Effective and active ID counts are unknown. The default pool inspects requests. Dedicated service pools can also inspect responses.</p>
- <p>Official release ${esc(state.latest?.version||'Unknown')} · Last successful check ${when(state.checked)} · Last applied update ${when(state.updated)}</p>
- <p class="amber">${esc(state.error)}</p><div class="actions">${button('crs:check','Check official releases')}
+ <p>Official ${esc(state.latest?.channel||'release')} ${esc(state.latest?.version||'Unknown')} · Last successful check ${when(state.checked)} · Last applied update ${when(state.updated)}</p>
+ <p class="amber">${esc(state.error)}</p><div class="actions">${button('crs:lts','Check 4.x LTS')} ${button('crs:check','Check latest')}
  ${button('crs:stage','Verify & preview update')}${state.rollback?button('crs:rollback','Preview rollback'):''}</div>
  <p>Preview uses isolated workers and synthetic requests. No requests reach your origins. Review changes before applying.</p>
  ${list('Worker health and policy history',state)}${list('File hashes, loaded configuration and overrides',m)}</section>
@@ -58,7 +58,7 @@ async function rulesetAction(action){
    target.innerHTML='<h2>Review before applying</h2><p>Check the proposed modes and exclusions below. Changed IDs include definition changes. Approval expires in five minutes.</p><pre class="ruleData">'+esc(JSON.stringify(result,null,2))+'</pre>'+button('crs:approve','Approve and apply','primary');
    target.scrollIntoView({block:'nearest'});
   }else{
-   reviewTicket=null;toast(action==='check'?'Release check complete.':'Validated selection applied.');visit('settings');
+   reviewTicket=null;toast(['check','lts'].includes(action)?'Release check complete.':'Validated selection applied.');visit('settings');
   }
  }catch(err){target.textContent=err.message;}
  finally{delete target.dataset.pending;}

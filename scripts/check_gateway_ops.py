@@ -1,5 +1,6 @@
 """Disposable origin and native workers. No connection to deployed services."""
 import asyncio
+import os
 import json
 from pathlib import Path
 import time
@@ -8,7 +9,7 @@ from unittest.mock import patch
 
 from playwright.async_api import async_playwright, expect
 from pr0tect import managed
-from test_live import LiveProtection
+from test_live import LiveProtection, free_port
 
 
 async def observe(case,output):
@@ -110,6 +111,23 @@ async def browser(app,output):
             await expect(page.locator('#routeCards')).to_contain_text('No services configured')
             await expect(page.locator('#routePreview .routeFlow li')).to_have_count(4)
             assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            if app.intelligence.sources:
+                await page.locator('[data-action="dashboard"]').first.click()
+                await expect(page.locator('.intelSummary')).to_contain_text(
+                    format(app.intelligence.sources['cve']['count'],','))
+                for w,h in ((1280,720),(1366,768),(1600,900),(1920,1080)):
+                    await page.set_viewport_size(dict(width=w,height=h))
+                    assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight')
+                await page.locator('.intelSummary [data-action="intel:database"]').first.click()
+                await expect(page.locator('#intelMessage')).to_contain_text('results')
+                await page.fill('#ti-term','CVE-2024-23897')
+                await page.check('#ti-kev')
+                await page.locator('[data-action="ti:search"]').click()
+                await page.locator('[data-intel-id="CVE-2024-23897"]').click()
+                for name in ('kev','nvd','epss','cve'):
+                    await expect(page.locator('dialog.opsDetail pre')).to_contain_text('"source": "'+name+'"')
+                await page.locator('dialog.opsDetail button').click()
+                await page.screenshot(path=output/'cve-search.png')
             assert not errors, errors
             await chromium.close()
             return
@@ -214,6 +232,90 @@ async def browser(app,output):
         await expect(page.locator('#lr-host')).to_have_value('site.example')
         await expect(page.locator('#lr-upstream')).to_have_value('9443')
         assert len(app.listeners.items)==1
+        await page.set_viewport_size(dict(width=1366,height=768))
+        await page.locator('nav [data-action="routing"]').click()
+        await page.locator('details:has([data-action="net:list"]) > summary').first.click()
+        await page.locator('[data-action="net:list"]').click()
+        await page.locator('#net-local option').first.wait_for(state='attached')
+        await expect(page.locator('#net-local')).to_contain_text('lo')
+        await page.locator('#intelMenu summary').click()
+        async def section(key):
+            await page.locator('nav [data-action="intel:'+key+'"]').click()
+            await page.locator('.intelPanel').first.wait_for()
+        async def ti(key):
+            await page.locator('[data-action="ti:'+key+'"]').click()
+        await section('overview')
+        await expect(page.locator('.intelPanel')).to_contain_text('KEV')
+        await section('database')
+        await page.fill('#ti-term','CVE-2024-23897')
+        await ti('search')
+        await expect(page.locator('#intelMessage')).to_contain_text('results')
+        await ti('next')
+        await ti('prev')
+        await section('library')
+        await expect(page.locator('#ti-source')).to_have_value('kev')
+        await section('jobs')
+        await ti('pause:kev')
+        await page.locator('[data-action="ti:resume:kev"]').wait_for()
+        await ti('resume:kev')
+        await page.locator('[data-action="ti:pause:kev"]').wait_for()
+        await page.fill('#ti-interval-kev','75')
+        await ti('save:kev')
+        await expect(page.locator('#intelMessage')).to_contain_text('Saved')
+        assert app.intelligence.state['jobs']['kev']['interval']==4500
+        await section('gaps')
+        await page.fill('#ti-product','Jenkins')
+        await page.fill('#ti-vendor','Jenkins Project')
+        await page.fill('#ti-version','2.441')
+        await ti('inventory')
+        await expect(page.locator('#intelMessage')).to_contain_text('Saved')
+        await section('managed')
+        await ti('propose:dotenv')
+        await expect(page.locator('#intelMessage')).to_contain_text('Saved')
+        await section('queue')
+        await ti('policy')
+        await expect(page.locator('#intelMessage')).to_contain_text('Saved')
+        page.once('dialog',lambda dialog:asyncio.create_task(dialog.accept()))
+        await page.locator('[data-action^="ti:monitor:"]').first.click()
+        await page.locator('[data-action^="ti:block:"]').first.wait_for()
+        await section('ai')
+        await ti('provider')
+        await expect(page.locator('#intelMessage')).to_contain_text('Saved')
+        await section('history')
+        await expect(page.locator('#intelBody')).to_contain_text('monitor')
+        await ti('suspend')
+        await expect(page.locator('#intelSuspend')).to_have_text('Resume monitoring')
+        await page.locator('nav [data-action="routing"]').click()
+        await page.locator('details:has([data-action="net:list"]) > summary').first.click()
+        async def network(action):
+            await page.locator('[data-action="net:'+action+'"]').click()
+        await network('list')
+        await page.locator('#net-local option').first.wait_for(state='attached')
+        await page.select_option('#net-local',value=await page.locator('#net-local option').filter(has_text='127.0.0.1').first.get_attribute('value'))
+        for key,value in dict(name='west',tenant='example',network='127.0.0.0/8').items():
+            await page.fill('#net-'+key,value)
+        await network('add')
+        await page.locator('[data-action="net:remove:west"]').wait_for(state='attached')
+        await page.locator('details:has([data-action="net:test"]) > summary').first.click()
+        await page.select_option('#net-rd','west')
+        port=str(free_port())
+        for key,value in dict(rdname='desktop',address='127.0.0.3',allow='127.0.0.0/8',
+                              host='desktop.example',tcp=port,udp=port).items():
+            await page.fill('#net-'+key,value)
+        backend=await asyncio.start_server(lambda r,w:w.close(),'127.0.0.3',0)
+        original=asyncio.open_connection
+        async def remap(host,port,**opts):
+            if (host,port)==('127.0.0.3',443):
+                port=backend.sockets[0].getsockname()[1]
+            return await original(host,port,**opts)
+        async with backend:
+            with patch.object(asyncio,'open_connection',remap):
+                await network('test')
+                await expect(page.locator('#rdReview')).to_contain_text('TCP reachable')
+                await network('enable')
+                await page.fill('#routeSearch','desktop')
+                await expect(page.locator('#routeCards')).to_contain_text('desktop-udp')
+                assert app.listeners.items['desktop-udp'].parent_for() is app.listeners.items['desktop']
         assert not errors,errors
         await chromium.close()
 
@@ -235,7 +337,13 @@ class Validation(LiveProtection):
         default = app.ops.coverage()[0]
         self.assertEqual(default['services'], [])
         self.assertEqual(default['ids'],len(app.firewall.manifest['accepted_ids']))
-        await browser(app,output)
+        if 'PR0TECT_TEST_FEEDS' in os.environ:
+            from pr0tect.intel_feeds import inspect_db
+            path=Path(os.environ['PR0TECT_TEST_FEEDS'])
+            with patch.object(app.intelligence,'folder',path), patch.object(app.intelligence,'sources',inspect_db(path)):
+                await browser(app,output)
+        else:
+            await browser(app,output)
         self.http_only = True
         self.cfg['methods'] = 'GET HEAD POST'
         await self.enable()

@@ -1,3 +1,5 @@
+**[Local development preview · 0.1.0-beta.10.dev.1](docs/DEVELOPMENT_GATEWAY.md)** · Shared frontends, private RD Gateway and threat intelligence. Unpublished.
+
 **[v0.1.0-beta.9 · Acceptance report](docs/GATEWAY_ACCEPTANCE.md)** · [Main release v0.1.0-beta.9](BETA.md) · [Settings and TLS](docs/SETTINGS.md) · [Install or upgrade](docs/TEST_INSTALL.md)
 
 <div align="center">

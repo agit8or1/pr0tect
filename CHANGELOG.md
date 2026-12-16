@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.10.dev.1 · Local development
+
+- Add tenant network contexts, shared HTTPS routing, private RD Gateway pairs and health-aware round robin and weighted pools to the managed gateway.
+- Add a local threat index, scheduled feed jobs, service inventory correlation, a signed development pack and guarded monitoring and approval.
+- Stage the [development build](docs/DEVELOPMENT_GATEWAY.md) locally. Upstream CRS 4.25.2 LTS failed native validation on this VM. Keep the previous working ruleset.
+
 ## v0.1.0-beta.9
 
 - Open Protection → Routing map to trace services or draft an HTTPS route without contacting an origin. Each service still has its own listener port.

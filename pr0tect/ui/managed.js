@@ -59,6 +59,7 @@ const navGroups=[
 ];
 $('navigation').innerHTML=navGroups.map(([title,...links])=>'<h3>'+title+'</h3>'+links.map(([id,label,sym])=>
  '<button class="navItem" data-action="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(sym)+'<span>'+esc(label)+'</span></button>').join('')).join('');
+$('navigation').insertAdjacentHTML('beforeend',intelMenu());
 const planner=sizingWizard($('gatewayView'),data.machine);
 function menu(open){
  $('sidebar').classList.toggle('open',open);
@@ -109,7 +110,7 @@ async function refresh(){
   if(!res.ok)throw Error();
   const state=await res.json();
   if(page!==before)return;
-  data.ops=state.ops;data.protection=state.protection;data.signatures=state.signatures;
+  data.intelligence=state.intelligence;data.ops=state.ops;data.protection=state.protection;data.signatures=state.signatures;
   $('freshness').textContent='Updated '+new Date().toLocaleTimeString();
   render();
  }catch{$('freshness').textContent='Offline · showing last snapshot';}
@@ -132,6 +133,7 @@ function firewall(){
  '<a href="https://github.com/agit8or1/pr0tect/blob/main/docs/OPERATIONS.md" target="_blank" rel="noopener noreferrer">Open the installation and operations guide</a></section>';
 }
 function render(){
+ if(page==='intelligence')return openIntel(intelTab);
  $('gatewayView').classList.toggle('ops',page==='dashboard');
  for(const link of document.querySelectorAll('nav button'))link.setAttribute('aria-current',link.dataset.action===(page==='liveWizard'?'service':page)?'page':'false');
  for(const link of document.querySelectorAll('nav button'))link.classList.toggle('active',link.getAttribute('aria-current')==='page');
@@ -157,6 +159,8 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');
  if(!el)return;
  const [cmd,key,name]=el.dataset.action.split(':');
+ if(cmd==='intel')return openIntel(key);
+ if(cmd==='ti')return intelAction(key,name);
  if(cmd==='range'){horizon=+key;render();return;}
  if(cmd==='coverage')return coverageDetails(key);
  if(cmd==='reviews')return showReviews();
@@ -167,6 +171,7 @@ document.addEventListener('click',e=>{
  if(cmd==='settings'||cmd==='prefs'){settingsTab=key||'users';return visit('settings');}
  if(['prefSave','account','rotate'].includes(cmd))return preferenceAction(cmd,key,name);
  if(cmd==='certs'){settingsTab='tls';return visit('settings');}
+ if(cmd==='net')return networkAction(key,name);
  if(cmd==='routing'){visit('routing');return refresh();}
  if(cmd==='useDraft'){if(livePending)return;protectAction('new');for(const [k,v] of Object.entries(draftRoute))if(v)$('lr-'+k).value=v;return;}
  if(cmd==='dashboard'){visit('dashboard');return refresh();}

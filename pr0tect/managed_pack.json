@@ -1,0 +1,48 @@
+{
+  "payload": {
+    "version": 1,
+    "rules": [
+      {
+        "name": "confluence-setup",
+        "product": "Confluence",
+        "cve": "CVE-2023-22515",
+        "route": "/setup",
+        "prefix": true,
+        "method": "ANY",
+        "risk": "Prevents interactive setup. Root context only. Upgrade Confluence.",
+        "source": "https://confluence.atlassian.com/security/cve-2023-22515-improper-authorization-vulnerability-in-confluence-data-center-and-server-1295682276.html"
+      },
+      {
+        "name": "jenkins-cli",
+        "product": "Jenkins",
+        "cve": "CVE-2024-23897",
+        "route": "/cli",
+        "prefix": true,
+        "method": "ANY",
+        "risk": "Restricts HTTP CLI clients only. Disable the CLI and upgrade Jenkins.",
+        "source": "https://www.jenkins.io/security/advisory/2024-01-24/"
+      },
+      {
+        "name": "git-config",
+        "product": "HTTP",
+        "cve": "",
+        "route": "/.git/config",
+        "prefix": false,
+        "method": "ANY",
+        "risk": "Blocks direct repository configuration reads. Remove repository files from the web root.",
+        "source": "https://owasp.org/www-project-web-security-testing-guide/"
+      },
+      {
+        "name": "dotenv",
+        "product": "HTTP",
+        "cve": "",
+        "route": "/.env",
+        "prefix": false,
+        "method": "ANY",
+        "risk": "Blocks direct reads of a root environment file. Keep secrets outside the web root.",
+        "source": "https://owasp.org/www-project-web-security-testing-guide/"
+      }
+    ]
+  },
+  "signature": "932278cc262c60fb704180e2d92a2bb76a84dab6cf6081cff4820e536aedda1bda2f6cfe5ecaecdc35127f7ee445028a99aca4829933b4a8a688511740b0c30a"
+}

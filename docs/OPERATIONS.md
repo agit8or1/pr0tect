@@ -55,7 +55,7 @@ Use destination NAT without source translation so individual client policies and
 
 ## Create the first application
 
-1. Open **Services → + Add service**. Use an ID such as `portal`, protocol HTTPS, NAME as client DNS, and 8443 as the VM listener. The wizard requires a separate port per service. One public IP and port cannot be forwarded to multiple listeners by basic NAT.
+1. Open **Services → + Add service**. Use an ID such as `portal`, protocol HTTPS, NAME as client DNS, and 8443 as the VM listener. The [development preview](DEVELOPMENT_GATEWAY.md) supports multiple domains on one shared HTTPS listener behind a single NAT mapping.
 2. Enter ORIGIN as a private IPv4 address and 443 as its TLS port. Enter the DNS name covered by the origin certificate. The gateway uses that name for upstream TLS and sends NAME as the HTTP Host. Configure the origin site binding accordingly. Use an anonymous safe health path such as `/health` returning 200. The test accepts 2xx and 3xx without following redirects.
 3. Allow TEST or a narrow client CIDR. The deny list overrides the allow list. Start with GET and HEAD for a read-only site. Add POST or other methods only when required. Choose a per-client connection limit based on the application's actual behavior.
 4. If the origin uses a private issuer supply its public CA bundle. For client-facing TLS supply a PEM chain with the leaf first and a matching unencrypted key. Transfer keys only over a verified management connection. Blank listener fields on a new service generate a 90-day self-signed certificate for private trials.

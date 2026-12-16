@@ -66,13 +66,20 @@ engine=libmodsecurity3
 if apt-cache show libmodsecurity3t64 2>/dev/null | grep '^Package: libmodsecurity3t64$' >/dev/null; then
     engine=libmodsecurity3t64
 fi
-DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git "$engine" modsecurity-crs certbot
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git iproute2 gnupg "$engine" modsecurity-crs certbot
 [[ -r /etc/modsecurity/crs/crs-setup.conf ]] || die 'Install the distribution OWASP CRS configuration first.'
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
+archive=''
+if [[ -n ${PR0TECT_LOCAL_PACKAGE:-} ]]; then
+    [[ $PR0TECT_LOCAL_PACKAGE == /* && -f "$PR0TECT_LOCAL_PACKAGE/source.zip" ]] || die 'Use an absolute private package directory containing source.zip and lab_package.sh.'
+    install -m 0600 "$PR0TECT_LOCAL_PACKAGE/lab_package.sh" "$tmp/package"
+    archive=$tmp/source.zip
+else
 curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 \
- https://raw.githubusercontent.com/agit8or1/pr0tect/7642c11cb44e385a577839d7f9d51764d6aeee53/scripts/lab_package.sh -o "$tmp/package"
-echo '89178f40570c03a0dd6dad0728535996e5615f3316e284a29e54e27c34b945c7  '"$tmp/package" | sha256sum -c -
+ https://raw.githubusercontent.com/agit8or1/pr0tect/317856852bc2221d79d9d848d328e37c1b480a62/scripts/lab_package.sh -o "$tmp/package"
+fi
+echo 'e70094c755212ce78925365ad325758420e153fc5305381f2ed27f42da64d3d7  '"$tmp/package" | sha256sum -c -
 if ((repair)); then
     old=$(runuser -u pr0tect -- readlink -f "$home/.local/share/pr0tect-demo/start")
     [[ $old == "$home"/.local/share/pr0tect-demo/*/run ]] || die 'Unexpected prior launcher.'
@@ -80,7 +87,12 @@ else
 useradd --system --user-group --no-create-home --home-dir "$home" --shell /usr/sbin/nologin pr0tect
 install -d -o pr0tect -g pr0tect -m 0700 "$home"
 fi
-if ! runuser -u pr0tect -- env -i PATH="$PATH" HOME="$home" PR0TECT_INSTALL_ONLY=1 /bin/bash < "$tmp/package"; then
+if [[ -n $archive ]]; then
+    install -m 0640 -o root -g pr0tect "$PR0TECT_LOCAL_PACKAGE/source.zip" "$archive"
+    chgrp pr0tect "$tmp"
+    chmod 0710 "$tmp"
+fi
+if ! runuser -u pr0tect -- env -i PATH="$PATH" HOME="$home" PR0TECT_DEMO_ARCHIVE="$archive" PR0TECT_INSTALL_ONLY=1 /bin/bash < "$tmp/package"; then
     echo "Package failed. No service started. The dedicated account and $home remain for inspection." >&2
     exit 1
 fi
@@ -138,6 +150,10 @@ CapabilityBoundingSet=
 [Install]
 WantedBy=multi-user.target
 UNIT
+# Explicit opt-in for new installations. An existing unit is untouched during repair.
+if [[ ${PR0TECT_BIND_443:-0} == 1 ]]; then
+    sed -i 's/^CapabilityBoundingSet=$/CapabilityBoundingSet=CAP_NET_BIND_SERVICE\nAmbientCapabilities=CAP_NET_BIND_SERVICE\nSocketBindDeny=ipv4:tcp:1-442\nSocketBindDeny=ipv4:tcp:444-1023\nSocketBindDeny=ipv4:udp:1-1023/' "$tmp/unit"
+fi
 install -m 0644 "$tmp/unit" "$unit"
 cat > "$tmp/admin" <<'ADMIN'
 #!/bin/bash

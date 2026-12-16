@@ -20,6 +20,7 @@ from .management import configure
 from .response import LocalHTTP
 from .software import accept_trial, installed
 from . import __version__
+from .intelligence import Intelligence
 from .sizing import hardware
 from .transport import Refused, values
 
@@ -33,7 +34,7 @@ def document(state):
         return '\n'.join((ASSETS / name).read_text(encoding='utf-8') for name in names)
     return (bundle(['managed.html']).replace('@@NONCE@@',nonce)
             .replace('@@CSS@@',bundle(['dashboard.css','views.css','sizing.css','managed.css','operations.css']))
-            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','activity.js','settings.js','operations.js','rulesets.js','managed.js']))
+            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','activity.js','settings.js','operations.js','rulesets.js','intelligence.js','managed.js']))
             .replace('@@DATA@@',json.dumps(state).replace('<',r'\u003c')).encode())
 
 
@@ -49,6 +50,8 @@ class GatewayAdmin(LocalHTTP):
         self.listeners = Routes(self.address,storage,self.firewall)
         self.settings = Settings(storage)
         self.listeners.settings = self.settings
+        self.intelligence = Intelligence(self,storage)
+        self.settings.intelligence = self.intelligence
         self.history = AdminHistory(storage)
         self.listeners.history = self.history
         if self.authorization:
@@ -62,7 +65,7 @@ class GatewayAdmin(LocalHTTP):
         self.gateway_revision = self.software.current['revision'] if self.software else 'source'
 
     def state(self):
-        return dict(managed=True,ops=self.ops.snapshot(),version=__version__,signatures=self.settings.stats(),machine=self.machine,protection=self.listeners.snapshot(),
+        return dict(managed=True,intelligence=self.intelligence.summary(),ops=self.ops.snapshot(),version=__version__,signatures=self.settings.stats(),machine=self.machine,protection=self.listeners.snapshot(),
                     software=dict(self.software.status(), browser=True, automatic=bool(self.restart)) if self.software else None)
 
     async def route(self,message):
@@ -77,7 +80,20 @@ class GatewayAdmin(LocalHTTP):
         if (head.method != b'POST' or values(head.headers,b'origin') != [self.url.encode()]
                 or len(auth)!=1 or not hmac.compare_digest(auth[0],self.token.encode())):
             raise Refused(403)
-        if head.target.startswith(b'/api/settings/'):
+        if head.target.startswith(b'/api/intelligence/'):
+            if len(message.body)>131072 or values(head.headers,b'content-type') != [b'application/json']:
+                raise Refused(400)
+            action=head.target.rsplit(b'/',1)[1].decode('ascii','replace')
+            try:
+                data=json.loads(message.body,object_pairs_hook=_unique)
+                result=await self.intelligence.request(action,data,message.operator)
+                if action not in ('read','search','detail'):
+                    self.history.record(message.operator,'Intelligence '+action)
+            except Invalid as exc:
+                result=dict(error=str(exc))
+            except Exception:
+                result=dict(error='Operation failed. Verify service, storage, provider and submitted fields.')
+        elif head.target.startswith(b'/api/settings/'):
             if len(message.body)>8192 or values(head.headers,b'content-type') != [b'application/json']:
                 raise Refused(400)
             action = head.target[14:].decode('ascii','replace')
@@ -112,7 +128,7 @@ class GatewayAdmin(LocalHTTP):
             result = await self.listeners.request(action,message.body,getattr(message,'session_key',None))
             if action == 'application-observe' and 'change' in result:
                 self.history.record(message.operator,'observation-'+result.pop('change'),result['service'])
-            if action in ('replace-certificate','start','enable','stop','remove','block','unblock','policy','reject-restriction','approve-restriction','rollback-restriction'):
+            if action in ('network-add','network-remove','rd-enable','replace-certificate','start','enable','stop','remove','block','unblock','policy','reject-restriction','approve-restriction','rollback-restriction'):
                 self.history.record(message.operator,action,result.pop('changed',''),
                                     'failed' if 'error' in result else 'completed')
                 print('Service operation',action,'failed' if 'error' in result else 'completed',flush=True)
@@ -170,11 +186,17 @@ async def run(port):
             app.history.record('system','Gateway started',app.gateway_revision)
             print(f'pr0tect service ready at {url}',flush=True)
             renew = asyncio.create_task(app.listeners.renew_loop())
+            probes = asyncio.create_task(app.listeners.monitor_pools())
+            scheduler = asyncio.create_task(app.intelligence.loop())
+            guard = asyncio.create_task(app.intelligence.guard())
             try:
                 await stop.wait()
             finally:
                 renew.cancel()
-                await asyncio.gather(renew,return_exceptions=True)
+                probes.cancel()
+                scheduler.cancel()
+                guard.cancel()
+                await asyncio.gather(renew,probes,scheduler,guard,return_exceptions=True)
         finally:
             await app.close()
     finally:

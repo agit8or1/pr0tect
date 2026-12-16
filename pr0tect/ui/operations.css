@@ -1,4 +1,4 @@
-#gatewayView.ops{padding:clamp(12px,1.5vh,21px) var(--pad);gap:clamp(8px,1.25vh,16px);grid-template-rows:auto auto auto auto minmax(0,1fr) auto}
+#gatewayView.ops{padding:clamp(12px,1.5vh,21px) var(--pad);gap:clamp(8px,1.25vh,16px);grid-template-rows:auto auto auto auto auto minmax(0,1fr) auto}
 .opsHead,.opsStrip,.opsGrid header,.opsGrid footer,.opsService,.opsRank,.opsAlert{display:flex;align-items:center;gap:12px}
 .opsHead>div:first-child,.opsGrid h2{margin-right:auto}
 .opsNote,.opsCard span,.opsStrip small,.opsGrid small,.opsFoot,.opsGrid header>span,.opsEmpty{color:var(--muted);font-size:.94rem}
@@ -96,3 +96,14 @@
  .routeFlow li+li::after{top:-14px;left:50%;transform:translateX(-40%) rotate(135deg)}
  .routeMeta span:last-child{margin:0}
 }
+#intelMenu summary{cursor:pointer;padding:10px 12px;color:var(--blue);font-weight:600}
+#intelMenu button{padding-left:24px}
+.intelSummary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:.92rem}
+.intelSummary button{padding:3px;color:var(--muted)}
+.intelSummary b{color:var(--text)}
+.intelSummary button:hover b{color:var(--blue)}
+.intelPanel article{padding:14px 0;border-top:1px solid var(--line)}
+.intelPanel,.intelPanel article{overflow-wrap:anywhere}
+.intelPanel button{margin:4px}
+.intelPanel input,.intelPanel select,.intelPanel textarea,.routeCard textarea{max-width:100%;box-sizing:border-box}
+.routeCard textarea,.intelPanel textarea{display:block;width:100%}

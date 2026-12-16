@@ -41,7 +41,7 @@ function liveWizard(){
  field('ca','Optional origin CA bundle · PEM','','file')+field('cert','Listener certificate chain · PEM','','file')+
  field('key','Matching unencrypted private key · PEM','','file')+'</div>'+
  '<p id="lr-cert-tip">For automatic renewal, configure a Certbot certificate named pr0tect-SERVICE_ID on the VM first. Use a trusted management connection. '+(liveEdit?'Blank file fields retain the existing certificates and key.':'Leave the listener files blank to generate a 90-day self-signed certificate for private testing.')+' Verify its fingerprint before trusting it. Keys stay on this VM.</p>'+
- '<p id="lr-result" role="status"></p>'+button('protect:test','Test origin & review','primary')+'</section></div>';
+ serviceRouteFields()+'<p id="lr-result" role="status"></p>'+button('protect:test','Test origin & review','primary')+'</section></div>';
 }
 async function protectAction(key,name){
  if(livePending||!data.protection)return;
@@ -62,7 +62,7 @@ async function protectAction(key,name){
     body[k]=['port','upstream','rate'].includes(k)?Number(v):v;
    }
    if(['tcp','dns','rdudp'].includes(body.kind)){body.identity=body.host;body.path='/';body.methods='GET';}
-   body.identity=body.identity||body.host;
+   body.identity=body.identity||body.host;body.route=collectRoute();
    for(const k of ['ca','cert','key']){
     const file=['tcp','dns','rdudp'].includes(body.kind)?null:$('lr-'+k).files[0];
     if(file&&file.size>32768)throw Error('Each PEM file must be under 32 KiB.');
@@ -96,7 +96,7 @@ function routeDiagram(s,draft=false){
  const node=(symbol,title,main,hint)=>`<li><span>${icon(symbol)}${esc(title)}</span><strong>${esc(main)}</strong><small>${esc(hint)}</small></li>`;
  const gate=draft?'Review policy':!s.running?'Stopped':!worker?.ready?'WAF unavailable':policy.mode==='monitor'?'Monitoring':'Blocking';
  return `<ol class="routeFlow" aria-label="Connection path">
- ${node('server',proto+' listener',data.protection.bind+':'+(s.port||'Port'),draft?'One service per port':s.running?'Listening':'Stopped')}
+ ${node('server',proto+' listener',(s.bind||data.protection.bind)+':'+(s.port||'Port'),draft?'Check frontend conflicts':s.running?'Listening':'Stopped')}
  ${node(tls?'lock':'shield',tls?'TLS termination':'Client access',tls?s.host||'Domain name':s.allow,
    web?'Match TLS name and HTTP Host':tls?'Match TLS name':'Allowed networks · no host match')}
  ${node('shield',web?'HTTP inspection':'Transport policy',web?gate:proto,
@@ -107,11 +107,17 @@ function routeDiagram(s,draft=false){
 }
 function routeCards(){
  const p=data.protection;
- const rows=p.services.filter(s=>[s.name,s.host,s.port,s.address,s.upstream,s.identity,s.kind].join(' ').toLowerCase().includes(routeSearch.toLowerCase().trim()));
+ const rows=p.services.filter(s=>[s.name,s.host,s.port,s.address,s.upstream,s.identity,s.kind,s.tenant,s.bind,s.public_ip].join(' ').toLowerCase().includes(routeSearch.toLowerCase().trim()));
  return rows.map(s=>`<section class="surface routeCard">
   <div class="routeTitle"><h2>${esc(s.name)}</h2><span class="${s.running?'teal':'muted'}">${s.running?'Listening':'Stopped'}</span>
   ${button('find:'+s.name,'Manage service','link')}</div>
+  <p>${esc(s.tenant)} · ${esc(s.route.network)} · ${esc(s.interface||'Default interface')} · ${esc(s.route.exact?'Exact':'Prefix')} ${esc(s.route.prefix)}</p>
   ${routeDiagram(s)}
+  <details><summary>Backend health and firewall mapping</summary>
+  <p>${esc(s.route.algorithm)} · ${s.pool.length} server(s)</p>
+  ${s.pool.map(n=>`<p>${esc(n.address)}:${n.port} · weight ${n.weight} · ${n.healthy==null?'Unchecked':n.healthy?'Healthy':'Failed'} · ${fmt(n.latency,' ms')} · ${when(n.checked)}</p>`).join('')}
+  <p>${s.kind==='tcp'||s.kind==='rdudp'||s.kind==='dns'?'Private access only. Route through the tenant VPN.':'pfSense / OPNsense · Verify WAN NAT for TCP '+esc(s.public_ip||'external VIP')+':'+(s.route.public_port||s.port)+' → '+esc(s.bind)+':'+s.port+'. Preserve source addresses. Restrict origin access to the gateway.'}</p>
+  ${s.route.parent?'<p>Companion of '+esc(s.route.parent)+'</p>':''}</details>
   ${s.error?'<p class="coral">'+esc(s.error)+'</p>':''}
   <div class="routeMeta"><span>Last origin check · ${when(s.checked)} · ${fmt(s.origin_ms,' ms')}</span>
   <span>${s.active} active · ${s.counts.forwarded||0} forwarded · ${s.counts.blocked||0} blocked since start</span></div>
@@ -124,19 +130,19 @@ function routeCards(){
 function draftDiagram(){
  const port=Number(draftRoute.port);
  const assigned=data.protection.services.find(s=>s.port===port);
- const warning=assigned?'Port assigned to '+assigned.name+'. Select another listener port.':
-  draftRoute.port&&(!Number.isInteger(port)||port<1024||port>65535||port===8787)?'Choose a listener port from 1024 to 65535 except 8787.':'';
+ const warning=assigned?'Port assigned to '+assigned.name+'. HTTPS may share this port with a distinct domain or path.':
+  draftRoute.port&&(!Number.isInteger(port)||(port<1024&&port!==443)||port>65535||port===8787)?'Choose a listener port of 443 or 1024 to 65535 except 8787.':'';
  return routeDiagram({...draftRoute,kind:'https'},true)+(warning?'<p class="amber">'+esc(warning)+'</p>':'');
 }
 function routingPage(){
  const p=data.protection;
  return `<div class="titlebar"><div><h1>Routing map</h1><p>${p.services.filter(s=>s.running).length} listening · ${p.services.length} configured</p></div>
  <div class="wizActions">${button('refresh','Refresh')}${button('protect:new','+ Add service','primary')}</div></div>
- <section class="surface routeIntro"><p>The listener port selects one service. HTTPS checks the domain before forwarding to the configured origin. Each domain needs its own listener port.</p>
+ <section class="surface routeIntro"><p>HTTPS services can share a frontend. The TLS name and HTTP Host must agree. The most specific allowed path selects the backend pool.</p>
  <p>DNS and firewall forwarding are external. Verify them separately. ${button('firewall','Firewall setup','link')}</p>
  ${p.failed.length?'<p class="coral">Could not restore '+esc(p.failed.join(', '))+'</p>':''}
  ${p.services.length?`<label>Find a route<input id="routeSearch" type="search" placeholder="Domain, service, IP or port" value="${esc(routeSearch)}"></label>`:''}</section>
- <div class="stack" id="routeCards">${routeCards()}</div>
+ ${tenantPanel()}<div class="stack" id="routeCards">${routeCards()}</div>
  <details class="surface routeCard" ${p.services.length?'':'open'}><summary>Preview a new HTTPS route</summary>
  <p>Local draft only. No DNS lookup, network test or configuration change.</p>
  <div class="customForm" id="routeDraft">${Object.entries({host:'Client domain',port:'Gateway port',address:'Private origin IPv4',upstream:'Origin port'}).map(([k,label])=>
@@ -152,3 +158,74 @@ document.addEventListener('input',event=>{
   $('routePreview').innerHTML=draftDiagram();
  }
 });
+
+function tenantSelect(id,selected='default'){
+ const ctx=data.protection.topology?.contexts||{};
+ return `<label>Tenant network<select id="${id}"><option value="default">Default · ${esc(data.protection.bind)}</option>`+
+  Object.entries(ctx).map(([key,c])=>`<option value="${esc(key)}" ${key===selected?'selected':''}>${esc(c.tenant+' / '+key+' · '+c.address+' on '+c.interface)}</option>`).join('')+'</select></label>';
+}
+function serviceRouteFields(){
+ const r=liveEdit?.route||{};
+ return `<details class="routeCard"><summary>Tenant, HTTP route and backend pool</summary>
+ <p>Each hostname on a shared frontend belongs to one tenant context. The most specific matching path wins. All paths for the same hostname use one certificate. Select a unique VIP for pass-through.</p>
+ <div class="customForm">${tenantSelect('lr-network',r.network)}
+ <label>External NAT port, optional<input type="number" id="lr-public" value="${r.public_port||''}"></label>
+ <label>HTTPS route<input id="lr-prefix" value="${esc(r.prefix||'/')}"></label>
+ <label>Match<select id="lr-exact"><option value="">Path prefix</option><option value="yes" ${r.exact?'selected':''}>Exact path</option></select></label>
+ <label>Balance<select id="lr-algorithm"><option value="round-robin">Round robin</option><option value="weighted" ${r.algorithm==='weighted'?'selected':''}>Weighted round robin</option></select></label>
+ <label>Primary weight<input id="lr-weight" type="number" min="1" max="100" value="${r.weight||1}"></label></div>
+ <label>Additional HTTPS or TLS servers · private IPv4, port, weight per line<textarea id="lr-servers" rows="3">${esc((r.servers||[]).map(b=>[b.address,b.port,b.weight].join(',')).join('\n'))}</textarea></label>
+ <p>Every pool member must present the configured origin TLS identity. Health checks use the configured path.</p></details>`;
+}
+function collectRoute(){
+ const read=k=>$('lr-'+k).value.trim();
+ return {network:read('network'),prefix:read('prefix'),exact:!!read('exact'),algorithm:read('algorithm'),
+  public_port:+read('public'),weight:+read('weight'),parent:liveEdit?.route?.parent||'',
+  servers:read('servers').split('\n').filter(s=>s.trim()).map(line=>{
+   const parts=line.split(',').map(v=>v.trim());
+   if(parts.length!==3)throw Error('Enter one address, port and weight per line.');
+   return {address:parts[0],port:+parts[1],weight:+parts[2]};
+  })};
+}
+function tenantPanel(){
+ const ctx=data.protection.topology?.contexts||{};
+ const field=(key,label,v='')=>`<label>${label}<input id="net-${key}" value="${v}"></label>`;
+ return `<section class="surface routeCard"><details><summary>Tenant networks and virtual IPs · ${Object.keys(ctx).length}</summary>
+ <p>Register an existing private address. This does not create an interface or change firewall rules. The tenant network limits which clients may enter before service policy.</p>
+ ${Object.entries(ctx).map(([key,c])=>`<p>${esc(key+' · '+c.tenant+' · '+c.interface+' / '+c.address+' · '+c.network)} ${button('net:remove:'+key,'Remove')}</p>`).join('')}
+ <div class="customForm">${field('name','Network ID')}${field('tenant','Tenant ID')}${field('network','Client networks')}${field('public','Firewall public IP, optional')}
+ <label>Local interface and IP<select id="net-local"></select></label></div>
+ <div class="actions">${button('net:list','Find local addresses')}${button('net:add','Register network','primary')}</div></details>
+ <details><summary>Set up a private RD Gateway</summary><p>Each customer needs a dedicated TCP endpoint. Optional UDP stays with this backend and requires a live TCP session. Use private clients or VPN. No HTTP inspection or desktop decryption.</p>
+ <div class="customForm">${tenantSelect('net-rd')}${field('rdname','TCP service ID')}${field('host','Gateway domain')}${field('address','Backend IPv4')}${field('allow','Allowed private networks')}${field('deny','Denied networks')}${field('rate','Connections per minute','60')}${field('tcp','TCP listener port','443')}${field('udp','UDP port, leave empty to disable')}</div>
+ ${button('net:test','Test TCP and review','primary')}<div id="rdReview"></div></details><p role="status" id="netMessage"></p></section>`;
+}
+let rdTicket='';
+async function networkAction(action,name){
+ const val=k=>$('net-'+k).value.trim(),msg=$('netMessage');
+ try{
+  let body={},route='network-'+action;
+  if(action==='list')route='interfaces';
+  if(action==='remove'){if(!confirm('Remove the unused tenant network?'))return;body.name=name;}
+  if(action==='add'){
+   if(!val('local'))throw Error('Find and select an interface first.');
+   body={...JSON.parse(val('local')),name:val('name'),tenant:val('tenant'),network:val('network'),public:val('public')};
+  }
+  if(action==='test'){
+   route='rd-test';
+   body={name:val('rdname'),network:val('rd'),address:val('address'),host:val('host'),allow:val('allow'),deny:val('deny'),tcp:+val('tcp'),udp:+val('udp'),rate:+val('rate')};
+  }
+  if(action==='enable'){body.ticket=rdTicket;route='rd-enable';}
+  msg.textContent='Checking…';
+  const result=await customerRequest('live/'+route,JSON.stringify(body),15000);
+  if(!msg.isConnected)return;
+  if(result.error)throw Error(result.error);
+  msg.textContent='';
+  if(action==='list'){
+   $('net-local').innerHTML=result.interfaces.map(i=>`<option value="${esc(JSON.stringify(i))}">${esc(i.interface+' · '+i.address)}</option>`).join('');
+  }else if(action==='test'){
+   rdTicket=result.ticket;
+   $('rdReview').innerHTML=result.entries.map(s=>routeDiagram(s,true)).join('')+'<p>TCP reachable. UDP and native desktop sessions remain unverified.</p>'+button('net:enable','Enable reviewed listeners','primary');
+  }else{data.protection=result;render();toast('Routing configuration saved.');}
+ }catch(e){msg.textContent=e.message;}
+}

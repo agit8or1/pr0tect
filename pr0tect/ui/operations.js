@@ -150,6 +150,7 @@ function operations(){
  <button data-action="prefs:rulesets"><b>${Object.keys(r.policies).length?'Per-service policies':'Inbound blocking defaults'}</b><small>${Object.keys(r.policies).length?'Review levels & thresholds':'PL '+fmt(w.settings.level)+' · threshold '+fmt(w.settings.threshold)} · Outbound ${web.filter(s=>r.workers[s.name]?.settings.response).length||'off'}</small></button>
  <button data-action="prefs:rulesets"><b>${stale?'Check signatures':'Checked '+new Date(r.checked*1000).toLocaleDateString()}</b><small>${r.updated?'Updated '+when(r.updated):'Last update unknown'}</small></button></div>
  ${coverageBar(o.coverage)}
+ ${intelSummary(data.intelligence)}
  <div class="opsGrid">
  <section><header><h2>HTTPS traffic</h2><span class="teal">Forwarded</span><span class="coral">Blocked</span><span class="amber">Errors</span></header>
  ${requests?trafficPlot(bins):'<div class="opsEmpty">No retained HTTPS requests in this window.</div>'}

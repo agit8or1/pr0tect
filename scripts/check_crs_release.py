@@ -1,5 +1,6 @@
 """Opt-in signed release verification. Only temporary worker pools are switched."""
 import asyncio
+import sys
 from collections import Counter
 import json
 from pathlib import Path
@@ -49,9 +50,20 @@ async def check():
             await run('approve',ticket=policy.pop('ticket'))
             outbound = counts(fw.pools['portal'].manifest)
             assert outbound['accepted']==before['ids']
-            release = await run('check')
+            release = await run('lts' if '--lts' in sys.argv else 'check')
             # Alter only the disposable staging copy between review and approval.
-            tamper = await run('stage')
+            try:
+                tamper = await run('stage')
+            except Invalid as exc:
+                # A refused package must leave both existing pools able to serve requests.
+                assert counts(fw.manifest)==before
+                assert counts(fw.pools['portal'].manifest)==outbound
+                tests = await fw.regression(fw.pools,[('portal','app.example')])
+                failure = dict(release=release['latest'],engine=before['engine'],
+                               kept=before['version'],reason=str(exc),post_failure_controls=tests)
+                target = 'lts-rejected.json' if '--lts' in sys.argv else 'release-rejected.json'
+                (out/target).write_text(json.dumps(failure,indent=2,sort_keys=True)+'\n')
+                raise
             folder = fw.folder/fw.pending['config']['release']['folder']
             changed = next((folder/RULES).glob('REQUEST-*.conf'))
             changed.write_bytes(changed.read_bytes()+b'\n# integrity test\n')
@@ -89,7 +101,7 @@ async def check():
                           before=before,staged=after,preview=preview,rollbackVerified=True,changedFileRejected=True,
                           restartVerified=True,
                           history=result['history'],checked=result['checked'],updated=result['updated'])
-            (out/'release.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
+            (out/('lts.json' if '--lts' in sys.argv else 'release.json')).write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
             print(before['version'],after['version'],fw.manifest['package'],'rollback verified')
         finally:
             await fw.close()

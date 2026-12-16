@@ -1,0 +1,142 @@
+{
+  "controls": {
+    "confluence-setup": {
+      "controls": 6,
+      "digest": "c6a7e7c3c5f3cae5898cb8afabce030cd6aad1c78e0958687b983fed0c3bdc1b",
+      "mean_ns": 1160,
+      "native": {
+        "controls": 6,
+        "engine": "ModSecurity v3.0.12 (Linux)",
+        "version": "3.3.5-2"
+      },
+      "tested": 1797430685
+    },
+    "dotenv": {
+      "controls": 6,
+      "digest": "8f55641e184ccc4bbbfd76a851c0e38726cb53afa69960e0cc89a8d9b8963433",
+      "mean_ns": 803,
+      "native": {
+        "controls": 6,
+        "engine": "ModSecurity v3.0.12 (Linux)",
+        "version": "3.3.5-2"
+      },
+      "tested": 1797430687
+    },
+    "git-config": {
+      "controls": 6,
+      "digest": "5a1ad592997a73cff657c7eeef25642cfe00f64a27ec825ec3fe23d189f9ed7a",
+      "mean_ns": 783,
+      "native": {
+        "controls": 6,
+        "engine": "ModSecurity v3.0.12 (Linux)",
+        "version": "3.3.5-2"
+      },
+      "tested": 1797430686
+    },
+    "jenkins-cli": {
+      "controls": 6,
+      "digest": "d574ae4a02c8fc066b0e31418d8814b2d02f28c6f79bbd7b4fa07c83c170fe3c",
+      "mean_ns": 1151,
+      "native": {
+        "controls": 6,
+        "engine": "ModSecurity v3.0.12 (Linux)",
+        "version": "3.3.5-2"
+      },
+      "tested": 1797430686
+    }
+  },
+  "integrity": "quick_check and counts passed",
+  "linked_sources_for_CVE_2024_23897": [
+    "cve",
+    "epss",
+    "kev",
+    "nvd"
+  ],
+  "rejected_cves": 19537,
+  "revisions": 175,
+  "sources": {
+    "attack": {
+      "at": 1797429305,
+      "count": 706,
+      "digest": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5",
+      "revision": "",
+      "source": "attack"
+    },
+    "cve": {
+      "at": 1797430417,
+      "count": 448085,
+      "digest": "eb01ead2216430663ea9732767cb70f2d1f6f7cd",
+      "revision": "eb01ead2216430663ea9732767cb70f2d1f6f7cd",
+      "source": "cve"
+    },
+    "drop": {
+      "at": 1797429391,
+      "count": 1749,
+      "digest": "f915ddf55eb9e1eeb6b79b0832b9d2fbe98b723d0154d15ebc7d6e6d44bbd6af",
+      "revision": "",
+      "source": "drop"
+    },
+    "epss": {
+      "at": 1797429510,
+      "count": 428382,
+      "digest": "3d5d3d4e34c2fb8cc82fe0468617605cc4dfe4b3c84cd8b206c6abc36a76e6b0",
+      "revision": "",
+      "source": "epss"
+    },
+    "kev": {
+      "at": 1797430418,
+      "count": 1828,
+      "digest": "fcc812c1421b90122420d51b05cb6229d1a87cd6f4ca3123b594a1816a66deb0",
+      "revision": "",
+      "source": "kev"
+    },
+    "nvd": {
+      "at": 1797429576,
+      "count": 444546,
+      "digest": "ee9c581a3e8e972559244d53dd85a0c5cea340aab42a9176a1f77203f1bdb536",
+      "revision": "modified",
+      "source": "nvd",
+      "years": [
+        "2002",
+        "2003",
+        "2004",
+        "2005",
+        "2006",
+        "2007",
+        "2008",
+        "2009",
+        "2010",
+        "2011",
+        "2012",
+        "2013",
+        "2014",
+        "2015",
+        "2016",
+        "2017",
+        "2018",
+        "2019",
+        "2020",
+        "2021",
+        "2022",
+        "2023",
+        "2024",
+        "2025",
+        "2026"
+      ]
+    },
+    "osv": {
+      "at": 1797429315,
+      "count": 26636,
+      "digest": "111870dde71c777c5c79aa24c97041d4982cd2963b3bcdc628553dfacf1d196b",
+      "revision": "",
+      "source": "osv"
+    },
+    "vendor": {
+      "at": 1797429346,
+      "count": 88982,
+      "digest": "f454fd3e1e90e48c80d9741fdde257ff34c429e4de91a54888f1fc1a72680ae1",
+      "revision": "",
+      "source": "vendor"
+    }
+  }
+}

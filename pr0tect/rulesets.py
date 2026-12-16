@@ -38,14 +38,22 @@ def download(url, limit=8388608):
         return value
 
 
-def latest():
-    doc = json.loads(download('https://api.github.com/repos/coreruleset/coreruleset/releases/latest'))
+def latest(lts=False):
+    base = 'https://api.github.com/repos/coreruleset/coreruleset/releases'
+    if lts:
+        releases = json.loads(download(base+'?per_page=40'))
+        options = [r for r in releases if not r['prerelease'] and not r['draft']
+                   and '(LTS)' in (r.get('name') or '') and re.fullmatch(r'v4\.\d+\.\d+',r['tag_name'])]
+        require(options,'No official 4.x LTS release found. Previous selection retained.')
+        doc = max(options,key=lambda r:tuple(map(int,r['tag_name'][1:].split('.'))))
+    else:
+        doc = json.loads(download(base+'/latest'))
     tag = doc['tag_name']
     require(re.fullmatch(r'v\d+\.\d+\.\d+',tag),'Unrecognized release.')
     name = 'coreruleset-'+tag[1:]+'-minimal.zip'
     assets = {x['name']:x for x in doc['assets']}
     require(name in assets and name+'.asc' in assets,'Signed release unavailable.')
-    return dict(version=tag[1:],name=name,digest=assets[name].get('digest'))
+    return dict(channel='4.x LTS' if lts else 'latest',version=tag[1:],name=name,digest=assets[name].get('digest'))
 
 
 def verify(folder, release):
@@ -215,14 +223,14 @@ class Rulesets:
                 return await self.change(op,data,actor,routes)
             except (Invalid,OSError,ValueError,KeyError,Refused,subprocess.SubprocessError,zipfile.BadZipFile) as exc:
                 reason = str(exc)[:240] if isinstance(exc,(Invalid,OSError)) else 'Release verification failed. Check GPG and network access.'
-                if op in ('stage','check','approve'):
+                if op in ('stage','check','lts','approve'):
                     self.save(error=reason)
                 raise Invalid(reason) from None
 
     async def change(self,op,data,actor,routes):
         now = int(time.time())
-        if op=='check':
-            release = await asyncio.to_thread(latest)
+        if op in ('check','lts'):
+            release = await asyncio.to_thread(latest,True) if op=='lts' else await asyncio.to_thread(latest)
             self.save(latest=release,checked=now,error='')
             return self.status()
         current = self.state['current']

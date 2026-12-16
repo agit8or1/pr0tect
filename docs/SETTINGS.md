@@ -1,5 +1,7 @@
 # Managed gateway settings
 
+> See [development preview and acceptance results](DEVELOPMENT_GATEWAY.md) for tenant networks, shared HTTPS, backend pools, private RD Gateway pairs and Threat Intelligence. The following notes describe the earlier release.
+
 [WAF inventory, policy controls, dashboard evidence and open acceptance items](GATEWAY_ACCEPTANCE.md).
 
 Open **Settings** on the private management dashboard. These controls apply to the standalone gateway in v0.1.0-beta.9. **Check GitHub** reads the published package on `main`. Commits on `development` do not appear there. Use an isolated VM, a trusted management certificate and disposable credentials during testing.

@@ -1,0 +1,20 @@
+{
+  "offline_count": 1828,
+  "recovered_after_restart": true,
+  "schedule": {
+    "due": 1797434776,
+    "error": "",
+    "failures": 0,
+    "interval": 3600,
+    "last": 1797431176,
+    "paused": false,
+    "running": false
+  },
+  "source": {
+    "at": 1797431176,
+    "count": 1828,
+    "digest": "fcc812c1421b90122420d51b05cb6229d1a87cd6f4ca3123b594a1816a66deb0",
+    "revision": "",
+    "source": "kev"
+  }
+}

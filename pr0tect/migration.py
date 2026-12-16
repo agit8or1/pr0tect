@@ -18,6 +18,8 @@ from cryptography import x509
 
 from .profile import Invalid, _shape, _unique
 from .live import Listener, check
+from .fabric import Fabric
+from types import SimpleNamespace
 from .restrictions import Restriction
 
 MAGIC = b'pr0tect-listeners-v1\0'
@@ -40,13 +42,22 @@ def read(path, limit):
         return raw
 
 
-def validate(doc, bind):
-    _shape(doc,{'config','enabled'},{'restriction'})
+def validate(doc, bind, registry=None):
+    _shape(doc,{'config','enabled'},{'restriction','route','context'})
     check(type(doc['enabled']) is bool,'Invalid listener state.')
-    c=doc['config']
+    c=dict(doc['config'])
+    if c.pop('fabric_version',None) is not None:
+        check(doc.get('route') and registry,'Missing tenant routing context.')
     if c['kind'] in ('tls','https'):
         check(c['cert'] and c['key'],'Missing listener identity.')
-    Listener(c,bind,restoring=True)
+    route=doc.get('route',{})
+    network=registry.context(route.get('network','default')) if registry else None
+    if doc.get('context'):
+        check(doc['context']==network,'Register the same authorized tenant network before restoring.')
+    item=Listener(c,bind,restoring=True,route=route,network=network)
+    if registry:
+        registry.check(item)
+        registry.routes.items[c['name']]=item
     if doc.get('restriction') is not None:
         Restriction(doc['restriction'],None)
     return dict(doc,enabled=False)
@@ -55,10 +66,13 @@ def validate(doc, bind):
 def backup(folder, target, password, bind):
     files=sorted(folder.glob('*.json'))
     check(0<len(files)<=32,'Expected 1–32 listeners.')
+    registry=Fabric(SimpleNamespace(folder=folder,items={},bind=bind))
     docs=[]
     for f in files:
-        doc=validate(json.loads(read(f,524287),object_pairs_hook=_unique),bind)
+        doc=validate(json.loads(read(f,524287),object_pairs_hook=_unique),bind,registry)
         check(doc['config']['name']==f.stem,'Unexpected service filename.')
+        if doc.get('route',{}).get('network','default')!='default':
+            doc['context']=registry.context(doc['route']['network'])
         docs.append(doc)
     salt,nonce=secrets.token_bytes(16),secrets.token_bytes(12)
     clear=json.dumps(docs,separators=(',',':')).encode()
@@ -85,13 +99,12 @@ def restore(folder, source, password, bind):
     docs=json.loads(clear,object_pairs_hook=_unique)
     check(isinstance(docs,list) and 0<len(docs)<=32,'Invalid service count.')
     folder.mkdir(mode=0o700,exist_ok=True)
-    ports=set()
+    registry=Fabric(SimpleNamespace(folder=folder,items={},bind=bind))
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         for raw in docs:
-            doc=validate(raw,bind)
+            doc=validate(raw,bind,registry)
+            doc.pop('context',None)
             c=doc['config']
-            check(c['port'] not in ports,'Duplicate listener port.')
-            ports.add(c['port'])
             path=Path(tmp)/(c['name']+'.json')
             with path.open('xb') as f:
                 os.fchmod(f.fileno(),0o600)

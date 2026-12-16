@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import secrets
 import ssl
+import subprocess
 import tempfile
 import time
 from urllib.parse import urlsplit, unquote_to_bytes
@@ -20,7 +21,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from .admin_security import networks
 from .activity import Activity
-from . import restrictions, service_checks
+from . import restrictions, service_checks, fabric
 from .dns_gateway import DNS, lookup
 from .rd_datagram import Companion
 from .management import PRIVATE
@@ -43,7 +44,7 @@ def validate(c, bind):
     for k in FIELDS:
         check(type(c[k]) is (int if k in ('rate','port','upstream') else str), 'Check the field types.')
     check(c['kind'] in ('https','tls','tcp','dns','rdudp'), 'Choose HTTPS, TLS, TCP, RD UDP or DNS.')
-    check(1024 <= c['port'] <= 65535 and c['port'] != 8787, 'Choose an unused port from 1024 to 65535 except 8787.')
+    check((c['port']==443 and c['kind'] in ('https','tls','tcp') or 1024 <= c['port'] <= 65535 and c['port'] != 8787), 'Choose an unused port from 1024 to 65535 except 8787, or TCP 443.')
     check(1 <= c['upstream'] <= 65535 and 1 <= c['rate'] <= 5000, 'Invalid origin port or connection limit.')
     try:
         ip = ipaddress.IPv4Address(c['address'])
@@ -128,14 +129,20 @@ def permitted(req, methods):
 
 
 class Listener:
-    def __init__(self, c, bind, restoring=False, firewall=None, activity=None):
+    def __init__(self, c, bind, restoring=False, firewall=None, activity=None, route=None, network=None):
         self.activity = activity
         self.proposal = self.restriction = None
         self.instance = secrets.token_hex(12)
         self.version = secrets.token_hex(12)
         self.firewall = firewall
+        self.route=dict(fabric.DEFAULT,**(route if route is not None else {}))
+        self.context=network or dict(tenant='default',network='0.0.0.0/0',address=bind,interface='',public='')
+        self.sources=networks(self.context['network'])
+        bind=self.context['address']
+        self.key=(bind,c['port'],'udp' if c['kind'] in ('dns','rdudp') else 'tcp',self.context['interface'])
         validate(c, bind)
         self.c, self.bind = c, bind
+        self.pool=fabric.Pool(self,self.route,PRIVATE)
         self.allow, self.deny = networks(c['allow']), networks(c['deny'])
         self.front = self.trust = self.leaf = None
         self.renewal = ''
@@ -165,44 +172,73 @@ class Listener:
         c = self.c
         public = {k:c[k] for k in FIELDS - {'key','cert','ca'}}
         temporary = self.restriction.document if self.restriction and self.restriction.active() else None
-        return dict(public, checked=self.checked, origin_ms=self.origin_ms, restriction=temporary, instance=self.instance, version=self.version, running=bool(self.server), error=self.error,renewal=self.renewal,
+        return dict(public, route=self.route,tenant=self.context['tenant'],bind=self.bind,
+                    interface=self.context['interface'],public_ip=self.context['public'],pool=self.pool.nodes,checked=self.checked, origin_ms=self.origin_ms, restriction=temporary, instance=self.instance, version=self.version, running=bool(self.server), error=self.error,renewal=self.renewal,
                     issuer=self.leaf.issuer.rfc4514_string() if self.leaf else None,
                     origin_ca=bool(c['ca']),self_issued=bool(self.leaf and self.leaf.issuer==self.leaf.subject),
                     fingerprint=self.leaf.fingerprint(hashes.SHA256()).hex() if self.leaf else None,
                     expires=self.leaf.not_valid_after_utc.date().isoformat() if self.leaf else None,
                     counts=dict(self.counts), active=len(self.companion.paths) if self.companion else len(self.tasks))
 
-    async def connect(self):
+    async def connect(self,node=None):
+        if len(self.pool.nodes)>1:
+            node=node or self.pool.select(self.route['algorithm']=='weighted')
+            return await asyncio.open_connection(node['address'],node['port'],ssl=self.trust,server_hostname=self.c['identity'])
         if self.c['kind']=='tcp':
             return await asyncio.open_connection(self.c['address'],self.c['upstream'])
         return await asyncio.open_connection(self.c['address'], self.c['upstream'], ssl=self.trust,
                                              server_hostname=self.c['identity'])
 
-    async def web(self, req, peer=None, *, identity_only=False):
+    async def web(self, req, peer=None, *, identity_only=False,node=None):
+        if len(self.pool.nodes)>1:
+            node=node or self.pool.select(self.route['algorithm']=='weighted')
+            origin=urlsplit(f"https://{self.c['identity']}:{node['port']}")
+            return await forward(req,origin,self.trust,address=node['address'],public_host=self.c['host'],
+                                 client_ip=peer,identity_only=identity_only)
         return await forward(req, self.origin, self.trust, address=self.c['address'], public_host=self.c['host'], client_ip=peer, identity_only=identity_only)
 
     def parent_for(self, peer=None):
         if self.routes is None:
             return None
-        for item in self.routes.items.values():
-            if (item.server and item.c['kind']=='tcp' and item.c['upstream']==443
-                    and item.c['host']==self.c['host'] and item.c['address']==self.c['address']
-                    and (peer is None or (peer in item.paths and not item.source_denial(peer)))):
-                return item
-        return None
+        parents = [item for item in self.routes.items.values()
+                   if item.c['kind']=='tcp' and item.c['upstream']==443
+                   and item.route['network']==self.route['network']
+                   and (not self.route['parent'] or item.c['name']==self.route['parent'])
+                   and item.c['host']==self.c['host'] and item.c['address']==self.c['address']]
+        if len(parents)!=1 or not parents[0].server:
+            return None
+        parent=parents[0]
+        return parent if peer is None or (peer in parent.paths and not parent.source_denial(peer)) else None
 
     async def probe(self):
         start = time.perf_counter()
         try:
-            result = await self._probe()
+            if len(self.pool.nodes)>1:
+                async def probe_node(node):
+                    then=time.perf_counter()
+                    try:
+                        await asyncio.wait_for(self._probe(node),5)
+                        node.update(healthy=True,latency=round(1000*(time.perf_counter()-then),2))
+                    except (OSError,Invalid,Refused,asyncio.TimeoutError,h11.ProtocolError):
+                        node.update(healthy=False,latency=None)
+                    node['checked']=int(time.time())
+                await asyncio.gather(*(probe_node(n) for n in self.pool.nodes))
+                healthy=sum(n['healthy'] is True for n in self.pool.nodes)
+                check(healthy,'No healthy backend in this pool.')
+                result=f'{healthy} of {len(self.pool.nodes)} backends healthy'
+            else:
+                result = await self._probe()
+                self.pool.nodes[0].update(healthy=True,checked=int(time.time()),latency=round(1000*(time.perf_counter()-start),2))
         except Exception:
+            if len(self.pool.nodes)==1:
+                self.pool.nodes[0].update(healthy=False,checked=int(time.time()),latency=None)
             self.checked = self.origin_ms = None
             raise
         self.checked = int(time.time())
         self.origin_ms = round((time.perf_counter()-start)*1000,2)
         return result
 
-    async def _probe(self):
+    async def _probe(self,node=None):
         if self.c['kind']=='rdudp':
             parent = self.parent_for()
             check(parent,'Start a private TCP listener with the same host and origin on upstream 443 first.')
@@ -215,11 +251,11 @@ class Listener:
             check(answer[3]&15 in (0,3),'DNS server refused the test query or returned an error.')
             return 'DNS reply verified for the configured test name'
         if self.c['kind'] in ('tls','tcp'):
-            _, writer = await self.connect()
+            _, writer = await self.connect(node) if node else await self.connect()
             writer.close()
             return 'TCP port reachable · Protocol unverified' if self.c['kind']=='tcp' else 'Origin TLS identity verified'
         req = Message(h11.Request(method='GET', target=self.c['path'], headers=[('Host', self.c['host'])]), b'')
-        response = await self.web(req)
+        response = await self.web(req,node=node) if node else await self.web(req)
         code = response.head.status_code
         check(200 <= code < 400, f'Origin returned HTTP {code}. Choose a health path returning 2xx or 3xx.')
         return f'Origin TLS identity verified · HTTP {code}'
@@ -238,7 +274,7 @@ class Listener:
 
     def source_denial(self, peer):
         ip = ipaddress.IPv4Address(peer)
-        if any(ip in n for n in self.deny) or not any(ip in n for n in self.allow):
+        if not any(ip in n for n in self.sources) or any(ip in n for n in self.deny) or not any(ip in n for n in self.allow):
             return 'Network policy'
         if self.restriction:
             reason = self.restriction.reason(ip)
@@ -309,8 +345,8 @@ class Listener:
             out.close()
             await asyncio.gather(*tasks,return_exceptions=True)
 
-    async def exchange(self, reader, writer, trace):
-        conn, req = await read_request(reader, writer, self.c['host'], self.c['port'])
+    async def exchange(self, reader, writer, trace, parsed=None):
+        conn, req = parsed or await read_request(reader, writer, self.c['host'], self.c['port'])
         trace['route'] = self.activity.route_key(req.head.target) if self.activity else None
         observation = self.observation
         key = service_checks.workflow(req.head) if observation and observation.live() else None
@@ -322,6 +358,13 @@ class Listener:
         if not self.firewall:
             raise Refused(503)
         if self.routes and self.routes.settings:
+            controls=getattr(self.routes.settings,'intelligence',None)
+            if controls:
+                patch=controls.inspect(self,req.head)
+                if patch:
+                    denied=Refused(403)
+                    denied.reason='Virtual patch '+patch
+                    raise denied
             rule = self.routes.settings.match(self.c['name'],req.head)
             if rule:
                 if key:
@@ -374,7 +417,7 @@ class Listener:
         self.record(peer, 'forwarded', 'Origin response', response.head.status_code, trace)
         await writer.drain()
 
-    async def handle(self, reader, writer):
+    async def handle(self, reader, writer, parsed=None):
         task = asyncio.current_task()
         if not self.server or not self.server.is_serving():
             writer.close()
@@ -389,7 +432,7 @@ class Listener:
                 raise Refused(403)
             self.tasks.add(task)
             if web:
-                await asyncio.wait_for(self.exchange(reader,writer,trace), 20)
+                await asyncio.wait_for(self.exchange(reader,writer,trace,parsed), 20)
             else:
                 await self.relay(reader,writer)
         except Refused as exc:
@@ -410,24 +453,38 @@ class Listener:
     async def start(self):
         if self.c['kind']=='https':
             check(self.firewall and self.firewall.available,'WAF unavailable. Repair ModSecurity and the OWASP rules first.')
+        if self.routes:
+            self.routes.fabric.check(self,self.routes.items.get(self.c['name']))
+            if self.c['kind']=='https':
+                if len(self.pool.nodes)>1 and not any(n['healthy'] for n in self.pool.nodes):
+                    await self.probe()
+                fronts=self.routes.fabric.fronts
+                frontend=fronts.setdefault(self.key,fabric.Frontend(self.routes.fabric,self.key))
+                await frontend.attach(self)
+                self.error=''
+                return
         if self.c['kind']=='rdudp':
             self.server,self.companion = await asyncio.get_running_loop().create_datagram_endpoint(
-                lambda:Companion(self),local_addr=(self.bind,self.c['port']))
+                lambda:Companion(self),sock=fabric.binding(self))
             self.error = ''
             return
         if self.c['kind']=='dns':
             self.server,_ = await asyncio.get_running_loop().create_datagram_endpoint(
-                lambda:DNS(self),local_addr=(self.bind,self.c['port']))
+                lambda:DNS(self),sock=fabric.binding(self))
             self.error = ''
             return
-        self.server = await asyncio.start_server(self.handle,self.bind,self.c['port'],ssl=self.front,
+        if len(self.pool.nodes)>1 and not any(n['healthy'] for n in self.pool.nodes):
+            await self.probe()
+        self.server = await asyncio.start_server(self.handle,sock=fabric.binding(self),ssl=self.front,
                                                  ssl_handshake_timeout=5 if self.front else None,limit=16384)
         self.error = ''
 
     async def stop(self):
         if self.observation:
             self.observation.finish('listener stopped')
-        if self.server:
+        if self.server and self.routes and self.c['kind']=='https':
+            await self.routes.fabric.fronts[self.key].detach(self)
+        elif self.server:
             self.server.close()
         for task in list(self.tasks):
             task.cancel()
@@ -455,10 +512,11 @@ class Routes:
         self.lock = asyncio.Lock()
         self.pending = {}
         self.failed = []
+        self.fabric = fabric.Fabric(self)
         self.renewed = Path('/etc/pr0tect/renewed')
 
     def snapshot(self):
-        return dict(bind=self.bind, activity=self.activity.summary(), waf=bool(self.firewall and self.firewall.available), services=[s.status() for s in self.items.values()], failed=self.failed)
+        return dict(bind=self.bind, topology=self.fabric.view(),activity=self.activity.summary(), waf=bool(self.firewall and self.firewall.available), services=[s.status() for s in self.items.values()], failed=self.failed)
 
     def save(self, item, enabled):
         dest = self.folder / (item.c['name']+'.json')
@@ -467,7 +525,12 @@ class Routes:
             with path.open('x') as f:
                 os.fchmod(f.fileno(), 0o600)
                 restriction = item.restriction.document if item.restriction and item.restriction.active() else None
-                json.dump(dict(config=item.c, enabled=enabled, restriction=restriction),f)
+                # Old gateways must reject nonlegacy routes rather than bind the default VIP.
+                config=dict(item.c,fabric_version=1) if item.route!=fabric.DEFAULT else item.c
+                doc=dict(config=config,enabled=enabled,restriction=restriction)
+                if item.route!=fabric.DEFAULT:
+                    doc['route']=item.route
+                json.dump(doc,f)
                 check(f.tell()<524288,'Service file too large. Reduce policy or certificate size.')
                 f.flush()
                 os.fsync(f.fileno())
@@ -537,12 +600,20 @@ class Routes:
                     self.refresh_certificate(item,bool(item.server))
 
     async def restore(self):
+        requested=[]
+        self.failed.clear()
         for path in sorted(self.folder.glob('*.json')):
             try:
                 check(not path.is_symlink() and path.stat().st_size < 512*1024, 'Invalid service file.')
                 doc = json.loads(path.read_bytes(), object_pairs_hook=_unique)
                 check(path.stem == doc['config']['name'], 'Service name mismatch.')
-                item = Listener(doc['config'],self.bind,restoring=True,firewall=self.firewall,activity=self.activity)
+                route=doc.get('route',{})
+                marker=doc['config'].pop('fabric_version',None)
+                check(marker in (1,None) and (marker is None or route),'Missing route metadata.')
+                check(isinstance(route,dict),'Invalid route metadata.')
+                item = Listener(doc['config'],self.bind,restoring=True,firewall=self.firewall,activity=self.activity,
+                                route=route,network=self.fabric.context(route.get('network','default')))
+                self.fabric.check(item,self.items.get(path.stem))
                 item.routes = self
                 if doc.get('restriction') is not None:
                     item.restriction = restrictions.Restriction(doc['restriction'],self.security)
@@ -552,12 +623,19 @@ class Routes:
                 if item.leaf and not item.leaf.not_valid_before_utc <= datetime.now(timezone.utc) < item.leaf.not_valid_after_utc:
                     item.error = 'Certificate outside validity period. Edit and replace it.'
                 elif doc['enabled'] is True:
-                    await item.start()
+                    requested.append(item)
             except (ValueError, KeyError, TypeError, OSError, x509.ExtensionNotFound):
                 if path.stem in self.items:
                     self.items[path.stem].error = 'Listener failed to bind. Check the port.'
                 else:
                     self.failed.append(path.stem)
+        for item in sorted(requested,key=lambda s:s.c['kind']=='rdudp'):
+            try:
+                check(not self.failed or item.c['kind']!='https' or item.route==fabric.DEFAULT,
+                      'Resolve incomplete service records first.')
+                await item.start()
+            except (OSError,ValueError,Refused,h11.ProtocolError) as exc:
+                item.error=str(exc) if isinstance(exc,Invalid) else 'Listener failed to bind. Check address, port and permissions.'
 
     async def close(self):
         for item in self.items.values():
@@ -583,13 +661,22 @@ class Routes:
                 return dict(error='Origin did not respond. Check its address, port and firewall.')
             except (h11.ProtocolError,Refused):
                 return dict(error='Origin did not return a supported HTTP/1.1 response within the size limits.')
+            except PermissionError:
+                return dict(error='Permission denied. For TCP 443 enable the low-port service capability or use a high port with firewall NAT.')
             except OSError:
                 return dict(error='Check the listener port, origin connectivity and local storage.')
-            except (ValueError,TypeError,KeyError,RecursionError):
+            except (ValueError,TypeError,KeyError,AttributeError,RecursionError,subprocess.SubprocessError):
                 return dict(error='Check the service fields and PEM files.')
 
     async def change(self, action, data):
         self.pending = {k:v for k,v in self.pending.items() if v[0] > time.monotonic()}
+        if action in ('rd-test','rd-enable'):
+            return await self.rd_pair(action,data)
+        if action=='interfaces':
+            return dict(interfaces=await asyncio.to_thread(fabric.interfaces))
+        if action in ('network-add','network-remove'):
+            self.fabric.change(action,data)
+            return self.snapshot()
         if action == 'replace-certificate':
             _shape(data,{'name','expected','fingerprint','cert','key'})
             name = identifier(data['name'])
@@ -665,11 +752,14 @@ class Routes:
             return dict(changed=name, events=list(self.activity.events), **self.snapshot())
         if action in ('test','revise'):
             check(len(self.pending)<16, 'Pending test limit reached. Wait three minutes.')
+            route=data.pop("route",None)
             _shape(data,FIELDS)
             name = identifier(data['name'])
             prior = self.items.get(name)
             if action == 'revise':
                 check(prior and not prior.server, 'Stop the existing listener before editing it.')
+                check(not any(x.route['parent']==name for x in self.items.values()),
+                      'Remove the UDP companion before changing the parent.')
                 check(data['kind']==prior.c['kind'],'Create a new service to change the transport protocol.')
                 if not data['cert'] and not data['key']:
                     data['cert'],data['key'] = prior.c['cert'],prior.c['key']
@@ -677,9 +767,27 @@ class Routes:
                     data['ca'] = prior.c['ca']
             else:
                 check(len(self.items)<32 and not (self.folder / (name+'.json')).exists(), 'Choose a unique name. Maximum 32 services.')
-            item = Listener(data,self.bind,firewall=self.firewall,activity=self.activity)
+            if route is None:
+                route=prior.route if prior else {}
+            check(isinstance(route,dict),'Invalid routing fields.')
+            network=self.fabric.context(route.get('network','default'))
+            if prior:
+                check(network['tenant']==prior.context['tenant'],'Create a new service to change tenant.')
+            if data['kind']=='https' and not data['cert'] and not data['key']:
+                for partner in self.items.values():
+                    if (partner.c['kind']=='https' and partner.c['port']==data['port'] and
+                        partner.c['host']==data['host'] and partner.route['network']==route.get('network','default')):
+                        data.update(cert=partner.c['cert'],key=partner.c['key'])
+                        break
+            if data['kind']=='rdudp' and not route.get('parent'):
+                parents=[i for i in self.items.values() if i.c['kind']=='tcp' and i.c['upstream']==443
+                         and i.c['address']==data['address'] and i.c['host']==data['host']
+                         and i.route['network']==route.get('network','default')]
+                check(len(parents)==1,'Select one dedicated matching TCP parent.')
+                route=dict(route,parent=parents[0].c['name'])
+            item = Listener(data,self.bind,firewall=self.firewall,activity=self.activity,route=route,network=network)
             item.routes = self
-            check(all(x is prior or x.c['port'] != data['port'] for x in self.items.values()), 'Port already assigned.')
+            self.fabric.check(item,prior)
             if item.leaf and (self.renewed / (name+'.pem')).exists():
                 # Preview the actual deployed identity without persisting a draft.
                 self.refresh_certificate(item,False,preview=True)
@@ -696,8 +804,8 @@ class Routes:
             _, item, prior = entry
             name = item.c['name']
             check(self.items.get(name) is prior and (not prior or not prior.server)
-                  and (prior or (len(self.items)<32 and not (self.folder / (name+'.json')).exists()))
-                  and all(x is prior or x.c['port'] != item.c['port'] for x in self.items.values()), 'Service changed. Refresh and retest.')
+                  and (prior or (len(self.items)<32 and not (self.folder / (name+'.json')).exists())), 'Service changed. Refresh and retest.')
+            self.fabric.check(item,prior)
             if prior:
                 item.restriction = prior.restriction
             await asyncio.wait_for(item.probe(),8)
@@ -720,6 +828,7 @@ class Routes:
                 await item.stop()
             elif action == 'remove':
                 check(not item.server, 'Stop the service before removing it.')
+                check(not any(x.route['parent']==name for x in self.items.values()),'Remove the UDP companion first.')
                 check(not hasattr(type(self.firewall),'inspect_service') or name not in self.firewall.pools,
                       'Restore the default HTTPS policy before removing this service.')
                 check(not self.settings or not any(r['service']==name for r in self.settings.config['rules']),
@@ -744,3 +853,70 @@ class Routes:
             else:
                 raise Invalid('Unknown service action.')
         return self.snapshot() if action=='status' else dict(changed=name, **self.snapshot())
+
+    async def rd_pair(self, action, data):
+        pending=self.fabric.pending
+        now=time.monotonic()
+        for key,(until,_) in list(pending.items()):
+            if until<=now:
+                del pending[key]
+        if action=='rd-test':
+            _shape(data,{'name','host','network','address','allow','deny','rate','tcp','udp'})
+            check(type(data['udp']) is int and len(pending)<16,'Review limit reached or invalid UDP port.')
+            network=self.fabric.context(data['network'])
+            entries=[]
+            for kind,port,upstream in [('tcp',data['tcp'],443),('rdudp',data['udp'],3391)]:
+                if kind=='rdudp' and not port:
+                    continue
+                parent=data['name'] if kind=='rdudp' else ''
+                name=identifier(data['name']+('-udp' if parent else ''))
+                config=dict(name=name,kind=kind,port=port,upstream=upstream,host=data['host'],
+                            identity=data['host'],address=data['address'],allow=data['allow'],deny=data['deny'],
+                            rate=data['rate'],methods='GET',path='/',ca='',cert='',key='')
+                item=Listener(config,self.bind,firewall=self.firewall,activity=self.activity,
+                              route=dict(network=data['network'],parent=parent),network=network)
+                item.routes=self
+                entries.append(item)
+        else:
+            _shape(data,{'ticket'})
+            check(data['ticket'] in pending,'Review expired. Test the RD pair again.')
+            _,entries=pending.pop(data['ticket'])
+        check(len(entries)+len(self.items)<=32,'Service limit exceeded.')
+        for item in entries:
+            name=item.c['name']
+            check(name not in self.items and not (self.folder/(name+'.json')).exists(),'Service ID in use.')
+            self.fabric.check(item)
+        await asyncio.wait_for(entries[0].probe(),8)
+        if action=='rd-test':
+            ticket=secrets.token_urlsafe(32)
+            pending[ticket]=now+180,entries
+            return dict(ticket=ticket,entries=[item.status() for item in entries])
+        started=[]
+        try:
+            for item in entries:
+                await item.start()
+                started.append(item)
+                self.items[item.c['name']]=item
+            for item in entries:
+                self.save(item,True)
+        except BaseException:
+            for item in reversed(started):
+                await item.stop()
+                name=item.c['name']
+                self.items.pop(name,None)
+                (self.folder/(name+'.json')).unlink(missing_ok=True)
+            raise
+        return dict(changed=entries[0].c['name'],**self.snapshot())
+
+    async def monitor_pools(self):
+        async def poll(service):
+            try:
+                await asyncio.wait_for(service.probe(),8)
+            except (OSError,ValueError,Refused,h11.ProtocolError,asyncio.TimeoutError):
+                pass
+        while True:
+            samples=[s for s in self.items.values() if s.server and
+                     (len(s.pool.nodes)>1 or s.c['kind'] in ('tcp','rdudp'))]
+            for n in range(0,len(samples),4):
+                await asyncio.gather(*(poll(s) for s in samples[n:n+4]))
+            await asyncio.sleep(30)

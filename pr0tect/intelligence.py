@@ -1,0 +1,454 @@
+"""Managed gateway intelligence. Never send service or request data to advisory sources."""
+import asyncio
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import tempfile
+import time
+from urllib.parse import unquote_to_bytes
+
+from . import intel_feeds as feeds, patches
+from .coverage import fingerprint
+from .gateway_settings import post, require
+from .profile import Invalid, _unique
+
+PERIOD=dict(cve=3600,kev=3600,nvd=7200,epss=86400,attack=604800,osv=86400,vendor=86400,
+            drop=86400,signatures=21600,ai=3600,regression=86400,reconcile=604800)
+POLICY=dict(mode='manual',human=True,start=0,end=24,samples=500,hours=24,template='')
+PROVIDER=dict(enabled=False,provider='local',model='',reviewer='',price=0,budget=0)
+EXTERNAL={'openai':'https://api.openai.com/v1/chat/completions',
+          'mistral':'https://api.mistral.ai/v1/chat/completions'}
+
+
+def now():
+    return int(time.time())
+
+
+def binding(s):
+    return fingerprint([s.c[k] for k in ('name','kind','host','port','address','upstream','identity')]+[s.route,s.context])
+
+
+class Intelligence:
+    def __init__(self,app,storage):
+        self.app=app
+        self.folder=storage/'intelligence'
+        feeds.init(self.folder)
+        self.path=self.folder/'control.json'
+        self.pack=patches.load_pack()
+        self.state=dict(schema=1,assets={},policies={},rules={},jobs={},events=[],suspend=False,
+                        ai=dict(PROVIDER),spend={},token='',pack=self.pack['version'])
+        if self.path.exists():
+            self.state=json.loads(self.path.read_bytes(),object_pairs_hook=_unique)
+            require(self.state['schema']==1,'Unsupported intelligence state.')
+        self.sources=feeds.inspect_db(self.folder)
+        self.findings=[]
+        self.progress={}
+        self.tallies={}
+        self.wake=asyncio.Event()
+        for n,(name,period) in enumerate(PERIOD.items()):
+            job=self.state['jobs'].setdefault(name,dict(interval=period,due=now()+45+n*15,last=None,
+                    paused=name in ('ai','drop'),running=False,error='',failures=0))
+            if job['running']:
+                job.update(running=False,due=now(),error='Interrupted. Retry scheduled.')
+        self.save()
+
+    def save(self):
+        with tempfile.TemporaryDirectory(dir=self.folder) as d:
+            path=Path(d)/'state'
+            with path.open('x') as f:
+                os.fchmod(f.fileno(),0o600)
+                json.dump(self.state,f,allow_nan=False)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(path,self.path)
+
+    def event(self,action,name,actor='scheduler',reason=''):
+        self.state['events']=[dict(at=now(),action=action,name=name,actor=actor,reason=reason),*self.state['events'][:499]]
+
+    def services(self):
+        return {name:s for name,s in self.app.listeners.items.items() if s.c['kind']=='https'}
+
+    def active_assets(self):
+        items=self.services()
+        return {k:v for k,v in self.state['assets'].items() if k in items and v['binding']==binding(items[k])}
+
+    async def correlate(self):
+        assets=self.active_assets()
+        findings=await asyncio.to_thread(feeds.correlate,self.folder,assets)
+        if assets==self.active_assets():
+            self.findings=findings
+
+    def summary(self):
+        jobs=self.state['jobs']
+        rules=list(self.state['rules'].values())
+        assets=self.active_assets()
+        valid=[r for r in self.findings if r['service'] in assets]
+        times=[v['at'] for v in self.sources.values()]
+        critical={(r['service'],r['cve']) for r in valid if r['status']=='affected' and (r['score'] or 0)>=9}
+        return dict(cves=self.sources.get('cve',{}).get('count'),kev=self.sources.get('kev',{}).get('count'),
+                    pending=sum(r['state']=='pending' for r in rules),last=max(times,default=None),
+                    due=min((j['due'] for j in jobs.values() if not j['paused']),default=None),
+                    failures=sum(bool(j['error']) for j in jobs.values()),sources=len(self.sources),
+                    ai=sum(r['library']=='ai' for r in rules),suspended=self.state['suspend'],
+                    critical=len(critical) if assets and 'cve' in self.sources else None,
+                    gaps=len({(r['service'],r['cve']) for r in valid if r['status']=='affected'})
+                    if assets and 'cve' in self.sources else None)
+
+    def view(self):
+        state=self.state
+        assets=self.active_assets()
+        keys=state['rules']
+        service=self.services()
+        return dict(summary=self.summary(),sources=self.sources,urls=feeds.SOURCES,
+                    assets={k:{a:b for a,b in v.items() if a!='components'} for k,v in assets.items()},
+                    findings=[r for r in self.findings if r['service'] in assets][:500],
+                    jobs=state['jobs'],events=state['events'],progress=self.progress,
+                    config=state['ai'],has_token=bool(state['token']),spend=state['spend'],
+                    policies=state['policies'],defaults=POLICY,pack=self.pack,
+                    rules=[dict(r,attached=r['service'] in service and binding(service[r['service']])==r['binding'],
+                                observed=self.tallies.get(k,{})) for k,r in keys.items()])
+
+    def inspect(self,item,head):
+        if self.state['suspend'] or not self.state['rules']:
+            return None
+        path=unquote_to_bytes(head.target.partition(b'?')[0]).decode('utf-8','replace')
+        verb=head.method.decode('ascii')
+        blocked=None
+        for k,r in self.state['rules'].items():
+            if r['service']!=item.c['name'] or r['state'] not in ('monitor','block') or r['binding']!=binding(item):
+                continue
+            stat=self.tallies.setdefault(k,dict(samples=0,hits=0,start=now(),methods={},slow=0))
+            start=time.perf_counter_ns()
+            hit=patches.matches(r['rule'],path,verb)
+            stat['slow']+=int(time.perf_counter_ns()-start>1000000)
+            stat['samples']+=1
+            stat['methods'][verb]=stat['methods'].get(verb,0)+1
+            if hit:
+                stat['hits']+=1
+                if r['state']=='block':
+                    blocked=k
+        return blocked
+
+    def template(self,name):
+        rule=next((r for r in self.pack['rules'] if r['name']==name),None)
+        require(rule is not None,'Select a signed mitigation.')
+        return rule
+
+    async def propose(self,service,name,actor,ai=None):
+        item=self.services()[service]
+        expected=binding(item)
+        rule=dict(self.template(name))
+        if ai:
+            rule['method']=ai['method']
+        report=await asyncio.to_thread(patches.isolated,rule)
+        require(self.services().get(service) is item and expected==binding(item),'Service changed.')
+        require(not self.state['suspend'] and (not ai or self.state['ai']['enabled']),'Automation suspended.')
+        require(not any(r['service']==service and r['rule']['route']==rule['route'] and r['state']!='retired'
+                        for r in self.state['rules'].values()),'Duplicate or conflicting mitigation.')
+        require(not any(r['service']==service and r['path']==rule['route']
+                        for r in self.app.settings.config['rules']),'Conflicts with a custom rule.')
+        require(len(self.state['rules'])<512,'Rule history limit reached.')
+        key=secrets.token_hex(8)
+        p=self.state['policies'].get(service,POLICY)
+        trusted=not ai and p.get('binding')==expected and p['template']==name
+        mode='monitor' if trusted and not p['human'] and p['mode'] in ('monitor','block') else 'pending'
+        self.state['rules'][key]=dict(id=key,service=service,library='ai' if ai else 'managed',
+                 created=now(),version=self.pack['version'],rule=rule,state=mode,binding=expected,
+                 test=report,review=ai or {},false_positive=False,author=actor,prior='pending')
+        self.event('Proposed · '+mode,key,actor)
+        self.save()
+
+    def transition(self,r,mode,actor,reason=''):
+        r.update(prior=r['state'],state=mode,changed=now())
+        self.tallies.pop(r['id'],None)
+        self.event(mode,r['id'],actor,reason)
+        self.save()
+
+    async def promote(self,r,actor,automatic=False):
+        service=r['service']
+        item=self.services()[service]
+        state=self.state
+        p=state['policies'].get(service,POLICY)
+        stat=self.tallies.get(r['id'],{})
+        require(r['state']=='monitor' and not state['suspend'] and not r['false_positive'] and
+                item.server and binding(item)==r['binding'],'Review a running service in monitoring first.')
+        if automatic:
+            require(not r.get('hold') and not p['human'] and p['mode']=='block' and r['library']=='managed' and
+                    p['template']==r['rule']['name'] and p.get('binding')==r['binding'] and
+                    r['rule']==self.template(p['template']) and r['version']==self.pack['version'],
+                    'Automatic approval requires a trusted, preauthorized service template.')
+        require(p['start']<=time.gmtime().tm_hour<p['end'],'Outside the UTC maintenance window.')
+        require(stat.get('samples',0)>=p['samples'] and now()-stat['start']>=3600*p['hours'] and not stat['slow']
+                and not stat['hits'],'Collect a clean observation window. Review every shadow hit before promotion.')
+        result=await asyncio.to_thread(patches.isolated,r['rule'])
+        require(result['native'] and r['test'].get('native')==result['native'],
+                'Independent native controls are missing or changed. Repeat the proposal.')
+        await asyncio.wait_for(item.probe(),8)
+        require(self.services().get(service) is item and item.server and binding(item)==r['binding']
+                and state['policies'].get(service,POLICY)==p and not state['suspend']
+                and self.tallies.get(r['id']) is stat and not stat['hits'] and not stat['slow']
+                and not r['false_positive'] and r['state']=='monitor'
+                and result['digest']==r['test']['digest'],'Review changed. Repeat validation.')
+        r.update(test=result,baseline=item.origin_ms,samples=stat['samples'])
+        self.transition(r,'block',actor)
+
+    async def supervise(self):
+        for r in list(self.state['rules'].values()):
+            try:
+                p=self.state['policies'].get(r['service'],POLICY)
+                item=self.services().get(r['service'])
+                if r['state']=='block' and item and item.server:
+                    fault=None
+                    try:
+                        await asyncio.wait_for(item.probe(),8)
+                        if item.origin_ms>max(3*r['baseline'],r['baseline']+100):
+                            fault='Origin latency increased'
+                    except Exception:
+                        fault='Origin check failed'
+                    if self.tallies.get(r['id'],{}).get('slow'):
+                        fault='Inspection latency exceeded limit'
+                    if r['state']=='block' and fault:
+                        r['hold']=True
+                        self.transition(r,'monitor','scheduler',fault)
+                elif r['state']=='monitor' and p['mode']=='block' and not p['human']:
+                    await self.promote(r,'scheduler',True)
+            except Invalid:
+                continue
+            except Exception:
+                self.event('Promotion withheld',r['id'],reason='Check the origin and independent test worker.')
+                self.save()
+
+    def provider(self,model,prompt,config,token):
+        payload=dict(model=model,messages=[dict(role='user',content=prompt)],temperature=0,
+                     max_tokens=120,response_format=dict(type='json_object'))
+        if config['provider']=='local':
+            connection=http.client.HTTPConnection('127.0.0.1',11434,timeout=60)
+            try:
+                connection.request('POST','/v1/chat/completions',json.dumps(payload),{'Content-Type':'application/json'})
+                reply=connection.getresponse()
+                require(reply.status==200,'Local provider unavailable.')
+                answer=json.loads(reply.read(65536))['choices'][0]['message']['content']
+            finally:
+                connection.close()
+        else:
+            answer=post(EXTERNAL[config['provider']],payload,token)
+        return json.loads(answer,object_pairs_hook=_unique)
+
+    async def generate(self,service,name,actor):
+        cfg=self.state['ai']
+        token=self.state['token']
+        require(cfg['enabled'] and not self.state['suspend'],'Enable AI explicitly first.')
+        rule=self.template(name)
+        require(service in self.services(),'Select an HTTPS service.')
+        month=time.strftime('%Y-%m',time.gmtime())
+        use=self.state['spend'].setdefault(month,dict(reserved=0,calls=0))
+        expected=binding(self.services()[service])
+        public=json.dumps(rule,sort_keys=True)
+        def unchanged():
+            require(self.state['ai'] is cfg and cfg['enabled'] and not self.state['suspend']
+                    and service in self.services() and binding(self.services()[service])==expected,'AI configuration changed.')
+        async def call(model,text):
+            unchanged()
+            require(use['calls']<1000 and use['reserved']+cfg['price']<=cfg['budget'],'Monthly model allowance exhausted.')
+            use['reserved']+=cfg['price']
+            use['calls']+=1
+            self.save()
+            answer=await asyncio.to_thread(self.provider,model,text,cfg,token)
+            unchanged()
+            return answer
+        proposal=await call(cfg['model'],'Draft an HTTP access restriction for this public mitigation. Return only JSON with template equal to name and method ANY, GET or POST. '+public)
+        require(set(proposal)=={'template','method'} and proposal['template']==name and
+                proposal['method'] in ('GET','POST','ANY'),'Model output rejected.')
+        vote=await call(cfg['reviewer'],'Independently assess whether the proposed restriction matches the mitigation. Reject unsafe or overly broad rules. Return JSON with only approve (boolean). '+public+' '+json.dumps(proposal))
+        require(set(vote)=={'approve'} and vote['approve'] is True,'Independent model review withheld.')
+        await self.propose(service,name,actor,dict(**proposal,model=cfg['model'],reviewer=cfg['reviewer']))
+
+    async def job(self,name):
+        if name=='signatures':
+            await self.app.firewall.request('lts',{},'scheduler',self.app.listeners)
+            require(patches.load_pack()==self.pack,'Pack changed. Review the gateway release.')
+        elif name=='regression':
+            fw=self.app.firewall
+            async with fw.lock:
+                pools=await fw.build(fw.state['current'])
+                try:
+                    await fw.regression(pools,[(n,s.c['host']) for n,s in self.services().items()])
+                finally:
+                    await fw.retire(pools)
+        elif name=='ai':
+            for f in self.findings:
+                for rule in self.pack['rules']:
+                    if (f['status']=='affected' and rule['cve']==f['cve']
+                        and f['service'] in self.active_assets() and not self.deployed(f['service'],rule['name'])):
+                        await self.generate(f['service'],rule['name'],'scheduler')
+                        return
+        else:
+            loop=asyncio.get_running_loop()
+            def report(value):
+                loop.call_soon_threadsafe(self.progress.__setitem__,name,str(value))
+            for source in (['cve','nvd'] if name=='reconcile' else [name]):
+                await asyncio.to_thread(feeds.sync,self.folder,source,name=='reconcile',report)
+                self.sources=await asyncio.to_thread(feeds.inspect_db,self.folder)
+                await self.correlate()
+            if name=='reconcile':
+                await asyncio.to_thread(feeds.verify_db,self.folder)
+            if name in ('cve','kev','osv','reconcile'):
+                await self.stage_gaps()
+
+    def deployed(self,service,template):
+        return any(r['service']==service and r['rule']['name']==template and r['state']!='retired'
+                   for r in self.state['rules'].values())
+
+    async def stage_gaps(self):
+        if self.state['suspend']:
+            return
+        for service,p in list(self.state['policies'].items()):
+            if p['mode']=='manual' or service not in self.active_assets():
+                continue
+            t=self.template(p['template'])
+            if any(f['service']==service and f['cve']==t['cve'] and f['status']=='affected' for f in self.findings):
+                if not self.deployed(service,t['name']):
+                    await self.propose(service,t['name'],'scheduler')
+
+    async def run(self,name):
+        job=self.state['jobs'][name]
+        job.update(running=True)
+        self.save()
+        try:
+            await self.job(name)
+        except asyncio.CancelledError:
+            job['due']=now()
+            raise
+        except Exception as exc:
+            reason=str(exc)[:160] if isinstance(exc,Invalid) else type(exc).__name__+' · Check source access, provider or storage.'
+            job.update(error=reason,failures=job['failures']+1,due=now()+min(job['interval'],900))
+            self.event('Failed',name,reason=reason)
+        else:
+            job.update(error='',last=now(),due=now()+job['interval'],failures=0)
+            self.event('Completed',name)
+        finally:
+            self.progress.pop(name,None)
+            job['running']=False
+            self.save()
+
+    async def loop(self):
+        await self.correlate()
+        while True:
+            self.wake.clear()
+            jobs=self.state['jobs']
+            eligible=[k for k,j in jobs.items() if not j['paused'] and j['due']<=now()]
+            if eligible:
+                await self.run(min(eligible,key=lambda k:jobs[k]['due']))
+                continue
+            try:
+                await asyncio.wait_for(self.wake.wait(),10)
+            except asyncio.TimeoutError:
+                pass
+
+    async def guard(self):
+        while True:
+            await asyncio.sleep(60)
+            await self.supervise()
+
+    async def request(self,command,d,actor):
+        state=self.state
+        require(type(d) is dict)
+        if command=='read':
+            return self.view()
+        if command=='search':
+            return dict(rows=await asyncio.to_thread(feeds.search,self.folder,**d))
+        if command=='detail':
+            return dict(rows=await asyncio.to_thread(feeds.detail,self.folder,**d))
+        key=d.get('name','')
+        service=d.get('service')
+        if service is not None:
+            require(service in self.services(),'Choose a configured HTTPS service.')
+        if command=='schedule':
+            j=state['jobs'][key]
+            op=d['op']
+            require(op in ('run','retry','pause','resume','save'))
+            if op=='save':
+                require(type(d['interval']) is int and 900<=d['interval']<=2592000,'Use 15 minutes to 30 days.')
+                j.update(interval=d['interval'],due=now()+d['interval'])
+            else:
+                require(not j['running'],'A check is already running.')
+                j.update(paused=op=='pause')
+                if op in ('run','retry'):
+                    j['due']=now()
+            self.wake.set()
+            key+=' · '+op
+        elif command=='inventory':
+            asset=dict(components=feeds.components(d),application=d['application'],os=d['os'],build=d['build'],
+                       product=d['product'],version=d['version'],vendor=d['vendor'],binding=binding(self.services()[service]))
+            require(all(type(v) is str and len(v)<=200 for k,v in asset.items() if k!='components'))
+            assets=dict(self.active_assets(),**{service:asset})
+            result=await asyncio.to_thread(feeds.correlate,self.folder,assets)
+            require(self.active_assets()|{service:asset}==assets and asset['binding']==binding(self.services()[service]))
+            state['assets'][service]=asset
+            self.findings=result
+        elif command=='policy':
+            p=d['policy']
+            require(set(p)==set(POLICY) and all(type(p[k]) is type(v) for k,v in POLICY.items()))
+            require(p['mode'] in ('manual','stage','monitor','block') and 0<=p['start']<p['end']<=24
+                    and 100<=p['samples']<=10000000 and 1<=p['hours']<=720,
+                    'Use a UTC window, at least 100 requests and 1–720 observation hours.')
+            if p['mode']!='manual':
+                self.template(p['template'])
+            state['policies'][service]=dict(p,binding=binding(self.services()[service]))
+        elif command=='provider':
+            config=d['config']
+            require(set(config)==set(PROVIDER) and all(type(config[k]) is type(v) for k,v in PROVIDER.items()))
+            require(config['provider'] in ('local',*EXTERNAL))
+            if config['enabled']:
+                require(all(re.fullmatch(r'[a-zA-Z0-9_.:/-]{1,96}',config[k]) for k in ('model','reviewer'))
+                        and config['model']!=config['reviewer'],'Choose two distinct models.')
+                if config['provider']!='local':
+                    require(0<config['price']<=config['budget']<=100000,'Set a per-call reserve and monthly cap in cents.')
+                else:
+                    config['price']=config['budget']=0
+            token=d.get('token','')
+            if not token and config['provider']==state['ai']['provider']:
+                token=state['token']
+            require(type(token) is str and len(token)<2048 and
+                    (not config['enabled'] or config['provider']=='local' or token),'Provide a key for this provider.')
+            state.update(ai=config,token=token)
+            state['jobs']['ai']['paused']=not config['enabled']
+        elif command=='propose':
+            await self.propose(service,key,actor)
+        elif command=='generate':
+            await self.generate(service,key,actor)
+        elif command=='suspend':
+            require(type(d['value']) is bool)
+            state['suspend']=d['value']
+            self.tallies.clear()
+            if d['value']:
+                state['ai']=dict(state['ai'],enabled=False)
+                state['jobs']['ai']['paused']=True
+                for row in state['rules'].values():
+                    if row['state']=='block':
+                        self.transition(row,'monitor',actor,'Emergency suspension')
+        elif command=='decision':
+            r=state['rules'][key]
+            op=d['op']
+            if op=='block':
+                await self.promote(r,actor)
+            elif op in ('monitor','retired','pending','false-positive'):
+                if op=='false-positive':
+                    r['false_positive']=True
+                    op='retired'
+                if op=='monitor':
+                    require(not r['false_positive'] and r['state']!='retired' and not state['suspend'])
+                require(r['state']!='retired','Retired rule. Create a new proposal.')
+                if op=='monitor' and r['state']=='block':
+                    r['hold']=True
+                self.transition(r,op,actor)
+            else:
+                raise Invalid('Unknown review decision.')
+        else:
+            raise Invalid('Unknown intelligence action.')
+        self.event(command,service or key,actor)
+        self.save()
+        return self.view()

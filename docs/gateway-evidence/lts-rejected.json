@@ -1,0 +1,83 @@
+{
+  "engine": "ModSecurity v3.0.12 (Linux)",
+  "kept": "3.3.5-2",
+  "post_failure_controls": [
+    {
+      "blocked": false,
+      "ids": [],
+      "response": null,
+      "response_ids": [],
+      "service": "",
+      "test": "normal",
+      "waf_ms": 2.949
+    },
+    {
+      "blocked": true,
+      "ids": [
+        "941100",
+        "941110",
+        "941160",
+        "949110"
+      ],
+      "response": null,
+      "response_ids": [],
+      "service": "",
+      "test": "markup",
+      "waf_ms": 3.943
+    },
+    {
+      "blocked": false,
+      "ids": [],
+      "response": null,
+      "response_ids": [],
+      "service": "portal",
+      "test": "normal",
+      "waf_ms": 2.813
+    },
+    {
+      "blocked": true,
+      "ids": [
+        "941100",
+        "941110",
+        "941160",
+        "949110"
+      ],
+      "response": null,
+      "response_ids": [],
+      "service": "portal",
+      "test": "markup",
+      "waf_ms": 3.922
+    },
+    {
+      "blocked": false,
+      "ids": [],
+      "response": "response",
+      "response_ids": [],
+      "service": "portal",
+      "test": "ordinary response",
+      "waf_ms": 3.246
+    },
+    {
+      "blocked": true,
+      "ids": [
+        "950130",
+        "959100"
+      ],
+      "response": "response",
+      "response_ids": [
+        "950130",
+        "959100"
+      ],
+      "service": "portal",
+      "test": "directory listing",
+      "waf_ms": 3.468
+    }
+  ],
+  "reason": "Rejected or changed file REQUEST-901-INITIALIZATION.conf",
+  "release": {
+    "channel": "4.x LTS",
+    "digest": "sha256:bc804591ce5b6c8326235fe763ac09abefb99d5565e42f7a89c17e88ee582535",
+    "name": "coreruleset-4.25.2-minimal.zip",
+    "version": "4.25.2"
+  }
+}

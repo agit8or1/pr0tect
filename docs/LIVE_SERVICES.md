@@ -13,7 +13,7 @@ Use a dedicated VM and a service you administer on a separate private IPv4 serve
 ## Services → + Add service
 
 1. Give the service a unique lowercase ID. Choose HTTPS for HTTP/1.1 applications or TLS relay for protocols that begin with a TLS handshake. Clients must send SNI for the client-facing DNS name.
-2. Enter the client-facing DNS name, such as `portal.example.com`. Assign a dedicated unused VM port such as 8443. Each service uses a separate port on the management interface. Ports below 1024 and port 8787 are unavailable.
+2. Enter the client-facing DNS name, such as `portal.example.com`. Use a private VM port such as 8443. The [development preview](DEVELOPMENT_GATEWAY.md) supports shared HTTPS frontends and optional TCP 443. Keep 8787 for administration.
 3. Enter the private origin IPv4 address and TLS port. Enter the DNS name on the origin certificate. The gateway connects directly to that address, verifies that name and sends the client-facing host as the HTTP Host. If your origin uses an internal CA, upload its PEM trust bundle.
 4. For HTTPS choose a safe GET path, such as `/health`, returning 2xx or 3xx without credentials. Redirects are never followed. Select just the methods required by the application.
 5. Allow only the client addresses or CIDRs you intend to serve. Separate entries with spaces or commas. Deny entries take precedence. Limits use the direct peer address. A firewall that rewrites client sources will cause shared limits. Choose a per-IP connection limit for each 60-second window.

@@ -1,5 +1,7 @@
 # Managed gateway features and remaining field work
 
+> See [development preview and acceptance results](DEVELOPMENT_GATEWAY.md) for tenant networks, shared HTTPS, backend pools, private RD Gateway pairs and Threat Intelligence. The following notes describe the earlier release.
+
 **Development branch** · [WAF inventory, policy controls, dashboard evidence and open acceptance items](GATEWAY_ACCEPTANCE.md). The installed beta release is unchanged.
 
 [Installation](TEST_INSTALL.md) · [Service wizard](LIVE_SERVICES.md) · [Readiness](TEST_READINESS.md)
