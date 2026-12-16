@@ -77,9 +77,9 @@ if [[ -n ${PR0TECT_LOCAL_PACKAGE:-} ]]; then
     archive=$tmp/source.zip
 else
 curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 \
- https://raw.githubusercontent.com/agit8or1/pr0tect/4d817beb415cabc0e6cf3a2f365b88825634d892/scripts/lab_package.sh -o "$tmp/package"
+ https://raw.githubusercontent.com/agit8or1/pr0tect/f5f7fd21cfb0b676da042e6a01efaf1379051085/scripts/lab_package.sh -o "$tmp/package"
 fi
-echo '00c2ae4d71356108160a764bc9aeadc7301c12cfe8384961fac5dcb0593b0d2b  '"$tmp/package" | sha256sum -c -
+echo '0ea74c096283e4b946be974ee43934c0cc55e395d2ffe3312c61a4254586194f  '"$tmp/package" | sha256sum -c -
 if ((repair)); then
     old=$(runuser -u pr0tect -- readlink -f "$home/.local/share/pr0tect-demo/start")
     [[ $old == "$home"/.local/share/pr0tect-demo/*/run ]] || die 'Unexpected prior launcher.'
