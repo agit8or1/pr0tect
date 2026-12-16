@@ -54,12 +54,12 @@ const icon = name => `<i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"
 document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon));
 const navGroups=[
  ['Overview',['dashboard','Dashboard','grid'],['alerts','Needs attention','bell'],['traffic','Traffic','flow'],['events','Traffic log','logs']],
- ['Protection',['routing','Routing map','flow'],['service','Protected services','server'],['rules','WAF & policies','shield'],['certs','Certificates','lock']],
+ ['Protection',['protect:new','Add service','server'],['routing','Routing map','flow'],['service','Protected services','server'],['rules','WAF & policies','shield'],['certs','Certificates','lock']],
  ['Administration',['customers','Customers','grid'],['settings','Settings','grid'],['history','Admin history','clock'],['security','Admin security','shield'],['firewall','Firewall & setup','globe'],['sizing','VM sizing','cpu'],['software','Software updates','download']]
 ];
-$('navigation').innerHTML=navGroups.map(([title,...links])=>'<h3>'+title+'</h3>'+links.map(([id,label,sym])=>
+$('navigation').innerHTML=navGroups.map(([title,...links])=>(title==='Administration'?intelMenu():'')+'<h3>'+title+'</h3>'+links.map(([id,label,sym])=>
  '<button class="navItem" data-action="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(sym)+'<span>'+esc(label)+'</span></button>').join('')).join('');
-$('navigation').insertAdjacentHTML('beforeend',intelMenu());
+
 const planner=sizingWizard($('gatewayView'),data.machine);
 function menu(open){
  $('sidebar').classList.toggle('open',open);
@@ -71,7 +71,9 @@ function row(label,value,target='service',tone=''){
 }
 function searchResults(){
  const value=$('query').value.toLowerCase().trim();
- const pages=navGroups.flatMap(([group,...links])=>links.filter(([,label])=>label.toLowerCase().includes(value)).map(([id,label])=>row(label,group,id)));
+ const extra=[['Threat Intelligence',...Object.entries(intelPages).map(([k,label])=>['intel:'+k,label])],
+  ['Settings',...settingsLinks.map(([k,label])=>['prefs:'+k,label])]];
+ const pages=[...navGroups,...extra].flatMap(([group,...links])=>links.filter(([id,label])=>[label,group,id==='intel:ai'?'OpenAI rule generator API models':id==='protect:new'?'wizard RD Gateway setup routing':''].join(' ').toLowerCase().includes(value)).map(([id,label])=>row(label,group,id)));
  const services=data.protection.services.filter(s=>[s.name,s.host,s.kind,String(s.port)].some(v=>v.toLowerCase().includes(value)));
  $('results').innerHTML=services.map(s=>row(s.name,s.host+' · '+s.port,'find:'+s.name)).join('')+pages.join('')||'<p>No matches</p>';
 }
@@ -135,7 +137,7 @@ function firewall(){
 function render(){
  if(page==='intelligence')return openIntel(intelTab);
  $('gatewayView').classList.toggle('ops',page==='dashboard');
- for(const link of document.querySelectorAll('nav button'))link.setAttribute('aria-current',link.dataset.action===(page==='liveWizard'?'service':page)?'page':'false');
+ for(const link of document.querySelectorAll('nav button'))link.setAttribute('aria-current',link.dataset.action===(page==='liveWizard'?'protect:new':page)?'page':'false');
  for(const link of document.querySelectorAll('nav button'))link.classList.toggle('active',link.getAttribute('aria-current')==='page');
  if(page==='settings'){$('gatewayView').innerHTML=settingsShell();preferenceAction('load');return;}
  if(page==='history'){showHistory();return;}
@@ -154,7 +156,7 @@ function render(){
  $('gatewayView').innerHTML=page==='service'?totals()+liveServices():page==='liveWizard'?liveWizard():
   page==='security'?securityPage():page==='software'?softwarePage():page==='firewall'?firewall():overview();
 }
-function visit(name){if(page==='events')logData=null;page=name;render();window.scrollTo(0,0);}
+function visit(name){if(name!=='liveWizard'){reviewForm=null;liveReview=null;}if(page==='events')logData=null;page=name;render();window.scrollTo(0,0);}
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');
  if(!el)return;
@@ -174,7 +176,7 @@ document.addEventListener('click',e=>{
  if(cmd==='certs'){settingsTab='tls';return visit('settings');}
  if(cmd==='net')return networkAction(key,name);
  if(cmd==='routing'){visit('routing');return refresh();}
- if(cmd==='useDraft'){if(livePending)return;protectAction('new');for(const [k,v] of Object.entries(draftRoute))if(v)$('lr-'+k).value=v;return;}
+ if(cmd==='useDraft'){if(livePending)return;protectAction('new');for(const [k,v] of Object.entries(draftRoute))if(v)$('lr-'+k).value=v;showAllFields=true;showGuide();return;}
  if(cmd==='dashboard'){visit('dashboard');return refresh();}
  if(cmd==='search')return visit('search');
  if(cmd==='find'){
@@ -220,6 +222,11 @@ function protocolFields(){
  const kind=$('lr-kind')?.value;
  if(!kind)return;
  const pass=['tcp','dns','rdudp'].includes(kind);
+ $('guideTls').hidden=pass;
+ $('poolGuide').hidden=pass;
+ $('lr-dispatch').closest('label').hidden=kind!=='tcp';
+ for(const key of ['prefix','exact'])$('lr-'+key).closest('label').hidden=kind!=='https';
+ guidePreview();
  $('lr-web-tip').hidden=pass;
  $('lr-cert-tip').hidden=pass;
  $('lr-pass-tip').hidden=!pass;

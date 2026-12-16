@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.14",
+      "date": "2026-12-16",
+      "title": "Guided routing and rule setup",
+      "changes": [
+        "Add services with a guided route preview and private origin review.",
+        "Find settings and threat tools in search. Connect and test OpenAI with one key, or choose a local provider.",
+        "Preview signed OWASP updates with verified changes to loaded attack signature counts."
+      ]
+    },
+    {
       "version": "0.1.0-beta.13",
       "date": "2026-12-16",
       "title": "Service-aware vulnerability assessment",

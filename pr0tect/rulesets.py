@@ -106,9 +106,16 @@ def validate(policy, manifest):
         require(not policy['route'] and not policy['arg'],'Specify one rule for the exception.')
 
 
+def loaded_attacks(manifest):
+    accepted=set(manifest['accepted_ids'])
+    return {r['id'] for r in manifest['rows'] if r['tags'] and r['directive']=='SecRule' and r['id'] in accepted}
+
+
 def diff(before,after):
     a,b = ({r['id']:r for r in m['rows']} for m in (before,after))
-    return dict(added=sorted(b.keys()-a.keys()),removed=sorted(a.keys()-b.keys()),
+    old,new=loaded_attacks(before),loaded_attacks(after)
+    return dict(attacks=dict(before=len(old),after=len(new),added=sorted(new-old),removed=sorted(old-new)),
+                added=sorted(b.keys()-a.keys()),removed=sorted(a.keys()-b.keys()),
                 changed=sorted(k for k in a.keys() & b.keys() if a[k]!=b[k]))
 
 

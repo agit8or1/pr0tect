@@ -234,7 +234,7 @@ async function coverageDetails(key){
   const options=(list)=>list.map(v=>`<option>${esc(v)}</option>`).join('');
   const tags=[...new Set(rows.flatMap(r=>r.tags))].sort();
   const view=c.cves.includes(key)||['cve','linked'].includes(key)?'cve':tags.includes(key)?key:key==='tagged'?'tagged':'loaded';
-  body.innerHTML=`<p>CRS ${esc(s.manifest.package)} · ${c.ids} IDs in ${c.files} rule files plus setup · ${c.tagged} attack-tagged rules</p>
+  body.innerHTML=`<p>CRS ${esc(s.manifest.package)} · ${c.ids} IDs in ${c.files} rule files plus setup · ${c.tagged} attack-tagged SecRule IDs</p>
    <p>${c.services.length?'Loaded by ready HTTPS workers.':'Default workers only. No HTTPS listener is running.'}
    ${c.unavailable.length?'Unavailable: '+esc(c.unavailable.join(', '))+'.':''}
    Loading includes controls and higher paranoia levels. Policies and exclusions determine which rules run.</p>
@@ -254,8 +254,8 @@ async function coverageDetails(key){
   function draw(){
    const mode=select.value,term=query.value.trim().toLowerCase();
    const scoped=rows.filter(r=>!service.value||r.services.includes(service.value));
-   const refs=[...new Set(scoped.flatMap(r=>r.cves))].sort();
-   const found=scoped.filter(r=>(mode==='loaded'||(mode==='tagged'?r.tags.length:mode==='cve'?r.cves.length:r.tags.includes(mode)))&&
+   const refs=[...new Set(scoped.filter(r=>r.directive==='SecRule').flatMap(r=>r.cves))].sort();
+   const found=scoped.filter(r=>(mode==='loaded'||r.directive==='SecRule'&&(mode==='tagged'?r.tags.length:mode==='cve'?r.cves.length:r.tags.includes(mode)))&&
     [r.id,r.label,r.severity,r.source,...r.categories,...r.tags,...r.cves,...r.refs].join(' ').toLowerCase().includes(term));
    $('coverageRefs').innerHTML=mode==='cve'?`<p>These CVEs are named in rule metadata. A generic rule can detect other attacks. A reference alone does not guarantee prevention.</p>
     <div class="actions">${refs.map(v=>`<button class="ghost" data-ref="${esc(v)}">${esc(v)}</button>`).join('')}</div>

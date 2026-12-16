@@ -21,35 +21,112 @@ function liveServices(){
  '<section class="surface realRoute"><h2>Route clients through pr0tect</h2><p>Point DNS or firewall NAT at the listener. Restrict direct origin access to the gateway. Only connections through this VM are filtered. Keep management port 8787 private.</p>'+
  button('firewall','Firewall instructions')+'</section>';
 }
+let wizardIndex=0,showAllFields=false,reviewForm=null;
+const wizardTitles=['Service','Route','Backend','Access','Review'];
 function liveWizard(){
  const back=button('service','Back to services');
- if(liveReview)return '<div class="titlebar"><h1>Review live service</h1>'+back+'</div><section class="surface realRoute"><h2>'+esc(liveReview.result)+'</h2>'+
- liveSummary(liveReview.service)+'<p>Enabling opens this port on '+esc(data.protection.bind)+' and saves the configuration across restarts. This test does not verify your external DNS or firewall.</p>'+
- button('protect:enable','Enable protection','primary')+'</section>';
+ if(liveReview){
+  const s=liveReview.service;
+  return `<div class="titlebar"><h1>Confirm service</h1>${back}</div>
+   <section class="surface realRoute"><h2>${esc(liveReview.result)}</h2>
+   ${routeDiagram(s,true)}${liveSummary(s)}
+   <p>Enabling opens ${esc(s.bind||data.protection.bind)}:${s.port} and saves the route across restarts. DNS, external firewall forwarding and application login remain unverified.</p>
+   <div class="actions">${button('guide:edit','Change settings')}${button('protect:enable','Enable reviewed service','primary')}</div></section>`;
+ }
  const field=(k,t,v='',type='text')=>'<label>'+t+'<input id="lr-'+k+'" type="'+type+'" value="'+esc(liveEdit?.[k]??v)+'" autocomplete="off"></label>';
- return '<div class="titlebar"><h1>'+(liveEdit?'Edit stopped service':'Add a live service')+'</h1>'+back+'</div><div class="split realRoute">'+
- '<section class="surface"><h2>1. Listener and origin</h2><div class="customForm">'+
- (liveEdit?'':'<label>Service preset<select id="lr-preset"><option value="">Custom service</option>'+Object.entries(extraPresets).map(([k,p])=>'<option value="'+k+'">'+esc(p[0])+'</option>').join('')+'<option value="web">HTTPS website</option><option value="exchange">Exchange web · limited HTTP profile</option><option value="rd">RD Gateway · private TCP transport</option><option value="rdudp">RD Gateway · optional UDP companion</option><option value="mail">SMTP submission · private TCP</option><option value="imap">IMAPS · private TCP</option><option value="ssh">SSH · private TCP</option><option value="dns">Private DNS · UDP</option></select></label><p id="presetHint"></p>')+
- field('name','Service ID · lowercase, digits, hyphens')+
- '<label>Protocol<select id="lr-kind"><option value="https">HTTPS · HTTP/1.1</option><option value="tls">TLS relay · immediate TLS with SNI</option><option value="tcp">TCP pass-through · private clients</option><option value="rdudp">RD Gateway UDP · paired private clients</option><option value="dns">DNS over UDP · private clients</option></select></label>'+
- field('host','Service DNS name · also used for DNS tests')+field('port','VM listener port','8443','number')+field('address','Private origin IPv4')+
- field('upstream','Origin port','443','number')+field('identity','Origin certificate DNS name · defaults to client name')+
- field('path','HTTPS health path · GET','/')+'</div><p id="lr-web-tip">Keep the new listener private. Blocking is the default. Before routing public traffic, preview monitoring under Settings → Ruleset management. Review matches and test blocking before you switch. HTTPS supports 1 MiB requests and 4 MiB responses. No upgrades, streaming or compressed requests. TLS relay terminates and re-encrypts traffic without inspecting application data. Use TCP pass-through for end-to-end encryption or STARTTLS.</p><p id="lr-pass-tip" hidden>Only private source networks are permitted. TCP pass-through preserves the client protocol and does not inspect payloads or add encryption. RD Gateway UDP requires a matching private TCP service on origin port 443. Only clients with an open TCP stream from the same source IP can open a UDP association. DNS forwards bounded single-question UDP lookups to port 53. Use the configured host for the test lookup.</p></section>'+
- '<section class="surface"><h2>2. Access and certificates</h2><div class="customForm">'+
- field('allow','Allow IPv4 addresses or CIDRs · required')+field('deny','Deny IPv4 addresses or CIDRs · optional')+
- field('rate','Connections or DNS requests per minute per IP','120','number')+field('methods','Allowed HTTPS methods','GET HEAD POST')+
- field('ca','Optional origin CA bundle · PEM','','file')+field('cert','Listener certificate chain · PEM','','file')+
- field('key','Matching unencrypted private key · PEM','','file')+'</div>'+
- '<p id="lr-cert-tip">For automatic renewal, configure a Certbot certificate named pr0tect-SERVICE_ID on the VM first. Use a trusted management connection. '+(liveEdit?'Blank file fields retain the existing certificates and key.':'Leave the listener files blank to generate a 90-day self-signed certificate for private testing.')+' Verify its fingerprint before trusting it. Keys stay on this VM.</p>'+
- serviceRouteFields()+'<p id="lr-result" role="status"></p>'+button('protect:test','Test origin & review','primary')+button('recipe:port','Suggest free port')+button('recipe:save','Save template')+(liveEdit?'':button('recipe:restore','Load template')+button('recipe:draft','Save draft')+button('recipe:load','Load draft'))+'</section></div>';
+ const preset=(liveEdit?'':'<label>Service preset<select id="lr-preset"><option value="">Custom service</option>'+Object.entries(extraPresets).map(([k,p])=>'<option value="'+k+'">'+esc(p[0])+'</option>').join('')+'<option value="web">HTTPS website</option><option value="exchange">Exchange web · limited HTTP profile</option><option value="rd">RD Gateway · private TCP transport</option><option value="rdudp">RD Gateway · optional UDP companion</option><option value="mail">SMTP submission · private TCP</option><option value="imap">IMAPS · private TCP</option><option value="ssh">SSH · private TCP</option><option value="dns">Private DNS · UDP</option></select></label><p id="presetHint"></p>');
+ const protocol='<label>Protocol<select id="lr-kind"><option value="https">HTTPS · HTTP/1.1</option><option value="tls">TLS relay · immediate TLS with SNI</option><option value="tcp">TCP pass-through · private clients</option><option value="rdudp">RD Gateway UDP · paired private clients</option><option value="dns">DNS over UDP · private clients</option></select></label>';
+ const r=liveEdit?.route||{};
+ return `<div class="titlebar"><h1>${liveEdit?'Edit stopped service':'Add service'}</h1>${back}</div>
+ <section class="surface realRoute" id="setupGuide">
+ <div class="guideTabs">${wizardTitles.map((name,n)=>button('guide:'+n,(n+1)+' · '+name)).join('')}</div>
+ <section data-step="0"><h2>What are you protecting?</h2>
+ <div class="customForm">${tenantSelect('lr-network',r.network)}${preset}${field('name','Service ID · lowercase letters, numbers and hyphens')}${protocol}</div>
+ <p id="lr-web-tip">HTTPS checks requests with the WAF. TLS relay verifies the upstream certificate but cannot inspect HTTP.</p>
+ <p id="lr-pass-tip" hidden>Private clients only. Pass-through keeps encryption with the backend. No WAF inspection.</p>
+ ${liveEdit?'':button('guide:rd','Set up RD Gateway with optional UDP')}
+ <details><summary>Need a different customer or address?</summary><p>Create the customer, then register its existing private IP and allowed network on the routing map. Save your draft before leaving.</p>${button('customers','Customers')}${button('guide:network','Register network')}</details></section>
+ <section data-step="1"><h2>Where do clients connect?</h2>
+ <p>Use the public DNS name and the port the firewall forwards to this VM. Multiple HTTPS domains can share an address and port. The TLS name and HTTP Host must agree.</p>
+ <div class="customForm">${field('host','Domain name · also used for DNS tests')}${field('port','Local listener port','8443','number')}
+ <label>External port · blank uses listener port<input type="number" id="lr-public" value="${r.public_port||''}"></label>
+ <label>HTTPS path<input id="lr-prefix" value="${esc(r.prefix||'/')}"></label>
+ <label>Match<select id="lr-exact"><option value="">Path prefix</option><option value="yes" ${r.exact?'selected':''}>Exact path</option></select></label>
+ <label>TCP routing<select id="lr-dispatch">${['dedicated','sni','source'].map((x,i)=>`<option value="${x}" ${r.dispatch===x?'selected':''}>${['Dedicated endpoint','TLS SNI passthrough','Trusted source network'][i]}</option>`).join('')}</select></label></div>
+ ${button('recipe:port','Suggest unused port')}<p id="wizardConflict"></p></section>
+ <section data-step="2"><h2>Where should the gateway send traffic?</h2>
+ <div class="customForm">${field('address','Private backend IPv4')}${field('upstream','Backend port','443','number')}
+ ${field('identity','Certificate DNS name · defaults to client domain')}${field('path','Health check path · GET','/')}</div>
+ ${serviceRouteFields()}</section>
+ <section data-step="3"><h2>Who may connect?</h2>
+ <p>Enter client IPs or network ranges. Use a small test network first. An explicit deny takes priority.</p>
+ <div class="customForm">${field('allow','Allowed IPv4 addresses or CIDRs · required')}${field('deny','Denied addresses or CIDRs · optional')}
+ ${field('rate','Connections per minute per IP','120','number')}${field('methods','Allowed HTTP methods','GET HEAD POST')}</div>
+ <div id="guideTls"><h2>HTTPS certificates</h2><p id="lr-cert-tip">${liveEdit?'Leave blank to keep existing files.':'Leave blank only for private tests. The VM generates a 90-day self-signed certificate.'} The backend certificate must be trusted separately. Certbot renewal uses the name pr0tect-SERVICE_ID.</p>
+ <div class="customForm">${field('cert','Listener certificate chain · PEM','','file')}${field('key','Matching unencrypted key · PEM','','file')}${field('ca','Optional backend CA · PEM','','file')}</div></div></section>
+ <section data-step="4"><h2>Check the route before opening a port</h2>
+ <div id="guideDiagram"></div><p id="guideSummary"></p>
+ <p>Testing contacts your authorized private backend and checks listener conflicts. Nothing opens until you confirm. Check external NAT and DNS separately.</p></section>
+ <p id="lr-result" role="status"></p>
+ <div class="guideActions">${button('guide:prev','Back')}${button('guide:next','Continue','primary')}${button('protect:test','Test origin & review','primary')}
+ ${button('guide:all','Show all fields','link')}${liveEdit?'':button('recipe:draft','Save draft')+button('recipe:load','Load draft')+button('recipe:restore','Load template')}${button('recipe:save','Save template')}</div></section>`;
 }
+function guidePreview(){
+ if(!$('guideDiagram'))return;
+ const read=k=>$('lr-'+k).value.trim();
+ const ctx=data.protection.topology.contexts[read('network')],bind=ctx?.address||data.protection.bind;
+ const kind=read('kind'),port=+read('port'),udp=['rdudp','dns'].includes(kind);
+ const other=data.protection.services.filter(s=>s.name!==liveEdit?.name&&s.port===port&&(s.bind||data.protection.bind)===bind&&udp===['rdudp','dns'].includes(s.kind));
+ const note=other.length?'Port assigned to '+other.map(s=>s.name).join(', ')+'. The server checks whether these routes can share it.':'';
+ $('wizardConflict').textContent=note;
+ $('guideDiagram').innerHTML=routeDiagram({kind,port,bind,address:read('address'),host:read('host'),upstream:read('upstream'),allow:read('allow'),identity:read('identity'),route:{dispatch:read('dispatch')}},true);
+ const policy=data.ops.rules.workers['']?.settings;
+ $('guideSummary').textContent=[ctx?.tenant||'Default', 'External '+(ctx?.public||read('host'))+':'+(read('public')||port),
+  kind==='https'?(read('exact')?'Exact ':'Prefix ')+read('prefix')+' · '+(policy?.mode==='monitor'?'Monitoring':policy?.mode==='block'?'Blocking':'Check default policy'):'No HTTP inspection',
+  'Allowed '+read('allow'),'Limit '+read('rate')+'/min',note].filter(Boolean).join(' · ');
+}
+function showGuide(){
+ const guide=$('setupGuide');if(!guide)return;
+ for(const step of guide.querySelectorAll('[data-step]'))step.hidden=!showAllFields&&+step.dataset.step!==wizardIndex;
+ guide.querySelectorAll('.guideTabs button').forEach((b,i)=>b.setAttribute('aria-current',!showAllFields&&wizardIndex===i?'step':'false'));
+ const control=action=>guide.querySelector('[data-action="'+action+'"]');
+ control('guide:prev').hidden=showAllFields||!wizardIndex;
+ control('guide:next').hidden=showAllFields||wizardIndex===4;
+ control('protect:test').hidden=!showAllFields&&wizardIndex!==4;
+ control('guide:all').textContent=showAllFields?'Guided steps':'Show all fields';
+ protocolFields();guidePreview();
+}
+function guideAction(key){
+ if(livePending)return;
+ if(key==='edit'&&reviewForm){
+  liveReview=null;$('gatewayView').replaceChildren(reviewForm);reviewForm=null;showGuide();return;
+ }
+ if(['rd','network'].includes(key)){
+  visit('routing');
+  const d=$(key==='rd'?'net-rd':'net-local').closest('details');
+  d.open=true;d.scrollIntoView({block:'start'});return;
+ }
+ if(key==='all')showAllFields=!showAllFields;
+ else{
+  const next=key==='next'?wizardIndex+1:key==='prev'?wizardIndex-1:Number(key);
+  if(!Number.isInteger(next)||next<0||next>4)return;
+  if(key==='next'){
+   const missing=[['name'],['host','port'],['address','upstream'],['allow','rate']][wizardIndex]?.find(k=>!$('lr-'+k).value.trim());
+   if(missing){$('lr-result').textContent='Complete the highlighted field to continue.';$('lr-'+missing).focus();return;}
+  }
+  wizardIndex=next;showAllFields=false;
+ }
+ $('lr-result').textContent='';showGuide();$('setupGuide').scrollIntoView({block:'start'});
+}
+document.addEventListener('input',e=>{if(e.target.id?.startsWith('lr-'))guidePreview()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action^="guide:"]');if(b)guideAction(b.dataset.action.split(':')[1])});
 async function protectAction(key,name){
  if(livePending||!data.protection)return;
  if(key==='new'||key==='edit'){
   liveEdit=key==='edit'?data.protection.services.find(s=>s.name===name):null;
-  liveReview=null;visit('liveWizard');
+  liveReview=null;reviewForm=null;wizardIndex=0;showAllFields=false;visit('liveWizard');
   if(liveEdit){$('lr-kind').disabled=true;$('lr-name').readOnly=true;$('lr-kind').value=liveEdit.kind;}
-  return;
+  showGuide();return;
  }
  if(['remove','stop'].includes(key)&&!window.confirm((key==='remove'?'Delete the saved configuration and key for ':'Disconnect clients and stop ')+name+'?'))return;
  livePending=true;
@@ -76,9 +153,13 @@ async function protectAction(key,name){
   if(r.error)throw Error(r.error);
   if(r.services)data.protection=r;
   if(page!==previous)return;
-  if(key==='test'||key==='revise'){liveReview=r;render();return;}
+  if(key==='test'||key==='revise'){
+   reviewForm=document.createDocumentFragment();
+   reviewForm.append(...$('gatewayView').childNodes);
+   liveReview=r;render();window.scrollTo(0,0);return;
+  }
   if(key==='certificate'){downloadLocal(name,'pem',r.pem);return;}
-  liveReview=null;visit('service');
+  liveReview=null;reviewForm=null;visit('service');
   if(r.result)toast(r.result);
  }catch(e){
   if($('lr-result'))$('lr-result').textContent=e.message;
@@ -175,14 +256,7 @@ function tenantSelect(id,selected='default'){
 }
 function serviceRouteFields(){
  const r=liveEdit?.route||{};
- return `<details class="routeCard"><summary>Tenant, HTTP route and backend pool</summary>
- <p>Each hostname on a shared frontend belongs to one tenant context. The most specific matching path wins. All paths for the same hostname use one certificate. Select a unique VIP for pass-through.</p>
- <div class="customForm">${tenantSelect('lr-network',r.network)}
- <label>External NAT port, optional<input type="number" id="lr-public" value="${r.public_port||''}"></label>
- <label>HTTPS route<input id="lr-prefix" value="${esc(r.prefix||'/')}"></label>
- <label>Match<select id="lr-exact"><option value="">Path prefix</option><option value="yes" ${r.exact?'selected':''}>Exact path</option></select></label>
- <label>TCP dispatch<select id="lr-dispatch">${['dedicated','sni','source'].map((x,i)=>`<option value="${x}" ${r.dispatch===x?'selected':''}>${['Dedicated endpoint','TLS SNI passthrough','Private source network'][i]}</option>`).join('')}</select></label>
- <p>Keep dedicated for RD Gateway. Shared TCP requires immediate TLS with a visible name or disjoint private network contexts. No HTTP inspection.</p>
+ return `<details class="routeCard" id="poolGuide"><summary>Health checks and additional servers</summary><div class="customForm">
  <label>Probe interval, seconds<input id="lr-interval" type="number" value="${r.interval||30}"></label>
  <label>Successful checks to recover<input id="lr-recovery" type="number" value="${r.recovery||1}"></label>
  <label>Client IP affinity, seconds (0 off)<input id="lr-sticky" type="number" value="${r.sticky||0}"></label>
@@ -193,9 +267,9 @@ function serviceRouteFields(){
 }
 function collectRoute(){
  const read=k=>$('lr-'+k).value.trim();
- return {dispatch:$('lr-kind').value==='tcp'?read('dispatch'):'dedicated',sticky:+read('sticky'),interval:+read('interval'),recovery:+read('recovery'),draining:liveEdit?.route?.draining||[],network:read('network'),prefix:read('prefix'),exact:!!read('exact'),algorithm:read('algorithm'),
+ return {dispatch:$('lr-kind').value==='tcp'?read('dispatch'):'dedicated',sticky:+read('sticky'),interval:+read('interval'),recovery:+read('recovery'),draining:liveEdit?.route?.draining||[],network:read('network'),prefix:read('kind')==='https'?read('prefix'):'/',exact:read('kind')==='https'&&!!read('exact'),algorithm:read('algorithm'),
   public_port:+read('public'),weight:+read('weight'),parent:liveEdit?.route?.parent||'',
-  servers:read('servers').split('\n').filter(s=>s.trim()).map(line=>{
+  servers:$('poolGuide').hidden?[]:read('servers').split('\n').filter(s=>s.trim()).map(line=>{
    const parts=line.split(',').map(v=>v.trim());
    if(parts.length!==3)throw Error('Enter one address, port and weight per line.');
    return {address:parts[0],port:+parts[1],weight:+parts[2]};
@@ -214,7 +288,12 @@ function tenantPanel(){
  <div class="customForm">${tenantSelect('net-rd')}${field('rdname','TCP service ID')}${field('host','Gateway domain')}${field('address','Backend IPv4')}${field('allow','Allowed private networks')}${field('deny','Denied networks')}${field('rate','Connections per minute','60')}${field('tcp','TCP listener port','443')}${field('udp','UDP port, leave empty to disable')}</div>
  ${button('net:test','Test TCP and review','primary')}<div id="rdReview"></div></details><p role="status" id="netMessage"></p></section>`;
 }
-let rdTicket='';
+let rdTicket='',rdRevision=0;
+document.addEventListener('input',e=>{
+ if(e.target.id?.startsWith('net-')&&$('rdReview')){
+  rdRevision++;rdTicket='';$('rdReview').replaceChildren();
+ }
+});
 async function networkAction(action,name){
  const val=k=>$('net-'+k).value.trim(),msg=$('netMessage');
  try{
@@ -226,10 +305,11 @@ async function networkAction(action,name){
    body={...JSON.parse(val('local')),name:val('name'),tenant:val('tenant'),network:val('network'),public:val('public')};
   }
   if(action==='test'){
-   route='rd-test';
+   route='rd-test';rdTicket='';$('rdReview').replaceChildren();
    body={name:val('rdname'),network:val('rd'),address:val('address'),host:val('host'),allow:val('allow'),deny:val('deny'),tcp:+val('tcp'),udp:+val('udp'),rate:+val('rate')};
   }
-  if(action==='enable'){body.ticket=rdTicket;route='rd-enable';}
+  const revision=action==='test'?++rdRevision:rdRevision;
+  if(action==='enable'){if(!rdTicket)throw Error('Test these settings first.');body.ticket=rdTicket;route='rd-enable';}
   msg.textContent='Checking…';
   const result=await customerRequest('live/'+route,JSON.stringify(body),15000);
   if(!msg.isConnected)return;
@@ -238,6 +318,7 @@ async function networkAction(action,name){
   if(action==='list'){
    $('net-local').innerHTML=result.interfaces.map(i=>`<option value="${esc(JSON.stringify(i))}">${esc(i.interface+' · '+i.address)}</option>`).join('');
   }else if(action==='test'){
+   if(revision!==rdRevision)throw Error('Settings changed. Test again.');
    rdTicket=result.ticket;
    $('rdReview').innerHTML=result.entries.map(s=>routeDiagram(s,true)).join('')+'<p>TCP reachable. UDP and native desktop sessions remain unverified.</p>'+button('net:enable','Enable reviewed listeners','primary');
   }else{data.protection=result;render();toast('Routing configuration saved.');}
@@ -312,8 +393,9 @@ document.addEventListener('click',async ev=>{
  if(op==='copy'){const s=data.protection.services.find(x=>x.name===id);protectAction('new');for(const k of ['kind','methods','rate','upstream'])$('lr-'+k).value=s[k];protocolFields();return}
  if(op==='port'){
   const ctx=data.protection.topology.contexts[$('lr-network').value],addr=ctx?.address||data.protection.bind;
-  let p=8443;while(p===8787||data.protection.services.some(s=>s.port===p&&s.bind===addr))p++;
-  $('lr-port').value=p;return;
+  const udp=k=>['dns','rdudp'].includes(k);
+  let p=8443;while(p===8787||data.protection.services.some(s=>s.port===p&&(s.bind||data.protection.bind)===addr&&udp(s.kind)===udp($('lr-kind').value)))p++;
+  $('lr-port').value=p;guidePreview();return;
  }
  const fields=['kind','upstream','methods','rate','algorithm','weight','recovery','interval','sticky'];
  if(op==='draft'||op==='load'){
@@ -327,7 +409,7 @@ document.addEventListener('click',async ev=>{
    if(!r.fields?.name&&!r.fields?.kind)throw Error('Draft not found.');
    for(const k of keys)if(k in r.fields)$('lr-'+k).value=r.fields[k];
    for(const k of ['cert','key','ca'])$('lr-'+k).value='';
-   protocolFields();
+   showAllFields=true;showGuide();
   }
   toast(op==='draft'?'Private draft saved':'Loaded. Re-select certificate files before testing.');return;
  }

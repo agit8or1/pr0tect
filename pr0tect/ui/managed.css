@@ -77,3 +77,11 @@ html:root{font-size:clamp(13px,.89vw,14px)}
 #gatewayView .totals div{padding:12px;min-width:0}
 #gatewayView .sigTotals small{font-size:.9rem}
 #gatewayView .sigRow small{color:var(--muted)}
+
+#setupGuide [hidden]{display:none!important}
+.guideTabs,.guideActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 0}
+.guideTabs button[aria-current=step]{box-shadow:inset 0 -3px currentColor;font-weight:700}
+#setupGuide [data-step]{padding:10px 0}
+#setupGuide{scroll-margin-top:70px}
+#aiOptions{margin:14px 0}
+#aiOptions summary{cursor:pointer;padding:10px 0}

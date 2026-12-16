@@ -368,6 +368,13 @@ class Intelligence:
     def provider(self,model,prompt,config,token):
         payload=dict(model=model,messages=[dict(role='user',content=prompt)],temperature=0,
                      max_tokens=120,response_format=dict(type='json_object'))
+        if config['provider']=='openai':
+            del payload['max_tokens']
+            payload['max_completion_tokens']=512
+            if model.startswith('gpt-5'):
+                del payload['temperature']
+            if model in ('gpt-5.4','gpt-5.4-mini'):
+                payload['reasoning_effort']='none'
         if config['provider']=='local':
             connection=http.client.HTTPConnection('127.0.0.1',11434,timeout=60)
             try:
@@ -388,7 +395,7 @@ class Intelligence:
         require(state['ai'] is cfg and cfg['enabled'] and not state['suspend'],'Enable and save the provider first.')
         month=time.strftime('%Y-%m',time.gmtime())
         use=state['spend'].setdefault(month,dict(reserved=0,calls=0))
-        require(use['calls']<1000 and use['reserved']+cfg['price']<=cfg['budget'],'Monthly model allowance exhausted.')
+        require(use['calls']<1000 and (cfg['provider']=='local' or use['reserved']+cfg['price']<=cfg['budget']),'Monthly model allowance exhausted.')
         rates=state['rates']
         use['reserved']+=cfg['price']
         use['calls']+=1

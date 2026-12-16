@@ -1,6 +1,6 @@
 // Authenticated management pages. Only public mitigation metadata can reach a model.
 const intelPages={overview:'Overview',setup:'Sync wizard',review:'Feed changes',priorities:'Service findings',builder:'Build CVE check',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
- custom:'Custom Rules',ai:'AI Rule Generator',queue:'Approval Queue',gaps:'Protection Gaps',jobs:'Schedules',history:'Update History'};
+ custom:'Custom Rules',ai:'AI rule assistant',queue:'Approval Queue',gaps:'Protection Gaps',jobs:'Schedules',history:'Update History'};
 let intelTab='overview', intelState, intelOffset=0, intelRequest=0, intelSelection='';
 function intelMenu(){
  return '<details id="intelMenu"><summary>Threat Intelligence</summary>'+Object.entries(intelPages).map(([k,v])=>
@@ -174,10 +174,17 @@ function intelFields(d){
   const c=d.config,check=d.provider_check,j=d.jobs.ai,u=d.spend[d.month]||{};
   const usd=n=>'$'+(n/100).toFixed(2);
   const status=!c.enabled?'Disabled':d.summary.suspended?'Suspended':!check?'Untested':check.ok?'Both models passed':check.model+' · '+check.reason;
-  return pagebody(`<h2>Provider · ${esc(status)}</h2>
+  const first=!c.enabled&&!c.model&&!c.reviewer&&!d.has_token;
+  const connect=first?`<h2>Connect OpenAI</h2>
+  <p>Enter your key to save and test both models. GPT-5.4 mini suggests a rule and GPT-5.4 checks it. Testing makes two calls. Scheduling starts off.</p>
+  <p>Local allowance of $1 per month, reserving $0.05 per call. This does not limit your provider bill. Only public rule details and draft decisions go to the models.</p>
+  <div class="customForm">${field('quickkey','OpenAI API key','','password')}</div>
+  ${button('ti:connect','Connect & test','primary')}`:
+  `<h2>${esc(c.provider)} · ${esc(status)}</h2>
   <p>Last test ${check?when(check.at):'Never'} · Scheduled suggestions ${j.paused?'off':'on · next '+when(j.due)}</p>
-  <p>${esc(d.month)} UTC · ${u.calls||0} calls · ${u.failed||0} failed · ${usd(u.reserved||0)} reserved · Current cap ${c.provider==='local'?'Local':usd(c.budget)}</p>
-  <p>Reported tokens · Input ${fmt(u.input)} · Output ${fmt(u.output)} · Estimated cost ${u.priced?'$'+(u.unit_cost/1e8).toFixed(6)+' for '+u.priced+' priced calls':'unknown'}. Actual charges are available from your provider. Failed attempts retain their reserve.</p>
+  ${c.enabled?action('test-provider','Test saved models'):''}`;
+  return pagebody(`${connect}
+  <details id="aiOptions"><summary>${first?'Other providers or custom settings':'Connection, limits & schedule'}</summary>
   <p>Local uses the loopback Ollama chat API. External providers receive only public template metadata and the draft decision. Enter a conservative reserve per call. This is a local allowance, not a billing guarantee.</p>
   <div class="customForm">${select('provider','Provider',['local','openai','mistral'],c.provider)}${field('model','Generator',c.model)}${field('reviewer','Independent model',c.reviewer)}${field('token',d.has_token?'API key saved':'External API key','','password')}
   ${field('price','Reserve per call, cents',c.price,'number')}${field('budget','Monthly cap, cents',c.budget,'number')}
@@ -185,12 +192,18 @@ function intelFields(d){
   <label><input type="checkbox" id="ti-enabled" ${c.enabled?'checked':''}>Enable AI access</label>
   <label><input type="checkbox" id="ti-auto" ${j.paused?'':'checked'}>Schedule AI suggestions for applicable mitigations</label>
   ${field('period','Repeat every (minutes)',j.interval/60,'number')}</div>
-  <div class="actions">${action('provider','Save provider & schedule')}${c.enabled?action('test-provider','Test saved models'):''}</div>
-  <p>Testing makes two calls using saved settings. No customer data is sent. Rates are optional and apply to both models. Use zero for unknown pricing.</p>
-  <h2>Manual signature proposal</h2><p>Choose a signed mitigation. Test it directly or ask the models to suggest and review a method restriction. AI proposals require administrator approval.</p>
-  ${pick}${select('template','Documented mitigation',templates)}
-  <div class="actions">${services.length?action('manual','Test & propose signature')+(c.enabled?action('generate','Suggest with AI'):''):''}
-  ${button('intel:queue','Approval queue')}${button('intel:custom','Create custom rule')}</div>`);
+
+  <p>Use zero for unknown token prices. Rates apply to both models. Changing models requires another test.</p>
+  ${action('provider','Save provider & schedule')}</details>
+  <h2>Draft a rule</h2>
+  <p>Choose a service and a signed mitigation. You can propose it directly or ask AI to narrow it to one HTTP method. An administrator reviews the proposal before deployment.</p>
+  <div class="customForm">${pick}${select('template','Mitigation',templates)}</div>
+  <div class="actions">${services.length?((c.enabled?action('generate','Suggest rule'):'')+action('manual','Propose without AI')):''}
+  ${button('intel:queue','Review proposals')}${button('intel:builder','Build a CVE check')}</div>
+  <details><summary>Usage & estimated cost · ${u.calls||0} calls this month</summary>
+  <p>${esc(d.month)} UTC · ${u.calls||0} calls · ${u.failed||0} failed · ${usd(u.reserved||0)} reserved · Current cap ${c.provider==='local'?'Local':usd(c.budget)}</p>
+  <p>Reported tokens · Input ${fmt(u.input)} · Output ${fmt(u.output)} · Estimated cost ${u.priced?'$'+(u.unit_cost/1e8).toFixed(6)+' for '+u.priced+' priced calls':'unknown'}. Actual charges are available from your provider. Failed attempts retain their reserve.</p>
+  </details>`);
  }
  const p=d.policies[intelSelection]||d.defaults;
  return pagebody(`<h2>Approval policy</h2>${pick}
@@ -267,6 +280,21 @@ async function intelAction(action,key){
    if(!checked('human')&&!confirm('Allow automatic decisions within this policy?')){msg.textContent='Cancelled';return;}
    payload={service:read('service'),policy:{mode:read('mode'),template:read('template'),human:checked('human'),
     start:number('start'),end:number('end'),hours:number('hours'),samples:number('samples')}};
+  }else if(action==='connect'){
+   if(!read('quickkey'))throw Error('Enter your OpenAI API key first.');
+   const target=$('ti-quickkey');
+   const submit=document.querySelector('[data-action="ti:connect"]');
+   submit.disabled=true;
+   try{
+    const saved=await intelCall('provider',{token:read('quickkey'),auto:false,interval:3600,rates:[0,0],
+     config:{enabled:true,provider:'openai',model:'gpt-5.4-mini',reviewer:'gpt-5.4',price:5,budget:100}});
+    if(saved.error)throw Error(saved.error);
+    if(nonce!==intelRequest||!msg.isConnected)return;
+    target.value='';
+    intelState=saved;$('intelBody').innerHTML=intelFields(saved);
+    msg.textContent='Key saved. Testing both models…';
+    command='test-provider';
+   }finally{submit.disabled=false;}
   }else if(action==='provider'){
    payload={token:read('token'),auto:checked('auto'),interval:number('period')*60,rates:[number('inrate'),number('outrate')],config:{enabled:checked('enabled'),provider:read('provider'),model:read('model'),reviewer:read('reviewer'),price:number('price'),budget:number('budget')}};
   }else if(action==='suspend'){
@@ -339,7 +367,7 @@ async function intelAction(action,key){
   $('intelBody').innerHTML=intelFields(result);
   paintSync(result);
   $('intelSuspend').textContent=result.summary.suspended?'Resume monitoring':'Suspend patch engine';
-  msg.textContent=action==='read'?'':action==='test-provider'?'Both models returned valid JSON.':action==='generate'?'Suggestion ready in Approval Queue.':'Saved · '+action;
+  msg.textContent=action==='read'?'':command==='test-provider'?'Both models returned valid JSON.':action==='generate'?'Suggestion ready in Approval Queue.':'Saved · '+action;
   if(intelTab==='priorities')return intelAction('group',findingFilter);
   if(['database','library'].includes(intelTab))return intelAction('search');
  }catch(e){msg.textContent=e.message;}
@@ -358,7 +386,7 @@ function openIntel(tab,source){
   if(tab==='review'&&intelTab===tab&&source&&$('ti-results'))intelAction('list',source);});
  window.scrollTo(0,0);
 }
-document.addEventListener('change',e=>{if(e.target.id==='ti-scope')intelAction('group',findingFilter);if(e.target.id==='ti-service'){intelSelection=e.target.value;if(intelTab==='builder')return;$('intelBody').innerHTML=intelFields(intelState);}});
+document.addEventListener('change',e=>{if(e.target.id==='ti-scope')intelAction('group',findingFilter);if(e.target.id==='ti-service'){intelSelection=e.target.value;if(['builder','ai'].includes(intelTab))return;$('intelBody').innerHTML=intelFields(intelState);}});
 document.addEventListener('click',async e=>{
  const target=e.target.closest('[data-intel-id]');
  if(!target)return;

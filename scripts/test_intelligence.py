@@ -15,6 +15,17 @@ from pr0tect.profile import Invalid
 
 
 class Records(unittest.TestCase):
+    def test_openai_quick_models(self):
+        with patch('pr0tect.intelligence.post',return_value=('{}',None)) as send:
+            for model in ('gpt-5.4-mini','gpt-5.4'):
+                Intelligence.provider(None,model,'Return JSON',dict(provider='openai'),'test')
+                payload=send.call_args.args[1]
+                self.assertEqual(payload['model'],model)
+                self.assertEqual(payload['max_completion_tokens'],512)
+                self.assertNotIn('temperature',payload)
+                self.assertNotIn('max_tokens',payload)
+                self.assertEqual(payload['response_format']['type'],'json_object')
+
     def test_atomic_and_revision(self):
         folder=Path(self.enterContext(tempfile.TemporaryDirectory()))
         feeds.init(folder)

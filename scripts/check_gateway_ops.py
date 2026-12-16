@@ -80,7 +80,7 @@ async def observe(case,output):
     print([(r['category'],r['verdict'],r['status']) for r in rows if r['verdict']!='pass'],flush=True)
 
 
-async def browser(app,output):
+async def browser(app,output,origin=None):
     async with async_playwright() as pw:
         chromium = await pw.chromium.launch()
         page = await chromium.new_page()
@@ -188,9 +188,9 @@ async def browser(app,output):
         await page.locator('.opsHead').wait_for()
         assert await page.locator('.opsBin i.blocked').first.evaluate('e=>e.getBoundingClientRect().width>0')
         rows = [r for r in app.firewall.manifest['rows'] if r['loaded']]
-        linked = [r for r in rows if r['cves']]
+        linked = [r for r in rows if r['cves'] and r['directive']=='SecRule']
         named = sorted({v for r in linked for v in r['cves']})
-        for key,expected in [('loaded',len(rows)),('tagged',sum(bool(r['tags']) for r in rows)),
+        for key,expected in [('loaded',len(rows)),('tagged',sum(bool(r['tags']) for r in rows if r['directive']=='SecRule')),
                              ('linked',len(linked)),('cve',len(named))]:
             control = page.locator(f'[data-action="coverage:{key}"]')
             await expect(control.locator('b')).to_have_text(str(expected))
@@ -221,6 +221,12 @@ async def browser(app,output):
         await page.select_option('#sigState','Not loaded')
         await expect(page.locator('.sigRow:visible')).to_have_count(sum(not r['loaded'] for r in app.firewall.manifest['rows']))
         await page.locator('[data-action="prefs:rulesets"]').first.click()
+        if os.getenv('PR0TECT_TEST_SIGNED_CRS')=='1':
+            await page.locator('[data-action="crs:guided"]').click()
+            await expect(page.locator('#reviewResult')).to_contain_text('Loaded attack signatures',timeout=120000)
+            assert app.firewall.pending['operation']=='stage'
+            assert app.firewall.status()['updated'] is None
+            await page.screenshot(path=output/'signature-preview.png')
         await page.select_option('#policyMode','monitor')
         await page.fill('#policyOutbound','4')
         await page.locator('[data-action="crs:policy"]').click()
@@ -276,6 +282,42 @@ async def browser(app,output):
         await expect(page.locator('#lr-host')).to_have_value('site.example')
         assert len(app.listeners.items)==1
         await page.set_viewport_size(dict(width=1366,height=768))
+        await page.keyboard.press('Control+k')
+        await page.fill('#query','OpenAI')
+        await expect(page.locator('#results [data-action="intel:ai"]')).to_be_visible()
+        await page.fill('#query','ruleset')
+        await expect(page.locator('#results [data-action="prefs:rulesets"]')).to_be_visible()
+        async def guide(key):
+            await page.locator('[data-action="guide:'+key+'"]').click()
+        await page.locator('nav [data-action="protect:new"]').click()
+        await guide('next')
+        await expect(page.locator('#lr-result')).to_contain_text('Complete')
+        await page.fill('#lr-name','guided')
+        await guide('next')
+        await page.fill('#lr-host','guided.example.test')
+        await guide('next')
+        await page.fill('#lr-address',origin['address'])
+        await page.fill('#lr-upstream',str(origin['upstream']))
+        await page.fill('#lr-identity',origin['identity'])
+        await guide('next')
+        await page.fill('#lr-allow',origin['allow'])
+        await page.set_input_files('#lr-ca',dict(name='test.pem',mimeType='text/plain',buffer=origin['ca'].encode()))
+        await guide('next')
+        await expect(page.locator('#guideDiagram')).to_contain_text('guided.example.test')
+        await page.screenshot(path=output/'service-guide.png')
+        await page.locator('[data-action="protect:test"]').click()
+        await page.locator('[data-action="guide:edit"]').wait_for(timeout=12000)
+        assert 'guided' not in app.listeners.items
+        await guide('edit')
+        await guide('prev')
+        await expect(page.locator('#lr-allow')).to_have_value(origin['allow'])
+        assert await page.locator('#lr-ca').evaluate('el=>el.files.length')==1
+        await guide('all')
+        await page.select_option('#lr-kind','tcp')
+        await expect(page.locator('#lr-dispatch')).to_be_visible()
+        await expect(page.locator('#guideTls')).to_be_hidden()
+        await guide('rd')
+        await expect(page.locator('#net-rd')).to_be_visible()
         await page.locator('nav [data-action="routing"]').click()
         await page.locator('details:has([data-action="net:list"]) > summary').first.click()
         await page.locator('[data-action="net:list"]').click()
@@ -374,6 +416,17 @@ async def browser(app,output):
         await page.locator('[data-action^="ti:monitor:"]').first.click()
         await page.locator('[data-action^="ti:block:"]').first.wait_for()
         await section('ai')
+        await page.screenshot(path=output/'ai-setup.png')
+        await ti('connect')
+        await expect(page.locator('#intelMessage')).to_contain_text('Enter your OpenAI')
+        await page.fill('#ti-quickkey','isolated-test-key')
+        with patch.object(app.intelligence,'provider',return_value=dict(ok=True)) as provider:
+            await ti('connect')
+            await expect(page.locator('#intelBody')).to_contain_text('Both models passed')
+            assert [call.args[0] for call in provider.call_args_list]==['gpt-5.4-mini','gpt-5.4']
+        await expect(page.locator('#intelBody')).not_to_contain_text('isolated-test-key')
+        await page.locator('#aiOptions summary').click()
+        await page.select_option('#ti-provider','local')
         await page.fill('#ti-model','generator')
         await page.fill('#ti-reviewer','reviewer')
         await page.check('#ti-enabled')
@@ -383,6 +436,7 @@ async def browser(app,output):
         with patch.object(app.intelligence,'provider',return_value=dict(ok=True)):
             await ti('test-provider')
             await expect(page.locator('#intelBody')).to_contain_text('Both models passed')
+        await page.locator('#aiOptions summary').click()
         await page.uncheck('#ti-auto')
         await ti('provider')
         await expect(page.locator('#intelBody')).to_contain_text('Scheduled suggestions off')
@@ -466,15 +520,15 @@ class Validation(LiveProtection):
         self.assertEqual(default['ids'],len(app.firewall.manifest['accepted_ids']))
         if os.getenv('PR0TECT_CHECK_LIVE_KEV')=='1':
             # Use only this disposable gateway's database, never a supplied feed directory.
-            await browser(app,output)
+            await browser(app,output,self.cfg)
             return
         if 'PR0TECT_TEST_FEEDS' in os.environ:
             from pr0tect.intel_feeds import inspect_db
             path=Path(os.environ['PR0TECT_TEST_FEEDS'])
             with patch.object(app.intelligence,'folder',path), patch.object(app.intelligence,'sources',inspect_db(path)):
-                await browser(app,output)
+                await browser(app,output,self.cfg)
         else:
-            await browser(app,output)
+            await browser(app,output,self.cfg)
         self.http_only = True
         self.cfg['methods'] = 'GET HEAD POST'
         await self.enable()
@@ -484,7 +538,7 @@ class Validation(LiveProtection):
         self.assertNotIn('preference=dark',report)
         self.assertNotIn('/search?',report)
         self.assertEqual(app.listeners.activity.events[0]['reason'],'Rate limit')
-        await browser(app,output)
+        await browser(app,output,self.cfg)
         self.assertTrue(all(r['verdict'] in ('pass','unscored') for r in
                             json.loads((output/'validation.json').read_text())))
 

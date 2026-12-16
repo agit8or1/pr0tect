@@ -42,7 +42,7 @@ def post(url, payload, token='', *, usage=False):
     records = socket.getaddrinfo(dest.hostname,443,socket.AF_INET,socket.SOCK_STREAM)
     addresses = [ipaddress.IPv4Address(r[4][0]) for r in records]
     require(addresses and all(a.is_global and not a.is_multicast for a in addresses))
-    conn = http.client.HTTPSConnection(dest.hostname,timeout=5,context=ssl.create_default_context())
+    conn = http.client.HTTPSConnection(dest.hostname,timeout=45 if usage else 5,context=ssl.create_default_context())
     conn._create_connection = lambda *a,**kw: socket.create_connection((str(addresses[0]),443),timeout=5)
     try:
         headers = {'Content-Type':'application/json'}

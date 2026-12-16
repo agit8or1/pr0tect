@@ -101,7 +101,7 @@ class Operations:
                     assignments.setdefault(code, []).append(name)
                 else:
                     assignments.setdefault(code, [])
-        rows = [r for r in self.app.settings.signatures.values() if r['id'] in assignments]
+        rows = [r for r in self.app.settings.signatures.values() if r['id'] in assignments and r['directive']=='SecRule']
         counts = Counter(t for r in rows for t in set(r['tags']))
         return dict(ids=len(assignments), tagged=sum(bool(r['tags']) for r in rows),
                     categories=dict(counts), linked=sum(bool(r['cves']) for r in rows),
