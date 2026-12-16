@@ -193,7 +193,8 @@ assert.doesNotMatch($('navigation').innerHTML,/Software updates/);
 context.window.setInterval=()=>0;
 $("modeLabel").parentElement=new Element();
 initial.token='test-session';
-initial.software={history:[{action:'install',at:'2026-12-15',version:'<unsafe>',revision:'c'.repeat(40)}],current:'a'.repeat(40),channel:'codex/p1-service-inventory',rollback:'b'.repeat(40)};
+initial.software={history:[{action:'install',at:'2026-12-15',version:'<unsafe>',revision:'c'.repeat(40)}],current:'a'.repeat(40),channel:'codex/p1-service-inventory',rollback:'b'.repeat(40),
+ next_launch:{state:'running',revision:'a'.repeat(40),version:initial.releases.versions[0].version,launcher:'run'}};
 $('initial').textContent=JSON.stringify(initial);
 vm.runInNewContext(source,context);
 click('software');
@@ -205,3 +206,48 @@ assert.match($('sheetBody').innerHTML,/Update staged/);
 assert.match($('sheetBody').innerHTML,/Rollback target/);
 assert.doesNotMatch($('sheetBody').innerHTML,/<unsafe>/);
 click('close');
+
+
+// Test running, staged and unavailable next-start builds separately.
+assert.match($('workspacePage').innerHTML,/Next start · Same build/);
+function softwareView(next_launch, extra={}){
+ initial.software={...initial.software,next_launch,...extra};
+ $('initial').textContent=JSON.stringify(initial);
+ vm.runInNewContext(source,context);
+ click('software');
+ return $('workspacePage').innerHTML;
+}
+let view=softwareView({state:'staged',revision:'d'.repeat(40),launcher:'trial',version:'0.1.0-dev.2'},{restart:true});
+assert.match(view,/Next start · Change staged/);
+assert.match(view,/Startup trial/);
+assert.match(view,/Restart to switch builds/);
+assert.match(view,/a{40}/);
+assert.match(view,/d{40}/);
+view=softwareView({state:'unavailable'},{restart:false,previous_unavailable:true,rollback:null});
+assert.match(view,/Do not restart/);
+assert.match(view,/Previous package unavailable/);
+assert.doesNotMatch(view,/Review rollback|Check GitHub|Restart to switch builds/);
+
+context.window.fetch=()=>{throw Error('Unexpected network access')};
+for(const host of [null,{cpu:0,ram:0},{cpu:2,ram:4},{cpu:40,ram:128}]){
+ initial.machine=host;
+ initial.managed=true;
+ $('initial').textContent=JSON.stringify(initial);
+ vm.runInNewContext(source,context);
+ click('about');
+ assert.match($('sheetBody').innerHTML,/Hardware and capacity/);
+ click('hardware');
+ const result=$('sheetBody').innerHTML;
+ assert.match(result,/Open sizing wizard/);
+ assert.doesNotMatch(result,/undefined|NaN/);
+ if(!host) assert.match(result,/Hardware information unavailable/);
+ else if(!host.cpu) assert.match(result,/Insufficient whole CPU or RAM/);
+ else{
+  for(const name of ['Portal','JSON API','Downloads'])assert.match(result,new RegExp(name));
+  assert.match(result,/20 estimated connections \/ 16 live listener slots/);
+  assert.match(result,/Exceeds one listener/);
+ }
+ click('sizing');
+ assert.match($('workspacePage').innerHTML,/Sizing wizard/);
+}
+console.log('Software launch status and hardware planning checks passed');

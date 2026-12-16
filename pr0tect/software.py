@@ -117,7 +117,19 @@ def identity(doc):
 
 
 def metadata(folder):
-    return json.loads((folder / 'build.json').read_bytes(), object_pairs_hook=_unique)
+    path = folder / 'build.json'
+    require(not folder.is_symlink() and not path.is_symlink() and
+            path.is_file() and path.stat().st_size <= 16384)
+    return json.loads(path.read_bytes(), object_pairs_hook=_unique)
+
+
+def launch_build(root, path):
+    # Status is metadata only. Package hashes are verified during update review
+    # and selection, and again during acceptance of a trial.
+    require(path.name in ('run', 'trial') and path.parent.parent == root)
+    require(not path.parent.is_symlink() and not path.is_symlink() and path.is_file())
+    require(not (path.parent / 'app').is_symlink() and (path.parent / 'app').is_dir())
+    return dict(identity(metadata(path.parent)), version=version_of(path.parent), launcher=path.name)
 
 
 def installed():
@@ -129,7 +141,7 @@ def installed():
         mode = root.lstat()
         require(stat.S_ISDIR(mode.st_mode) and mode.st_uid == os.geteuid() and not mode.st_mode & 0o077)
         return Software(release)
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return None
 
 
@@ -247,15 +259,38 @@ class Software:
     def record_start(self):
         self.record('started', self.current, __version__)
 
+    def next_launch(self):
+        try:
+            require(self.link.is_symlink())
+            path = self.link.resolve(strict=True)
+            build = launch_build(self.root, path)
+            state = 'running' if path == self.release / 'run' else 'staged'
+            if state == 'running':
+                require(identity(build) == self.current)
+            return dict(build, state=state)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+            return dict(state='unavailable')
+
     def status(self):
+        next_launch = self.next_launch()
+        rollback = None
+        if self.previous:
+            try:
+                rollback = launch_build(self.root, self.previous / 'run')
+            except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+                pass
         return dict(current=self.current['revision'], channel=BRANCH,
                     digest=self.current['package_sha256'], history=self.history, history_error=self.history_error,
-                    previous_version=version_of(self.previous) if self.previous else None,
-                    rollback=identity(metadata(self.previous))['revision'] if self.previous else None,
-                    restart=self.link.resolve() != self.release / 'run')
+                    next_launch=next_launch, previous_unavailable=bool(self.previous and not rollback),
+                    previous_version=rollback['version'] if rollback else None,
+                    rollback=rollback['revision'] if rollback else None,
+                    restart=next_launch['state'] == 'staged')
 
     def check(self, action):
         self.review = None
+        launch = self.next_launch()
+        if launch['state'] != 'running':
+            raise UpdateError('The next launch is staged or unavailable. Confirm the launcher before another update.')
         if table(self.release / 'app') != self.current['package_sha256']:
             raise UpdateError('Installed files differ from the verified package. Inspect the VM and run the pinned repair installer.')
         if action == 'check':
@@ -288,7 +323,10 @@ class Software:
                 raise UpdateError('GitHub could not confirm a newer descendant of this build. No downgrade was selected.')
         else:
             require(action == 'previous' and self.previous)
-            target = identity(metadata(self.previous))
+            try:
+                target = identity(launch_build(self.root, self.previous / 'run'))
+            except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+                raise UpdateError('The rollback build is unavailable. Keep the current service running and inspect the private package storage.') from None
         code = secrets.token_hex(6)
         operation = 'install' if action == 'check' else 'rollback'
         self.review = (operation, target, code, time.monotonic() + 180)
@@ -305,7 +343,7 @@ class Software:
         fd = os.open(self.root, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            require(self.link.is_symlink() and not self.status()['restart'])
+            require(self.next_launch()['state'] == 'running')
             require(table(self.release / 'app') == self.current['package_sha256'])
             fresh = operation == 'install'
             dest = Path(tempfile.mkdtemp(prefix='update-', dir=self.root)) if fresh else self.previous
@@ -345,14 +383,19 @@ class Software:
                 raise
         finally:
             os.close(fd)
-        return dict(state='restart', revision=target['revision'], history=self.history, history_error=self.history_error)
+        return dict(state='restart', revision=target['revision'], history=self.history, history_error=self.history_error,
+                    software=self.status())
 
     async def request(self, action, code):
         if self.lock.locked():
             return dict(state='error', message='Another update request is running. Try again shortly.')
         try:
-            if self.status()['restart']:
-                return dict(state='restart')
+            launch = self.next_launch()
+            if launch['state'] == 'staged':
+                return dict(state='restart', software=self.status())
+            if launch['state'] == 'unavailable':
+                return dict(state='error', message='Next-start build unavailable. Keep the current service running and inspect the private launcher before restarting.',
+                            software=self.status())
             async with self.lock:
                 if action in ('check', 'previous'):
                     return await asyncio.to_thread(self.check, action)
@@ -366,4 +409,4 @@ class Software:
             message = 'Local update files are unavailable or locked. Check disk space, permissions and other installation tasks.'
         except (ValueError, KeyError, TypeError, zipfile.BadZipFile, RecursionError):
             message = 'Update metadata or package verification failed. Check the pinned build before retrying.'
-        return dict(state='error', message=message)
+        return dict(state='error', message=message, software=self.status())

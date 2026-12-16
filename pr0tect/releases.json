@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.2",
+      "date": "2026-12-16",
+      "title": "Startup status and capacity planning",
+      "changes": [
+        "Show the running build and selected next-start build independently.",
+        "Keep administration available when a launcher or previous build is missing; block unsafe update requests.",
+        "Show effective host resource budgets and example connection demand under About."
+      ]
+    },
+    {
       "version": "0.1.0-dev.1",
       "date": "2026-12-15",
       "title": "Standalone web administration preview",

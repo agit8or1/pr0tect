@@ -92,6 +92,51 @@ class Updates(unittest.TestCase):
         self.assertTrue(self.up.status()['history_error'])
         self.assertEqual(self.up.status()['history'], [])
 
+    def test_next_launch_and_missing_previous_are_safe_to_display(self):
+        import asyncio
+        original = self.up.status()
+        self.assertEqual(original['next_launch']['state'], 'running')
+        self.assertEqual(original['next_launch']['revision'], original['current'])
+        staged = self.up.select('install', self.review())
+        pending = staged['software']
+        self.assertEqual(pending['current'], 'a'*40)
+        self.assertEqual(pending['next_launch']['revision'], self.revision)
+        self.assertEqual(pending['next_launch']['state'], 'staged')
+        self.assertEqual(asyncio.run(self.up.request('check', b''))['software'], pending)
+        new = sw.Software(self.link.resolve().parent)
+        self.assertEqual(new.status()['next_launch']['state'], 'running')
+        for contents in (None, b'{', b'[]', b'{}'):
+            record = self.base / 'build.json'
+            if record.exists():
+                record.unlink()
+            if contents is not None:
+                record.write_bytes(contents)
+            report = new.status()
+            self.assertEqual(report['next_launch']['state'], 'running')
+            self.assertIsNone(report['rollback'])
+            self.assertTrue(report['previous_unavailable'])
+            error = asyncio.run(new.request('previous', b''))
+            self.assertIn('rollback build is unavailable', error['message'])
+            self.assertNotIn(str(self.root), json.dumps(error))
+        self.assertEqual(self.link.resolve(), new.release / 'run')
+
+    def test_missing_or_unsafe_launcher_never_prompts_restart_or_updates(self):
+        import asyncio
+        for target in (None, self.root / 'missing/run', self.root / 'start',
+                       self.root / 'candidate/build.json', self.root.parent / 'unrelated/run'):
+            self.link.unlink(missing_ok=True)
+            if target is not None:
+                self.link.symlink_to(target)
+            report = self.up.status()
+            self.assertEqual(report['next_launch'], {'state':'unavailable'})
+            self.assertFalse(report['restart'])
+            error = asyncio.run(self.up.request('check', b''))
+            self.assertEqual(error['state'], 'error')
+            self.assertIn('Keep the current service running', error['message'])
+            self.assertNotIn(str(self.root), json.dumps(error))
+        sw.download.assert_not_called()
+        self.run_test.assert_not_called()
+
     def test_install_restart_and_rollback(self):
         self.up.select('install', self.review())
         self.assertTrue(self.up.status()['restart'])
@@ -117,6 +162,7 @@ class Updates(unittest.TestCase):
             self.up.select('install', self.review())
             self.assertEqual(self.link.resolve().name, 'trial')
             self.assertTrue(self.up.status()['restart'])
+            self.assertEqual(self.up.status()['next_launch']['launcher'], 'trial')
 
     def test_wrong_expired_replayed_and_wrong_operation(self):
         code = self.review()

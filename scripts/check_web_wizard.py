@@ -4,6 +4,7 @@ import base64
 from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
+import json
 import os
 import secrets
 import shutil
@@ -20,6 +21,7 @@ from pr0tect import __version__, access, operators
 from pr0tect.admin_security import Security
 from pr0tect.dashboard import Dashboard
 from pr0tect.management import Sessions
+from pr0tect.software import Software, table
 from pr0tect.certificates import _issue, _read
 from pr0tect.lab import rehearsal
 import test_web_services as fixtures
@@ -65,6 +67,17 @@ class Wizard(fixtures.WebTests):
                 app.authorization.security = Security(self.root / 'security.json')
                 app.authorization.csrf = app.token
                 app.service_plan = self.root / 'services.json'
+                builds = self.root / 'fixture-builds'
+                for name, revision in [('running','a'*40), ('staged','b'*40)]:
+                    package = builds / name
+                    (package / 'app').mkdir(parents=True)
+                    (package / 'app/file').write_text(name)
+                    (package / 'run').touch()
+                    (package / 'build.json').write_text(json.dumps(dict(
+                        revision=revision, package_sha256=table(package / 'app'))))
+                launch = builds / 'start'
+                launch.symlink_to(builds / 'running/run')
+                app.software = Software(builds / 'running')
                 await app.warmup()
                 await app.start(0)
                 browser = await pw.chromium.launch(
@@ -104,6 +117,30 @@ class Wizard(fixtures.WebTests):
                     await expect(page.locator('#sheetBody')).to_contain_text('Earlier Git revisions')
                     await expect(page.locator('#sheetBody')).to_contain_text('v' + __version__)
                     await page.get_by_role('button', name='Close panel').click()
+                    # Change only a temporary launch pointer. No package is executed.
+                    for state, target, label in [
+                            ('staged', builds / 'staged/run', 'Next start · Change staged'),
+                            ('missing', builds / 'missing/run', 'Do not restart'),
+                            ('running', builds / 'running/run', 'Next start · Same build')]:
+                        launch.unlink()
+                        launch.symlink_to(target)
+                        await page.reload()
+                        await page.locator('[data-action="software"]').first.click()
+                        await expect(page.get_by_role('heading', name='Software updates')).to_be_visible()
+                        await expect(page.get_by_text(label, exact=False)).to_be_visible()
+                        if state=='missing':
+                            await expect(page.get_by_text('Check GitHub', exact=True)).to_have_count(0)
+                    await page.locator('.navItem[data-action="about"]').click()
+                    await expect(page.locator('#sheetTitle')).to_have_text('About pr0tect')
+                    await page.get_by_text('Hardware and capacity', exact=True).click()
+                    await expect(page.locator('#sheetTitle')).to_have_text('Hardware and capacity')
+                    await page.set_viewport_size(dict(width=390,height=844))
+                    await expect(page.get_by_text('Open sizing wizard', exact=True)).to_be_visible()
+                    self.assertTrue(await page.locator('#sheetBody').evaluate('e=>e.scrollWidth<=e.clientWidth+1'))
+                    await page.get_by_text('Open sizing wizard', exact=True).click()
+                    await expect(page.get_by_role('heading', name='Sizing wizard')).to_be_visible()
+                    await page.set_viewport_size(dict(width=1280,height=800))
+                    await page.locator('[data-action="web:home"]').first.click()
                     await page.get_by_text('+ Add service', exact=True).click()
                     await page.set_viewport_size(dict(width=390,height=844))
                     self.assertTrue(await page.locator('#workspacePage').evaluate('e=>e.scrollWidth<=e.clientWidth+1'))

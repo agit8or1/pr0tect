@@ -2,6 +2,12 @@
 
 Development versions identify test builds. Production approval is still on hold.
 
+## 0.1.0-dev.2 · 2026-12-16
+
+- Software updates distinguishes the running revision, the selected next-start revision and an unavailable launcher. An invalid rollback package no longer prevents dashboard access.
+- About includes effective CPU and RAM budgets, three workload examples, live web connection limits and a link to the sizing wizard.
+- Installation and production approval remain on hold.
+
 ## 0.1.0-dev.1 · 2026-12-15
 
 First numbered development build. Previous revisions were unversioned.

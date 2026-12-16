@@ -322,3 +322,9 @@ code { font: .89rem/1.55 ui-monospace,Consolas,monospace; overflow-wrap:anywhere
 .versionLog li { margin-bottom:.5rem }
 .versionLog .buildId { padding:1rem; background:var(--soft); border-radius:10px }
 .versionLog .buildId b { display:block; font-size:1.18rem }
+
+.softwarePanel .buildId { padding:.7rem 0; overflow-wrap:anywhere }
+.softwarePanel .buildId small,.softwarePanel .buildId b,.softwarePanel .buildId code { display:block }
+.softwarePanel .buildId + .buildId { border-top:1px solid var(--line) }
+.capacityExample { padding:.65rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere }
+.capacityExample h3 { display:flex;flex-wrap:wrap;gap:.4rem;align-items:center }

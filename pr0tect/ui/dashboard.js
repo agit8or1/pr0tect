@@ -394,12 +394,50 @@ function versionPanel(){
   <h3>Version notes</h3>${releases}
   <h3>Earlier Git revisions</h3><p>Selected changes before version numbering began.</p>${commits}</div>`;
 }
+function hardwarePanel(host){
+ const intro='<p>Estimates for planning an isolated test. They are not measured capacity or a guarantee that a workload will fit.</p>';
+ const link=button('sizing','Open sizing wizard','primary');
+ if(!host||!Number.isSafeInteger(host.cpu)||!Number.isSafeInteger(host.ram)||host.cpu<0||host.ram<0)
+  return intro+'<p>Hardware information unavailable in this view. Enter the VM resources in the sizing wizard.</p>'+link;
+ const resources=dl([['Effective CPU budget',host.cpu<1?'Below 1 vCPU':host.cpu+' vCPUs'],
+  ['Effective RAM budget',host.ram<1?'Below 1 GiB':host.ram+' GiB']]);
+ const scope='<h3>Live web listeners</h3><p>Each configured HTTP/HTTPS listener admits up to 16 active client connections. The installation supports up to 16 saved services. Throughput has not been established on this host. TCP and UDP service coverage requires separate tests.</p>';
+ if(!host.cpu||!host.ram)return intro+resources+'<p role="alert">Insufficient whole CPU or RAM to calculate a test plan.</p>'+scope+link;
+ const examples=[
+  ['Portal',10,12,1,64],
+  ['JSON API',8,60,2,16],
+  ['Downloads',5,2,1,1024]
+ ];
+ const cards=examples.map(([name,users,rpm,sockets,transfer])=>{
+  const result=sizeGateway({...sizingDefaults('small'),users,rpm,sockets,transfer,cpu:host.cpu,ram:host.ram});
+  if(result.errors)return '';
+  const {demand,estimate,reference}=result;
+  const fits=estimate.count===1&&host.cpu>=estimate.cpu&&host.ram>=estimate.ram;
+  const percent=Math.min(100,100*demand.connections/16);
+  return `<section class="capacityExample"><h3>${name} <span class="badge ${fits?'teal':'amber'}">${fits?'Reference test shape fits':'More resources needed for reference shape'}</span></h3>
+   <p>${users} active clients, ${rpm} requests/client/min, ${sockets} open sockets/client, ${transfer} KiB transferred/request.</p>
+   <p>Peak with 25% headroom · ${demand.rps} requests/s, ${demand.connections} connections, ${demand.transferMbps} Mbps on one proxy leg.</p>
+   <div class="sz-track" aria-hidden="true"><span style="width:${percent}%"></span></div>
+   <p>${demand.connections} estimated connections / 16 live listener slots. ${demand.connections>16?"Exceeds one listener's configured limit.":'Within the connection count only.'}</p>
+   <p>Reference gateway trial · ${reference.name}, ${estimate.cpu} vCPU, ${estimate.ram} GiB.</p></section>`;
+ }).join('');
+ return intro+resources+scope+'<h3>Example workloads</h3><p>Bars compare connection demand with the configured live listener limit. The sizing calculator uses separate reference gateway test shapes.</p>'+cards+link;
+}
+function launchPanel(s){
+ const next=s.next_launch;
+ if(!next||next.state==='unavailable')return '<div class="buildId"><small>Next start</small><b>Unknown or unavailable</b><p role="alert">Keep the current service running. Inspect the private launcher before restarting.</p></div>';
+ return `<div class="buildId"><small>Next start · ${next.state==='staged'?'Change staged':'Same build'}</small>
+  <b>${esc(next.version?'v'+next.version:'Unversioned')}</b><code>${esc(next.revision)}</code>
+  <p>${next.launcher==='trial'?'Startup trial. The preceding launcher is selected until the candidate passes startup checks.':'Selected launcher metadata. Startup has not been verified by this status check.'}</p></div>`;
+}
 function softwarePage(){
  const s=data.software, r=softwareResult;
  const title=`<div class="titlebar"><div><h1>Software updates</h1><p>Standalone Linux preview · v${esc(appVersion)}</p></div></div>`;
  if(!s)return title+'<section class="surface"><h2>Installer required</h2><p>Run the installed preview as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
  let panel='';
- if(s.restart||r?.state==='restart'){
+ if(!s.next_launch||s.next_launch.state==='unavailable'){
+  panel='<h2>Check the next-start build</h2><p>Do not restart until the launcher is available. Reload this page after correcting it. The running version is unchanged.</p>';
+ }else if(s.restart||r?.state==='restart'){
   panel=data.managed?'<h2>Restart to switch builds</h2><p>Run <code>sudo systemctl restart pr0tect</code> and reload. For a new build, startup failure before acceptance leaves the previous build selected. Verify the running revision after restart.</p>':'<h2>Restart to switch builds</h2><p>Stop the preview with Ctrl+C, then run <code>~/.local/share/pr0tect-demo/start</code>. This discards the temporary session.</p>';
  }else if(r?.state==='review'){
   panel=`<h2>${r.operation==='install'?'Review GitHub build':'Review rollback'}</h2>
@@ -414,7 +452,10 @@ function softwarePage(){
   panel=`<p role="status">${r?.state==='current'?'Installed files match the GitHub preview.':['error','limited'].includes(r?.state)?esc(r.message):''}</p>
    <div class="actions">${button('software:check','Check GitHub','primary')}${s.rollback?button('software:previous','Review rollback · '+s.rollback.slice(0,10)):''}</div>`;
  }
- return title+button('versions','Version and revision history')+`<section class="surface softwarePanel"><h2>Running build · ${esc(s.current.slice(0,12))}</h2>
+ return title+button('versions','Version and revision history')+`<section class="surface softwarePanel"><h2>Installed software</h2>
+ <div class="buildId"><small>Running build</small><b>v${esc(appVersion)}</b><code>${esc(s.current)}</code></div>
+ ${launchPanel(s)}
+ ${s.previous_unavailable?'<p role="alert">Previous package unavailable. Rollback cannot be selected.</p>':''}
  <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
  <p>Manual updates trust this development branch. These builds have no independent release signature. New dependencies require a fresh installer.</p></section>
  <section class="surface softwarePanel">${panel}</section>`;
@@ -434,6 +475,7 @@ async function softwareAction(key){
   const res=await fetch('/api/software/'+key,{method:'POST',headers,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(150000)});
   if(res.ok){
    softwareResult=await res.json();
+   if(softwareResult.software)data.software=softwareResult.software;
    if(data.software&&softwareResult.history){
     data.software.history=softwareResult.history;
     data.software.history_error=softwareResult.history_error;
@@ -530,12 +572,23 @@ function action(value){
      ['No route rule matched. The origin received the request.','One or more rules matched. The request was forwarded.','The host was outside the service or an administrator paused the request.'].map((desc,i)=>lineItem('log:'+groups[i+1],icon(symbols[i+1]),labels[i+1]+' · '+groupCount(rows(),i+1),desc)).join('')+
      (rows().some(r=>kind(r)==='gap')?button('log:gap','Inspection gaps'):''));break;
  case 'versions':show('Version and revision history',versionPanel());break;
+ case 'hardware':
+   show('Hardware and capacity', hardwarePanel(data.machine));break;
  case 'about':
+   if(data.managed){
+    show('About pr0tect',`<div class="buildId"><small>Running version</small><b>v${esc(appVersion)}</b></div>
+     <p>Private web service listeners and administration. The separate demo lab uses synthetic traffic.</p>
+     <div class="actions">${button('hardware','Hardware and capacity','primary')}${button('versions','Version history')}${button('software','Software updates')}</div>`);break;
+   }
    show('About this demo',`<p>${live?'This local demo sends fixed HTTPS requests through pr0tect to a private test origin. Stop it with Ctrl+C in your terminal.':'This self-contained preview uses recorded results from the pr0tect loopback lab. Replaying a scenario reuses its captured result and timing. Reload the file to reset.'}</p><p>Atlas is a fictional customer. The charts show requests per test run. Each card opens the underlying records, and the activity legend toggles individual series.</p><p>Optional JSON contracts check fields on selected endpoints. A successful request does not establish protection against a vulnerability.</p>`+button('test',live?'Run test':'Replay test','primary'));break;
  }
 }
 /*@@SIZING@@*/
 const planner=sizingWizard($('workspacePage'),data.machine);
+if(data.managed){
+ const about=document.querySelector('.navItem[data-action="about"]');
+ if(about){about.title='About pr0tect';about.querySelector('span').textContent='About pr0tect';}
+}
 /*@@REVIEW@@*/
 /*@@WIZARD@@*/
 /*@@CUSTOM@@*/

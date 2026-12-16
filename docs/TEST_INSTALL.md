@@ -87,9 +87,13 @@ An update or rollback is **staged** when the next launcher is selected. Activati
 
 The service keeps the latest 100 local events in `build-history.sqlite` beside the launcher, outside the replaceable packages. Entries contain UTC time, operation, version when available, revision and package digest. This local operational record is separate from the signed policy history. Source previews and offline exports can show bundled revision notes without an installation record.
 
+## About and hardware planning
+
+On the managed dashboard, choose **About pr0tect → Hardware and capacity**. The resource budgets use visible CPU affinity, memory and cgroup limits rounded down to whole vCPUs and GiB. Offline or insufficient resources are shown explicitly. The portal, JSON API and download examples estimate request rate, payload bandwidth and connection demand with 25% headroom. The bars compare the connection demand to the live HTTP/HTTPS listener limit of 16 admitted clients per service. The existing sizing wizard calculates separate reference gateway test shapes. It does not measure the installed listener, predict actual throughput, or certify non-web forwarding. Choose **Open sizing wizard** to enter your own peak workload.
+
 ## GitHub software updates
 
-Choose **Admin → Software updates → Check GitHub**. Review the revision and package SHA-256. Compare with the local journal, enter its one-time code within three minutes and select **Install update**. The next launch changes only after the file and gateway checks succeed. Run `sudo systemctl restart pr0tect` on the VM and reload. Use **Review rollback** to switch back to the preceding application version following the same confirmation process. Rollback does not restore data. Never share journal codes.
+Choose **Admin → Software updates → Check GitHub**. Review the revision and package SHA-256. Compare with the local journal, enter its one-time code within three minutes and select **Install update**. The next launch changes only after the file and gateway checks succeed. The page shows **Running build** and **Next start** separately. A staged trial has not started yet. Launcher metadata is distinct from file integrity verification. If the next start is unavailable, keep the current service running and inspect the package storage before restarting. If the previous package is unavailable, rollback is hidden but the current dashboard remains available. Run `sudo systemctl restart pr0tect` on the VM and reload. Use **Review rollback** to switch back to the preceding application version following the same confirmation process. Rollback does not restore data. Never share journal codes.
 
 ### Startup fallback on systemd
 
