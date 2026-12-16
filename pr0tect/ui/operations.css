@@ -107,3 +107,4 @@
 .intelPanel button{margin:4px}
 .intelPanel input,.intelPanel select,.intelPanel textarea,.routeCard textarea{max-width:100%;box-sizing:border-box}
 .routeCard textarea,.intelPanel textarea{display:block;width:100%}
+#viewport{overflow:auto;max-height:75vh}#viewport:fullscreen{background:var(--bg,#102132);max-height:none;padding:16px}.tenantGroup>summary{cursor:pointer;padding:12px;font-weight:600}.routeState{font-weight:600}.routeState.failed{color:#e75864}.routeState.healthy{color:#1aa783}.routeState.warning{color:#d68b22}.routeState.inactive{color:#8794a8}.routeCard textarea{width:100%}

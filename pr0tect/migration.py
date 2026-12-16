@@ -23,7 +23,7 @@ from types import SimpleNamespace
 from .restrictions import Restriction
 
 MAGIC = b'pr0tect-listeners-v1\0'
-MAXIMUM = 17*1024*1024
+MAXIMUM = 129*1024*1024
 
 
 def cipher(password, salt):
@@ -65,7 +65,7 @@ def validate(doc, bind, registry=None):
 
 def backup(folder, target, password, bind):
     files=sorted(folder.glob('*.json'))
-    check(0<len(files)<=32,'Expected 1–32 listeners.')
+    check(0<len(files)<=256,'Expected 1–256 listeners.')
     registry=Fabric(SimpleNamespace(folder=folder,items={},bind=bind))
     docs=[]
     for f in files:
@@ -97,7 +97,7 @@ def restore(folder, source, password, bind):
     except InvalidTag:
         raise Invalid('Transfer authentication failed. Check the file and passphrase.') from None
     docs=json.loads(clear,object_pairs_hook=_unique)
-    check(isinstance(docs,list) and 0<len(docs)<=32,'Invalid service count.')
+    check(isinstance(docs,list) and 0<len(docs)<=256,'Invalid service count.')
     folder.mkdir(mode=0o700,exist_ok=True)
     registry=Fabric(SimpleNamespace(folder=folder,items={},bind=bind))
     with tempfile.TemporaryDirectory(dir=folder) as tmp:

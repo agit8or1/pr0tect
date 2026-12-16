@@ -11,6 +11,7 @@ import os
 from .gateway_settings import Settings
 from .profile import Invalid, _unique
 from .live import Routes
+from .customers import Customers
 from .activity import AdminHistory
 from .rulesets import Rulesets
 # Older browser updaters import this public name to start both candidate workers.
@@ -57,6 +58,7 @@ class GatewayAdmin(LocalHTTP):
         if self.authorization:
             self.authorization.history = self.history
             self.listeners.security = self.authorization.security
+        self.customers=Customers(self,storage)
         self.software = installed()
         self.restart = None
         if self.software:
@@ -70,6 +72,15 @@ class GatewayAdmin(LocalHTTP):
 
     async def route(self,message):
         head = message.head
+        actor=getattr(message,'operator','')
+        role,_=self.customers.account(actor)
+        if head.method==b'GET' and not message.body and head.target in (b'/',b'/customers'):
+            if head.target==b'/customers' or role!='platform':
+                nonce=secrets.token_hex(24)
+                html=(ASSETS/'customers.html').read_text().replace('@@NONCE@@',nonce).replace('@@TOKEN@@',self.token)
+                return 'text/html; charset=utf-8',html.encode()
+        if role!='platform' and not head.target.startswith(b'/api/customers/'):
+            raise Refused(403)
         if head.method == b'GET' and not message.body:
             if head.target == b'/':
                 return 'text/html; charset=utf-8',document(dict(self.state(),token=self.token))
@@ -80,7 +91,22 @@ class GatewayAdmin(LocalHTTP):
         if (head.method != b'POST' or values(head.headers,b'origin') != [self.url.encode()]
                 or len(auth)!=1 or not hmac.compare_digest(auth[0],self.token.encode())):
             raise Refused(403)
-        if head.target.startswith(b'/api/intelligence/'):
+        if head.target.startswith(b'/api/customers/'):
+            if len(message.body)>65536 or values(head.headers,b'content-type')!=[b'application/json']:
+                raise Refused(400)
+            action=head.target[15:].decode('ascii','replace')
+            try:
+                payload=json.loads(message.body,object_pairs_hook=_unique)
+                if not isinstance(payload,dict):
+                    raise Refused(400)
+                result=await self.customers.request(actor,action,payload)
+                if action!='read':
+                    self.history.record(actor,'Customer '+action,payload.get('tenant',''))
+            except Invalid as exc:
+                result=dict(error=str(exc))
+            except (TypeError,KeyError,ValueError,OSError,RecursionError):
+                result=dict(error='Check fields and authorized service health.')
+        elif head.target.startswith(b'/api/intelligence/'):
             if len(message.body)>131072 or values(head.headers,b'content-type') != [b'application/json']:
                 raise Refused(400)
             action=head.target.rsplit(b'/',1)[1].decode('ascii','replace')
@@ -128,7 +154,7 @@ class GatewayAdmin(LocalHTTP):
             result = await self.listeners.request(action,message.body,getattr(message,'session_key',None))
             if action == 'application-observe' and 'change' in result:
                 self.history.record(message.operator,'observation-'+result.pop('change'),result['service'])
-            if action in ('network-add','network-remove','rd-enable','replace-certificate','start','enable','stop','remove','block','unblock','policy','reject-restriction','approve-restriction','rollback-restriction'):
+            if action in ('drain','network-add','network-remove','rd-enable','replace-certificate','start','enable','stop','remove','block','unblock','policy','reject-restriction','approve-restriction','rollback-restriction'):
                 self.history.record(message.operator,action,result.pop('changed',''),
                                     'failed' if 'error' in result else 'completed')
                 print('Service operation',action,'failed' if 'error' in result else 'completed',flush=True)

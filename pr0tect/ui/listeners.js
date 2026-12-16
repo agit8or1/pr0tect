@@ -12,7 +12,7 @@ function liveServices(){
  return '<div class="titlebar"><div><h1>Protected services</h1><p>Live listeners on '+esc(p.bind)+' · '+(p.waf?'ModSecurity + OWASP CRS active for HTTPS':'HTTPS inspection unavailable')+' · Listener traffic only. Setup tests and admin visits are excluded.</p></div>'+
  '<div class="wizActions">'+button('protect:status','Refresh')+button('protect:new','+ Add service','primary')+'</div></div>'+
  (p.failed.length?'<p class="notice">Could not restore '+esc(p.failed.join(', '))+'. Check saved certificates and service files.</p>':'')+
- (rows.map(s=>'<section class="surface realRoute"><div class="heading"><h2>'+esc(s.name)+'</h2><span class="badge '+(s.running?'teal':'muted')+'">'+(s.running?'Listening':'Stopped')+'</span></div>'+
+ (rows.map(s=>'<section class="surface realRoute"><div class="heading"><h2>'+esc(s.name)+'</h2><span class="badge '+(s.running?'teal':'muted')+'">'+(s.paused?'Policy disabled':s.running?'Listening':'Stopped')+'</span></div>'+
  liveSummary(s)+'<p>'+esc(s.error)+'</p><div class="sensorStats">'+['forwarded','blocked','errors'].map(k=>'<div><strong>'+(s.counts[k]||0)+'</strong>'+k+'</div>').join('')+'</div>'+
  '<div class="wizActions">'+actions(s,'probe','Test origin')+
  (s.kind==='https'||(s.kind==='tcp'&&s.upstream===443)?button('appCheck:'+s.name,s.kind==='https'?'Exchange checks':'RD Gateway checks'):'')+(s.fingerprint?actions(s,'certificate','Download certificate'):'')+
@@ -29,7 +29,7 @@ function liveWizard(){
  const field=(k,t,v='',type='text')=>'<label>'+t+'<input id="lr-'+k+'" type="'+type+'" value="'+esc(liveEdit?.[k]??v)+'" autocomplete="off"></label>';
  return '<div class="titlebar"><h1>'+(liveEdit?'Edit stopped service':'Add a live service')+'</h1>'+back+'</div><div class="split realRoute">'+
  '<section class="surface"><h2>1. Listener and origin</h2><div class="customForm">'+
- (liveEdit?'':'<label>Service preset<select id="lr-preset"><option value="">Custom service</option><option value="web">HTTPS website</option><option value="exchange">Exchange web · limited HTTP profile</option><option value="rd">RD Gateway · private TCP transport</option><option value="rdudp">RD Gateway · optional UDP companion</option><option value="mail">SMTP submission · private TCP</option><option value="imap">IMAPS · private TCP</option><option value="ssh">SSH · private TCP</option><option value="dns">Private DNS · UDP</option></select></label><p id="presetHint"></p>')+
+ (liveEdit?'':'<label>Service preset<select id="lr-preset"><option value="">Custom service</option>'+Object.entries(extraPresets).map(([k,p])=>'<option value="'+k+'">'+esc(p[0])+'</option>').join('')+'<option value="web">HTTPS website</option><option value="exchange">Exchange web · limited HTTP profile</option><option value="rd">RD Gateway · private TCP transport</option><option value="rdudp">RD Gateway · optional UDP companion</option><option value="mail">SMTP submission · private TCP</option><option value="imap">IMAPS · private TCP</option><option value="ssh">SSH · private TCP</option><option value="dns">Private DNS · UDP</option></select></label><p id="presetHint"></p>')+
  field('name','Service ID · lowercase, digits, hyphens')+
  '<label>Protocol<select id="lr-kind"><option value="https">HTTPS · HTTP/1.1</option><option value="tls">TLS relay · immediate TLS with SNI</option><option value="tcp">TCP pass-through · private clients</option><option value="rdudp">RD Gateway UDP · paired private clients</option><option value="dns">DNS over UDP · private clients</option></select></label>'+
  field('host','Service DNS name · also used for DNS tests')+field('port','VM listener port','8443','number')+field('address','Private origin IPv4')+
@@ -41,7 +41,7 @@ function liveWizard(){
  field('ca','Optional origin CA bundle · PEM','','file')+field('cert','Listener certificate chain · PEM','','file')+
  field('key','Matching unencrypted private key · PEM','','file')+'</div>'+
  '<p id="lr-cert-tip">For automatic renewal, configure a Certbot certificate named pr0tect-SERVICE_ID on the VM first. Use a trusted management connection. '+(liveEdit?'Blank file fields retain the existing certificates and key.':'Leave the listener files blank to generate a 90-day self-signed certificate for private testing.')+' Verify its fingerprint before trusting it. Keys stay on this VM.</p>'+
- serviceRouteFields()+'<p id="lr-result" role="status"></p>'+button('protect:test','Test origin & review','primary')+'</section></div>';
+ serviceRouteFields()+'<p id="lr-result" role="status"></p>'+button('protect:test','Test origin & review','primary')+button('recipe:port','Suggest free port')+button('recipe:save','Save template')+button('recipe:restore','Load template')+'</section></div>';
 }
 async function protectAction(key,name){
  if(livePending||!data.protection)return;
@@ -96,9 +96,9 @@ function routeDiagram(s,draft=false){
  const node=(symbol,title,main,hint)=>`<li><span>${icon(symbol)}${esc(title)}</span><strong>${esc(main)}</strong><small>${esc(hint)}</small></li>`;
  const gate=draft?'Review policy':!s.running?'Stopped':!worker?.ready?'WAF unavailable':policy.mode==='monitor'?'Monitoring':'Blocking';
  return `<ol class="routeFlow" aria-label="Connection path">
- ${node('server',proto+' listener',(s.bind||data.protection.bind)+':'+(s.port||'Port'),draft?'Check frontend conflicts':s.running?'Listening':'Stopped')}
+ ${node('server',proto+' listener',(s.bind||data.protection.bind)+':'+(s.port||'Port'),draft?'Check frontend conflicts':s.paused?'Policy disabled':s.running?'Listening':'Stopped')}
  ${node(tls?'lock':'shield',tls?'TLS termination':'Client access',tls?s.host||'Domain name':s.allow,
-   web?'Match TLS name and HTTP Host':tls?'Match TLS name':'Allowed networks · no host match')}
+   web?'Match TLS name and HTTP Host':tls?'Match TLS name':s.route?.dispatch==='sni'?'TLS passthrough · '+s.host:s.route?.dispatch==='source'?'Private network selection':'Allowed networks · no host match')}
  ${node('shield',web?'HTTP inspection':'Transport policy',web?gate:proto,
    web?(draft?'ModSecurity + OWASP CRS':'PL '+fmt(policy.level)+' · Response inspection '+(policy.response?'on':'off')):'No HTTP inspection')}
  ${node('server',tls?'Encrypted origin':'Origin', (s.address||'Private IP')+':'+(s.upstream||'Port'),
@@ -108,14 +108,23 @@ function routeDiagram(s,draft=false){
 function routeCards(){
  const p=data.protection;
  const rows=p.services.filter(s=>[s.name,s.host,s.port,s.address,s.upstream,s.identity,s.kind,s.tenant,s.bind,s.public_ip].join(' ').toLowerCase().includes(routeSearch.toLowerCase().trim()));
- return rows.map(s=>`<section class="surface routeCard">
-  <div class="routeTitle"><h2>${esc(s.name)}</h2><span class="${s.running?'teal':'muted'}">${s.running?'Listening':'Stopped'}</span>
+ const groups=new Map();
+ for(const s of rows){
+  if(Object.entries(routeFilters).some(([k,v])=>v&&routeProperty(s,k)!==v))continue;
+  if(!groups.has(s.tenant))groups.set(s.tenant,[]);
+  groups.get(s.tenant).push(s);
+ }
+ return [...groups].map(([tenant,items])=>`<details open class="tenantGroup"><summary>${esc(tenant)} · ${items.length} endpoints</summary>${items.map(s=>`<section class="surface routeCard">
+  <div class="routeTitle"><span class="routeState ${routeProperty(s,'health')}">${routeProperty(s,'health')}</span><h2>${esc(s.name)}</h2><span class="${s.running?'teal':'muted'}">${s.paused?'Policy disabled':s.running?'Listening':'Stopped'}</span>
   ${button('find:'+s.name,'Manage service','link')}</div>
   <p>${esc(s.tenant)} · ${esc(s.route.network)} · ${esc(s.interface||'Default interface')} · ${esc(s.route.exact?'Exact':'Prefix')} ${esc(s.route.prefix)}</p>
+  <p>${esc(s.host)} · Planned VIP ${esc(s.public_ip||'Unspecified')}:${s.route.public_port||s.port} → ${esc(s.bind)}:${s.port}</p>
   ${routeDiagram(s)}
+  ${button('recipe:copy:'+s.name,'Duplicate defaults')}
+  <details><summary>Planned firewall worksheet</summary><select aria-label="Firewall platform" data-sheet="${s.name}"><option>pfSense</option><option>OPNsense</option><option>Generic</option></select><textarea rows="7" readonly aria-label="NAT instructions" id="sheet-${s.name}">${esc(worksheet(s,'pfSense'))}</textarea>${button('recipe:sheet:'+s.name,'Copy worksheet')}</details>
   <details><summary>Backend health and firewall mapping</summary>
   <p>${esc(s.route.algorithm)} · ${s.pool.length} server(s)</p>
-  ${s.pool.map(n=>`<p>${esc(n.address)}:${n.port} · weight ${n.weight} · ${n.healthy==null?'Unchecked':n.healthy?'Healthy':'Failed'} · ${fmt(n.latency,' ms')} · ${when(n.checked)}</p>`).join('')}
+  ${s.pool.map((n,i)=>`<p>${esc(n.address)}:${n.port} · weight ${n.weight} · ${n.healthy==null?'Unchecked':n.healthy?'Healthy':'Failed'} · ${fmt(n.latency,' ms')} · ${when(n.checked)} · ${n.active||0} active ${s.pool.length>1?button('recipe:drain:'+s.name+'@'+i,n.draining?'Resume':'Drain'):''}</p>`).join('')}
   <p>${s.kind==='tcp'||s.kind==='rdudp'||s.kind==='dns'?'Private access only. Route through the tenant VPN.':'pfSense / OPNsense · Verify WAN NAT for TCP '+esc(s.public_ip||'external VIP')+':'+(s.route.public_port||s.port)+' → '+esc(s.bind)+':'+s.port+'. Preserve source addresses. Restrict origin access to the gateway.'}</p>
   ${s.route.parent?'<p>Companion of '+esc(s.route.parent)+'</p>':''}</details>
   ${s.error?'<p class="coral">'+esc(s.error)+'</p>':''}
@@ -124,7 +133,7 @@ function routeCards(){
   <details><summary>Access and certificate details</summary>
   <p>Allowed · ${esc(s.allow)} · Denied · ${esc(s.deny||'None')} · Limit ${s.rate} connections per minute per IP</p>
   ${s.expires?'<p>Certificate expires '+esc(s.expires)+' · '+esc(s.issuer)+'</p>':''}
-  ${s.kind==='https'?'<p>Methods · '+esc(s.methods)+'</p>'+button('prefs:rulesets','Inspect service policies','link'):''}</details></section>`).join('')||
+  ${s.kind==='https'?'<p>Methods · '+esc(s.methods)+'</p>'+button('prefs:rulesets','Inspect service policies','link'):''}</details></section>`).join('')}</details>`).join('')||
    '<section class="surface"><h2>'+(p.services.length?'No matching routes':'No services configured')+'</h2><p>'+(p.services.length?'Search by service, domain, IP address or port.':'Preview a route below or add a service. No requests are routed yet.')+'</p></section>';
 }
 function draftDiagram(){
@@ -142,7 +151,7 @@ function routingPage(){
  <p>DNS and firewall forwarding are external. Verify them separately. ${button('firewall','Firewall setup','link')}</p>
  ${p.failed.length?'<p class="coral">Could not restore '+esc(p.failed.join(', '))+'</p>':''}
  ${p.services.length?`<label>Find a route<input id="routeSearch" type="search" placeholder="Domain, service, IP or port" value="${esc(routeSearch)}"></label>`:''}</section>
- ${tenantPanel()}<div class="stack" id="routeCards">${routeCards()}</div>
+ ${tenantPanel()}${routeTools()}<div id="viewport"><div class="stack" id="routeCards">${routeCards()}</div></div>
  <details class="surface routeCard" ${p.services.length?'':'open'}><summary>Preview a new HTTPS route</summary>
  <p>Local draft only. No DNS lookup, network test or configuration change.</p>
  <div class="customForm" id="routeDraft">${Object.entries({host:'Client domain',port:'Gateway port',address:'Private origin IPv4',upstream:'Origin port'}).map(([k,label])=>
@@ -172,14 +181,19 @@ function serviceRouteFields(){
  <label>External NAT port, optional<input type="number" id="lr-public" value="${r.public_port||''}"></label>
  <label>HTTPS route<input id="lr-prefix" value="${esc(r.prefix||'/')}"></label>
  <label>Match<select id="lr-exact"><option value="">Path prefix</option><option value="yes" ${r.exact?'selected':''}>Exact path</option></select></label>
- <label>Balance<select id="lr-algorithm"><option value="round-robin">Round robin</option><option value="weighted" ${r.algorithm==='weighted'?'selected':''}>Weighted round robin</option></select></label>
+ <label>TCP dispatch<select id="lr-dispatch">${['dedicated','sni','source'].map((x,i)=>`<option value="${x}" ${r.dispatch===x?'selected':''}>${['Dedicated endpoint','TLS SNI passthrough','Private source network'][i]}</option>`).join('')}</select></label>
+ <p>Keep dedicated for RD Gateway. Shared TCP requires immediate TLS with a visible name or disjoint private network contexts. No HTTP inspection.</p>
+ <label>Probe interval, seconds<input id="lr-interval" type="number" value="${r.interval||30}"></label>
+ <label>Successful checks to recover<input id="lr-recovery" type="number" value="${r.recovery||1}"></label>
+ <label>Client IP affinity, seconds (0 off)<input id="lr-sticky" type="number" value="${r.sticky||0}"></label>
+ <label>Balance<select id="lr-algorithm"><option value="round-robin">Round robin</option><option value="weighted" ${r.algorithm==='weighted'?'selected':''}>Weighted round robin</option><option value="primary" ${r.algorithm==='primary'?'selected':''}>Primary with failover</option><option value="least" ${r.algorithm==='least'?'selected':''}>Least connections</option></select></label>
  <label>Primary weight<input id="lr-weight" type="number" min="1" max="100" value="${r.weight||1}"></label></div>
  <label>Additional HTTPS or TLS servers · private IPv4, port, weight per line<textarea id="lr-servers" rows="3">${esc((r.servers||[]).map(b=>[b.address,b.port,b.weight].join(',')).join('\n'))}</textarea></label>
  <p>Every pool member must present the configured origin TLS identity. Health checks use the configured path.</p></details>`;
 }
 function collectRoute(){
  const read=k=>$('lr-'+k).value.trim();
- return {network:read('network'),prefix:read('prefix'),exact:!!read('exact'),algorithm:read('algorithm'),
+ return {dispatch:$('lr-kind').value==='tcp'?read('dispatch'):'dedicated',sticky:+read('sticky'),interval:+read('interval'),recovery:+read('recovery'),draining:liveEdit?.route?.draining||[],network:read('network'),prefix:read('prefix'),exact:!!read('exact'),algorithm:read('algorithm'),
   public_port:+read('public'),weight:+read('weight'),parent:liveEdit?.route?.parent||'',
   servers:read('servers').split('\n').filter(s=>s.trim()).map(line=>{
    const parts=line.split(',').map(v=>v.trim());
@@ -229,3 +243,90 @@ async function networkAction(action,name){
   }else{data.protection=result;render();toast('Routing configuration saved.');}
  }catch(e){msg.textContent=e.message;}
 }
+const extraPresets={
+ owa:['Outlook Web Access','https',443,'/owa'],sync:['Exchange ActiveSync','https',443,'/Microsoft-Server-ActiveSync'],
+ iis:['IIS','https',443],apache:['Apache','https',443],nginx:['Nginx','https',443],
+ api:['HTTPS REST API','https',443],wp:['WordPress','https',443],cloud:['Nextcloud','https',443,'/status.php'],
+ sp:['SharePoint','https',443],smtp:['SMTP · private','tcp',25],pop:['POP3S · private','tcp',995],
+ https:['Custom HTTPS','https',443],tls:['Custom TLS termination','tls',443],tcp:['Private TCP','tcp',443]
+};
+const routeFilters={tenant:'',kind:'',health:'',protection:''};
+function routeProperty(s,k){
+ if(k==='health')return !s.running||s.paused?'inactive':s.error||s.pool.every(x=>x.healthy===false||x.draining)?'failed':s.pool.some(x=>!x.healthy||x.draining)||s.kind==='rdudp'||!s.checked||Date.now()/1000-s.checked>300?'warning':'healthy';
+ if(k==='protection'){
+  if(!s.running||s.paused)return 'inactive';
+  if(s.kind!=='https')return 'transport only';
+  const workers=data.ops.rules.workers,w=workers[s.name]||workers[''];
+  return !w?.ready?'unavailable':w.settings?.mode==='monitor'?'monitoring':'blocking policy';
+ }
+ return s[k];
+}
+function routeTools(){
+ return '<div class="wizActions">'+Object.keys(routeFilters).map(k=>'<label>'+k+' <select data-filter="'+k+'"><option value="">All</option>'+[...new Set(data.protection.services.map(s=>routeProperty(s,k)))].map(x=>'<option '+(routeFilters[k]===x?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>').join('')+
+ ['smaller','larger','fit','fullscreen','live'].map((op,i)=>button('recipe:'+op,['− Zoom','+ Zoom','Fit width','Full screen',mapLive?'Stop refresh':'Live refresh'][i])).join('')+'</div>';
+}
+function worksheet(s,brand){
+ const transport=['dns','rdudp'].includes(s.kind)?'UDP':'TCP';
+ return [brand+' · Planned only · verify externally',
+ (brand==='Generic'?'Destination NAT':'Firewall → NAT → Port forward')+' · '+transport,
+ 'DNS '+s.host+' → '+(s.public_ip||'assign a firewall VIP'),
+ 'Source '+s.allow+' within '+(data.protection.topology.contexts[s.route.network]?.network||'service scope')+' · deny '+(s.deny||'none'),
+ (s.public_ip||'VIP')+':'+(s.route.public_port||s.port)+' → '+s.bind+':'+s.port,
+ 'Allow only the gateway to reach '+s.pool.map(n=>n.address+':'+n.port).join(', '),
+ 'Preserve client IP. Return over the same firewall. Keep 8787 private.',
+ ['tcp','rdudp','dns'].includes(s.kind)?'VPN only. Verify both RD transports when paired.':'Verify DNS, TLS identity and origin receipt.',
+ 'Confirm direct backend access is denied. Roll back by disabling this NAT and its associated allow rule, then restore prior DNS.'].join('\n');
+}
+let mapLive=false;
+function redrawRoutes(){
+ const root=$('routeCards');if(!root)return;
+ const open=[...root.querySelectorAll('details')].map(el=>el.open);
+ root.innerHTML=routeCards();
+ root.querySelectorAll('details').forEach((el,i)=>{if(i in open)el.open=open[i]});
+}
+document.addEventListener('change',ev=>{
+ const el=ev.target;
+ if(el.dataset.filter){routeFilters[el.dataset.filter]=el.value;redrawRoutes()}
+ if(el.dataset.sheet){const s=data.protection.services.find(x=>x.name===el.dataset.sheet);$('sheet-'+s.name).value=worksheet(s,el.value)}
+});
+setInterval(async()=>{
+ if(page!=='routing'||!mapLive||document.hidden)return;
+ try{const snapshot=await customerRequest('live/status','{}');if(page==='routing'&&snapshot.services){data.protection=snapshot;redrawRoutes()}}
+ catch{toast('Unable to refresh routes')}
+},10000);
+document.addEventListener('click',async ev=>{
+ const el=ev.target.closest('[data-action^="recipe:"]');if(!el)return;
+ const [,op,id]=el.dataset.action.split(':'),view=$('viewport'),root=$('routeCards');
+ try{
+ if(op==='live'){mapLive=!mapLive;el.textContent=mapLive?'Stop refresh':'Live refresh';return}
+ if(op==='fullscreen'){if(document.fullscreenElement)await document.exitFullscreen();else await view.requestFullscreen();return}
+ if(['smaller','larger','fit'].includes(op)){
+  root.style.zoom=op==='fit'?1:Math.min(2,Math.max(.65,Number(root.style.zoom||1)+(op==='larger'?.1:-.1)));return
+ }
+ if(op==='sheet'){const area=$('sheet-'+id);area.select();await navigator.clipboard.writeText(area.value);toast('Copied');return}
+ if(op==='drain'){
+  const [name,i]=id.split('@'),s=data.protection.services.find(x=>x.name===name);
+  const r=await customerRequest('live/drain',JSON.stringify({name,index:+i,drain:!s.pool[i].draining}));
+  if(r.error)throw Error(r.error);data.protection=r;redrawRoutes();return
+ }
+ if(op==='copy'){const s=data.protection.services.find(x=>x.name===id);protectAction('new');for(const k of ['kind','methods','rate','upstream'])$('lr-'+k).value=s[k];protocolFields();return}
+ if(op==='port'){
+  const ctx=data.protection.topology.contexts[$('lr-network').value],addr=ctx?.address||data.protection.bind;
+  let p=8443;while(p===8787||data.protection.services.some(s=>s.port===p&&s.bind===addr))p++;
+  $('lr-port').value=p;return;
+ }
+ const fields=['kind','upstream','methods','rate','algorithm','weight','recovery','interval','sticky'];
+ if(op==='save'){localStorage.setItem('pr0tect-profile',JSON.stringify(Object.fromEntries(fields.map(k=>[k,$('lr-'+k).value]))));toast('Browser template saved without network or identity fields');return}
+ if(op==='restore'&&!liveEdit){
+  const tpl=JSON.parse(localStorage.getItem('pr0tect-profile'));if(!tpl)throw Error('Save a template on this browser first.');
+  fields.forEach(k=>$('lr-'+k).value=tpl[k]);protocolFields()
+ }else if(op==='restore')throw Error('Load templates when creating a service.');
+ }catch(err){toast(err.message)}
+});
+let mapDrag;
+document.addEventListener('pointerdown',ev=>{
+ const v=$('viewport');if(!v||!v.contains(ev.target)||ev.target.closest('button,input,select,textarea,summary'))return;
+ mapDrag=[ev.clientX,ev.clientY,v.scrollLeft,v.scrollTop];v.setPointerCapture(ev.pointerId)
+});
+document.addEventListener('pointermove',ev=>{if(mapDrag&&$('viewport'))$('viewport').scrollTo(mapDrag[2]+mapDrag[0]-ev.clientX,mapDrag[3]+mapDrag[1]-ev.clientY)});
+for(const x of ['pointerup','pointercancel'])document.addEventListener(x,()=>mapDrag=null);

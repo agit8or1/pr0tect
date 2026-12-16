@@ -94,13 +94,28 @@ class Fabric:
         for other in self.routes.items.values():
             if other is prior or other is item:
                 continue
+            public=item.context.get('public')
+            if (public and public==other.context.get('public') and item.key[2]==other.key[2]
+                    and (item.route['public_port'] or item.key[1])==(other.route['public_port'] or other.key[1])):
+                require(item.key==other.key,'Firewall VIP and port already map to another endpoint.')
             if item.key[:3]!=other.key[:3]:
                 continue
             if item.key!=other.key and all((item.key[3],other.key[3])):
                 continue
+            mode=item.route['dispatch']
+            if (item.key==other.key and item.c['kind']==other.c['kind']=='tcp'
+                    and mode==other.route['dispatch'] and mode!='dedicated'):
+                if mode=='sni':
+                    require(item.c['host']!=other.c['host'],'Duplicate TLS passthrough hostname.')
+                else:
+                    require(not any(a.overlaps(b) for a in item.sources for b in other.sources),
+                            'Source routing requires disjoint private tenant networks.')
+                continue
             require(item.key==other.key and item.c['kind']==other.c['kind']=='https',
-                    'Conflicting frontend. Only HTTPS can share the same socket.')
+                    'Conflicting frontend. Select compatible HTTPS or explicit shared TCP routes.')
             if item.c['host']==other.c['host']:
+                require((item.route['public_port'] or item.c['port'])==(other.route['public_port'] or other.c['port']),
+                        'All paths for one domain must use the same public port.')
                 require(item.route['network']==other.route['network'],'A domain cannot cross tenant contexts.')
                 require(item.route['prefix']!=other.route['prefix'] or item.route['exact']!=other.route['exact'],
                         'Duplicate domain and path.')
@@ -191,7 +206,7 @@ class Frontend:
             peer=writer.get_extra_info('peername')[0]
             if all(i.source_denial(peer) for i in group):
                 raise Refused(403)
-            parsed=await asyncio.wait_for(read_request(reader,writer,host,self.key[1]),10)
+            parsed=await asyncio.wait_for(read_request(reader,writer,host,owner.route['public_port'] or self.key[1]),10)
             if set(self.group(host))!=snapshot:
                 raise Refused(421)
             path=unquote_to_bytes(parsed[1].head.target.partition(b'?')[0])
@@ -222,7 +237,7 @@ class Frontend:
                 if s.key==self.key and s.c['host']==host]
 
 DEFAULT=dict(network='default',prefix='/',exact=False,algorithm='round-robin',weight=1,
-             servers=[],parent='',public_port=0)
+             servers=[],parent='',public_port=0,dispatch='dedicated',recovery=1,interval=30,sticky=0,draining=[])
 
 
 class Pool:
@@ -232,7 +247,15 @@ class Pool:
         require(type(route['exact']) is bool and re.fullmatch(r'/(?:[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)*)?',route['prefix'])
                 and len(route['prefix'])<=512 and not set(route['prefix'].split('/'))&{'.','..'},'Choose an unambiguous HTTP path.')
         require(type(route['public_port']) is int and 0<=route['public_port']<=65535,'Invalid public port.')
-        require(route['algorithm'] in ('round-robin','weighted'),'Unknown pool algorithm.')
+        for key,lo,hi in [('recovery',1,10),('interval',5,3600),('sticky',0,3600)]:
+            require(type(route[key]) is int and lo<=route[key]<=hi,'Invalid health or affinity interval.')
+        mode=route['dispatch']
+        require(mode=='dedicated' or (mode in ('sni','source') and item.c['kind']=='tcp'),
+                'Use TCP for source or ClientHello dispatch.')
+        if mode=='source':
+            require(item.sources and all(any(n.subnet_of(p) for p in private) for n in item.sources),
+                    'Use an explicit private network for source routing.')
+        require(route['algorithm'] in ('round-robin','weighted','primary','least'),'Unknown pool algorithm.')
         if route['parent']:
             identifier(route['parent'])
             require(item.c['kind']=='rdudp','Only RD UDP can have a TCP parent.')
@@ -240,18 +263,44 @@ class Pool:
             require(route['prefix']=='/' and not route['exact'],'HTTP routing requires HTTPS.')
         require(type(route['servers']) is list and len(route['servers'])<=15,'Limit the pool to 16 servers.')
         require(not route['servers'] or item.c['kind'] in ('https','tls'),'Use a dedicated backend for pass-through.')
+        require(type(route['draining']) is list and (not route['draining'] or route['servers']) and
+                all(type(i) is int and 0<=i<=len(route['servers']) for i in route['draining']),
+                'Review draining backend selection.')
         self.nodes=[]
         self.turn=0
+        self.algorithm=route['algorithm']
+        self.sticky=route['sticky']
+        self.affinity={}
         for b in [dict(address=item.c['address'],port=item.c['upstream'],weight=route['weight']),*route['servers']]:
             _shape(b,{'address','port','weight'})
             require(type(b['address']) is str and any(ipaddress.IPv4Address(b['address']) in n for n in private)
                     and b['address']!=item.bind and type(b['port']) is int and 1<=b['port']<=65535
                     and type(b['weight']) is int and 1<=b['weight']<=100,'Invalid private backend, port or weight.')
             require(not any((s['address'],s['port'])==(b['address'],b['port']) for s in self.nodes),'Duplicate backend.')
-            self.nodes.append(dict(b,healthy=None,checked=None,latency=None,requests=0))
+            self.nodes.append(dict(b,healthy=None,checked=None,latency=None,requests=0,active=0,successes=0,draining=len(self.nodes) in route["draining"]))
 
-    def select(self, weighted):
-        available=[n for n in self.nodes if n['healthy'] is True]
+    def select(self, weighted, peer=None):
+        import time
+        healthy=[n for n in self.nodes if n['healthy'] and not n.get('draining')]
+        if not healthy:
+            raise Refused(503)
+        now=time.monotonic()
+        node,until=self.affinity.get(peer,(None,0))
+        if not node or node not in healthy or until<=now:
+            if self.algorithm=='primary':
+                node=healthy[0]
+            elif self.algorithm=='least':
+                node=min(healthy,key=lambda s:(s['active'],s['requests']))
+            else:
+                node=self.rotate(healthy,weighted)
+        if peer and self.sticky:
+            if len(self.affinity)>=4096:
+                self.affinity.pop(next(iter(self.affinity)))
+            self.affinity[peer]=node,now+self.sticky
+        node['requests']+=1
+        return node
+
+    def rotate(self,available,weighted):
         if not available:
             raise Refused(503)
         pos=self.turn%sum(n['weight'] if weighted else 1 for n in available)
@@ -259,5 +308,99 @@ class Pool:
         for node in available:
             pos-=node['weight'] if weighted else 1
             if pos<0:
-                node['requests']+=1
                 return node
+
+class Buffer:
+    def __init__(self,data):
+        self.data=data
+
+    def take(self,n):
+        require(0<=n<=len(self.data),'Truncated ClientHello.')
+        chunk,self.data=self.data[:n],self.data[n:]
+        return chunk
+
+    def number(self,n=2):
+        return int.from_bytes(self.take(n),'big')
+
+    def vector(self,n=2):
+        return self.take(self.number(n))
+
+
+def hostname(data):
+    hello=Buffer(data)
+    require(hello.number()==0x303,'Unsupported TLS version.')
+    hello.take(32)
+    require(len(hello.vector(1))<=32,'Invalid session ID.')
+    suites=hello.vector()
+    require(suites and len(suites)%2==0 and hello.vector(1)==bytes([0]),'Invalid cipher or compression list.')
+    extensions=Buffer(hello.vector())
+    require(not hello.data,'Invalid extension length.')
+    seen=set()
+    host=None
+    while extensions.data:
+        kind=extensions.number()
+        require(kind not in seen and kind!=0xfe0d,'Duplicate extension or encrypted name.')
+        seen.add(kind)
+        value=Buffer(extensions.vector())
+        if kind==0:
+            names=Buffer(value.vector())
+            require(not value.data and names.number(1)==0,'Invalid SNI.')
+            host=names.vector().decode('ascii').lower()
+            require(not names.data and len(host)<=253 and '.' in host and
+                    all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',part)
+                        for part in host.split('.')),'Expected one DNS name.')
+    require(host,'Missing SNI.')
+    return host
+
+
+async def client_hello(reader):
+    raw=bytearray()
+    message=bytearray()
+    for _ in range(8):
+        header=await reader.readexactly(5)
+        length=int.from_bytes(header[3:],'big')
+        require(header[:2]==bytes([22,3]) and header[2] in (1,2,3) and
+                0<length<=16384 and len(message)+length<=32768,'Unsupported TLS record.')
+        payload=await reader.readexactly(length)
+        raw.extend(header+payload)
+        message.extend(payload)
+        if len(message)>=4:
+            size=int.from_bytes(message[1:4],'big')+4
+            require(message[0]==1 and len(message)<=size<=32768,'Expected one bounded ClientHello.')
+            if len(message)==size:
+                return hostname(bytes(message[4:])),bytes(raw)
+    raise Invalid('ClientHello fragment limit reached.')
+
+
+class StreamFrontend(Frontend):
+    async def attach(self,item):
+        if not self.server:
+            self.server=await asyncio.start_server(self.accept,sock=binding(item),limit=32768)
+        self.members.add(item)
+        item.server=self.server
+
+    async def accept(self,reader,writer):
+        if len(self.pending)>=128 or not self.members:
+            writer.close()
+            return
+        task=asyncio.current_task()
+        self.pending.add(task)
+        try:
+            ip=ipaddress.IPv4Address(writer.get_extra_info('peername')[0])
+            members=frozenset(self.members)
+            options=[i for i in members if any(ip in n for n in i.sources)]
+            if not options:
+                return
+            raw=b''
+            if options[0].route['dispatch']=='sni':
+                name,raw=await asyncio.wait_for(client_hello(reader),5)
+                options=[i for i in options if i.c['host']==name]
+            if len(options)!=1 or self.members!=members:
+                return
+            self.pending.discard(task)
+            await options[0].handle(reader,writer,initial=raw)
+        except (Invalid,ValueError,asyncio.IncompleteReadError,OSError,asyncio.TimeoutError):
+            pass
+        finally:
+            self.pending.discard(task)
+            writer.close()

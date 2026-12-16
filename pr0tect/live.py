@@ -143,6 +143,7 @@ class Listener:
         validate(c, bind)
         self.c, self.bind = c, bind
         self.pool=fabric.Pool(self,self.route,PRIVATE)
+        self.next_check=0
         self.allow, self.deny = networks(c['allow']), networks(c['deny'])
         self.front = self.trust = self.leaf = None
         self.renewal = ''
@@ -172,7 +173,8 @@ class Listener:
         c = self.c
         public = {k:c[k] for k in FIELDS - {'key','cert','ca'}}
         temporary = self.restriction.document if self.restriction and self.restriction.active() else None
-        return dict(public, route=self.route,tenant=self.context['tenant'],bind=self.bind,
+        return dict(public, paused=bool(self.routes and self.routes.customers and self.routes.customers.paused(self)),
+                    route=self.route,tenant=self.context['tenant'],bind=self.bind,
                     interface=self.context['interface'],public_ip=self.context['public'],pool=self.pool.nodes,checked=self.checked, origin_ms=self.origin_ms, restriction=temporary, instance=self.instance, version=self.version, running=bool(self.server), error=self.error,renewal=self.renewal,
                     issuer=self.leaf.issuer.rfc4514_string() if self.leaf else None,
                     origin_ca=bool(c['ca']),self_issued=bool(self.leaf and self.leaf.issuer==self.leaf.subject),
@@ -191,7 +193,13 @@ class Listener:
 
     async def web(self, req, peer=None, *, identity_only=False,node=None):
         if len(self.pool.nodes)>1:
-            node=node or self.pool.select(self.route['algorithm']=='weighted')
+            if node is None:
+                node=self.pool.select(self.route['algorithm']=='weighted',peer)
+                node['active']+=1
+                try:
+                    return await self.web(req,peer,identity_only=identity_only,node=node)
+                finally:
+                    node['active']-=1
             origin=urlsplit(f"https://{self.c['identity']}:{node['port']}")
             return await forward(req,origin,self.trust,address=node['address'],public_host=self.c['host'],
                                  client_ip=peer,identity_only=identity_only)
@@ -202,7 +210,7 @@ class Listener:
             return None
         parents = [item for item in self.routes.items.values()
                    if item.c['kind']=='tcp' and item.c['upstream']==443
-                   and item.route['network']==self.route['network']
+                   and item.route['dispatch']=='dedicated' and item.route['network']==self.route['network']
                    and (not self.route['parent'] or item.c['name']==self.route['parent'])
                    and item.c['host']==self.c['host'] and item.c['address']==self.c['address']]
         if len(parents)!=1 or not parents[0].server:
@@ -218,9 +226,11 @@ class Listener:
                     then=time.perf_counter()
                     try:
                         await asyncio.wait_for(self._probe(node),5)
-                        node.update(healthy=True,latency=round(1000*(time.perf_counter()-then),2))
+                        node['successes']+=1
+                        ready=node['healthy'] is None or node['healthy'] or node['successes']>=self.route['recovery']
+                        node.update(healthy=ready,latency=round(1000*(time.perf_counter()-then),2))
                     except (OSError,Invalid,Refused,asyncio.TimeoutError,h11.ProtocolError):
-                        node.update(healthy=False,latency=None)
+                        node.update(healthy=False,latency=None,successes=0)
                     node['checked']=int(time.time())
                 await asyncio.gather(*(probe_node(n) for n in self.pool.nodes))
                 healthy=sum(n['healthy'] is True for n in self.pool.nodes)
@@ -276,6 +286,10 @@ class Listener:
         ip = ipaddress.IPv4Address(peer)
         if not any(ip in n for n in self.sources) or any(ip in n for n in self.deny) or not any(ip in n for n in self.allow):
             return 'Network policy'
+        if self.routes and self.routes.customers:
+            why=self.routes.customers.deny(self,ip)
+            if why:
+                return why
         if self.restriction:
             reason = self.restriction.reason(ip)
             if reason:
@@ -295,10 +309,25 @@ class Listener:
         if now >= until:
             until, used = now+60, 0
         self.clients[peer] = until, used+1
-        return 'Rate limit' if used >= self.c['rate'] else ''
+        rate=self.c['rate']
+        if self.routes and self.routes.customers:
+            rate=min(rate,self.routes.customers.limit(self,'rate'))
+        return 'Rate limit' if used >= rate else ''
 
-    async def relay(self, reader, writer, idle=300):
-        upstream, out = await asyncio.wait_for(self.connect(), 10)
+    async def relay(self, reader, writer, idle=300, initial=b''):
+        if len(self.pool.nodes)>1:
+            node=self.pool.select(self.route['algorithm']=='weighted',writer.get_extra_info('peername')[0])
+            node['active']+=1
+            try:
+                return await self.stream(reader,writer,idle,initial,node)
+            finally:
+                node['active']-=1
+        return await self.stream(reader,writer,idle,initial,None)
+
+    async def stream(self,reader,writer,idle,initial,node):
+        upstream, out = await asyncio.wait_for(self.connect(node) if node else self.connect(),10)
+        if initial:
+            out.write(initial)
         peer = writer.get_extra_info('peername')[0]
         self.paths.setdefault(peer,set()).add(writer)
         self.record(peer, 'forwarded', 'Origin connected')
@@ -346,10 +375,12 @@ class Listener:
             await asyncio.gather(*tasks,return_exceptions=True)
 
     async def exchange(self, reader, writer, trace, parsed=None):
-        conn, req = parsed or await read_request(reader, writer, self.c['host'], self.c['port'])
+        conn, req = parsed or await read_request(reader, writer, self.c['host'], self.route['public_port'] or self.c['port'])
         trace['route'] = self.activity.route_key(req.head.target) if self.activity else None
         observation = self.observation
         key = service_checks.workflow(req.head) if observation and observation.live() else None
+        if self.routes and self.routes.customers and len(req.body)>self.routes.customers.limit(self,'max_body'):
+            raise Refused(413)
         if not permitted(req,self.c['methods'].split()):
             if key:
                 observation.response(key,None)
@@ -417,7 +448,7 @@ class Listener:
         self.record(peer, 'forwarded', 'Origin response', response.head.status_code, trace)
         await writer.drain()
 
-    async def handle(self, reader, writer, parsed=None):
+    async def handle(self, reader, writer, parsed=None, initial=b''):
         task = asyncio.current_task()
         if not self.server or not self.server.is_serving():
             writer.close()
@@ -426,7 +457,9 @@ class Listener:
         trace = dict(start=time.perf_counter())
         status = 0
         peer = writer.get_extra_info('peername')[0]
-        reason = 'Capacity' if len(self.tasks) >= 64 else self.denial(peer)
+        customers=self.routes.customers if self.routes else None
+        full=customers.capacity(self) if customers else len(self.tasks)>=64
+        reason = 'Capacity' if full else self.denial(peer)
         try:
             if reason:
                 raise Refused(403)
@@ -434,7 +467,10 @@ class Listener:
             if web:
                 await asyncio.wait_for(self.exchange(reader,writer,trace,parsed), 20)
             else:
-                await self.relay(reader,writer)
+                if initial:
+                    await self.relay(reader,writer,initial=initial)
+                else:
+                    await self.relay(reader,writer)
         except Refused as exc:
             status = exc.status
             reason = reason or getattr(exc, 'reason', None) or {
@@ -455,6 +491,11 @@ class Listener:
             check(self.firewall and self.firewall.available,'WAF unavailable. Repair ModSecurity and the OWASP rules first.')
         if self.routes:
             self.routes.fabric.check(self,self.routes.items.get(self.c['name']))
+            if self.route['dispatch']!='dedicated':
+                front=self.routes.fabric.fronts.setdefault(self.key,fabric.StreamFrontend(self.routes.fabric,self.key))
+                await front.attach(self)
+                self.error=''
+                return
             if self.c['kind']=='https':
                 if len(self.pool.nodes)>1 and not any(n['healthy'] for n in self.pool.nodes):
                     await self.probe()
@@ -482,7 +523,7 @@ class Listener:
     async def stop(self):
         if self.observation:
             self.observation.finish('listener stopped')
-        if self.server and self.routes and self.c['kind']=='https':
+        if self.server and self.routes and (self.c['kind']=='https' or self.route['dispatch']!='dedicated'):
             await self.routes.fabric.fronts[self.key].detach(self)
         elif self.server:
             self.server.close()
@@ -505,6 +546,8 @@ class Routes:
         self.bind = bind
         self.folder = folder
         folder.mkdir(mode=0o700, exist_ok=True)
+        self.customers=None
+        self.service_limit=32
         self.security = self.history = None
         self.activity = Activity(folder)
         self.settings = None
@@ -516,7 +559,7 @@ class Routes:
         self.renewed = Path('/etc/pr0tect/renewed')
 
     def snapshot(self):
-        return dict(bind=self.bind, topology=self.fabric.view(),activity=self.activity.summary(), waf=bool(self.firewall and self.firewall.available), services=[s.status() for s in self.items.values()], failed=self.failed)
+        return dict(bind=self.bind, customers=sum(k=='customer' for k,t,n in self.customers.data) if self.customers else None, topology=self.fabric.view(),activity=self.activity.summary(), waf=bool(self.firewall and self.firewall.available), services=[s.status() for s in self.items.values()], failed=self.failed)
 
     def save(self, item, enabled):
         dest = self.folder / (item.c['name']+'.json')
@@ -670,12 +713,34 @@ class Routes:
 
     async def change(self, action, data):
         self.pending = {k:v for k,v in self.pending.items() if v[0] > time.monotonic()}
+        if action=='drain':
+            _shape(data,{'name','index','drain'})
+            item=self.items[data['name']]
+            i=data['index']
+            check(type(i) is int and type(data['drain']) is bool and
+                  len(item.pool.nodes)>1 and 0<=i<len(item.pool.nodes),'Select a pool member.')
+            old=item.route
+            draining=set(old['draining'])
+            if data['drain']:
+                draining.add(i)
+            else:
+                draining.discard(i)
+            item.route=dict(old,draining=sorted(draining))
+            try:
+                self.save(item,bool(item.server))
+            except BaseException:
+                item.route=old
+                raise
+            item.pool.nodes[i]['draining']=data['drain']
+            return dict(changed=item.c['name'],**self.snapshot())
         if action in ('rd-test','rd-enable'):
             return await self.rd_pair(action,data)
         if action=='interfaces':
             return dict(interfaces=await asyncio.to_thread(fabric.interfaces))
         if action in ('network-add','network-remove'):
             self.fabric.change(action,data)
+            if action=='network-add' and self.customers:
+                self.customers.ensure(data['tenant'])
             return self.snapshot()
         if action == 'replace-certificate':
             _shape(data,{'name','expected','fingerprint','cert','key'})
@@ -766,7 +831,7 @@ class Routes:
                 if not data['ca']:
                     data['ca'] = prior.c['ca']
             else:
-                check(len(self.items)<32 and not (self.folder / (name+'.json')).exists(), 'Choose a unique name. Maximum 32 services.')
+                check(len(self.items)<self.service_limit and not (self.folder / (name+'.json')).exists(), 'Choose an unused name or check gateway capacity.')
             if route is None:
                 route=prior.route if prior else {}
             check(isinstance(route,dict),'Invalid routing fields.')
@@ -786,6 +851,8 @@ class Routes:
                 check(len(parents)==1,'Select one dedicated matching TCP parent.')
                 route=dict(route,parent=parents[0].c['name'])
             item = Listener(data,self.bind,firewall=self.firewall,activity=self.activity,route=route,network=network)
+            if self.customers:
+                self.customers.quota(item)
             item.routes = self
             self.fabric.check(item,prior)
             if item.leaf and (self.renewed / (name+'.pem')).exists():
@@ -804,8 +871,10 @@ class Routes:
             _, item, prior = entry
             name = item.c['name']
             check(self.items.get(name) is prior and (not prior or not prior.server)
-                  and (prior or (len(self.items)<32 and not (self.folder / (name+'.json')).exists())), 'Service changed. Refresh and retest.')
+                  and (prior or (len(self.items)<self.service_limit and not (self.folder / (name+'.json')).exists())), 'Service changed. Refresh and retest.')
             self.fabric.check(item,prior)
+            if self.customers:
+                self.customers.quota(item)
             if prior:
                 item.restriction = prior.restriction
             await asyncio.wait_for(item.probe(),8)
@@ -874,14 +943,19 @@ class Routes:
                             identity=data['host'],address=data['address'],allow=data['allow'],deny=data['deny'],
                             rate=data['rate'],methods='GET',path='/',ca='',cert='',key='')
                 item=Listener(config,self.bind,firewall=self.firewall,activity=self.activity,
-                              route=dict(network=data['network'],parent=parent),network=network)
+                              route=dict(network=data['network'],parent=parent,public_port=upstream),network=network)
                 item.routes=self
                 entries.append(item)
         else:
             _shape(data,{'ticket'})
             check(data['ticket'] in pending,'Review expired. Test the RD pair again.')
             _,entries=pending.pop(data['ticket'])
-        check(len(entries)+len(self.items)<=32,'Service limit exceeded.')
+        if self.customers:
+            tenant=entries[0].context['tenant']
+            self.customers.quota(entries[0])
+            check(sum(i.context['tenant']==tenant for i in self.items.values())+len(entries)
+                  <=self.customers.customer(tenant)['services'],'Customer quota reached.')
+        check(len(entries)+len(self.items)<=self.service_limit,'Service limit exceeded.')
         for item in entries:
             name=item.c['name']
             check(name not in self.items and not (self.folder/(name+'.json')).exists(),'Service ID in use.')
@@ -910,6 +984,9 @@ class Routes:
 
     async def monitor_pools(self):
         async def poll(service):
+            if time.monotonic()<service.next_check:
+                return
+            service.next_check=time.monotonic()+service.route['interval']
             try:
                 await asyncio.wait_for(service.probe(),8)
             except (OSError,ValueError,Refused,h11.ProtocolError,asyncio.TimeoutError):
@@ -919,4 +996,4 @@ class Routes:
                      (len(s.pool.nodes)>1 or s.c['kind'] in ('tcp','rdudp'))]
             for n in range(0,len(samples),4):
                 await asyncio.gather(*(poll(s) for s in samples[n:n+4]))
-            await asyncio.sleep(30)
+            await asyncio.sleep(5)

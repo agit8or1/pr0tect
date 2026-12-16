@@ -83,7 +83,7 @@ function operations(){
  const o=data.ops,p=data.protection,r=o.rules,w=r.workers[''],all=Object.values(r.workers);
  const {events,bins,totals,start}=buckets(o);
  const requests=(totals.forwarded||0)+(totals.blocked||0)+(totals.errors||0);
- const web=p.services.filter(s=>s.kind==='https'&&s.running);
+ const web=p.services.filter(s=>s.kind==='https'&&s.running&&!s.paused);
  const matches=events.filter(e=>e.findings.length),inspected=events.filter(e=>e.ids);
  const gaps=events.filter(e=>e.reason==='Inspection unavailable'||['encoded','incomplete'].includes(e.response)||(e.result==='forwarded'&&!e.ids));
  const alerts=[];
@@ -116,13 +116,13 @@ function operations(){
   const policy=r.policies[s.name],engine=r.workers[s.name]||w;
   const failures=records.filter(e=>e.status>=500),blocks=records.filter(e=>e.result==='blocked');
   const missed=gaps.filter(e=>e.instance===s.instance);
-  let status=!s.running?'Unavailable':s.kind!=='https'?'Unprotected':!engine.ready||missed.length?'Degraded':
+  let status=s.paused?'Disabled / maintenance':!s.running?'Unavailable':s.kind!=='https'?'Unprotected':!engine.ready||missed.length?'Degraded':
    policy?.mode==='monitor'?'Monitoring only':!s.checked||o.at-s.checked>300||failures.length?'Degraded':'Blocking · route unverified';
   if(s.running&&s.kind==='https'&&(!s.checked||o.at-s.checked>300))alertRow('amber',s.name,'Origin check is missing or older than five minutes.','Run Test origin under Protected services.');
   if(!s.running||s.error)alertRow('amber',s.name,s.error||'Service stopped.','Check origin connectivity and start the service.');
   if(s.expires&&Date.parse(s.expires)-o.at*1000<30*86400000)alertRow('amber',s.name,'Certificate expires '+s.expires,'Renew the certificate.');
   if(failures.length)alertRow('coral',s.name,failures.length+' gateway or origin errors.','Check origin health and TLS trust.',failures);
-  const info=[s.host,p.bind+':'+s.port,'Origin '+s.address+':'+s.upstream,'Last successful probe '+when(s.checked),fmt(s.origin_ms,' ms'),
+  const info=[s.host,(s.bind||p.bind)+':'+s.port,'Origin '+s.address+':'+s.upstream,'Last successful probe '+when(s.checked),fmt(s.origin_ms,' ms'),
    'Certificate '+(s.expires||'Unknown'),s.kind==='https'?('CRS '+engine.package+' · '+(policy?.mode||'block')+' · PL '+fmt(engine.settings?.level)+' · threshold '+fmt(engine.settings?.threshold)+' · '+fmt(engine.loaded)+' files · outbound '+(engine.settings.outbound||'off')):'HTTP inspection unavailable',
    blocks.length+' blocks',failures.length+' errors',missed.length+' gaps','Direct-origin bypass untested. Verify routing and restrict direct access.'].join(' · ');
   return drill(s.name,records,`<span>${esc(s.name)}<small>${esc(s.host)} · :${s.port}</small></span><span>${s.kind==='https'?records.length+' requests':esc(s.kind)}</span><strong class="amber">${status}</strong>`,'opsService',info);
@@ -138,7 +138,7 @@ function operations(){
  const name=healthy?(web.length?'Inspection running':'Workers ready · no HTTPS service running'):'Inspection unavailable';
  if(page==='alerts')return '<h1>Needs attention</h1><section class="surface">'+(alerts.join('')||'<p>No current alerts.</p>')+'</section>';
  const ruleSummary=`${fmt(w.parsed)} IDs incl. setup · ${fmt(w.files)} files (${fmt(o.coverage?.responses)} response)`;
- return `<div class="opsHead"><div><h1>Gateway health</h1><span class="${healthy&&web.length?'teal':'amber'}">● ${name}</span></div>
+ return `<div class="opsHead"><div><h1>Gateway health</h1>${p.customers==null?'':button('customers',p.customers+' customers','link')}<span class="${healthy&&web.length?'teal':'amber'}">● ${name}</span></div>
  <div class="opsNote">HTTPS totals · ${events.length} detail records since restart<br>Since ${when(windowStart)}${events.length<requests?' · partial detail':''}</div>
  <div class="opsRange">${[[3600,'1h'],[86400,'24h'],[604800,'7d'],[2592000,'30d']].map(([n,label])=>button('range:'+n,label,horizon===n?'selected':'')).join('')}</div>
  ${button('protect:new','+ Add service','primary')}</div>

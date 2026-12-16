@@ -28,7 +28,9 @@ def now():
 
 
 def binding(s):
-    return fingerprint([s.c[k] for k in ('name','kind','host','port','address','upstream','identity')]+[s.route,s.context])
+    # Preserve existing rule associations across health policy and drain changes.
+    identity={k:v for k,v in s.route.items() if k not in ('interval','recovery','draining','sticky','dispatch')}
+    return fingerprint([s.c[k] for k in ('name','kind','host','port','address','upstream','identity')]+[identity,s.context])
 
 
 class Intelligence:

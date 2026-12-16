@@ -80,6 +80,8 @@ class Enrollment:
                 access.register(db, login, seed)
             except Invalid as exc:
                 return page(str(exc), ticket, seed, data['name'])
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='gateway_roles'").fetchone():
+                db.execute("INSERT INTO gateway_roles VALUES(?,'platform','[]')",(login.name,))
             db.execute('DELETE FROM setup')
             self.pending = None
             return login.name

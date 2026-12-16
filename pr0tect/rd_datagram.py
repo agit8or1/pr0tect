@@ -57,7 +57,9 @@ class Companion(asyncio.DatagramProtocol):
             self.drop(peer)
         fresh = peer not in self.paths
         if fresh:
-            reason = 'Capacity' if len(self.paths)>=64 else item.denial(client)
+            customers=getattr(item.routes,'customers',None)
+            full=customers.capacity(item) if customers else len(self.paths)>=64
+            reason = 'Capacity' if full else item.denial(client)
             if reason:
                 item.record(client,'blocked',reason)
                 return

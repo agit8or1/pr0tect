@@ -217,6 +217,16 @@ async def browser(app,output):
         await expect(flow).to_contain_text(service['host'])
         await expect(flow).to_contain_text(service['address']+':'+str(service['upstream']))
         await expect(flow).to_contain_text('Monitoring')
+        await page.select_option('[data-filter=tenant]',service['tenant'])
+        await page.select_option('[data-filter=kind]','https')
+        await page.locator('[data-action="recipe:larger"]').click()
+        assert await page.locator('#routeCards').evaluate('el=>+el.style.zoom')>1
+        await page.locator('[data-action="recipe:fit"]').click()
+        await page.get_by_text('Planned firewall worksheet').first.click()
+        await page.select_option('[data-sheet]','OPNsense')
+        assert 'OPNsense' in await page.locator('[id^="sheet-"]').first.input_value()
+        await page.select_option('[data-filter=kind]','')
+        await page.select_option('[data-filter=tenant]','')
         await page.fill('#routeSearch','absent.example')
         await expect(page.locator('#routeCards')).to_contain_text('No matching routes')
         await page.fill('#routeSearch',service['host'])
@@ -328,6 +338,7 @@ class Validation(LiveProtection):
         with patch.object(managed,'configure'), patch.object(managed,'installed',return_value=None):
             app = managed.GatewayAdmin(root,root)
         app.listeners = self.routes
+        self.routes.customers = app.customers
         app.url = 'https://gateway.example'
         self.routes.settings = app.settings
         self.routes.firewall = app.firewall

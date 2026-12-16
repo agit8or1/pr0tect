@@ -55,7 +55,7 @@ document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.i
 const navGroups=[
  ['Overview',['dashboard','Dashboard','grid'],['alerts','Needs attention','bell'],['traffic','Traffic','flow'],['events','Traffic log','logs']],
  ['Protection',['routing','Routing map','flow'],['service','Protected services','server'],['rules','WAF & policies','shield'],['certs','Certificates','lock']],
- ['Administration',['settings','Settings','grid'],['history','Admin history','clock'],['security','Admin security','shield'],['firewall','Firewall & setup','globe'],['sizing','VM sizing','cpu'],['software','Software updates','download']]
+ ['Administration',['customers','Customers','grid'],['settings','Settings','grid'],['history','Admin history','clock'],['security','Admin security','shield'],['firewall','Firewall & setup','globe'],['sizing','VM sizing','cpu'],['software','Software updates','download']]
 ];
 $('navigation').innerHTML=navGroups.map(([title,...links])=>'<h3>'+title+'</h3>'+links.map(([id,label,sym])=>
  '<button class="navItem" data-action="'+id+'" title="'+label+'" aria-label="'+label+'">'+icon(sym)+'<span>'+esc(label)+'</span></button>').join('')).join('');
@@ -127,7 +127,7 @@ function firewall(){
  '<section class="surface"><h2>2. Forward only the service port</h2><p>Start with one trusted test source. Use destination NAT and preserve the client IP. Allow the VM to reach each origin only on its configured port.</p>'+
  (data.protection.services.map(s=>'<h3>'+esc(s.name)+' · '+(s.running?'Listening':'Stopped')+'</h3><p>Client DNS '+esc(s.host)+' → firewall public IP → '+bind+':'+s.port+' → '+esc(s.address)+':'+s.upstream+(['dns','rdudp'].includes(s.kind)?' over UDP':' over TCP')+'</p>').join('')||
  '<p>Add a service to see its actual firewall mapping here.</p>')+
- '<p>Each listener needs a distinct port. Two sites sharing public TCP 443 need separate public addresses or a compatible upstream router.</p></section>'+
+ '<p>HTTPS sites can share one TCP port using SNI and Host. Assign dedicated addresses or ports to private RD Gateway pairs.</p></section>'+
  '<section class="surface"><h2>3. Verify the client path</h2><p>Use the real hostname from an allowed test client. Check the certificate and response. Refresh Services and confirm the forwarded count increased. Confirm a denied test cannot reach the origin. Remove direct origin access, including IPv6 bypasses.</p>'+
  '<p>Keep a rollback plan. No firewall, DNS or NAT settings are changed by this app.</p>'+
  '<a href="https://github.com/agit8or1/pr0tect/blob/main/docs/OPERATIONS.md" target="_blank" rel="noopener noreferrer">Open the installation and operations guide</a></section>';
@@ -159,6 +159,7 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');
  if(!el)return;
  const [cmd,key,name]=el.dataset.action.split(':');
+ if(cmd==='customers'){location.href='/customers';return;}
  if(cmd==='intel')return openIntel(key);
  if(cmd==='ti')return intelAction(key,name);
  if(cmd==='range'){horizon=+key;render();return;}
@@ -254,3 +255,6 @@ document.addEventListener('change',event=>{
  $('presetHint').textContent=hint;
  protocolFields();
 });
+for(const [id,[label,kind,port,path]] of Object.entries(extraPresets)){
+ servicePresets[id]=[kind,port,port<1024?8000+port:port,path||'/',kind==='https'?'Bounded HTTP/1.1 WAF. Verify application compatibility and response policy before deployment.':kind==='tcp'?'Private network and rate restrictions only. No payload inspection.':'TLS termination and upstream verification. No WAF.'];
+}

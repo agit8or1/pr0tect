@@ -55,7 +55,9 @@ class DNS(asyncio.DatagramProtocol):
 
     def datagram_received(self,data,peer):
         item = self.listener
-        reason = 'Capacity' if len(item.tasks)>=64 else item.denial(peer[0])
+        customers=getattr(item.routes,'customers',None)
+        full=customers.capacity(item) if customers else len(item.tasks)>=64
+        reason = 'Capacity' if full else item.denial(peer[0])
         if reason or not question(data):
             item.record(peer[0], 'blocked', reason or 'Invalid DNS query')
             return

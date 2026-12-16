@@ -52,6 +52,8 @@ class Team:
                     digest = hashlib.sha256(token.encode()).digest()
                     self.pending[name] = dict(name=name, creator=actor, digest=digest,
                                               end=time.monotonic()+900, expires=int(time.time())+900)
+                    if hasattr(self,'customers'):
+                        db.execute("INSERT OR REPLACE INTO gateway_roles VALUES(?,'platform','[]')",(name,))
                     link = '/invite#setup='+token
                 elif action == 'cancel' and name in self.pending:
                     del self.pending[name]

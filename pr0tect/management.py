@@ -148,6 +148,9 @@ class Sessions:
                 if head.target.startswith((b'/api/software/', b'/api/live/')):
                     message.session_key = key
                 if head.target.startswith(b'/api/security/'):
+                    if (head.target!=b'/api/security/activity' and hasattr(self,'customers')
+                            and self.customers.account(user)[0]!='platform'):
+                        raise Refused(403)
                     return self.controls(message, peer, key, user)
                 return None
             self.sessions.pop(key)

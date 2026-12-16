@@ -25,6 +25,8 @@ async def check():
         with closing(operators.connect(app.authorization.db)) as db, db:
             access.register(db,access.Login(operators.TENANT,'tester',secrets.token_urlsafe(24),
                                             access.totp(seed,access._now()//30)),seed)
+        from pr0tect.customers import Customers
+        app.customers=Customers(app,root/'listeners')
         folder = root/'usr/share/modsecurity-crs/rules'
         folder.mkdir(parents=True)
         (folder/'REQUEST-932-test.conf').write_text(
@@ -128,6 +130,23 @@ async def check():
             assert app.authorization.security.policy.config['idle']==120
             assert activity and all(method==b'POST' for method in activity)
             assert app.settings.config['threshold']==25 and not errors,errors
+            await page.locator('nav [data-action="customers"]').click()
+            await page.get_by_text('Add customer',exact=True).click()
+            create=page.locator('form[data-kind="create"]')
+            await create.locator('[name=id]').fill('west')
+            await create.locator('[name=name]').fill('Western office')
+            await create.locator('button').click()
+            await expect(page.locator('h2').filter(has_text='Western office')).to_be_visible()
+            await page.select_option('#scope','west')
+            await page.get_by_text('Customer settings',exact=True).click()
+            await page.fill('form[data-kind=policy] [name=rate]','75')
+            await page.get_by_text('Save policy',exact=True).click()
+            await expect(page.locator('form[data-kind=policy] [name=rate]')).to_have_value('75')
+            await page.reload()
+            await page.select_option('#scope','west')
+            await expect(page.locator('form[data-kind=policy] [name=rate]')).to_have_value('75')
+            assert app.customers.customer('west')['policy']['rate']==75
+            assert not errors,errors
             await browser.close()
 
 
