@@ -1,32 +1,34 @@
 // Authenticated management pages. Only public mitigation metadata can reach a model.
-const intelPages={overview:'Overview',setup:'Sync wizard',review:'Feed changes',priorities:'Service findings',builder:'Build CVE check',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
- uploads:'Upload protection',custom:'Custom Rules',ai:'AI rule assistant',queue:'Approval Queue',gaps:'Protection Gaps',jobs:'Schedules',history:'Update History'};
+const intelPages={overview:'Overview',categories:'Attack categories',kev:'KEV monitoring',lab:'Rule testing lab',setup:'Sync wizard',review:'Feed changes',priorities:'Protection coverage',builder:'Build CVE check',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
+ network:'IP reputation',uploads:'Upload protection',custom:'Custom Rules',ai:'AI rule assistant',queue:'Approval Queue',gaps:'Protection Gaps',jobs:'Schedules',history:'Update History'};
 let intelTab='overview', intelState, intelOffset=0, intelRequest=0, intelSelection='';
 function intelMenu(){
  return '<details id="intelMenu"><summary>Threat Intelligence</summary>'+Object.entries(intelPages).map(([k,v])=>
  `<button class="navItem" data-action="intel:${k}"><span>${v}</span></button>`).join('')+'</details>';
 }
 let selectedCve='',findingFilter='affected',productOptions=[],serviceRows=[];
-const findingLabels={affected:'Affected · vendor action',kev:'Known exploited',critical:'Critical',missing:'No blocking check',
+const findingLabels={uncovered:'No active check',monitoring:'Detection only',awaiting:'Pending approval',tested:'Tested template',
+ kev_gap:'KEV without check',kev_open:'KEV without block',critical_gap:'Critical without check',affected:'Affected · vendor action',kev:'Known exploited',critical:'Critical',missing:'No blocking check',
  available:'Managed mitigation available',partial:'Partial restrictions',unmapped:'No dedicated check',unknown:'Version uncertain'};
 
 function intelSummary(i){
  if(!i)return '';
  const count=(source,value)=>value==null?(i.sync?.[source]||'Unknown'):value.toLocaleString();
  const tile=(action,label,n)=>`<button data-action="${action}"><span>${label}</span><b>${esc(n)}</b></button>`;
- const metrics=[['Critical',i.critical,'priorities:critical'],['AI rules',i.ai,'ai'],['Pending',i.pending,'queue'],['No block',i.gaps,'priorities:missing'],
+ const metrics=[['Critical gaps',i.critical_gap,'priorities:critical_gap'],['Pending',i.pending,'queue'],
+  ['Uncovered',i.uncovered,'priorities:uncovered'],['Monitor',i.monitoring,'priorities:monitoring'],['Partial',i.partial,'priorities:partial'],['Unknown',i.unknown,'priorities:unknown'],
   ['Feeds',i.active_job?i.active_job.toUpperCase()+' running':i.failures?i.failures+' errors':i.sources+' synced','jobs']];
  return `<section class="intelSummary" aria-label="Threat intelligence">
  <div class="intelCounts">
  ${tile('intel:database','CVE records',count('cve',i.cves))}
- ${tile('intel:library','Known exploited',count('kev',i.kev))}
+ ${tile('intel:kev','Known exploited',count('kev',i.kev))}
  <button data-action="coverage:tagged"><span>Attack-tagged rules</span><div><b>${fmt(data.ops.coverage?.tagged)}</b> of ${fmt(data.ops.coverage?.conditions)} OWASP</div></button>
  ${tile('intel:priorities:affected','Affected service CVEs',fmt(i.affected))}
  ${tile('intel:priorities:kev','Applicable KEVs',fmt(i.exploited))}
  ${tile('intel:gaps',i.services?'HTTPS inventory':'Add HTTPS service',i.inventoried+' / '+i.services)}
  </div><div class="intelLinks">
  ${button('intel:review:cve','Unmapped CVEs 7d · '+count('cve',i.review?.cve),'link')}
- ${button('intel:review:kev','KEVs 7d · '+count('kev',i.review?.kev),'link')}
+ ${button('intel:kev','KEV changes 7d · '+count('kev',i.kev_changes),'link')}
  ${metrics.map(([label,value,k])=>`<button data-action="intel:${k}">${label} <b>${fmt(value)}</b></button>`).join('')}
  <button data-action="intel:jobs">Last sync <b>${i.last?new Date(i.last*1000).toLocaleDateString():'Never'}</b></button>
  <button data-action="intel:jobs">Next <b>${i.due?new Date(i.due*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Paused'}</b></button>
@@ -112,6 +114,13 @@ function intelFields(d){
  const templates=d.pack.rules.map(r=>r.name);
  const pagebody=html=>'<section class="surface intelPanel">'+html+'</section>';
  const jobs=Object.entries(d.jobs);
+ if(intelTab==='network')return pagebody(networkPage(d,pick,services.length));
+ if(intelTab==='categories')return pagebody(`<h2>OWASP category coverage</h2>
+ <p>Category names come from rule metadata and message keywords. A loaded rule may be skipped by policy. No mapping means no identified CRS rule in that category. Review other engines separately.</p>
+ ${pick}${services.length?`<div class="actions">${field('category','Category or rule ID','','search')}${action('categories','Show rules')}</div>`:''}
+ <div id="categoryRows"></div>`);
+ if(intelTab==='lab')return pagebody(labView(d,pick,services.length));
+ if(intelTab==='kev')return pagebody(kevView(d));
  if(intelTab==='uploads')return pagebody(uploadPage(d.uploads,pick,services.length));
  if(intelTab==='builder')return pagebody(`<h2>Build a CVE check</h2>
  <p>Use a published CVE or CISA KEV and a documented HTTP mitigation. A matching path can include legitimate requests. This check cannot identify every exploit or replace a vendor fix.</p>
@@ -127,7 +136,7 @@ function intelFields(d){
  <div id="ti-choose"><h2>1 of 2 · Choose automatic checks</h2>
  <p>The scheduler runs without an open browser. Selected jobs run now and repeat. Unselected jobs keep their current settings. Pause them in Schedules.</p>
  <div class="customForm">${jobs.filter(([k])=>(d.urls[k]&&k!=='drop')||k==='signatures').map(([k,j])=>`<label><input type="checkbox" name="feed" value="${k}" ${j.paused?'':'checked'}> ${k.toUpperCase()} · ${j.paused?'paused':'every '+j.interval/60+' min'}</label>`).join('')}</div>
- <label>Repeat selected checks <select id="ti-period"><option value="0">Recommended per source</option><option value="3600">Hourly</option><option value="21600">Every six hours</option><option value="86400">Daily</option></select></label>
+ <label>Repeat selected checks <select id="ti-period"><option value="0">Recommended per source</option><option value="900">Every 15 minutes</option><option value="3600">Hourly</option><option value="21600">Every six hours</option><option value="86400">Daily</option></select></label>
  ${action('confirm','Review settings')}</div>
  <div id="ti-confirm" hidden><h2>2 of 2 · Confirm downloads</h2><p id="ti-plan"></p>
  <p>Allow several GiB for the initial sync. Signature checks do not install rules. AI generation and IP reputation approval are separate.</p>
@@ -143,7 +152,7 @@ function intelFields(d){
  if(['database','library'].includes(intelTab))return pagebody(`<div class="customForm">${select('source','Source',Object.keys(d.urls),intelTab==='database'?'cve':'kev')}
  ${field('term','ID or text')}<label><input id="ti-critical" type="checkbox">CVSS ≥ 9</label><label><input id="ti-kev" type="checkbox">Known exploited</label></div>
  <div class="actions">${action('search','Search')}${action('prev','Previous')}${action('next','Next')}</div><div id="ti-results"></div>`);
- if(intelTab==='jobs')return pagebody('<p>Times are local. The scheduler runs without an open browser. Source downloads can be large. IP reputation imports require approval by starting the paused DROP job.</p>'+jobs.map(([k,j])=>`
+ if(intelTab==='jobs')return pagebody('<p>GHSA imports reviewed GitHub advisories every six hours by default. Times are local. The scheduler runs without an open browser. Source downloads can be large. IP reputation imports require approval by starting the paused DROP job.</p>'+jobs.map(([k,j])=>`
  <article><b id="ti-state-${k}"></b>
  <p id="ti-times-${k}"></p>
  <div class="actions">${field('interval-'+k,'Minutes',j.interval/60,'number')}${action('save:'+k,'Save interval')}${action((j.error?'retry:':'run:')+k,j.error?'Retry':'Run now')}${action((j.paused?'resume:':'pause:')+k,j.paused?'Resume':'Pause')}</div></article>`).join(''));
@@ -165,18 +174,23 @@ function intelFields(d){
  }
  if(intelTab==='priorities'){
   const i=d.summary,missing=services.filter(name=>!d.assets[name]);
-  return pagebody(`<h2>Service findings</h2>
+  return pagebody(`<h2>Service findings · CVE-specific checks</h2>
    <p>${i.inventoried} of ${i.services} HTTPS services inventoried · Last analysis ${when(i.analyzed)}</p>
    ${!services.length?pick:missing.length?`<p>Inventory needed for ${esc(missing.join(', '))}. ${button('intel:gaps','Add inventory')}</p>`:button('intel:gaps','Edit inventory')}
    ${i.cves==null?button('intel:jobs','Check CVE synchronization'):''}
-   <p>Each finding represents one service and CVE. Prioritize vendor fixes even when a path restriction is blocking. Unknown versions and missing inventory need follow-up. An empty list cannot establish that a service is safe.</p>
-   <div class="actions">${Object.entries(findingLabels).map(([k,v])=>button('ti:group:'+k,v+' · '+fmt(i[({kev:'exploited',missing:'gaps'})[k]||k]),findingFilter===k?'primary':'ghost')).join('')}</div>
-   <div class="actions">${select('scope','Service',['All services',...services],'All services')}${action('analyze','Recheck inventory')}${button('intel:queue','Approval queue')}${button('intel:builder','Build CVE check')}</div>
+   <p>One finding per service and CVE. Always apply vendor fixes. Verify missing inventory and unknown versions.</p>
+   <div class="actions">${Object.entries(findingLabels).filter(([k])=>['affected','uncovered','unknown','critical'].includes(k)).map(([k,v])=>button('ti:group:'+k,v+' · '+fmt(i[({kev:'exploited',missing:'gaps'})[k]||k]),findingFilter===k?'primary':'ghost')).join('')}</div>
+   <div class="customForm"><label>All filters<select id="ti-group">${Object.entries(findingLabels).map(([k,v])=>`<option value="${k}" ${findingFilter===k?'selected':''}>${esc(v)} · ${fmt(i[({kev:'exploited',missing:'gaps'})[k]||k])}</option>`).join('')}</select></label>
+   ${select('scope','Service',['All services',...services],'All services')}${action('analyze','Recheck inventory')}${button('intel:queue','Approval queue')}${button('intel:builder','Build CVE check')}</div>
+   <details><summary>How to read coverage</summary><p>Uncovered means there is no active CVE-specific path check. Other controls may still help. Partial indicates a blocking path restriction. Full protection and production false-positive rates are unverified.</p></details>
+   <div class="actions">${field('filter','Search product, vendor, CVE, path or title','','search')}${action('group','Search')}${button('intel:lab','Rule testing lab')}</div>
    <div id="ti-findings"></div>`);
  }
  if(intelTab==='gaps'){
   const a=d.assets[intelSelection]||{};
   return pagebody(`<h2>HTTPS service inventory</h2><p>Enter the installed product and vendor as listed by the CVE publisher. Search by product prefix to pick a matching name. Include the exact version from the application.</p>`+pick+(services.length?`<div class="customForm">${['application','vendor','product','version','os','build'].map(k=>field(k,k.toUpperCase(),a[k]||'')).join('')}</div>
+  ${select('exposure','Intended exposure',['Unknown','Private','Internet via firewall'],a.exposure||'Unknown')}
+  <p>Exposure is administrator supplied. Verify firewall and DNS routing independently.</p>
   ${action('products','Find product names')}<div id="ti-products"></div>
   <details><summary>Software bill of materials · ${a.imports||0} imported components</summary>
   <label>Replace with CycloneDX components or SPDX packages (JSON, up to 500)<textarea id="ti-sbom"></textarea></label>
@@ -210,6 +224,9 @@ function intelFields(d){
 
   <p>Use zero for unknown token prices. Rates apply to both models. Changing models requires another test.</p>
   ${action('provider','Save provider & schedule')}</details>
+  <h2>Find a protection gap</h2>
+  <p>Research synchronized advisories by vendor, product or CVE. Each suggestion requires a signed mitigation, two model reviews and lab validation. Only signed metadata and numeric risk signals can reach a model.</p>
+  <div class="actions">${button('intel:priorities:kev_gap','Exploited without checks · '+fmt(d.summary.kev_gap))}${button('intel:priorities:uncovered','Search uncovered findings')}${button('intel:lab','Test a rule')}</div>
   <h2>Draft a rule</h2>
   <p>Choose a service and a signed mitigation. You can propose it directly or ask AI to narrow it to one HTTP method. An administrator reviews the proposal before deployment.</p>
   <div class="customForm">${pick}${select('template','Mitigation',templates)}</div>
@@ -242,7 +259,19 @@ async function intelAction(action,key){
  let payload={},command=action;
  msg.textContent='Working…';
  try{
-  if(action==='uploads'){
+  if(action==='categories'){
+   payload={service:read('service'),term:read('category')};
+  }else if(action==='network-feed'){
+   const remove=key.startsWith('remove-');
+   payload={service:remove?key.slice(7):read('service'),mode:remove?'off':key};
+   if(!confirm('Set peer filtering to '+payload.mode+' for '+payload.service+'?')){msg.textContent='No changes.';return;}
+  }else if(action==='lab'){
+   payload={service:read('service'),target:read('target')};
+   msg.textContent='Running isolated controls. Deployment is unchanged…';
+  }else if(['changes','older-kev','newer-kev'].includes(action)){
+   intelOffset=action==='changes'?0:Math.max(0,intelOffset+(action==='older-kev'?50:-50));
+   command='kev-changes';payload={offset:intelOffset};
+  }else if(action==='uploads'){
    const remove=key.startsWith('remove-');
    if((remove||['setup','block','monitor','stop'].includes(key))&&!confirm(remove?'Remove upload inspection for '+key.slice(7)+'?':key==='setup'?'Download the private scanner and enable six-hour signature updates on this VM?':key==='stop'?'Stop local scanning and automatic updates?':'Change upload protection to '+key+' for '+read('service')+'?')){
     msg.textContent='No changes.';return;
@@ -257,7 +286,7 @@ async function intelAction(action,key){
   }else if(['group','more-findings','prev-findings'].includes(action)){
    if(action==='group')findingFilter=key||findingFilter;
    intelOffset=action==='group'?0:Math.max(0,intelOffset+(action==='more-findings'?50:-50));
-   command='assessment';payload={group:findingFilter,offset:intelOffset};
+   command='assessment';payload={group:findingFilter,offset:intelOffset,term:read('filter')};
    if($('ti-scope').selectedIndex>0)payload.service=read('scope');
   }else if(['prepare','assist','create-check'].includes(action)){
    const row=serviceRows[Number(key)];
@@ -294,7 +323,7 @@ async function intelAction(action,key){
    if(!confirm('Apply this decision to the selected rule?')){msg.textContent='Cancelled';return;}
    command='decision';payload={name:key,op:action};
   }else if(action==='inventory'){
-   payload.stage=checked('stage');
+   payload.stage=checked('stage');payload.exposure=read('exposure');
    payload.clear_components=checked('clear');
    for(const k of ['service','application','os','product','vendor','version','build','sbom'])payload[k]=read(k);
   }else if(action==='policy'){
@@ -341,11 +370,28 @@ async function intelAction(action,key){
    $('ti-products').innerHTML=result.rows.map((r,n)=>button('ti:pick-product:'+n,r.vendor+' · '+r.product)).join('');
    msg.textContent=result.rows.length?'Choose a product and vendor.':'No match. Check CVE sync or try a shorter name.';return;
   }
+  if(command==='categories'){
+   msg.textContent=result.ready?result.service+' · CRS '+result.version+' · '+result.policy.mode+' · PL '+fmt(result.policy.level):'No ready worker on this service. Check the listener and WAF.';
+   $('categoryRows').innerHTML=result.rows.map(r=>`<article><strong>${esc(r.category)}</strong> · ${r.catalog?r.catalog+' catalog rules':'No mapping'} · ${fmt(r.loaded)} loaded
+    ${r.removed?' · '+r.removed+' removed':''}
+    ${r.ids.length?`<details><summary>Rule IDs</summary>${esc(r.ids.join(', '))}</details>`:''}</article>`).join('')||'<p>No matching categories.</p>';
+   return;
+  }
+  if(command==='kev-changes'){
+   $('kevChanges').innerHTML=(result.rows.map(r=>`<article><b>${esc(r.kind)} · ${esc(r.id)}</b> · ${when(r.at)}
+    <p>${esc(r.title)}</p><p>${r.services.map(s=>esc(s.service+' · '+s.coverage)).join(' / ')||'No current service match'}</p>
+    ${r.kind==='removed'?'':`<button class="link" data-intel-id="${esc(r.id)}" data-source="kev">Source records</button>`}</article>`).join('')||'<p>No recorded changes in this window.</p>')+
+    (intelOffset?button('ti:newer-kev','Previous'):'')+(intelOffset+50<result.total?button('ti:older-kev','Next'):'');
+   msg.textContent=result.total+' changes recorded';return;
+  }
   if(command==='assessment'){
    serviceRows=result.rows;
+   $('ti-group').value=findingFilter;
    document.querySelectorAll('#intelBody [data-action^="ti:group:"]').forEach(b=>b.className=b.dataset.action==='ti:group:'+findingFilter?'primary':'ghost');
    $('ti-findings').innerHTML=serviceRows.map((r,n)=>`<article>
     <b>${esc(r.service)} · ${esc(r.product)} ${esc(r.version)} · ${esc(r.cve)}</b>
+    <p><strong>${esc(r.coverage)}</strong> · ${r.active} active · ${r.blocking} blocking · ${r.pending_rules} pending · ${esc(r.libraries.join(', ')||'No assigned rule')}</p>
+    <p>Last proposal test ${when(r.tested)} · Last rule change ${when(r.changed)}</p>
     <p>${r.kev?'Known exploited · ':''}CVSS ${fmt(r.score)} · EPSS ${r.epss==null?'Unknown':(100*r.epss).toFixed(2)+'%'} · ${esc(r.source)} · ${esc(r.status)}</p>
     <p>${esc(r.title)}</p>
     ${r.action?`<p>CISA guidance · ${esc(r.action)}</p>`:''}
@@ -396,7 +442,10 @@ async function intelAction(action,key){
   paintSync(result);
   $('intelSuspend').textContent=result.summary.suspended?'Resume monitoring':'Suspend patch engine';
   msg.textContent=action==='read'?'':command==='test-provider'?'Both models returned valid JSON.':action==='generate'?'Suggestion ready in Approval Queue.':'Saved · '+action;
+  if(action==='lab')msg.textContent='Lab finished. Review results below. No deployment changes.';
   if(action==='uploads')msg.textContent=['setup','sync','load'].includes(key)?'Load requested. Follow scanner status below.':'Upload settings saved.';
+  if(intelTab==='categories'&&$('ti-category'))return intelAction('categories');
+  if(intelTab==='kev')return intelAction('changes');
   if(intelTab==='priorities')return intelAction('group',findingFilter);
   if(['database','library'].includes(intelTab))return intelAction('search');
  }catch(e){msg.textContent=e.message;}
@@ -425,7 +474,7 @@ document.addEventListener('input',e=>{
  }
  $('ti-rule-count').textContent=count+' matching templates';
 });
-document.addEventListener('change',e=>{if(e.target.id==='ti-scope')intelAction('group',findingFilter);if(e.target.id==='ti-service'){intelSelection=e.target.value;if(['builder','ai','uploads'].includes(intelTab))return;$('intelBody').innerHTML=intelFields(intelState);}});
+document.addEventListener('change',e=>{if(e.target.id==='ti-group')intelAction('group',e.target.value);if(e.target.id==='ti-scope')intelAction('group',findingFilter);if(e.target.id==='ti-service'){intelSelection=e.target.value;if(intelTab==='categories')return intelAction('categories');if(['builder','ai','uploads'].includes(intelTab))return;$('intelBody').innerHTML=intelFields(intelState);}});
 document.addEventListener('click',async e=>{
  const target=e.target.closest('[data-intel-id]');
  if(!target)return;
@@ -438,3 +487,51 @@ document.addEventListener('click',async e=>{
   modal.querySelector('pre').textContent=JSON.stringify(result,null,2);
  }catch(err){modal.querySelector('pre').textContent=err.message;}
 });
+
+function labView(d,pick,hasServices){
+ const tests=d.rules.filter(r=>r.service===intelSelection&&r.attached&&r.state!=='retired');
+ const options=d.pack.rules.map(r=>`<option value="pack:${esc(r.name)}">${esc(r.product+' · '+r.name+' '+r.cve)}</option>`).join('')+
+  tests.map(r=>`<option value="rule:${esc(r.id)}">${esc(r.library+' · '+r.rule.name+' · '+r.state+' · '+r.id)}</option>`).join('');
+ return `<h2>Test before deployment</h2>
+ <p>Uses a temporary ModSecurity engine with the selected service’s rules and blocking enabled in the lab. No requests go to the origin. Tests measure path matching and denial on synthetic fixtures. They cannot establish exploit coverage or a production false-positive rate.</p>
+ <div class="customForm">${pick}${hasServices?`<label>Rule or CVE<select id="ti-target"><option value="pack">Entire signed pack</option>${options}</select></label>${button('ti:lab','Run isolated tests','primary')}`:''}</div>
+ <h2>Recent lab results</h2><p>Last 50 runs across services, including prior configurations. Tests do not change approval or deployment.</p>
+ ${d.lab.map(x=>{
+  const t=x.report;
+  return `<article><b class="${x.ok?'teal':'coral'}">${x.ok?'Passed':'Failed'}</b> · ${esc(x.service+' · '+x.name+' '+x.cve)} · ${when(x.at)} · ${fmt(x.ms,' ms')}
+  ${t?`<p>${t.controls} of ${t.controls} passed · ${t.positive} positive · ${t.negative} benign · ${t.mean_ns} ns per matcher call</p>
+  <p>${esc(t.native.engine)} · CRS ${esc(t.native.version)}</p>
+  <details><summary>Fixture outcomes and rule hash</summary><p class="ruleData">${esc(x.digest)}</p>
+  ${t.fixtures.map(f=>`<p>${esc(f.method+' '+f.path)} · expected ${f.expected?'deny':'allow'} · ${f.matched?'matched and denied':'no rule match'}</p>`).join('')}</details>`:`<p>${esc(x.error)}</p>`}</article>`;
+ }).join('')||'<p>No manual tests recorded yet.</p>'}`;
+}
+function kevView(d){
+ const s=d.summary;
+ return `<h2>Known exploited vulnerabilities</h2>
+ <p>${fmt(s.kev)} in the CISA catalog · Last successful sync ${when(d.sources.kev?.at)}</p>
+ <div class="actions">${button('intel:priorities:kev','Applicable · '+fmt(s.exploited))}
+ ${button('intel:priorities:kev_gap','No active check · '+fmt(s.kev_gap))}
+ ${button('intel:priorities:kev_open','No path block · '+fmt(s.kev_open))}
+ ${button('intel:jobs','Manage updates')}${button('intel:gaps','Service inventory')}</div>
+ <h2>Changes received in seven days</h2>
+ <p>The first import establishes a baseline. Later additions, revisions and removals appear here. Service matches reflect current inventory. Missing matches do not establish safety.</p>
+ <div id="kevChanges"></div>`;
+}
+
+function networkPage(d,pick,available){
+ const n=d.reputation,j=d.jobs.drop,selected=n.services[intelSelection];
+ const ok=n.networks&&!n.stale;
+ return `<h2>Source IP reputation</h2>
+ <p>Check the immediate IPv4 peer of each eligible HTTPS request against the DROP list. A proxy or address translation can hide the client. Forwarded headers are ignored.</p>
+ <p>Review <a href="https://www.spamhaus.org/drop/terms/" target="_blank" rel="noopener noreferrer">source terms</a> before enabling. On Schedules, run DROP to import and enable refresh. Scheduled checks use a daily default with a one-hour minimum.</p>
+ <p><b>${fmt(n.networks)} networks</b> · Published ${when(n.published)} · ${j.paused?'Refresh paused':j.running?'Syncing':'Next refresh '+when(j.due)}
+ · ${!n.networks?'No checks available':n.stale?'Stale · still using last accepted list':'Loaded'}</p>
+ <p>${esc(j.error||'')}</p>${button('intel:jobs','Manage synchronization')}
+ <h2>Service assignments</h2><p>Monitor before blocking. Check that the gateway sees the intended client IP. If the index is missing, requests continue through the other controls.</p>
+ ${pick}
+ <div class="actions">${available&&ok?button('ti:network-feed:monitor','Monitor selected service'):''}
+ ${available&&ok&&selected?.attached&&selected.mode==='monitor'?button('ti:network-feed:block','Block listed peers'):''}</div>
+ ${Object.entries(n.services).map(([name,r])=>`<article><b>${esc(name)} · ${!r.attached?'Binding changed':!n.networks?'Unavailable':esc(r.mode)}</b>
+ <p>${r.checked||0} checked · ${r.matches||0} listed peers since assignment or restart</p>
+ ${button('ti:network-feed:remove-'+name,'Remove assignment')}</article>`).join('')||'<p>No services assigned.</p>'}`;
+}

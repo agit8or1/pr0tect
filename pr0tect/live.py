@@ -391,6 +391,11 @@ class Listener:
         if self.routes and self.routes.settings:
             controls=getattr(self.routes.settings,'intelligence',None)
             if controls:
+                reputation=getattr(controls,'reputation',None)
+                if reputation and reputation.blocked(self,peer,trace):
+                    denied=Refused(403)
+                    denied.reason='Reputation list'
+                    raise denied
                 patch=controls.inspect(self,req.head)
                 if patch:
                     denied=Refused(403)

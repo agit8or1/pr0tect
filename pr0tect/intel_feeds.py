@@ -13,7 +13,8 @@ import sqlite3
 import subprocess
 import tempfile
 import time
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
+from urllib.parse import urlsplit
 import zipfile
 
 from .advisories import _kev
@@ -22,9 +23,10 @@ from .profile import Invalid
 CVE = re.compile(r'CVE-[0-9]{4}-[0-9]{4,}')
 SOURCES = {
     'cve':'https://github.com/CVEProject/cvelistV5.git',
+    'ghsa':'https://github.com/github/advisory-database.git',
     'nvd':'https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-',
     'kev':'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json',
-    'epss':'https://epss.cyentia.com/epss_scores-current.csv.gz',
+    'epss':'https://epss.empiricalsecurity.com/epss_scores-current.csv.gz',
     'attack':'https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json',
     'osv':'https://storage.googleapis.com/osv-vulnerabilities/PyPI/all.zip',
     'vendor':'https://security-tracker.debian.org/tracker/data/json',
@@ -47,7 +49,10 @@ CREATE VIRTUAL TABLE IF NOT EXISTS lookup USING fts5(source UNINDEXED,id,title,t
 CREATE TABLE IF NOT EXISTS aliases(source TEXT,id TEXT,cve TEXT);
 CREATE INDEX IF NOT EXISTS alias_ids ON aliases(source,id);
 CREATE INDEX IF NOT EXISTS alias_cve ON aliases(cve);
-PRAGMA user_version=1;
+CREATE TABLE IF NOT EXISTS kev_events(
+ seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS kev_recent ON kev_events(at);
+PRAGMA user_version=2;
 """
 
 
@@ -68,14 +73,24 @@ def connect(path):
 def init(folder):
     folder.mkdir(exist_ok=True,parents=True,mode=0o700)
     with connect(folder/'feeds.sqlite') as db:
-        require(db.execute('pragma user_version').fetchone()[0]<=1,'Newer database requires a newer gateway.')
+        require(db.execute('pragma user_version').fetchone()[0]<=2,'Newer database requires a newer gateway.')
         db.execute('pragma journal_mode=WAL')
         db.executescript(SCHEMA)
 
 
+class FeedRedirect(HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        dest=urlsplit(newurl)
+        require(dest.scheme=='https' and dest.netloc==urlsplit(req.full_url).netloc,
+                'Refusing a feed redirect to a different origin.')
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
+
+
 def fetch(url, path, maximum=160*1024**2, progress=None):
     digest = hashlib.sha256()
-    with urlopen(Request(url,headers={'User-Agent':'pr0tect feed sync'}),timeout=60) as r, path.open('wb') as out:
+    require(url in SOURCES.values() or re.fullmatch(re.escape(SOURCES['nvd'])+r'(?:[0-9]{4}|modified)\.(?:json\.gz|meta)',url),
+            'Unapproved source URL.')
+    with build_opener(FeedRedirect()).open(Request(url,headers={'User-Agent':'pr0tect feed sync'}),timeout=60) as r, path.open('wb') as out:
         require(r.url.startswith('https://') and r.status==200,'HTTPS feed unavailable')
         while block:=r.read(262144):
             require(out.tell()+len(block)<=maximum,'Feed exceeds size limit')
@@ -135,17 +150,37 @@ def normalize(data, nvd=False):
     title=next((d['value'] for d in desc if d['lang'].lower().startswith('en')),main.get('title') or status or key)
     scores=[dict(score=m['baseScore'],vector=m.get('vectorString')) for m in metrics if 'baseScore' in m]
     return key,title[:4096],stamp,max((float(m['score']) for m in scores),default=None),dict(
-        published=None if nvd else meta.get("datePublished"),status=status,affected=affected,scores=scores,cwe=sorted({k for k in cwe if k.startswith('CWE-')}),
+        published=main.get("published") if nvd else meta.get("datePublished"),status=status,affected=affected,scores=scores,cwe=sorted({k for k in cwe if k.startswith('CWE-')}),
         references=[v['url'] for v in main.get('references',[])][:12])
 
 
-def git_cves(folder, previous):
-    repo=folder/'cve.git'
+def github_record(data):
+    require(re.fullmatch(r'GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}',data['id']))
+    affected=[]
+    if not data.get('withdrawn'):
+        for a in data.get('affected',[]):
+            package=a.get('package')
+            if package:
+                affected.append(dict(product=package['name'],vendor=package['ecosystem'],
+                    versions=a.get('versions',[]),ranges=a.get('ranges',[])))
+    extra=data.get('database_specific',{})
+    return data['id'],data.get('summary') or data['id'],data['modified'],None,dict(
+        affected=affected,aliases=data.get('aliases',[]),references=data.get('references',[])[:16],
+        published=data.get('published'),withdrawn=data.get('withdrawn'),vectors=data.get('severity',[]),
+        severity=extra.get('severity'),cwe=extra.get('cwe_ids',[]))
+
+
+def git_cves(folder, previous, source='cve'):
+    require(source in ('cve','ghsa'))
+    github=source=='ghsa'
+    root='advisories/github-reviewed' if github else 'cves'
+    pattern=re.compile(rb'GHSA-[a-z0-9-]+\.json' if github else rb'CVE-\d{4}-\d{4,}\.json')
+    repo=folder/(source+'.git')
     def run(*args):
         return subprocess.check_output(['git','--git-dir='+str(repo),*args],timeout=1200,stderr=subprocess.DEVNULL)
     if not repo.exists():
         run('init','--bare','-q')
-    run('-c','http.followRedirects=false','fetch','--depth=1','--quiet','--no-tags',SOURCES['cve'],'refs/heads/main')
+    run('-c','http.followRedirects=false','fetch','--depth=1','--quiet','--no-tags',SOURCES[source],'refs/heads/main')
     tip=run('rev-parse','FETCH_HEAD').decode().strip()
     run('update-ref','refs/heads/main',tip)
     if previous and previous==tip:
@@ -153,16 +188,16 @@ def git_cves(folder, previous):
     delta=bool(previous)
     if previous:
         try:
-            changes={f for f in run('diff','--name-only',previous,tip,'--','cves').splitlines()
-                     if re.fullmatch(rb'CVE-\d{4}-\d{4,}\.json',f.split(b'/')[-1])}
+            changes={f for f in run('diff','--name-only',previous,tip,'--',root).splitlines()
+                     if pattern.fullmatch(f.split(b'/')[-1])}
         except subprocess.SubprocessError:
             delta=False
     files={}
-    for line in run('ls-tree','-r',tip,'--','cves').splitlines():
+    for line in run('ls-tree','-r',tip,'--',root).splitlines():
         mode,kind,oid,name=line.split(None,3)
-        if name.endswith(b'.json') and re.fullmatch(rb'CVE-\d{4}-\d{4,}\.json',name.split(b'/')[-1]):
+        if name.endswith(b'.json') and pattern.fullmatch(name.split(b'/')[-1]):
             files[name]=oid
-    require(len(files)>100000,'Incomplete CVE List tree')
+    require(len(files)>(1000 if github else 100000),'Incomplete advisory tree')
     if delta and changes-files.keys():
         delta=False
     def records():
@@ -176,7 +211,7 @@ def git_cves(folder, previous):
                 require(kind==b'blob' and oid==obj and int(size)<8*1024**2)
                 raw=proc.stdout.read(int(size))
                 require(proc.stdout.read(1)==b'\n' and hashlib.sha1(b'blob '+size+b'\0'+raw).hexdigest().encode()==oid)
-                item=normalize(json.loads(raw))
+                item=(github_record if github else normalize)(json.loads(raw))
                 require(path.endswith(item[0].encode()+b'.json'))
                 yield item
     return tip,delta,records()
@@ -209,11 +244,25 @@ def store(folder,source,rows,digest,revision='',partial=False,part='',progress=l
         db.execute('BEGIN IMMEDIATE')
         if digest and part:
             db.execute('INSERT OR REPLACE INTO parts VALUES(?,?,?)',(source,part,digest))
+        if source=='drop':
+            old=db.execute("SELECT max(CAST(updated AS INTEGER)) FROM records WHERE source='drop'").fetchone()[0]
+            fresh=db.execute("SELECT min(CAST(updated AS INTEGER)) FROM incoming").fetchone()[0]
+            require(fresh and (not old or fresh>=old),'Refusing older reputation data.')
+        if source=='kev':
+            # Catalog release dates change even when the individual advisories do not.
+            db.execute('''UPDATE incoming AS i SET updated=r.updated FROM records AS r
+                WHERE r.source='kev' AND i.id=r.id AND i.title=r.title AND i.data=r.data''')
         db.execute('CREATE TEMP TABLE changed(id TEXT PRIMARY KEY)')
         db.execute("""INSERT INTO changed SELECT i.id FROM incoming i LEFT JOIN records r ON r.source=? AND r.id=i.id
                       WHERE r.id IS NULL OR r.updated IS NOT i.updated OR r.title!=i.title OR r.data!=i.data OR r.score IS NOT i.score""",(source,))
         if not partial:
             db.execute('INSERT INTO changed SELECT id FROM records WHERE source=? AND id NOT IN (SELECT id FROM incoming)',(source,))
+        if source=='kev' and db.execute("SELECT 1 FROM sync WHERE source='kev'").fetchone():
+            db.execute("""INSERT INTO kev_events(at,id,kind,title)
+                SELECT ?,c.id,CASE WHEN i.id IS NULL THEN 'removed' WHEN r.id IS NULL THEN 'added'
+                    ELSE 'updated' END,substr(coalesce(i.title,r.title),1,240)
+                FROM changed c LEFT JOIN incoming i ON c.id=i.id
+                LEFT JOIN records r ON c.id=r.id AND r.source='kev' ORDER BY c.id""",(now,))
         db.execute("""INSERT INTO revisions SELECT source,id,?,json_object('title',title,'updated',updated,'score',score,'data',data)
                       FROM records WHERE source=? AND id IN (SELECT id FROM changed)""",(now,source))
         if source not in ('epss','drop'):
@@ -266,6 +315,10 @@ def sync(folder,source,full=False,progress=lambda message:None):
         if source=='cve' and not db.execute("SELECT 1 FROM dated_sources WHERE source='cve'").fetchone():
             full=True
         done=dict(db.execute('SELECT part,digest FROM parts WHERE source=?',(source,)))
+    if source=='ghsa':
+        progress('Checking reviewed GitHub advisories')
+        tip,delta,rows=git_cves(folder,prior['revision'] if prior and not full else '',source)
+        return store(folder,source,rows,tip,tip,delta,progress=progress)
     if source=='cve':
         progress('Fetching the official CVE List and checking its file inventory')
         tip,delta,rows=git_cves(folder,prior['revision'] if prior and not full else '')
@@ -308,13 +361,8 @@ def decode(source,path):
             yield r['id'],r['title'],r['modified'],None,dict(vendor=r['vendor'],product=r['product'],
                       published=r['added'],action=raw['requiredAction'],description=raw['shortDescription'],due=raw['dueDate'])
     elif source=='drop':
-        grouped={}
-        for line in path.open():
-            r=json.loads(line)
-            if 'cidr' in r:
-                grouped.setdefault(str(ipaddress.IPv4Network(r['cidr'])),set()).add(r['sblid'])
-        for address,refs in grouped.items():
-            yield address,', '.join(sorted(refs)),'',None,dict(references=sorted(refs))
+        from .network_feed import networks
+        yield from networks(path)
     elif source=='attack':
         for obj in json.loads(path.read_bytes())['objects']:
             if obj['type']=='attack-pattern' and not obj.get('revoked') and not obj.get('x_mitre_deprecated'):
@@ -350,6 +398,12 @@ def inspect_db(folder):
         if 'nvd' in result:
             result['nvd']['years']=[r[0] for r in db.execute("SELECT part FROM parts WHERE source='nvd' AND part!='modified' ORDER BY part")]
         return result
+
+
+def kev_window(folder):
+    with connect(folder/'feeds.sqlite') as db:
+        return [dict(x) for x in db.execute("SELECT * FROM kev_events WHERE at>=? ORDER BY seq DESC",
+                                           (int(time.time())-604800,))]
 
 
 def recent(folder):
@@ -407,11 +461,15 @@ def detail(folder,source,key):
     with connect(folder/'feeds.sqlite') as db:
         result=[]
         keys=[key]+[r[0] for r in db.execute('SELECT cve FROM aliases WHERE source=? AND id=?',(source,key))]
-        for code in keys[:10]:
-            for r in db.execute('SELECT * FROM records WHERE id=? AND source IN (?,?,?,?,?,?,?,?)',(code,*SOURCES)):
+        if CVE.fullmatch(key):
+            keys.extend(r[0] for r in db.execute("SELECT id FROM aliases WHERE cve=? AND source='ghsa' LIMIT 9",(key,)))
+        for code in dict.fromkeys(keys[:10]):
+            for r in db.execute('SELECT * FROM records WHERE id=? AND source IN ('+','.join('?' for _ in SOURCES)+')',(code,*SOURCES)):
                 item=dict(r)
                 item['data']=json.loads(item['data'])
-                item['history']=[dict(x) for x in db.execute('SELECT at,data FROM revisions WHERE source=? AND id=? ORDER BY at DESC LIMIT 5',(r['source'],code))]
+                item['source_url']=SOURCES[r['source']]
+                item['retrieved']=db.execute('SELECT at FROM sync WHERE source=?',(r['source'],)).fetchone()[0]
+                item['history']=[dict(x) for x in db.execute('SELECT at,data FROM revisions WHERE source=? AND id=? ORDER BY at DESC,rowid DESC LIMIT 5',(r['source'],code))]
                 result.append(item)
         return result
 
@@ -456,6 +514,43 @@ def in_version(build,entry):
     return lower<=version and (version<upper or bounds==['lessThanOrEqual'] and version==upper)
 
 
+def range_status(build,ranges):
+    """Only compare OSV intervals when every event has unambiguous SemVer semantics."""
+    from .versions import semver
+    version=semver(build)
+    if version is None:
+        return 'unknown'
+    affected=False
+    for group in ranges:
+        if group.get('type')!='SEMVER' or not group.get('events'):
+            return 'unknown'
+        opened=False
+        last=None
+        for event in group['events']:
+            if len(event)!=1:
+                return 'unknown'
+            kind,raw=next(iter(event.items()))
+            if raw=='0' and kind=='introduced' and last is None and not opened:
+                opened=True
+                lower=True
+                continue
+            bound=semver(raw) if isinstance(raw,str) else None
+            if bound is None or (last is not None and bound<last):
+                return 'unknown'
+            last=bound
+            if kind=='introduced' and not opened:
+                opened=True
+                lower=version>=bound
+            elif kind in ('fixed','last_affected') and opened:
+                affected |= lower and (version<bound or kind=='last_affected' and version==bound)
+                opened=False
+            else:
+                return 'unknown'
+        if opened:
+            affected |= lower
+    return 'affected' if affected else 'unaffected'
+
+
 def applicable(build,a):
     if not build:
         return 'unknown'
@@ -471,6 +566,8 @@ def applicable(build,a):
             uncertain=True
         if match:
             values.add(entry.get('status'))
+    if not values and a.get('ranges'):
+        return range_status(build,a['ranges'])
     if not values and not uncertain and a.get('versions'):
         values.add(a.get('defaultStatus'))
     return next(iter(values)) if len(values)==1 and values<={'affected','unaffected'} else 'unknown'
@@ -481,7 +578,7 @@ def products(folder,term):
     term=term.strip().lower()
     with connect(folder/'feeds.sqlite') as db:
         return [dict(row) for row in db.execute("""SELECT DISTINCT product,vendor FROM products
-            WHERE product>=? AND product<? AND source='cve' AND vendor NOT IN ('','unknown','n/a','[unknown]','unspecified')
+            WHERE product>=? AND product<? AND source IN ('cve','ghsa','osv') AND vendor NOT IN ('','unknown','n/a','[unknown]','unspecified')
             ORDER BY product,vendor LIMIT 30""",(term,term+chr(0x10ffff)))]
 
 
@@ -499,8 +596,10 @@ def components(data):
         if isinstance(vendor,dict):
             vendor=vendor.get('name','')
         purl=row.get('purl')
-        if isinstance(purl,str) and purl.startswith('pkg:pypi/'):
-            vendor='PyPI'
+        if isinstance(purl,str) and purl.startswith('pkg:'):
+            ecosystem=purl[4:].split('/')[0]
+            vendor={'pypi':'PyPI','npm':'npm','cargo':'crates.io','nuget':'NuGet','gem':'RubyGems',
+                    'composer':'Packagist','maven':'Maven','golang':'Go'}.get(ecosystem,vendor)
         part=dict(product=row.get('product') or row.get('name'),vendor=vendor,
                   version=row.get('version') or row.get('versionInfo',''))
         require(all(type(v) is str and len(v)<=200 for v in part.values()) and part['product'].strip(),
@@ -533,7 +632,7 @@ def correlate(folder,assets):
                         if 'cve' in aux and aux['cve']['status']=='REJECTED':
                             continue
                         score=max((v for v in [r['score'],*[aux[k]['score'] for k in ('cve','nvd') if k in aux]] if v is not None),default=None)
-                        entry=dict(service=name,product=comp['product'],version=comp['version'],status=status,
+                        entry=dict(service=name,vendor=comp['vendor'],product=comp['product'],version=comp['version'],status=status,
                                    id=key,source=r['source'],cve=cve,score=score,kev='kev' in aux,
                                    action=str(aux['kev']['action'] or '')[:400] if 'kev' in aux else '',
                                    epss=aux['epss']['score'] if 'epss' in aux else None,title=r['title'][:145])

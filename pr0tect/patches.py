@@ -1,5 +1,6 @@
 """Signed path mitigations and manual CVE checks. No executable rule text or model-supplied expressions."""
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -99,7 +100,11 @@ def exercise(rule,worker=None):
             checks.append((pattern.replace('{user}','two/parts'),False))
         if ':' in pattern:
             checks.append((pattern.split(':')[0]+'ordinary',False))
-    require(all(matches(rule,p,method)==expected for p,expected in checks),'Control failed')
+    samples=[]
+    for path,expected in checks:
+        actual=matches(rule,path,method)
+        samples.append(dict(path=path,method=method,expected=expected,matched=actual))
+        require(actual==expected,'Matcher fixture failed at '+path)
     start=time.perf_counter_ns()
     for _ in range(1000):
         for path,_ in checks:
@@ -108,16 +113,29 @@ def exercise(rule,worker=None):
     limits=benchmark(dict(route=target,methods=[]))
     require(elapsed<100000 and limits['worst_batch_ns']<=limits['max_ns'],'Rule latency exceeded budget')
     native=native_check(rule,checks,method,worker) if worker or Path('/var/lib/dpkg/info/modsecurity-crs.list').exists() else None
-    return dict(native=native,controls=len(checks),mean_ns=round(elapsed),tested=int(time.time()),digest=fingerprint(rule))
+    return dict(native=native,controls=len(checks),fixtures=samples,positive=sum(v for p,v in checks),
+                negative=sum(not v for p,v in checks),mean_ns=round(elapsed),tested=int(time.time()),digest=fingerprint(rule))
 
 
 def isolated(rule,worker=None):
     source=Path(__file__).resolve().parent.parent
-    script='import sys,json;sys.path.insert(0,sys.argv[1]);from pr0tect.patches import exercise;print(json.dumps(exercise(*json.load(sys.stdin))))'
+    script="""import sys,json,resource
+sys.path.insert(0,sys.argv[1])
+resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+resource.setrlimit(resource.RLIMIT_CPU,(8,8))
+from pr0tect.patches import exercise,Invalid
+try:
+    print(json.dumps(exercise(*json.load(sys.stdin))))
+except Invalid as exc:
+    print(json.dumps(dict(error=str(exc)[:180])))
+"""
     proc=subprocess.run([sys.executable,'-IB','-c',script,str(source)],input=json.dumps([rule,worker]),
-                        text=True,capture_output=True,timeout=10)
+                        text=True,capture_output=True,timeout=10,
+                        env={k:os.environ[k] for k in ('LD_LIBRARY_PATH','LANG') if k in os.environ})
     require(proc.returncode==0,'Isolated controls failed. Deployment unchanged.')
     report=json.loads(proc.stdout)
+    if 'error' in report:
+        raise Invalid(report['error'])
     require(report['digest']==fingerprint(rule))
     return report
 
@@ -172,6 +190,6 @@ def native_check(rule,controls,method,worker=None):
               ['User-Agent','control'],['Accept','*/*'],['Content-Length','0']]]
         blocked=engine.inspect(info,b'')
         require(('10008' in engine.ids)==expected and (not expected or blocked),
-                'Native control mismatch')
+                'Native control mismatch at '+path)
     return dict(engine=engine.manifest['engine'],version=engine.manifest['package'],controls=len(controls),
                 inventory=fingerprint(engine.manifest['hashes']),policy=fingerprint(settings.get('policy',{})))

@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.19",
+      "date": "2026-12-16",
+      "title": "Service coverage, KEV monitoring and isolated rule tests",
+      "changes": [
+        "Track CISA catalog changes and import reviewed GitHub advisories. Search affected services by vendor, CVE and coverage.",
+        "Run isolated ModSecurity controls for signed mitigations and service proposals. Check active path restrictions separately from OWASP rules.",
+        "Monitor IPv4 reputation on selected HTTPS services before choosing to block. Protect the intelligence provider credential at rest. Back up the VM before upgrading the feed database."
+      ]
+    },
+    {
       "version": "0.1.0-beta.18",
       "date": "2026-12-16",
       "title": "See what each service checks",

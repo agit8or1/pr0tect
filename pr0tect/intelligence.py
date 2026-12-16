@@ -12,14 +12,15 @@ import tempfile
 import time
 from urllib.parse import unquote_to_bytes
 
-from . import intel_feeds as feeds, patches
+from . import intel_feeds as feeds, patches, assessments, intel_lab
 from .uploads import Uploads
+from .network_feed import Reputation, load as network_reload
 from .coverage import fingerprint
 from .gateway_settings import post, require
 from .profile import Invalid, _unique
 
 PERIOD=dict(cve=3600,kev=3600,nvd=7200,epss=86400,attack=604800,osv=86400,vendor=86400,
-            drop=86400,signatures=21600,ai=3600,regression=86400,reconcile=604800)
+            ghsa=21600,drop=86400,signatures=21600,ai=3600,regression=86400,reconcile=604800)
 POLICY=dict(mode='manual',human=True,start=0,end=24,samples=500,hours=24,template='')
 PROVIDER=dict(enabled=False,provider='local',model='',reviewer='',price=0,budget=0)
 EXTERNAL={'openai':'https://api.openai.com/v1/chat/completions',
@@ -48,12 +49,20 @@ class Intelligence:
         if self.path.exists():
             self.state=json.loads(self.path.read_bytes(),object_pairs_hook=_unique)
             require(self.state['schema']==1,'Unsupported intelligence state.')
+        self.state.setdefault('token','')
+        intel_lab.unlock(self)
+        self.sealed_token=self.state['token'] if self.state.get('credential') else None
+        self.lab_lock=asyncio.Lock()
+        self.test_lock=asyncio.Lock()
         self.uploads=Uploads(self)
+        self.reputation=Reputation(self)
         self.state['pack']=self.pack['version']
+        self.summary_cache=None
         self.state.setdefault('rates',[0,0])
         self.state.setdefault('provider_check',None)
         self.sources=feeds.inspect_db(self.folder)
         self.recent=feeds.recent(self.folder)
+        self.kev_events=feeds.kev_window(self.folder)
         self.findings=[]
         self.analyzed=None
         self.validation={}
@@ -76,7 +85,13 @@ class Intelligence:
             path=Path(d)/'state'
             with path.open('x') as f:
                 os.fchmod(f.fileno(),0o600)
-                json.dump(self.state,f,allow_nan=False)
+                disk=dict(self.state)
+                token=disk.pop('token','')
+                if token and (not disk.get('credential') or token!=getattr(self,'sealed_token',None)):
+                    disk['credential']=intel_lab.credential(self,token)
+                    self.state['credential']=disk['credential']
+                    self.sealed_token=token
+                json.dump(disk,f,allow_nan=False)
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(path,self.path)
@@ -96,6 +111,10 @@ class Intelligence:
         return fw.pools.get(service,fw.pools['']) if fw else None
 
     async def validate_rule(self,rule,service=''):
+        async with self.test_lock:
+            return await self._validate_rule(rule,service)
+
+    async def _validate_rule(self,rule,service=''):
         # Worker options originate in the selected local pool, never in a proposal.
         pool=self.pool_for(service)
         if pool is None:
@@ -139,60 +158,10 @@ class Intelligence:
                 self.analyzed=now()
 
     def assessment(self):
-        assets=self.active_assets()
-        services=self.services()
-        templates={t['cve']:t for t in self.pack['rules'] if t['cve']}
-        references={}
-        for row in self.app.settings.signatures.values():
-            for cve in row['cves']:
-                references.setdefault(cve,[]).append(row['id'])
-        rules={}
-        for rule in self.state['rules'].values():
-            service=rule['service']
-            if service not in assets or rule['state']=='retired' or rule['binding']!=assets[service]['binding']:
-                continue
-            pair=(service,rule['rule'].get('cve'))
-            priority={'pending':0,'monitor':1,'block':2}
-            if pair not in rules or priority[rule['state']]>priority[rules[pair]['state']]:
-                rules[pair]=rule
-        for f in self.findings:
-            service=f['service']
-            if service not in assets:
-                continue
-            template=templates.get(f['cve'])
-            rule=rules.get((service,f['cve']))
-            mode=rule['state'] if rule else None
-            if mode in ('monitor','block') and (self.state['suspend'] or not services[service].server):
-                mode='inactive'
-            name=template['name'] if template else None
-            yield dict(f,template=name,validated=self.validated(name),references=references.get(f['cve'],[]),mode=mode,
-                       risk=template['risk'] if template else '',route=', '.join(patches.paths(rule['rule'])) if rule else None)
+        return assessments.assessment(self)
 
     def priorities(self,query):
-        group=query.get('group','affected')
-        offset=query.get('offset',0)
-        service=query.get('service')
-        require(type(offset) is int and 0<=offset<=50000)
-        choices={'affected','kev','critical','missing','available','partial','unknown','unmapped'}
-        require(group in choices,'Choose an assessment filter.')
-        rows=[]
-        for row in self.assessment():
-            if service and service!=row['service']:
-                continue
-            if group=='unknown':
-                if row['status']=='unknown':
-                    rows.append(row)
-                continue
-            if row['status']!='affected':
-                continue
-            if (group=='affected' or group=='kev' and row['kev'] or
-                    group=='critical' and (row['score'] or 0)>=9 or
-                    group=='missing' and row['mode']!='block' or
-                    group=='available' and row['template'] or
-                    group=='partial' and row['mode']=='block' or
-                    group=='unmapped' and not row['template'] and not row['mode']):
-                rows.append(row)
-        return dict(rows=rows[offset:offset+50],total=len(rows))
+        return assessments.priorities(self,query)
 
     def review_queue(self):
         linked={c for r in self.app.settings.signatures.values() for c in r['cves']}
@@ -212,20 +181,25 @@ class Intelligence:
         rules=list(self.state['rules'].values())
         assets=self.active_assets()
         ready=bool(assets and 'cve' in self.sources and self.analyzed is not None)
-        totals=dict(affected=0,unknown=0,critical=0,exploited=0,available=0,partial=0,gaps=0,unmapped=0)
-        for row in self.assessment():
-            if row['status']!='affected':
-                totals['unknown']+=1
-                continue
-            totals['affected']+=1
-            totals['critical']+=int((row['score'] or 0)>=9)
-            totals['exploited']+=int(row['kev'])
-            totals['available']+=int(bool(row['template']))
-            totals['partial']+=int(row['mode']=='block')
-            totals['gaps']+=int(row['mode']!='block')
-            totals['unmapped']+=int(not row['template'] and not row['mode'])
+        customers=getattr(self.app,'customers',None)
+        identity=(tuple((k,a['binding']) for k,a in assets.items()),
+                  tuple((k,bool(s.server and s.server.is_serving()),bool(customers and customers.paused(s)))
+                        for k,s in self.services().items()), self.state['suspend'],
+                  tuple((r['id'],r['state'],r['binding']) for r in rules),
+                  tuple(k for k in self.validation if self.validated(k)))
+        cache=self.summary_cache
+        if cache and cache[0] is self.findings and cache[1]==identity:
+            totals=cache[2].copy()
+        else:
+            totals=dict.fromkeys(assessments.GROUPS,0)
+            for row in self.assessment():
+                for key in assessments.filters(row):
+                    totals[key]+=1
+            self.summary_cache=(self.findings,identity,totals.copy())
         if 'kev' not in self.sources:
-            totals['exploited']=None
+            for key in ('exploited','kev_gap','kev_open'):
+                totals[key]=None
+        changes=assessments.changes(self)
         times=[v['at'] for v in self.sources.values()]
         sync={}
         for source in ('kev','cve'):
@@ -233,7 +207,11 @@ class Intelligence:
             sync[source]=('Paused' if job['paused'] else 'Syncing' if job['running'] else
                           'Retry due' if job['error'] else 'Queued' if source not in self.recent else 'Ready')
         upload=self.uploads.status()
-        return dict(upload_signatures=upload['worker']['signatures'] if upload['ready'] else None,
+        return dict(network_count=sum(map(len,self.reputation.index.values())) or None,
+                    network_assigned=len(self.reputation.rules),network_stale=self.reputation.stale(),
+                    lab_failed=sum(not r['ok'] for r in self.state.get('lab',[])),kev_changes=len(changes) if 'kev' in self.sources else None,
+                    kev_added=sum(r['kind']=='added' for r in changes) if 'kev' in self.sources else None,
+                    upload_signatures=upload['worker']['signatures'] if upload['ready'] else None,
                     upload_enabled=upload['enabled'],upload_loading=upload['loading'],
                     upload_services=len(upload['services']),upload_stale=upload['stale'],
                     upload_error=bool(upload['error'] or any(not r['attached'] for r in upload['services'].values())),
@@ -251,7 +229,7 @@ class Intelligence:
         assets=self.active_assets()
         keys=state['rules']
         service=self.services()
-        return dict(at=now(),summary=self.summary(),uploads=self.uploads.status(),sources=self.sources,urls=feeds.SOURCES,
+        return dict(at=now(),summary=self.summary(),reputation=self.reputation.status(),lab=state.get('lab',[]),uploads=self.uploads.status(),sources=self.sources,urls=feeds.SOURCES,
                     assets={k:dict({a:b for a,b in v.items() if a!='components'},imports=len(v['components'])-1) for k,v in assets.items()},
                     findings=[r for r in self.findings if r['service'] in assets][:500],
                     jobs=state['jobs'],events=state['events'],progress=self.progress,
@@ -337,14 +315,30 @@ class Intelligence:
         self.state['rules'][key]=dict(id=key,service=service,library='custom-cve' if custom else 'ai' if ai else 'managed',
                  created=now(),version=self.pack['version'],rule=rule,state=mode,binding=expected,
                  test=report,review=ai or {},false_positive=False,author=actor,prior='pending')
+        history=self.state['events']
         self.event('Proposed · '+mode,key,actor)
-        self.save()
+        try:
+            self.save()
+        except Exception:
+            self.state['events']=history
+            del self.state['rules'][key]
+            raise
 
     def transition(self,r,mode,actor,reason=''):
+        previous=dict(r)
+        history=self.state['events']
         r.update(prior=r['state'],state=mode,changed=now())
-        self.tallies.pop(r['id'],None)
         self.event(mode,r['id'],actor,reason)
-        self.save()
+        try:
+            self.save()
+        except Exception:
+            # Do not leave a new block or monitoring assignment in memory after failed persistence.
+            if mode=='block' or previous['state']=='pending':
+                r.clear()
+                r.update(previous)
+                self.state['events']=history
+            raise
+        self.tallies.pop(r['id'],None)
 
     async def promote(self,r,actor,automatic=False):
         service=r['service']
@@ -481,7 +475,13 @@ class Intelligence:
         rule=self.template(name)
         require(service in self.services(),'Select an HTTPS service.')
         expected=binding(self.services()[service])
-        public=json.dumps(rule,sort_keys=True)
+        # Model input is restricted to signed metadata and typed public risk signals.
+        evidence=next((r for r in self.assessment() if r['service']==service and r['cve']==rule['cve']
+                       and r['status']=='affected'),None)
+        signals={}
+        if evidence:
+            signals={k:evidence[k] for k in ('score','epss','kev') if type(evidence[k]) in (float,int,bool)}
+        public=json.dumps(dict(rule,risk_signals=signals),sort_keys=True,allow_nan=False)
         def unchanged():
             require(self.state['ai'] is cfg and cfg['enabled'] and not self.state['suspend']
                     and service in self.services() and binding(self.services()[service])==expected,'AI configuration changed.')
@@ -495,7 +495,7 @@ class Intelligence:
                 proposal['method'] in ('GET','POST','ANY'),'Model output rejected.')
         vote=await call(cfg['reviewer'],'Independently assess whether the proposed restriction matches the mitigation. Reject unsafe or overly broad rules. Return JSON with only approve (boolean). '+public+' '+json.dumps(proposal))
         require(set(vote)=={'approve'} and vote['approve'] is True,'Independent model review withheld.')
-        await self.propose(service,name,actor,dict(**proposal,model=cfg['model'],reviewer=cfg['reviewer']))
+        await self.propose(service,name,actor,dict(**proposal,model=cfg['model'],reviewer=cfg['reviewer'],signals=signals))
 
     async def job(self,name):
         if name=='signatures':
@@ -510,12 +510,11 @@ class Intelligence:
                 finally:
                     await fw.retire(pools)
         elif name=='ai':
-            for f in self.findings:
-                for rule in self.pack['rules']:
-                    if (f['status']=='affected' and rule['cve']==f['cve']
-                        and f['service'] in self.active_assets() and not self.deployed(f['service'],rule['name'])):
-                        await self.generate(f['service'],rule['name'],'scheduler')
-                        return
+            for f in self.assessment():
+                if (f['status']=='affected' and f['template'] and not f['mode']
+                        and not self.deployed(f['service'],f['template'])):
+                    await self.generate(f['service'],f['template'],'scheduler')
+                    return
         else:
             loop=asyncio.get_running_loop()
             def publish(text):
@@ -528,6 +527,16 @@ class Intelligence:
                 publish(source.upper()+' · Connecting')
                 await asyncio.to_thread(feeds.sync,self.folder,source,name=='reconcile',report)
                 self.sources=await asyncio.to_thread(feeds.inspect_db,self.folder)
+                if source=='drop':
+                    self.reputation.index,self.reputation.stamp=await asyncio.to_thread(network_reload,self.folder)
+                    continue
+                if source=='kev':
+                    changes=await asyncio.to_thread(feeds.kev_window,self.folder)
+                    prior=max((e['seq'] for e in self.kev_events),default=0)
+                    count=sum(e['seq']>prior for e in changes)
+                    self.kev_events=changes
+                    if count:
+                        self.event('KEV changes',str(count),reason='Review KEV monitoring and service findings.')
                 if source in ('cve','kev'):
                     self.recent=await asyncio.to_thread(feeds.recent,self.folder)
                 publish(source.upper()+' · Matching service inventory')
@@ -535,8 +544,14 @@ class Intelligence:
             if name=='reconcile':
                 publish('Verifying database integrity and counts')
                 await asyncio.to_thread(feeds.verify_db,self.folder)
-            if name in ('cve','kev','osv','reconcile'):
+            if name in ('cve','kev','osv','ghsa','reconcile'):
                 await self.stage_gaps()
+                ai=self.state['jobs']['ai']
+                if (name=='kev' and count and not ai['paused'] and self.state['ai']['enabled']
+                        and not self.state['suspend'] and any(r['kev'] and r['status']=='affected'
+                        and r['template'] and not r['mode'] for r in self.assessment())):
+                    ai['due']=min(ai['due'],now())
+                    self.wake.set()
 
     def deployed(self,service,template):
         # A rejected or retired template stays suppressed for this binding until a human reopens it.
@@ -566,6 +581,10 @@ class Intelligence:
 
     async def run(self,name):
         job=self.state['jobs'][name]
+        if name=='drop' and (job.get('started') or 0)>now()-3600:
+            job['due']=job['started']+3600
+            self.save()
+            return
         job.update(running=True,started=now())
         self.save()
         try:
@@ -620,6 +639,15 @@ class Intelligence:
             return self.view()
         if command=='products':
             return dict(rows=await asyncio.to_thread(feeds.products,self.folder,d['term']))
+        if command=='network-feed':
+            self.reputation.change(d,actor)
+            return self.view()
+        if command=='lab':
+            return await intel_lab.run(self,d,actor)
+        if command=='categories':
+            return assessments.categories(self,d)
+        if command=='kev-changes':
+            return assessments.kev_page(self,d)
         if command=='assessment':
             return self.priorities(d)
         if command=='analyze':
@@ -646,7 +674,7 @@ class Intelligence:
             selected=d['sources']
             require(isinstance(selected,list) and selected and all(
                 isinstance(k,str) and k in (*feeds.SOURCES,'signatures') and k!='drop' for k in selected))
-            require(type(d['interval']) is int and d['interval'] in (0,3600,21600,86400))
+            require(type(d['interval']) is int and d['interval'] in (0,900,3600,21600,86400))
             for k in selected:
                 j=state['jobs'][k]
                 j.update(paused=False,interval=d['interval'] or PERIOD[k])
@@ -660,6 +688,8 @@ class Intelligence:
             require(op in ('run','retry','pause','resume','save'))
             if key=='ai' and op in ('run','retry','resume'):
                 require(state['ai']['enabled'] and not state['suspend'],'Enable the AI provider first.')
+            if key=='drop' and op=='save':
+                require(type(d['interval']) is int and d['interval']>=3600,'Check DROP at most once per hour.')
             if op=='save':
                 require(type(d['interval']) is int and 900<=d['interval']<=2592000,'Use 15 minutes to 30 days.')
                 j.update(interval=d['interval'],due=now()+d['interval'])
@@ -671,7 +701,9 @@ class Intelligence:
             self.wake.set()
             key+=' · '+op
         elif command=='inventory':
-            asset=dict(components=feeds.components(d),application=d['application'],os=d['os'],build=d['build'],
+            exposure=d.get('exposure',self.active_assets().get(service,{}).get('exposure','Unknown'))
+            require(exposure in ('Unknown','Private','Internet via firewall'),'Select the intended exposure.')
+            asset=dict(exposure=exposure,components=feeds.components(d),application=d['application'],os=d['os'],build=d['build'],
                        product=d['product'],version=d['version'],vendor=d['vendor'],binding=binding(self.services()[service]))
             require(all(type(v) is str and len(v)<=200 for k,v in asset.items() if k!='components'))
             previous=self.active_assets().get(service)
@@ -715,6 +747,8 @@ class Intelligence:
             require(type(auto) is bool and type(interval) is int and 900<=interval<=2592000,
                     'Use a schedule between 15 minutes and 30 days.')
             require(not auto or config['enabled'],'Enable AI before scheduling it.')
+            if not token:
+                state.pop('credential',None)
             state.update(ai=config,token=token,rates=rates,provider_check=None)
             state['jobs']['ai'].update(paused=not auto,interval=interval,due=now()+interval)
             self.wake.set()

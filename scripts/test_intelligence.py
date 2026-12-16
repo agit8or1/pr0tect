@@ -26,6 +26,48 @@ class Records(unittest.TestCase):
                 self.assertNotIn('max_tokens',payload)
                 self.assertEqual(payload['response_format']['type'],'json_object')
 
+    def test_kevs_change_only_with_content(self):
+        folder=Path(self.enterContext(tempfile.TemporaryDirectory()))
+        feeds.init(folder)
+        a,b='CVE-2024-23897','CVE-2023-22515'
+        for release,entries in enumerate([[(a,'one')],[(a,'one')],[(a,'update'),(b,'added')],[(b,'added')]]):
+            feeds.store(folder,'kev',[(k,title,str(release),None,{}) for k,title in entries],str(release))
+            if release<2:
+                self.assertFalse(feeds.kev_window(folder))
+        self.assertEqual(sorted((x['id'],x['kind']) for x in feeds.kev_window(folder)),
+                         sorted([(a,'updated'),(a,'removed'),(b,'added')]))
+        with feeds.connect(folder/'feeds.sqlite') as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM revisions').fetchone()[0],2)
+            db.execute('pragma user_version=1')
+        feeds.init(folder)
+        self.assertEqual(len(feeds.kev_window(folder)),3)
+
+    def test_feed_origins(self):
+        with self.assertRaises(Invalid):
+            feeds.fetch('https://unapproved.example/feed',None)
+        with self.assertRaises(Invalid):
+            feeds.FeedRedirect().redirect_request(feeds.Request(feeds.SOURCES['kev']),None,302,'',{},'https://other.example/')
+
+    def test_github_intervals_and_aliases(self):
+        folder=Path(self.enterContext(tempfile.TemporaryDirectory()))
+        feeds.init(folder)
+        cve='CVE-2024-23897'
+        interval=dict(type='SEMVER',events=[dict(introduced='1.0.1'),dict(fixed='2.0.0')])
+        advisory=dict(id='GHSA-aaaa-bbbb-cccc',aliases=[cve],modified='2026-01-01',
+                      affected=[dict(package=dict(name='example',ecosystem='npm'),ranges=[interval])])
+        for version,status in [('1.0.0','unaffected'),('1.0.1','affected'),('1.9.0','affected'),
+                               ('2.0.0','unaffected'),('release','unknown')]:
+            self.assertEqual(feeds.range_status(version,[interval]),status)
+        self.assertEqual(feeds.range_status('1.5.0',[dict(interval,type='GIT')]),'unknown')
+        feeds.store(folder,'ghsa',[feeds.github_record(advisory)],'a')
+        comp=dict(product='example',version='1.5.0',vendor='npm')
+        name={'app':dict(components=[comp,comp])}
+        rows=feeds.correlate(folder,name)
+        self.assertEqual([(x['cve'],x['status']) for x in rows],[(cve,'affected')])
+        self.assertEqual(feeds.detail(folder,'cve',cve)[0]['id'],advisory['id'])
+        feeds.store(folder,'ghsa',[feeds.github_record(dict(advisory,withdrawn='2026-02-01'))],'b')
+        self.assertFalse(feeds.correlate(folder,name))
+
     def test_atomic_and_revision(self):
         folder=Path(self.enterContext(tempfile.TemporaryDirectory()))
         feeds.init(folder)
@@ -259,6 +301,9 @@ class Live(unittest.IsolatedAsyncioTestCase):
         for key in ('available','critical','exploited','affected','gaps'):
             self.assertEqual(info[key],1,key)
         self.assertEqual(info['partial'],0)
+        self.assertEqual((info['kev_gap'],info['kev_open'],info['critical_gap'],info['uncovered']),(1,1,1,1))
+        self.assertEqual(self.i.priorities(dict(group='uncovered',term='jenkins'))['total'],1)
+        self.assertEqual(self.i.priorities(dict(group='uncovered',term='other'))['total'],0)
         self.assertEqual(self.i.state['rules'],{})
         result=await self.call('assessment',group='kev')
         self.assertEqual(result['total'],1)
@@ -279,6 +324,10 @@ class Live(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rule['state'],'pending')
             await self.call('decision',name=rule['id'],op='monitor')
             self.assertEqual(self.i.summary()['gaps'],1)
+            self.assertEqual(self.i.summary()['kev_gap'],0)
+            self.assertEqual(self.i.summary()['kev_open'],1)
+            self.assertEqual(self.i.summary()['monitoring'],1)
+            self.assertEqual(self.i.priorities(dict(group='monitoring'))['rows'][0]['coverage'],'Detection only')
             self.assertEqual(self.i.summary()['partial'],0)
             await self.call('decision',name=rule['id'],op='false-positive')
             await self.call('analyze')
@@ -293,6 +342,82 @@ class Live(unittest.IsolatedAsyncioTestCase):
         self.i.state['assets']['portal']['binding']='stale'
         self.assertIsNone(self.i.summary()['affected'])
         self.assertEqual(self.i.priorities({})['total'],0)
+
+    async def test_provider_storage(self):
+        self.i.state['token']='private-token-example'
+        self.i.save()
+        self.assertNotIn('private-token-example',self.i.path.read_text())
+        restored=Intelligence(self.app,self.routes.folder)
+        self.assertEqual(restored.state['token'],'private-token-example')
+        self.assertNotIn('private-token-example',json.dumps(restored.view()))
+        (self.i.folder/'provider.key').unlink()
+        restored=Intelligence(self.app,self.routes.folder)
+        self.assertEqual(restored.state['token'],'')
+        self.assertFalse(restored.state['ai']['enabled'])
+        self.assertTrue(restored.state['jobs']['ai']['paused'])
+
+    @unittest.skipUnless(Path('/var/lib/dpkg/info/modsecurity-crs.list').exists(),'Requires native CRS')
+    async def test_lab_isolation(self):
+        result=await self.call('lab',service='portal',target='pack')
+        self.assertEqual(len(result['lab']),len(self.i.pack['rules']))
+        for row in result['lab']:
+            self.assertTrue(row['ok'],row)
+            t=row['report']
+            self.assertEqual(t['controls'],t['positive']+t['negative'])
+            self.assertTrue(t['positive'] and t['negative'])
+            self.assertTrue(all(x['expected']==x['matched'] for x in t['fixtures']))
+        self.assertFalse(self.i.state['rules'])
+        with self.assertRaises(Invalid):
+            await self.call('lab',service='portal',target='arbitrary')
+        with patch.object(self.i,'validate_rule',side_effect=Invalid('test error')):
+            result=await self.call('lab',service='portal',target='pack:jenkins-cli')
+        self.assertFalse(result['lab'][0]['ok'])
+        self.assertEqual(result['summary']['lab_failed'],1)
+        self.assertFalse(self.i.state['rules'])
+
+    async def test_network_feed(self):
+        import time
+        from pr0tect import network_feed
+        service=self.i.services()['portal']
+        stamp=int(time.time())
+        path=self.i.folder/'drop'
+        row=dict(cidr='8.8.8.0/24',sblid='SBL123')
+        meta=dict(type='metadata',timestamp=stamp,records=1)
+        path.write_text(json.dumps(row)+'\n'+json.dumps(meta))
+        feeds.store(self.i.folder,'drop',feeds.decode('drop',path),'sample')
+        rep=self.i.reputation
+        rep.index,rep.stamp=network_feed.load(self.i.folder)
+        with self.assertRaises(Invalid):
+            await self.call('network-feed',mode='block',service='portal')
+        for mode in ('monitor','block'):
+            await self.call('network-feed',mode=mode,service='portal')
+            trace={}
+            self.assertEqual(rep.blocked(service,'8.8.8.1',trace),mode=='block')
+            self.assertEqual(trace['network_feed'],mode)
+            self.assertFalse(rep.blocked(service,'127.0.0.1',{}))
+        restored=Intelligence(self.app,self.routes.folder)
+        self.assertTrue(restored.reputation.blocked(service,'8.8.8.1',{}))
+        path.write_text(json.dumps(row))
+        with self.assertRaises(Invalid):
+            feeds.store(self.i.folder,'drop',feeds.decode('drop',path),'bad')
+        self.assertEqual(feeds.inspect_db(self.i.folder)['drop']['digest'],'sample')
+        # Isolated loopback-only fixture exercises the real HTTPS forwarding path.
+        before=len(self.received)
+        rep.index={0xffffffff:{0x7f000001}}
+        self.assertIn(b'403',await self.get('/ok'))
+        self.assertEqual(len(self.received),before)
+        self.assertEqual(self.routes.activity.events[0]['reason'],'Reputation list')
+        await self.call('network-feed',mode='off',service='portal')
+        self.assertIn(b'200 OK',await self.get('/ok'))
+
+    async def test_policy_write_failure(self):
+        await self.call('propose',service='portal',name='dotenv')
+        rule=next(iter(self.i.state['rules'].values()))
+        with patch.object(self.i,'save',side_effect=OSError('disk full')):
+            with self.assertRaises(OSError):
+                self.i.transition(rule,'block','test')
+        self.assertEqual(rule['state'],'pending')
+        self.assertIn(b'200 OK',await self.get('/.env'))
 
     async def test_approval(self):
         await self.call('propose',service='portal',name='dotenv')

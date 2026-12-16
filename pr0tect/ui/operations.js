@@ -18,6 +18,7 @@ function detailsFor(id){
  <p>${rows.length} retained HTTPS events · paths are private fingerprints · timestamps are local</p>`+
  rows.map(e=>`<article><b>${esc(e.service)} · ${esc(e.reason)} · ${e.status||'No response'}</b>
  <p>${when(e.time)} · ${esc(e.client)} · ${esc(e.route||'No path')} · ${fmt(e.ms,' ms')}</p>
+ ${e.network_feed?'<p>Network feed · '+esc(e.network_feed)+'</p>':''}
  ${e.upload?'<p>Upload · '+esc(e.upload)+' · '+esc(e.upload_mode)+' · '+fmt(e.upload_ms,' ms')+'</p>':''}
  ${e.origin_failure?'<p>Origin failure · '+esc(e.origin_failure)+'</p>':''}
  ${e.response?'<p>'+esc('Origin replied '+e.origin_status+' · '+(e.response==='response'?'Response inspected':'Inspection gap · '+e.response)+' · '+(e.result==='blocked'?'Withheld':'Delivered')+' · Response IDs '+(e.response_ids.join(', ')||'none reported'))+'</p>':''}
@@ -96,6 +97,12 @@ function operations(){
  if(!w.ready&&w.errors.length)alertRow('coral','Worker validation',w.errors.join(' '),'Review package integrity.');
  if(o.review_error)alertRow('amber','Finding reviews unavailable',o.review_error,'Check storage permissions.');
  const av=data.intelligence;
+ if(av?.network_assigned&&av.network_stale)alertRow('amber','IP reputation','Network list is stale or unavailable.','Review IP reputation and refresh DROP.');
+ if(av?.kev_gap)alertRow('coral','Exploited vulnerabilities',av.kev_gap+' service findings without an active path check.','Open KEV monitoring and prioritize vendor fixes.');
+ if(av?.critical_gap)alertRow('coral','Critical coverage gaps',av.critical_gap+' service findings without an active path check.','Review Protection coverage and vendor guidance.');
+ if(av?.kev_changes)alertRow('amber','KEV changes',av.kev_changes+' catalog changes received in seven days.','Review KEV monitoring and inventory.');
+ if(av?.lab_failed)alertRow('amber','Lab history',av.lab_failed+' failed tests among recent runs.','Review the latest results for each rule in Rule testing lab.');
+ if(av?.pending)alertRow('amber','Pending rules',av.pending+' proposals await review.','Check the Approval Queue before monitoring.');
  if(av?.upload_enabled&&(av.upload_error||av.upload_stale||(!av.upload_signatures&&!av.upload_loading)))
   alertRow(av.upload_signatures?'amber':'coral','Upload inspection',av.upload_stale?'Daily database is stale.':'Check the scanner and service assignments.','Open Upload protection for details.');
  const malware=events.filter(e=>e.upload==='detected');
@@ -235,7 +242,7 @@ function checkReport(){
    ${['block','monitor'].includes(d.upload)?i.upload_signatures?.toLocaleString()+' malware signatures for eligible bodies'+(i.upload_stale?' · Stale database':''):d.upload_mode?' · Review assignment and scanner status':' · Enable in Upload protection'}</p>
    <p>Retained traffic · ${hits.size} distinct OWASP attack rules matched in ${rows.length} request records in the selected window.</p>`;
  }).map(x=>'<article>'+x+'</article>').join('');
- return `<p>As of ${when(o.at)}. Each rule can detect many variants. A unique threat total is unavailable.
+ return `<p>IPv4 reputation · ${fmt(i.network_count)} network ranges · ${i.network_assigned} assignments. Review service bindings under IP reputation.</p><p>As of ${when(o.at)}. Each rule can detect many variants. A unique threat total is unavailable.
  Rules can overlap, skip requests or apply only to certain paths, methods and paranoia levels. A loaded rule may never run on a given request.</p>
  <p>CVE records describe vulnerabilities. Only applicable, deployed checks inspect traffic. Templates await activation until assigned and approved.</p>
  ${sections||'<p>No services configured. There is no current HTTPS traffic route.</p>'}`;
