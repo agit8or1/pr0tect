@@ -12,7 +12,7 @@ function intelSummary(i){
  const count=(source,value)=>value==null?(i.sync?.[source]||'Unknown'):value.toLocaleString();
  const tile=(action,label,n)=>`<button data-action="${action}"><span>${label}</span><b>${esc(n)}</b></button>`;
  const metrics=[['Critical gaps',i.critical_gap,'priorities:critical_gap'],['Pending',i.pending,'queue'],
-  ['Uncovered',i.uncovered,'priorities:uncovered'],['Monitor',i.monitoring,'priorities:monitoring'],['Partial',i.partial,'priorities:partial'],['Unknown',i.unknown,'priorities:unknown'],
+  ['Uncovered',i.uncovered,'priorities:uncovered'],['Monitor',i.monitoring,'priorities:monitoring'],['Partial',i.partial,'priorities:partial'],['Uncertain versions',i.unknown,'priorities:unknown'],
   ['Feeds',i.active_job?i.active_job.toUpperCase()+' running':i.failures?i.failures+' errors':i.sources+' synced','jobs']];
  return `<section class="intelSummary" aria-label="Threat intelligence">
  <div class="intelCounts">

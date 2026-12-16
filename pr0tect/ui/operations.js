@@ -232,6 +232,7 @@ function checkReport(){
    · ${w.response?'Requests and responses':'Requests only'}</p>
    <p>${w.ids} loaded IDs include ${w.conditions} conditional rules. <b>${w.tagged} carry attack tags</b>.
    ${w.removed} attack rules removed by configuration.</p>
+   <button type="button" class="ghost" data-policy-rules="${esc(s.name)}">Inspect ${esc(s.name)} rules and matches →</button>
    <p>At or below configured PL ${fmt(w.level)} · ${fmt(w.within)} attack rules with level tags.
    ${Object.entries(w.levels).map(([k,n])=>/^([1-4])$/.test(k)?'PL '+k+' · '+n:'Unspecified · '+n).join(' / ')}</p>`:
    '<p class="coral">WAF unavailable. Check worker health in Ruleset management.</p>')+
@@ -259,10 +260,10 @@ function coverageBar(c){
  ${['rce','sqli','xss'].map(t=>link(t,t==='sqli'?'SQLi':t.toUpperCase(),c?(c.categories[t]||0):null)).join('')}
  <button data-action="intel:managed">Managed templates <b>${fmt(data.intelligence?.templates)}</b></button>
  ${button('prefs:catalog','All rules →','link')}
- <div class="coverageNames"><button data-action="coverage:checks"><b>What gets checked?</b> · ${running.filter(s=>s.waf).length}/${checks.length} HTTPS with WAF · ${paths} path checks</button>${malwareBadge(data.intelligence)}${c?.cves.length?`<span>Named in loaded rules</span>${c.cves.slice(0,4).map(id=>button('coverage:'+id,esc(id),'link')).join('')}${c.cves.length>4?button('coverage:cve','View all CVEs','link'):''}`:''}</div></div>`;
+ <div class="coverageNames"><button data-action="coverage:checks"><b>What gets checked?</b> · ${running.filter(s=>s.waf).length}/${checks.length} HTTPS with WAF · ${paths} path checks</button>${malwareBadge(data.intelligence)}${c?.cves.length?`<span>Rule references</span>${c.cves.slice(0,4).map(id=>button('coverage:'+id,esc(id),'link')).join('')}${c.cves.length>4?button('coverage:cve','View all CVEs','link'):''}`:''}</div></div>`;
 }
 
-async function coverageDetails(key){
+async function coverageDetails(key,initialService=""){
  const dialog=document.createElement('dialog');
  dialog.className='opsDetail coverageDetail';
  dialog.setAttribute('aria-labelledby','coverageTitle');
@@ -274,6 +275,10 @@ async function coverageDetails(key){
  if(key==='checks'){
   dialog.querySelector('h2').textContent='What gets checked?';
   body.innerHTML=checkReport();
+  body.onclick=e=>{
+   const target=e.target.closest('[data-policy-rules]');
+   if(target){dialog.close();dialog.remove();coverageDetails('tagged',target.dataset.policyRules);}
+  };
   return;
  }
  try{
@@ -295,20 +300,65 @@ async function coverageDetails(key){
    ${tags.map(t=>`<option value="${esc(t)}">${esc(t.toUpperCase())} (${c.categories[t]})</option>`).join('')}</select></label>
    <label>HTTPS service<select id="coverageService"><option value="">All ready workers</option>${options(c.services)}</select></label>
    <label>Search<input type="search" id="coverageQuery" placeholder="CVE, rule ID or description"></label></div>
+   <div id="policySummary" class="policySummary"></div>
    <div id="coverageRefs"></div><strong id="coverageTotal" role="status"></strong><div id="coverageRows"></div>`;
   const select=$('coverageView'),query=$('coverageQuery'),service=$('coverageService');
   select.value=view;
+  if(initialService){
+   if(!c.services.includes(initialService))throw Error('This route is no longer running. Refresh the dashboard.');
+   service.value=initialService;
+  }
+  let scope='all';
+  const summary=$('policySummary');
+  summary.onclick=e=>{
+   const target=e.target.closest('[data-scope]');
+   if(target){scope=target.dataset.scope;select.value='tagged';query.value='';draw();summary.querySelector('[aria-pressed=true]')?.focus();}
+  };
   if(c.cves.includes(key))query.value=key;
   function policyNote(r){
    const names=service.value?[service.value]:c.services.length?r.services:[''];
    const higher=names.filter(n=>c.levels[n]!=null&&Number(r.level)>c.levels[n]);
-   return higher.length?'<div class="amber">Above policy level · '+esc(higher.map(n=>(n||'Default')+' PL '+c.levels[n]).join(', '))+'</div>':'';
+   const removed=names.filter(n=>c.removals[n]?.includes(r.id));
+   const show=names=>esc(names.map(n=>n||'Default').join(', '));
+   return (higher.length?'<div class="amber">Above policy level · '+show(higher)+'</div>':'')+
+    (removed.length?'<div class="amber">Removed by ID · '+show(removed)+'</div>':'');
+  }
+  function breakdown(scoped){
+   const name=service.value;
+   if(!name&&c.services.length){
+    summary.textContent='Select an HTTPS service to see its policy limits and its own matches.';
+    return;
+   }
+   if(c.unavailable.includes(name)){summary.textContent='Worker unavailable. Check worker health before relying on this policy.';return;}
+   const level=c.levels[name],removed=new Set(c.removals[name]);
+   const groups={all:'All tagged',within:'Within level',above:'Above level',unknown:'Level unknown',removed:'Removed'};
+   const ids=Object.fromEntries(Object.keys(groups).map(k=>[k,new Set()]));
+   for(const r of scoped){
+    if(r.directive!=='SecRule'||!r.tags.length)continue;
+    ids.all.add(r.id);
+    const group=removed.has(r.id)?'removed':!level||!/^[1-4]$/.test(r.level)?'unknown':Number(r.level)<=level?'within':'above';
+    ids[group].add(r.id);
+   }
+   summary.innerHTML=`<strong>${esc(name||'Default workers')} · Paranoia level ${fmt(level)}</strong>
+    <div class="actions">${Object.entries(groups).map(([k,label])=>`<button type="button" class="ghost" data-scope="${k}" aria-pressed="${scope===k}">${label} · ${ids[k].size}</button>`).join('')}</div>
+    Counts cover attack-tagged rules before search. Rules within the configured level can still be skipped because of request conditions or exceptions.
+    ${name?'Matches count retained requests for this service instance and CRS release.':'No running HTTPS service. Matches include historical requests.'}`;
+   return ids[scope];
   }
   function draw(){
    const mode=select.value,term=query.value.trim().toLowerCase();
    const scoped=rows.filter(r=>!service.value||r.services.includes(service.value));
+   const totals=new Map();
+   for(const r of scoped)if(r.directive==='SecRule'){
+    for(const tag of new Set(r.tags))totals.set(tag,(totals.get(tag)||0)+1);
+   }
+   for(const option of Array.from(select.options).slice(3)){
+    option.textContent=option.value.toUpperCase()+' ('+(totals.get(option.value)||0)+')';
+   }
+   const allowed=breakdown(scoped);
+   if(select.value!=='tagged')summary.querySelectorAll('[aria-pressed]').forEach(b=>b.setAttribute('aria-pressed','false'));
    const refs=[...new Set(scoped.filter(r=>r.directive==='SecRule').flatMap(r=>r.cves))].sort();
-   const found=scoped.filter(r=>(mode==='loaded'||r.directive==='SecRule'&&(mode==='tagged'?r.tags.length:mode==='cve'?r.cves.length:r.tags.includes(mode)))&&
+   const found=scoped.filter(r=>(mode==='loaded'||r.directive==='SecRule'&&(mode==='tagged'?r.tags.length&&(!allowed||allowed.has(r.id)):mode==='cve'?r.cves.length:r.tags.includes(mode)))&&
     [r.id,r.label,r.severity,r.source,...r.categories,...r.tags,...r.cves,...r.refs].join(' ').toLowerCase().includes(term));
    $('coverageRefs').innerHTML=mode==='cve'?`<p>These CVEs are named in rule metadata. A generic rule can detect other attacks. A reference alone does not guarantee prevention.</p>
     <div class="actions">${refs.map(v=>`<button class="ghost" data-ref="${esc(v)}">${esc(v)}</button>`).join('')}</div>
@@ -316,16 +366,23 @@ async function coverageDetails(key){
     <p>Includes historical notes and disabled examples. These references do not count as signatures or matches.</p>
     ${Object.keys(notes).sort().map(v=>`<p><b>${esc(v)}</b> · ${esc(notes[v].map(([file,line])=>file+' L'+line).join(', '))}</p>`).join('')}</details>`:'';
    $('coverageTotal').textContent=c.unavailable.includes(service.value)?'Worker unavailable for this service':found.length+' matching rule IDs';
-   $('coverageRows').innerHTML=found.map(r=>`<article><strong>${esc(r.id+' · '+r.label)}</strong>
+   const local=found.map(r=>{
+    if(!service.value)return r;
+    const hit=r.by_service[service.value];
+    return {...r,services:[service.value],excluded:r.excluded.filter(n=>n===service.value),
+     matches:hit?.matches||0,last:hit?.last};
+   });
+   $('coverageRows').innerHTML=local.map(r=>`<article><strong>${esc(r.id+' · '+r.label)}</strong>
     <div>${esc([...r.cves,...r.categories,r.severity,'PL '+r.level].join(' · '))}</div>
-    <small>${esc(r.source)} · ${r.removed?'Removed by ID':esc(r.services.join(', ')||'No assigned listener')}</small>
+    <small>${esc(r.source)} · ${esc(r.services.join(', ')||'No assigned listener')}</small>
     ${policyNote(r)}${r.excluded.length?'<p>Scoped exceptions · '+esc(r.excluded.join(', '))+'</p>':''}
     <details><summary>${fmt(r.matches)} retained matches · Details</summary>
     ${esc([r.directive,'Last match '+when(r.last),...r.refs,...r.exclusions].join(' · '))}</details></article>`).join('');
   }
   $('coverageRefs').onclick=e=>{if(e.target.dataset.ref){query.value=e.target.dataset.ref;draw();query.focus();}};
-  select.onchange=()=>{query.value='';draw();};
-  service.onchange=query.oninput=draw;
+  select.onchange=()=>{scope='all';query.value='';draw();};
+  service.onchange=()=>{scope='all';draw();};
+  query.oninput=draw;
   draw();
  }catch(error){body.textContent=error.message+' Close and retry after checking worker health.';}
 }

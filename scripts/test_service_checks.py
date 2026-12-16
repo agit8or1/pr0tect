@@ -52,3 +52,37 @@ class Checks(unittest.TestCase):
         self.app.customers.paused=lambda s:True
         d=self.read()
         self.assertEqual((d['running'],d['custom'],d['upload'],d['waf']),(False,0,'stopped',None))
+
+    def test_catalog_scope_and_retired_instances(self):
+        from collections import deque
+        import time
+        self.service.instance='now'
+        other=NS(server=self.service.server,c=dict(self.service.c,name='second'),instance='another')
+        items={'web':self.service,'second':other}
+        def event(instance,age=0,package='test'):
+            return dict(kind='https',time=int(time.time())-age,crs=package,instance=instance,ids=['1','1'])
+        events=deque([event('another'),event('now',1),event('now',3),event('retired',5),event('now',6,'old')])
+        self.app.listeners=NS(items=items,activity=NS(events=events))
+        fw=self.app.firewall
+        fw.manifest=manifest=self.pool.manifest
+        manifest.update(files=[],loaded=[])
+        for row in manifest['rows']:
+            row.update(cves=[])
+        fw.pools['second']=NS(manifest=dict(manifest,removed=['1']),health=self.pool.health)
+        fw.state=dict(current=dict(policies={'web':dict(rule='1')}))
+        fw.status=lambda:{}
+        ops=Operations(self.app)
+        def read():
+            return ops.catalog(dict(signatures=[dict(id='1')]))
+        data=read()
+        row=data['signatures'][0]
+        self.assertEqual(row['matches'],4)
+        self.assertEqual(row['by_service']['web'],dict(matches=2,last=events[1]['time']))
+        self.assertEqual(row['by_service']['second']['matches'],1)
+        self.assertEqual(data['coverage']['removals'],dict(web=['2'],second=['1']))
+        self.assertEqual(data['coverage']['tagged'],3)
+        self.app.customers.paused=lambda s:s is other
+        self.assertEqual(read()['signatures'][0]['services'],['web'])
+        self.service.server=NS(is_serving=lambda:False)
+        self.assertEqual(read()['coverage']['services'],[])
+        self.assertEqual(read()['signatures'][0]['services'],[])

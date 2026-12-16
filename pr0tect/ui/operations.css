@@ -124,3 +124,10 @@
 #intelBody .intelPanel .actions button{height:auto;min-height:34px;max-width:100%;padding:6px 10px;line-height:1.35;white-space:normal;margin:0}
 #intelBody .intelPanel .actions label{display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:100%}
 .opsHead [data-action="customers"]{margin-right:8px}
+
+.policySummary{padding:10px 0;line-height:1.5;color:var(--muted)}
+.policySummary .actions{margin:6px 0;flex-wrap:wrap}
+.policySummary button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--blue);color:var(--blue)}
+.coverageDetail .ghost{padding:6px 10px}
+.coverageDetail .coverageFilters :is(select,input){border:1px solid var(--line);border-radius:6px;padding:7px;color:var(--text);background:var(--card)}
+.coverageDetail form{width:max-content;margin-left:auto;z-index:1;background:var(--card)}

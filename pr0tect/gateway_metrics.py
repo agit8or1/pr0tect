@@ -86,10 +86,13 @@ class Operations:
             events.pop()
         return [e for e in events if e['kind']=='https']
 
+    def inspecting_route(self, item):
+        return bool(item.server and item.server.is_serving() and not self.app.customers.paused(item))
+
     def coverage(self):
         fw = self.app.firewall
         services = [s.c['name'] for s in self.app.listeners.items.values()
-                    if s.server and s.c['kind']=='https']
+                    if s.c['kind']=='https' and self.inspecting_route(s)]
         pools = {name:fw.pools.get(name, fw.pools['']) for name in services or ['']}
         ready = {name:p.manifest for name,p in pools.items() if p.manifest and p.health()['ready']}
         if not ready:
@@ -101,7 +104,10 @@ class Operations:
                     assignments.setdefault(code, []).append(name)
                 else:
                     assignments.setdefault(code, [])
-        rows = [r for r in self.app.settings.signatures.values() if r['id'] in assignments and r['directive']=='SecRule']
+        # Derive counts from ready workers, including per-service response rules.
+        unique = {id(m):m for m in ready.values()}
+        rows = list({r['id']:r for m in unique.values() for r in m['rows']
+                     if r['id'] in assignments and r['directive']=='SecRule'}.values())
         counts = Counter(t for r in rows for t in set(r['tags']))
         return dict(ids=len(assignments), conditions=len(rows), tagged=sum(bool(r['tags']) for r in rows),
                     categories=dict(counts), linked=sum(bool(r['cves']) for r in rows),
@@ -124,7 +130,7 @@ class Operations:
         result={}
         cache={}
         for name,item in intel.services().items():
-            running=bool(item.server and item.server.is_serving() and not self.app.customers.paused(item))
+            running=self.inspecting_route(item)
             pool=fw.pools.get(name,fw.pools[''])
             manifest=pool.manifest
             waf=None
@@ -180,22 +186,35 @@ class Operations:
     def catalog(self,settings):
         fw = self.app.firewall
         manifest = fw.manifest or {}
+        instances = {item.instance:name for name,item in self.app.listeners.items.items()
+                     if item.c['kind']=='https'}
+        scoped = {}
         hits = Counter()
         last = {}
         for event in self.events():
-            if event.get('crs')!=manifest.get('package'):
+            if not manifest.get('package') or event.get('crs')!=manifest['package']:
                 continue
-            for code in event.get('ids',[]):
+            name = instances.get(event.get('instance'))
+            for code in set(event.get('ids',[])):
+                if name:
+                    record = scoped.setdefault(code,{}).setdefault(name,dict(matches=0,last=event['time']))
+                    record['matches'] += 1
+                    record['last'] = max(record['last'],event['time'])
                 hits[code]+=1
-                last.setdefault(code,event['time'])
+                last[code] = max(last.get(code,0),event['time'])
         policies = fw.state['current']['policies']
         settings['coverage'], assignments = self.coverage()
         for row in settings['signatures']:
             code = row['id']
             row['loaded'] = code in assignments
             row.update(matches=hits[code] if row['loaded'] else None,last=last.get(code),
-                       services=assignments.get(code,[]),
+                       by_service=scoped.get(code,{}),services=assignments.get(code,[]),
                        excluded=[k for k,p in policies.items() if p.get('rule')==code])
+        if settings['coverage']:
+            # Keep detail off the polling endpoint. Removed IDs can differ by worker.
+            settings['coverage']['removals'] = {
+                name:fw.pools.get(name,fw.pools['']).manifest.get('removed',[])
+                for name in settings['coverage']['levels']}
         settings['manifest'] = {k:v for k,v in manifest.items() if k!='rows'}
         settings['rulesets'] = fw.status()
         return settings

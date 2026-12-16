@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.21",
+      "date": "2026-12-16",
+      "title": "Service rule coverage and match history",
+      "changes": [
+        "Open What gets checked? to see which rules fall within each HTTPS service’s configured level, which are above it, and which have missing levels or ID removals.",
+        "Filter match history by service instance and CRS version. Omit paused and stopped routes from worker assignments."
+      ]
+    },
+    {
       "version": "0.1.0-beta.20",
       "date": "2026-12-16",
       "title": "Simpler navigation and reviewed CVE drafts",

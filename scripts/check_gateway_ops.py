@@ -187,6 +187,23 @@ async def browser(app,output,origin=None):
         await expect(page.locator('.coverageBody')).to_contain_text('Upload scanning · off')
         await expect(page.locator('.coverageBody')).to_contain_text('distinct OWASP attack rules matched')
         await page.screenshot(path=output/'service-checks.png')
+        await page.locator('[data-policy-rules="portal"]').click()
+        await expect(page.locator('#coverageService')).to_have_value('portal')
+        w=check['waf']
+        unknown=sum(count for level,count in w['levels'].items() if level not in ('1','2','3','4'))
+        counts=dict(all=w['tagged'],within=w['within'],removed=w['removed'],unknown=unknown,
+                    above=w['tagged']-w['within']-w['removed']-unknown)
+        for group,count in counts.items():
+            control=page.locator(f'#policySummary [data-scope="{group}"]')
+            await expect(control).to_contain_text('· '+str(count))
+            await control.click()
+            await expect(page.locator('#coverageRows article')).to_have_count(count)
+            if group=='within':
+                await page.screenshot(path=output/'service-policy.png')
+        print('Policy groups',counts,flush=True)
+        await page.select_option('#coverageService','')
+        await expect(page.locator('#coverageRows article')).to_have_count(w['tagged'])
+        await expect(page.locator('#policySummary')).to_contain_text('Select an HTTPS service')
         await page.keyboard.press('Escape')
         for item in ['Category','Signature','Severity','Path','Service traffic','WAF latency','Source']:
             await page.select_option('#opsGroup',label=item)
