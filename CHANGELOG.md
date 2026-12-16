@@ -2,6 +2,13 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.10.dev.3 · Development branch
+
+- Add a restricted portal, customer policies, versioned SQLite state, role assignments and customer-specific event views.
+- Add private TCP hostname and source dispatch, health-based primary and least-connection pools, affinity and draining.
+- Add endpoint worksheets, map filters, draft storage, service presets and measured isolated gateway checks.
+- Review [deployment and downgrade precautions](docs/TENANT_GATEWAY.md) before using an isolated guest. The main release remains unchanged.
+
 ## v0.1.0-beta.10.dev.1 · Local development
 
 - Add tenant network contexts, shared HTTPS routing, private RD Gateway pairs and health-aware round robin and weighted pools to the managed gateway.

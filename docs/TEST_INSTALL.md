@@ -1,5 +1,7 @@
 # Standalone gateway installation
 
+> **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
+
 > **Development only.** These pins target the private development preview. Use a disposable isolated guest only. Never repair an operating gateway with this preview. See [private development testing](DEVELOPMENT_GATEWAY.md) for the local archive procedure. GitHub update checks on main cannot install this preview.
 
 [Full deployment and operations guide](OPERATIONS.md) · [Firewall and NAT](OPERATIONS.md#configure-the-firewall) · [Fresh install](#fresh-install-and-enrollment)

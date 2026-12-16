@@ -1,5 +1,7 @@
 # Protect a live service
 
+> **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
+
 [Managed features and remaining field work](MANAGED_ROADMAP.md)
 
 [Inbound WAF, private TCP, UDP DNS, metrics and automatic certificate renewal](PROTECTION.md)

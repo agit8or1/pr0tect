@@ -1,5 +1,7 @@
 # Managed gateway settings
 
+> **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
+
 > See [development preview and acceptance results](DEVELOPMENT_GATEWAY.md) for tenant networks, shared HTTPS, backend pools, private RD Gateway pairs and Threat Intelligence. The following notes describe the earlier release.
 
 [WAF inventory, policy controls, dashboard evidence and open acceptance items](GATEWAY_ACCEPTANCE.md).
@@ -8,7 +10,7 @@ Open **Settings** on the private management dashboard. These controls apply to t
 
 ## Users and sessions
 
-Create an administrator invitation using a unique lowercase name. Deliver the link privately. It opens once, expires in 15 minutes and is lost on restart. The recipient chooses a password and confirms an authenticator code. Cancel an unused invitation before issuing a replacement. Each dashboard account has full administrator privileges. There is no read-only dashboard role in this build.
+Create an administrator invitation using a unique lowercase name. Deliver the link privately. It opens once, expires in 15 minutes and is lost on restart. The recipient chooses a password and confirms an authenticator code. Cancel an unused invitation before issuing a replacement. The legacy Settings invitation grants platform privileges. Use Customers to invite a delegated administrator or read-only auditor in the development preview.
 
 Disable or sign out another administrator to invalidate their sessions and pending invitations. You cannot disable yourself from the dashboard. Under **Admin access & MFA**, review source networks, local country mappings and session idle limits. Keep console access for recovery. Use **Audit history** to review account operations.
 

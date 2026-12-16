@@ -1,4 +1,6 @@
-# Private gateway preview · 0.1.0-beta.10.dev.1
+# Archived local preview · 0.1.0-beta.10.dev.1
+
+> **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
 
 This development checkout adds routing and intelligence to the managed gateway. It is unpublished. The running installation and GitHub update channel have not changed. Keep testing isolated from customers. The earlier [beta.9 report](GATEWAY_ACCEPTANCE.md) describes a different build.
 

@@ -1,5 +1,7 @@
 # Gateway acceptance · 16 December 2026
 
+> **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
+
 > See [development preview and acceptance results](DEVELOPMENT_GATEWAY.md) for tenant networks, shared HTTPS, backend pools, private RD Gateway pairs and Threat Intelligence. The following notes describe the earlier release.
 
 **Beta v0.1.0-beta.9 · Partial implementation, isolated validation only.** The development build uses native ModSecurity workers. The installed systemd gateway was neither changed nor interrogated for traffic. These figures describe the host packages and the development worker pair. A field operator still needs to verify routing, origin isolation and application compatibility. No production or pilot approval is implied.
