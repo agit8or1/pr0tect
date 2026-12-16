@@ -131,3 +131,14 @@ These are automated checks. Human review should confirm that a new administrator
 Use `PYTHONPATH=. python scripts/web_listener_smoke.py ListenerSmoke.test_listener` with the test dependencies on an isolated Linux runner. The listener, eight concurrent clients and echo server share an event loop and disposable state. The first run opens fresh TLS connections. The second uses explicit keep-alive with 12 requests per client connection. After 96 warm-up requests per run, clients send 640 reads, 240 valid 8 KiB JSON requests and 80 invalid submissions. The test checks response status and body, origin call count, listener counters and upstream TLS connections (880 fresh or 80 reused per measured run). It prints only aggregate performance measurements.
 
 Timings start before client connection setup and end after response validation. The rate includes client shutdown. Percentiles use nearest rank within each request type. This short closed-loop sample has no inspection-off baseline, separate machines or sustained load. Do not use it for the 200-connection capacity decision.
+
+### December 16 listener smoke
+
+The [development candidate](https://github.com/agit8or1/pr0tect/commit/4c8ac63d6a8f2f40f6bbaf89c3e97f1b390c28b7) completed both modes on a shared Linux runner using synthetic certificates and eight clients. [Aggregate observations](web-listener-smoke-20261216.jsonl) contain only counts and timings.
+
+| Mode | Verified responses | Requests/s | Upstream TLS connections | Read p95 / p99 ms | JSON p95 / p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fresh | 960 | 285.31 | 880 | 38.489 / 47.582 | 38.708 / 69.565 |
+| Reuse | 960 | 1549.03 | 80 | 26.646 / 34.857 | 4.924 / 5.284 |
+
+Each mode forwarded 880 requests and denied 80 before forwarding. Neither recorded unexpected errors or uninspected rule inputs. This short test exercised the live listener, with no load ceiling or inspection-off control established. It cannot satisfy the dedicated P6-05 capacity trial. Do not extrapolate either throughput value to customer workloads.

@@ -2,7 +2,7 @@
 
 **Hold installation.** The target for December 21, 2026 is an isolated web rehearsal with a report of every unfinished roadmap item. Full functionality remains the installation criterion. A web rehearsal alone cannot meet that criterion.
 
-## Evidence as of December 15
+## Evidence as of December 16
 
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
@@ -13,6 +13,8 @@
 These counts require complete implementation, both types of test evidence and no open blocker. The [progress chart](../README.md#development-status) also awards partial credit. Neither measure grants deployment approval.
 
 The December 15 [first-run browser rehearsal](WEB_SERVICES.md#reproduce-the-checks) exercised private setup, an enrollment correction, a failed connection, a busy listener port, monitoring and blocking on loopback. The [short capacity runs](CAPACITY.md#december-15-regression-check) missed performance targets. Human usability review remains open. No acceptance credit was added.
+
+December 16 checks covered the running and staged application revisions, missing launcher and unavailable rollback metadata. Browser tests covered the authenticated status page, hardware planning, first setup and service onboarding. Local [listener smoke results](WEB_SERVICES.md#december-16-listener-smoke) are closed-loop measurements without a paired inspection-off baseline. No new acceptance credit.
 
 The web pilot still needs [dedicated capacity trials](CAPACITY.md) and [independent release review](RELEASE_REVIEW.md). Five of six short-run pairs missed a latency target. The dedicated test requires a four-vCPU gateway with 8 GiB of memory, a separate client and a separate origin. Independent review requires an assessor and trusted release and reviewer keys.
 
