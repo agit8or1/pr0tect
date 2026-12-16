@@ -460,7 +460,7 @@ class Intelligence:
 
     async def job(self,name):
         if name=='signatures':
-            await self.app.firewall.request('lts',{},'scheduler',self.app.listeners)
+            await self.app.firewall.request('discover',{},'scheduler',self.app.listeners)
             require(patches.load_pack()==self.pack,'Pack changed. Review the gateway release.')
         elif name=='regression':
             fw=self.app.firewall

@@ -154,7 +154,12 @@ class Rulesets:
         self.state = new
 
     def status(self):
+        offer=self.state.get('stable')
+        installed=self.manifest['package'].split('-')[0] if self.pools and self.manifest else ''
+        newer=bool(offer and re.fullmatch(r'\d+\.\d+\.\d+',installed) and
+                   tuple(map(int,offer['version'].split('.')))>tuple(map(int,installed.split('.'))))
         return dict({k:self.state[k] for k in ('latest','checked','updated','error','history')},
+                    stable=offer,stable_checked=self.state.get('stable_checked'),newer=newer,
                     rollback=bool(self.state['previous']),policies=self.state['current']['policies'],
                     workers={k:p.health() for k,p in self.pools.items()})
 
@@ -230,16 +235,24 @@ class Rulesets:
                 return await self.change(op,data,actor,routes)
             except (Invalid,OSError,ValueError,KeyError,Refused,subprocess.SubprocessError,zipfile.BadZipFile) as exc:
                 reason = str(exc)[:240] if isinstance(exc,(Invalid,OSError)) else 'Release verification failed. Check GPG and network access.'
-                if op in ('stage','check','lts','approve'):
+                if op in ('stage','check','lts','approve','discover','preview'):
                     self.save(error=reason)
                 raise Invalid(reason) from None
 
     async def change(self,op,data,actor,routes):
         now = int(time.time())
-        if op in ('check','lts'):
+        if op in ('check','lts','discover','preview'):
             release = await asyncio.to_thread(latest,True) if op=='lts' else await asyncio.to_thread(latest)
-            self.save(latest=release,checked=now,error='')
-            return self.status()
+            changes={} if op=='lts' else dict(stable=release,stable_checked=now)
+            if op!='discover':
+                changes.update(latest=release,checked=now)
+            self.save(**changes,error='' if op!='discover' else self.state['error'])
+            if op!='preview':
+                return self.status()
+            # Check and stage under the same lock. A background job cannot switch channels.
+            if self.manifest and self.manifest['package'].split('-')[0]==release['version']:
+                return dict(current=True,version=release['version'])
+            op='stage'
         current = self.state['current']
         services = [(n,s.c['host']) for n,s in routes.items.items() if s.c['kind']=='https']
         candidate = json.loads(json.dumps(current))
@@ -253,6 +266,7 @@ class Rulesets:
                 candidate['policies'][name] = data['policy']
             require(len(candidate['policies'])<=8,'Limit of eight dedicated policy pools.')
         elif op=='stage':
+            require(self.manifest,'No worker inventory available. Check worker status first.')
             require(not self.manifest['modified'] and not self.manifest['extras'],
                     'Local CRS changes found. Review manually before replacing this ruleset.')
             release = self.state['latest']

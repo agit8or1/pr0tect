@@ -77,6 +77,31 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
             await fw.start()
         self.assertFalse(fw.available)
 
+    async def test_stable_discovery_preserves_manual_lts_and_pending_approval(self):
+        root=Path(self.enterContext(TemporaryDirectory()))
+        fw=Rulesets(root)
+        self.addAsyncCleanup(fw.close)
+        await fw.start()
+        routes=SimpleNamespace(items={})
+        old=fw.manifest
+        lts=dict(channel='4.x LTS',version='4.25.2')
+        stable=dict(channel='latest',version='99.10.1')
+        fw.pending=dict(ticket='retained')
+        with patch('pr0tect.rulesets.latest',side_effect=[lts,stable]) as fetch:
+            await fw.request('lts',{},'operator',routes)
+            status=await fw.request('discover',{},'scheduler',routes)
+            self.assertEqual([c.args for c in fetch.call_args_list],[(True,),()])
+        self.assertEqual(status['latest'],lts)
+        self.assertTrue(status['newer'])
+        self.assertEqual(Rulesets(root).status()['stable'],stable)
+        self.assertIs(fw.manifest,old)
+        self.assertEqual(fw.pending['ticket'],'retained')
+        with patch('pr0tect.rulesets.latest',return_value=dict(version=old['package'].split('-')[0])),patch('pr0tect.rulesets.verify') as verify_release:
+            self.assertTrue((await fw.request('preview',{},'operator',routes))['current'])
+            verify_release.assert_not_called()
+        self.assertFalse(fw.status()['newer'])
+        self.assertIsNone(fw.status()['updated'])
+
     async def test_policy_and_rollback(self):
         root = Path(self.enterContext(TemporaryDirectory()))
         fw = Rulesets(root)

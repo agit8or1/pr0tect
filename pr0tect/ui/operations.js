@@ -95,9 +95,9 @@ function operations(){
  if(!w.ready&&w.errors.length)alertRow('coral','Worker validation',w.errors.join(' '),'Review package integrity.');
  if(o.review_error)alertRow('amber','Finding reviews unavailable',o.review_error,'Check storage permissions.');
  if(r.error)alertRow('coral','Ruleset operation failed',r.error,'Review Ruleset management.');
- const stale=!r.checked||o.at-r.checked>7*86400;
+ const stale=!r.stable_checked||o.at-r.stable_checked>7*86400;
  if(stale)alertRow('amber','Signature freshness unknown','No successful check in seven days.','Check official releases in Ruleset management.');
- else if(r.latest.version!==w.package?.split('-')[0])alertRow('amber','Review release '+r.latest.version,'Installed version differs.','Stage the release and review regression results.');
+ else if(r.newer)alertRow('amber','Review CRS '+r.stable.version,'A newer signature release is available.','Choose Update signatures to verify and preview it.');
  for(const [k,v] of Object.entries(o.hardware))if(v>=90)alertRow('amber',k.toUpperCase()+' pressure',v+'% in use.','Review host capacity.');
  if(gaps.length)alertRow('coral','Inspection gaps',gaps.length+' affected events.','Check worker health and confirm that the origin honors identity encoding.',gaps);
  if(data.signatures.delivery.startsWith('Failed'))alertRow('coral','Webhook failure',data.signatures.delivery,'Test alert delivery.');
@@ -148,7 +148,7 @@ function operations(){
  <div class="opsStrip"><button data-action="prefs:rulesets"><b>${esc(w.engine||'Engine unknown')}</b><small>${total('workers')} workers · ${total('queue')} queued · ${total('rejected')} rejected · ${total('restarts')} restarts</small></button>
  <button data-action="prefs:catalog"><b>OWASP CRS ${esc(w.package||'Unknown')}</b><small>${ruleSummary}</small></button>
  <button data-action="prefs:rulesets"><b>${Object.keys(r.policies).length?'Per-service policies':'Inbound blocking defaults'}</b><small>${Object.keys(r.policies).length?'Review levels & thresholds':'PL '+fmt(w.settings.level)+' · threshold '+fmt(w.settings.threshold)} · Outbound ${web.filter(s=>r.workers[s.name]?.settings.response).length||'off'}</small></button>
- <button data-action="prefs:rulesets"><b>${stale?'Check signatures':'Checked '+new Date(r.checked*1000).toLocaleDateString()}</b><small>${r.updated?'Updated '+when(r.updated):'Last update unknown'}</small></button></div>
+ <button data-action="crs:start"><b>${r.newer?'Update signatures · '+esc(r.stable.version):'Check & update signatures'}</b><small>${r.updated?'Updated '+when(r.updated):'Preview before activation'}</small></button></div>
  ${coverageBar(o.coverage)}
  ${intelSummary(data.intelligence)}
  <div class="opsGrid">
@@ -234,7 +234,7 @@ async function coverageDetails(key){
   const options=(list)=>list.map(v=>`<option>${esc(v)}</option>`).join('');
   const tags=[...new Set(rows.flatMap(r=>r.tags))].sort();
   const view=c.cves.includes(key)||['cve','linked'].includes(key)?'cve':tags.includes(key)?key:key==='tagged'?'tagged':'loaded';
-  body.innerHTML=`<p>CRS ${esc(s.manifest.package)} · ${c.ids} IDs in ${c.files} rule files plus setup · ${c.tagged} attack-tagged SecRule IDs</p>
+  body.innerHTML=`<div class="actions">${button('crs:start','Check & update signatures','primary')}</div><p>CRS ${esc(s.manifest.package)} · ${c.ids} IDs in ${c.files} rule files plus setup · ${c.tagged} attack-tagged SecRule IDs</p>
    <p>${c.services.length?'Loaded by ready HTTPS workers.':'Default workers only. No HTTPS listener is running.'}
    ${c.unavailable.length?'Unavailable: '+esc(c.unavailable.join(', '))+'.':''}
    Loading includes controls and higher paranoia levels. Policies and exclusions determine which rules run.</p>

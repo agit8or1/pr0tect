@@ -5,7 +5,8 @@ function rulesetView(s){
  const list=(name,value)=>`<details><summary>${esc(name)}</summary><pre class="ruleData">${esc(JSON.stringify(value,null,2))}</pre></details>`;
  return `<section class="surface"><h2>Ruleset management</h2><p>${esc(w.engine||'No worker report')} · ${esc(w.source||'Unknown source')} ${esc(w.package||'')} · ${fmt(w.loaded)} request files loaded.
  ${fmt(w.accepted_ids)} IDs occur in accepted files. Effective and active ID counts are unknown. The default pool inspects requests. Dedicated service pools can also inspect responses.</p>
- <p>Official ${esc(state.latest?.channel||'release')} ${esc(state.latest?.version||'Unknown')} · Last successful check ${when(state.checked)} · Last applied update ${when(state.updated)}</p>
+ <p>Latest stable release ${esc(state.stable?.version||'Unknown')} · Last stable check ${when(state.stable_checked)} · Last applied update ${when(state.updated)}</p>
+ <p>Selected for manual preview · ${esc(state.latest?.channel||'No selection')} ${esc(state.latest?.version||'')}</p>
  <p>To expand coverage, preview the latest signed OWASP rules. The gateway tests them in separate workers. Review the changes before approving activation.</p>
  <div class="actions">${button('crs:guided','Check & test latest rules','primary')}</div>
  <p class="amber">${esc(state.error)}</p><div class="actions">${button('crs:lts','Check 4.x LTS')} ${button('crs:check','Check latest')}
@@ -33,7 +34,59 @@ function loadPolicy(){
  for(const field of ['Mode','Threshold','Outbound','Level','Rule','Route','Arg'])$('policy'+field).value=p[field.toLowerCase()]??(field==='Outbound'?0:'');
 }
 document.addEventListener('change',e=>{if(e.target.id==='policyService')loadPolicy();});
+function signaturePanel(){
+ const r=data.ops?.rules;
+ if(!r)return '';
+ const w=r.workers[''];
+ return `<section class="surface softwarePanel"><h2>OWASP signatures · CRS ${esc(w.package||'Unknown')}</h2>
+ <p>${fmt(data.ops.coverage?.tagged)} loaded attack signatures. Updating the gateway keeps this ruleset. ${r.newer?'CRS '+esc(r.stable.version)+' is available for testing.':''}</p>
+ <div class="actions">${button('crs:start','Check & update signatures','primary')}${button('prefs:rulesets','Policies & rollback')}</div></section>`;
+}
+async function startSignatureUpdate(){
+ document.querySelector('dialog.coverageDetail[open]')?.close();
+ menu(false);
+ const dialog=document.createElement('dialog');
+ dialog.className='opsDetail';
+ dialog.setAttribute('aria-label','Update OWASP signatures');
+ dialog.innerHTML='<form method="dialog"><button class="ghost">Close</button></form><h2>Update OWASP signatures</h2><div id="signatureProgress" role="status"></div>';
+ document.body.append(dialog);
+ dialog.onclose=()=>dialog.remove();
+ dialog.showModal();
+ const area=dialog.querySelector('#signatureProgress');
+ area.textContent='Checking the latest signed release and testing it in isolated workers. Running rules stay in place until you approve.';
+ try{
+  const preview=await customerRequest('settings/crs-preview','{}',120000);
+  if(!dialog.open)return;
+  if(preview.error)throw Error(preview.error);
+  if(preview.current){
+   area.textContent='CRS '+preview.version+' is already installed. No newer release was found.';
+   return;
+  }
+  const {ticket,...report}=preview;
+  const a=report.changes.attacks;
+  area.innerHTML=`<h2>CRS ${esc(report.version)} passed validation</h2>
+   <p>Default worker · Loaded attack signatures <b>${a.before} → ${a.after}</b> · ${a.added.length} added · ${a.removed.length} removed</p>
+   <p>Review changed rules for your services. Approval replaces the rules across the gateway and keeps the previous configuration for rollback. Approval expires in five minutes.</p>
+   <details><summary>Tests, policies and changed IDs</summary><pre class="ruleData">${esc(JSON.stringify(report,null,2))}</pre></details>
+   <button class="primary" id="applySignatures">Approve and apply CRS ${esc(report.version)}</button>`;
+  area.querySelector('#applySignatures').onclick=async()=>{
+   area.textContent='Rechecking file integrity, worker readiness and regression tests before switching…';
+   try{
+    const result=await customerRequest('settings/crs-approve',JSON.stringify({ticket}),120000);
+    if(result.error&&!result.workers)throw Error(result.error);
+    if(['dashboard','software'].includes(page))await refresh();
+    const state=await customerRequest('settings/read','{}',30000);
+    const workers=Object.values(state.rulesets?.workers||{});
+    if(!state.coverage||!workers.length||workers.some(w=>!w.ready||w.package!==report.version))
+     throw Error('Could not confirm all worker pools. Check Ruleset management before retrying.');
+    area.textContent='Verified CRS '+report.version+' across '+workers.length+' worker pool(s). Dashboard coverage now includes '+state.coverage.tagged+' loaded attack signatures. '+(result.error||'');
+   }catch(e){area.textContent=e.message+' Check the current worker status in Ruleset management.';}
+  };
+ }catch(e){area.textContent='Preview failed. '+e.message+' No update was applied.';}
+ finally{if(['dashboard','software'].includes(page))refresh();}
+}
 async function rulesetAction(action){
+ if(action==='start')return startSignatureUpdate();
  const target=$('reviewResult');
  if(!target||target.dataset.pending)return;
  let body={};
@@ -53,16 +106,16 @@ async function rulesetAction(action){
  target.dataset.pending='yes';target.textContent='Validating…';target.scrollIntoView({block:'nearest'});
  try{
   if(action==='guided'){
-   target.textContent='Checking the official OWASP release…';
-   const check=await customerRequest('settings/crs-check','{}',30000);
-   if(check.error)throw Error(check.error);
-   if(!target.isConnected)return;
-   action='stage';
-   target.textContent='Verifying the package signature and testing worker compatibility. Current rules stay in place…';
+   action='preview';
+   target.textContent='Checking the latest signed release and testing worker compatibility. Current rules stay in place…';
   }
   const result=await customerRequest('settings/crs-'+action,JSON.stringify(body),120000);
   if(result.error)throw Error(result.error);
   if(!target.isConnected)return;
+  if(result.current){
+   target.textContent='CRS '+result.version+' is already installed. No newer release was found.';
+   return;
+  }
   if(result.ticket){
    reviewTicket=result.ticket;delete result.ticket;
    const a=result.changes.attacks;

@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.15",
+      "date": "2026-12-16",
+      "title": "Direct signature upgrades",
+      "changes": [
+        "Check, test and approve the latest signed OWASP rules directly from the dashboard or Software updates.",
+        "Scheduled checks find stable releases independently of manual LTS previews.",
+        "Remove installation event lists from the interface while retaining rollback and audit data."
+      ]
+    },
+    {
       "version": "0.1.0-beta.14",
       "date": "2026-12-16",
       "title": "Guided routing and rule setup",

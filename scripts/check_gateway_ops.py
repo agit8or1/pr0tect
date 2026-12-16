@@ -187,6 +187,35 @@ async def browser(app,output,origin=None):
             await page.keyboard.press('Escape')
         await page.locator('.opsHead').wait_for()
         assert await page.locator('.opsBin i.blocked').first.evaluate('e=>e.getBoundingClientRect().width>0')
+        await page.locator('nav [data-action="software"]').click()
+        await expect(page.locator('#gatewayView')).not_to_contain_text('Installation history')
+        await expect(page.locator('[data-action="crs:start"]')).to_be_visible()
+        await page.locator('nav [data-action="dashboard"]').click()
+        await page.locator('.opsHead').wait_for()
+        if os.getenv('PR0TECT_TEST_SIGNED_CRS')=='1':
+            before=app.firewall.manifest['package']
+            await page.locator('.opsStrip [data-action="crs:start"]').click()
+            await page.locator('#applySignatures').wait_for(timeout=120000)
+            assert app.firewall.manifest['package']==before
+            await page.locator('#applySignatures').click()
+            await expect(page.locator('#signatureProgress')).to_contain_text('Verified CRS',timeout=90000)
+            assert app.firewall.manifest['package']!=before
+            await page.keyboard.press('Escape')
+            active=app.ops.coverage()[0]['tagged']
+            await expect(page.locator('[data-action="coverage:tagged"] b')).to_have_text(str(active))
+            await page.locator('[data-action="coverage:tagged"]').click()
+            await page.locator('.coverageDetail [data-action="crs:start"]').click()
+            await expect(page.locator('#signatureProgress')).to_contain_text('already installed',timeout=45000)
+            await page.keyboard.press('Escape')
+            await page.locator('.opsStrip [data-action="prefs:rulesets"]').first.click()
+            await page.locator('[data-action="crs:rollback"]').click()
+            page.once('dialog',lambda dialog:asyncio.create_task(dialog.accept()))
+            await page.locator('[data-action="crs:approve"]').click(timeout=30000)
+            await expect(page.locator('#toast')).to_contain_text('applied',timeout=30000)
+            assert app.firewall.manifest['package']==before
+            print('Verified dashboard upgrade',active,'and rollback',before,flush=True)
+            await page.locator('nav [data-action="dashboard"]').click()
+            await expect(page.locator('[data-action="coverage:tagged"] b')).to_have_text(str(app.ops.coverage()[0]['tagged']))
         rows = [r for r in app.firewall.manifest['rows'] if r['loaded']]
         linked = [r for r in rows if r['cves'] and r['directive']=='SecRule']
         named = sorted({v for r in linked for v in r['cves']})
@@ -225,7 +254,7 @@ async def browser(app,output,origin=None):
             await page.locator('[data-action="crs:guided"]').click()
             await expect(page.locator('#reviewResult')).to_contain_text('Loaded attack signatures',timeout=120000)
             assert app.firewall.pending['operation']=='stage'
-            assert app.firewall.status()['updated'] is None
+            assert app.firewall.manifest['package']==before
             await page.screenshot(path=output/'signature-preview.png')
         await page.select_option('#policyMode','monitor')
         await page.fill('#policyOutbound','4')
@@ -233,6 +262,7 @@ async def browser(app,output,origin=None):
         await page.locator('[data-action="crs:approve"]').wait_for(timeout=25000)
         page.once('dialog',lambda dialog:asyncio.create_task(dialog.accept()))
         await page.locator('[data-action="crs:approve"]').click()
+        await page.locator('[data-action="crs:approve"]').wait_for(state='detached',timeout=25000)
         await expect(page.locator('#toast')).to_contain_text('applied',timeout=25000)
         await page.locator('[data-action="dashboard"]').first.click()
         await expect(page.locator('.opsService')).to_contain_text('Monitoring only')

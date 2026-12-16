@@ -82,7 +82,7 @@ async function followUpgrade(job){
 function softwarePage(){
  const s=data.software, r=softwareResult;
  const title='<div class="titlebar"><div><h1>Software updates</h1><p>Managed gateway · GitHub</p></div></div>';
- if(!s)return title+'<section class="surface"><h2>Installer required</h2><p>Run the installed gateway as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
+ if(!s)return title+signaturePanel()+'<section class="surface"><h2>Installer required</h2><p>Run the installed gateway as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
  let panel='';
  if(r?.state==='restart'&&r.automatic){
   panel=updateActivity('Restarting gateway · waiting for build '+r.revision.slice(0,12))+'<p>Reconnecting automatically. Sign in again when the gateway responds.</p>';
@@ -109,8 +109,7 @@ function softwarePage(){
  <p>${s.trust==='blocked'?'Updates blocked. Check the local release policy.':s.trust==='required'?'Updates and rollbacks require publisher and reviewer signatures. '+(s.running_review?'Running build review verified · '+esc(s.running_review)+'.':'Running build has no verified review under this policy.'):'Updates trust GitHub without independent release signatures.'} New system packages require a VM administrator.</p></section>
  <section class="surface softwarePanel">${panel}
  ${softwareCheckedAt?'<p>Last GitHub check · '+esc(softwareCheckedAt)+'</p>':''}</section>
- <section class="surface softwarePanel"><h2>Installation history</h2>
- ${s.history_error?'History unavailable. Check storage permissions.':(s.history||[]).map(i=>'<p>'+esc(i.at)+' · '+esc(i.action)+' · '+esc(i.version||'Unversioned')+' · <code>'+esc(i.revision.slice(0,12))+'</code></p>').join('')||'No events recorded.'}</section>`;
+ ${['busy','restart','review'].includes(r?.state)?'':signaturePanel()}`;
 }
 async function softwareAction(key){
  if(!live)return;

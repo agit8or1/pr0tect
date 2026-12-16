@@ -80,6 +80,7 @@ async def check():
                     await page.keyboard.press('Escape')
             await page.set_viewport_size(dict(width=1366,height=768))
             await click('software')
+            await expect(page.locator('#gatewayView')).not_to_contain_text('Installation history')
             for reply, label in [
                     (dict(state='current'),'Installed files match the published package on main. This check excludes unpublished changes and other branches.'),
                     (dict(state='error',message='Unable to connect'),'Unable to connect'),

@@ -5,14 +5,8 @@ const data = JSON.parse($('initial').textContent);
 const live = Boolean(data.token);
 function versionPanel(){
  const s=data.software;
- const history=s?.history||[];
- const names={started:'Build started',install:'Update staged',rollback:'Rollback staged',
-  updated:'Update activated',reverted:'Rollback activated',different:'Started a different build than staged'};
  const build=(rev,digest)=>`<small>Git revision</small><code>${esc(rev)}</code>
   ${digest?'<small>Package SHA-256</small><code>'+esc(digest)+'</code>':''}`;
- const events=history.map(item=>`<details><summary><small>${esc(item.at)} · ${esc(item.version?'v'+item.version:'Unversioned')}</small>
-  ${esc(names[item.action]||'Build event')} · <code>${esc(item.revision.slice(0,12))}</code></summary>
-  ${build(item.revision,item.digest)}</details>`).join('');
  const releases=data.releases.versions.map((item,index)=>`<details ${index===0?'open':''}>
   <summary><small>${esc(item.date)}</small><b>v${esc(item.version)}</b> · ${esc(item.title)}</summary>
   <ul>${item.changes.map(change=>'<li>'+esc(change)+'</li>').join('')}</ul></details>`).join('');
@@ -24,9 +18,6 @@ function versionPanel(){
   ${s?build(s.current,s.digest):'<small>Installed revision unavailable in this view.</small>'}
   ${s?.rollback?'<small>Rollback target · '+esc(s.previous_version?'v'+s.previous_version:'Unversioned')+'</small><code>'+esc(s.rollback)+'</code>':''}
   </div>
-  <h3>Installation history</h3>
-  ${s?.history_error?'<p role="alert">History storage unavailable. The list may be incomplete.</p>':''}
-  ${events||'<p>No installation events recorded in this view.</p>'}
   <h3>Version notes</h3>${releases}
   <h3>Earlier Git revisions</h3><p>Selected changes before version numbering began.</p>${commits}</div>`;
 }
