@@ -1,12 +1,16 @@
-# pr0tect v0.1.0-beta.10
+# pr0tect v0.1.0-beta.11
 
-**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/c4459b6d8d44a3f9008037f96c862bc674931e76) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
+**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/19377051bc8353aa9874d6f448fe7b513ae637a8) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
 
-The pinned package SHA-256 is `53585314abb0f26ee000b7cc95187c9d5def09b7e6705ca2406a2d1c9f548432`. The package revision precedes the installer and documentation commits by design.
+The pinned package SHA-256 is `ada865f3e2380a64912f9c385077054712d81db3b6f6ad9f303b9d22781a7858`. The package revision precedes the installer and documentation commits by design.
 
-## Upgrading from beta.9
+## New in beta.11
 
-On a private test guest, take an encrypted VM snapshot. Open **Software updates → Check GitHub** and review the package above. Installation restarts the gateway. After the restart confirm beta.10 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
+See the [operator guide](docs/BETA11.md) for live upgrade steps, the feed sync wizard, signature review, AI connectivity checks and monthly usage.
+
+## Upgrading from beta.9 or beta.10
+
+On a private test guest, take an encrypted VM snapshot. Open **Software updates → Check GitHub** and review the package above. Installation restarts the gateway. After the restart confirm beta.11 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
 
 The gateway now starts background threat feed downloads. Check available storage and outbound access before upgrading. Review [feed behavior](docs/DEVELOPMENT_GATEWAY.md) and [remaining acceptance work](docs/TENANT_GATEWAY.md#resumable-checklist).
 

@@ -2,6 +2,13 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.11 · Main release
+
+- Set up scheduled public feed checks in Threat Intelligence. Review new CVEs and KEV additions without explicit rule mappings.
+- Test saved AI connections, inspect usage and estimated costs, and schedule suggestions separately from manual requests. AI proposals require human approval.
+- Follow upgrade and rollback steps from download through gateway and WAF testing to restart. Progress polling is read-only and does not prolong the sign-in session.
+- Support reduced motion and announce status changes to screen readers.
+
 ## v0.1.0-beta.10 · Main release
 
 - Promote the tenant gateway, shared frontends, private RD Gateway pairs, backend pools and threat intelligence from the development previews.
