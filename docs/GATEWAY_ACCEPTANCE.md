@@ -1,5 +1,6 @@
 # Gateway acceptance · 16 December 2026
 
+[Beta.14 guided setup and acceptance results](BETA14.md) supersede the older attack counts below.
 > **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
 
 > See [development preview and acceptance results](DEVELOPMENT_GATEWAY.md) for tenant networks, shared HTTPS, backend pools, private RD Gateway pairs and Threat Intelligence. The following notes describe the earlier release.

@@ -1,6 +1,6 @@
-**[v0.1.0-beta.13 on main](BETA.md)** · [Install or upgrade](docs/TEST_INSTALL.md) · [Customer administration and routing](docs/TENANT_GATEWAY.md) · [Release policy](docs/UPDATE_CHANNELS.md)
+**[v0.1.0-beta.14 on main](BETA.md)** · [Guided setup](docs/BETA14.md) · [Install or upgrade](docs/TEST_INSTALL.md) · [Customer administration and routing](docs/TENANT_GATEWAY.md) · [Release policy](docs/UPDATE_CHANNELS.md)
 
-Every release, including each beta, is published on `main`. Beta.9 through beta.12 users can check for beta.13 under **Software updates → Check GitHub**. Back up the complete test VM first.
+Every release, including each beta, is published on `main`. Beta.9 through beta.13 users can check for beta.14 under **Software updates → Check GitHub**. Back up the complete test VM first.
 
 <div align="center">
 

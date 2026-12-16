@@ -282,6 +282,7 @@ async def browser(app,output,origin=None):
         await expect(page.locator('#lr-host')).to_have_value('site.example')
         assert len(app.listeners.items)==1
         await page.set_viewport_size(dict(width=1366,height=768))
+        await page.locator('nav [data-action="service"]').click()
         await page.keyboard.press('Control+k')
         await page.fill('#query','OpenAI')
         await expect(page.locator('#results [data-action="intel:ai"]')).to_be_visible()

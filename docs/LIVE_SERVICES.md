@@ -12,7 +12,9 @@ This branch adds opt-in listeners to the [systemd installation](TEST_INSTALL.md)
 
 Use a dedicated VM and a service you administer on a separate private IPv4 server. Keep management port 8787 reachable only from a trusted admin network. Verify the installer fingerprint before uploading keys. Start with one test client and a noncritical origin. Preserve a rollback route before changing DNS or NAT.
 
-## Services → + Add service
+## Protection → Add service
+
+See [guided setup](BETA14.md) for the five steps, route preview and RD Gateway option.
 
 1. Give the service a unique lowercase ID. Choose HTTPS for HTTP/1.1 applications or TLS relay for protocols that begin with a TLS handshake. Clients must send SNI for the client-facing DNS name.
 2. Enter the client-facing DNS name, such as `portal.example.com`. Use a private VM port such as 8443. The [development preview](DEVELOPMENT_GATEWAY.md) supports shared HTTPS frontends and optional TCP 443. Keep 8787 for administration.
@@ -20,7 +22,7 @@ Use a dedicated VM and a service you administer on a separate private IPv4 serve
 4. For HTTPS choose a safe GET path, such as `/health`, returning 2xx or 3xx without credentials. Redirects are never followed. Select just the methods required by the application.
 5. Allow only the client addresses or CIDRs you intend to serve. Separate entries with spaces or commas. Deny entries take precedence. Limits use the direct peer address. A firewall that rewrites client sources will cause shared limits. Choose a per-IP connection limit for each 60-second window.
 6. Upload a listener certificate chain and matching unencrypted PEM key. For private trials leave both blank to generate a self-signed certificate valid for 90 days. Download only the public certificate from the listener card and verify its fingerprint before relying on it. Service files under `/var/lib/pr0tect/listeners` include private keys. Restrict access and encrypt backups.
-7. Select **Test origin & review**. Confirm the identity, HTTP result where applicable, client policy and certificate fingerprint. **Enable protection** repeats the test, binds the listener and persists it. An origin test alone does not verify the inbound path.
+7. Select **Test origin & review**. Confirm the identity, HTTP result where applicable, client policy and certificate fingerprint. **Enable reviewed service** repeats the test, binds the listener and persists it. An origin test alone does not verify the inbound path.
 
 ## Verify before cutover
 

@@ -1,5 +1,7 @@
 # Managed gateway features and remaining field work
 
+[Beta.14 acceptance and outstanding checks](BETA14.md) covers guided routing, provider setup and signed rule previews.
+
 > **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
 
 > See [development preview and acceptance results](DEVELOPMENT_GATEWAY.md) for tenant networks, shared HTTPS, backend pools, private RD Gateway pairs and Threat Intelligence. The following notes describe the earlier release.

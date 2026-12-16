@@ -2,6 +2,14 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.14 · Main release
+
+- Add a guided service route preview, origin test and editable review. Search across settings and threat pages.
+- Connect and test two OpenAI models from one key. Keep schedules optional and preserve paid usage when switching to local models.
+- Preview signed OWASP updates and compare loaded detection IDs. Exclude configuration directives from dashboard attack counts.
+
+See [operator instructions and test evidence](docs/BETA14.md).
+
 ## v0.1.0-beta.13 · Main release
 
 - Prioritize service findings, applicable KEVs, unresolved versions and partial restrictions separately from global feed changes.
