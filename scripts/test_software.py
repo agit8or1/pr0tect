@@ -310,6 +310,43 @@ class Updates(unittest.TestCase):
             self.assertIsNone(self.up.review)
             self.assertEqual(self.link.resolve(), self.base / 'run')
 
+    def test_channels_isolated(self):
+        self.assertEqual(self.up.status()['channel'],'main')
+        for version in ('0.1.0-beta.9','0.1.0','dev','0.1.0-beta.10.dev.test',None):
+            self.assertEqual(sw.channel_for(version),'main')
+        with self.assertRaises(sw.Invalid):
+            sw.git_tip('other')
+        folder=self.base/'app'
+        (folder/'pr0tect/releases.json').write_text(json.dumps(dict(versions=[dict(version='0.1.0-beta.10.dev.4')])))
+        record=sw.metadata(self.base)
+        record['package_sha256']=sw.table(folder)
+        (self.base/'build.json').write_text(json.dumps(record))
+        dev=sw.Software(self.base)
+        self.assertEqual(dev.status()['channel'],'development')
+        self.assertEqual(self.up.status()['channel'],'main')
+        tip='c'*40
+        ref='refs/heads/development'
+        self.git.side_effect=[tip+'\t'+ref,'','',tip,'a'*40,self.revision]
+        self.assertEqual(dev.check('check')['state'],'review')
+        self.assertEqual(self.git.call_args_list[0].args[-1],ref)
+        self.assertEqual(self.git.call_args_list[2].args[-1],ref)
+        self.git.side_effect=sw.UpdateError('Git unavailable')
+        urls=[]
+        def fallback(url,limit):
+            urls.append(url)
+            if url==sw.API+'/git/ref/heads/development':
+                raise sw.UpdateError('Rate limited')
+            self.assertEqual(url,sw.MANIFEST.format(ref))
+            return json.dumps(self.doc).encode()
+        with patch.object(sw,'download',side_effect=fallback):
+            self.assertEqual(dev.check('check')['state'],'limited')
+            self.assertEqual(len(urls),2)
+            self.assertIsNone(dev.review)
+        with patch.object(sw,'download',return_value=json.dumps(dict(ref=sw.REF,object=dict(sha=tip))).encode()):
+            with self.assertRaises(sw.Invalid):
+                dev.check('check')
+        self.assertIsNone(dev.review)
+
     def test_git_only_check_and_review(self):
         tip = 'c'*40
         self.git.side_effect = [tip+'\t'+sw.REF]

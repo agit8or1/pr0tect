@@ -31,7 +31,7 @@ def verify_installers(tip, target, read=None):
     revision, digest = pins[0]
     installer = read(revision, 'scripts/install-service.sh')
     software.require(hashlib.sha256(installer).hexdigest() == digest)
-    link = re.search(re.escape(base) + r"([0-9a-f]{40})/scripts/lab_package\.sh [^\n]*\necho '([a-f0-9]{64})  ", installer.decode())
+    link = re.search(re.escape(base) + r"([0-9a-f]{40})/scripts/lab_package\.sh [^\n]*\n(?:fi\n)?echo '([a-f0-9]{64})  ", installer.decode())
     software.require(link)
     revision, digest = link.groups()
     package_script = read(revision, 'scripts/lab_package.sh')

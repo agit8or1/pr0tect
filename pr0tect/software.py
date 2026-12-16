@@ -154,20 +154,33 @@ def git(folder, *args):
         raise UpdateError('Cannot read GitHub history over HTTPS.') from None
 
 
-def git_tip():
+def channel_for(version):
+    if re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+-beta[.][0-9]+[.]dev[.][0-9]+',version or ''):
+        return 'development'
+    return BRANCH
+
+
+def branch_ref(channel):
+    require(channel in ('main','development'))
+    return 'refs/heads/'+channel
+
+
+def git_tip(channel=BRANCH):
+    expected=branch_ref(channel)
     with tempfile.TemporaryDirectory() as folder:
-        line = git(folder,'ls-remote','--exit-code','--refs',REMOTE,REF)
+        line = git(folder,'ls-remote','--exit-code','--refs',REMOTE,expected)
         sha, sep, ref = line.partition(chr(9))
-        require(sep and ref == REF and re.fullmatch('[a-f0-9]{40}',sha))
+        require(sep and ref == expected and re.fullmatch('[a-f0-9]{40}',sha))
         return sha
 
 
-def newer(tip, current, candidate):
+def newer(tip, current, candidate, channel=BRANCH):
+    expected=branch_ref(channel)
     require(candidate != current)
     try:
         with tempfile.TemporaryDirectory() as folder:
             git(folder,'init','-q','--bare')
-            git(folder,'fetch','--quiet','--no-tags','--filter=tree:0',REMOTE,REF)
+            git(folder,'fetch','--quiet','--no-tags','--filter=tree:0',REMOTE,expected)
             require(git(folder,'rev-parse','FETCH_HEAD') == tip)
             require(git(folder,'merge-base',current,candidate) == current)
             require(git(folder,'merge-base',candidate,tip) == candidate)
@@ -270,6 +283,7 @@ class Software:
 
     def __init__(self, release):
         self.release = release
+        self.channel = channel_for(version_of(release))
         self.root = release.parent
         self.link = self.root / 'start'
         record = metadata(release)
@@ -355,7 +369,7 @@ class Software:
                     running_review = self.authorize(self.evidence, self.current, config)
                 except UpdateError:
                     pass
-        return dict(current=self.current['revision'], channel=BRANCH, trust=mode, running_review=running_review,
+        return dict(current=self.current['revision'], channel=self.channel, trust=mode, running_review=running_review,
                     digest=self.current['package_sha256'], history=self.history, history_error=self.history_error,
                     previous_version=version_of(self.previous) if self.previous else None,
                     rollback=identity(metadata(self.previous))['revision'] if self.previous else None,
@@ -371,15 +385,15 @@ class Software:
             # Resolve the branch once and fetch an immutable manifest, never a cached branch file.
             try:
                 try:
-                    tip = git_tip()
+                    tip = git_tip(self.channel)
                 except UpdateError:
-                    ref = json.loads(download(HEAD, 16384), object_pairs_hook=_unique)
+                    ref = json.loads(download(API+'/git/ref/heads/'+self.channel, 16384), object_pairs_hook=_unique)
                     tip = ref['object']['sha']
-                    require(ref['ref'] == REF and re.fullmatch('[a-f0-9]{40}', tip))
+                    require(ref['ref'] == branch_ref(self.channel) and re.fullmatch('[a-f0-9]{40}', tip))
             except UpdateError as exc:
                 # Branch files may be cached. Never authorize an install from this fallback.
                 try:
-                    raw = download(MANIFEST.format('refs/heads/' + BRANCH), 256 * 1024)
+                    raw = download(MANIFEST.format(branch_ref(self.channel)), 256 * 1024)
                     cached = json.loads(raw, object_pairs_hook=_unique)
                     require(cached['project'] == PROJECT and cached['schema'] == 'pr0tect-reviewed-build-v1')
                     matches = identity(cached) == self.current
@@ -404,7 +418,7 @@ class Software:
             reviewed_at = self.authorize(evidence, target, config)
             if target['package_sha256'] == self.current['package_sha256'] and (not config or target == self.current):
                 return dict(state='current')
-            newer(tip,self.current['revision'],target['revision'])
+            newer(tip,self.current['revision'],target['revision'],self.channel)
         else:
             require(action == 'previous' and self.previous)
             previous = metadata(self.previous)
