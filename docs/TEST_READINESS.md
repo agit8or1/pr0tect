@@ -54,6 +54,10 @@ The exercise checks generated tracking files, verifies the local package invento
 | 1 | A test, build check or validation failed. Investigate before proceeding. |
 | 0 | No open criteria found in the declared roadmap. Independent review of the actual evidence and explicit authorization are still required. |
 
+## Web-server compatibility rehearsal
+
+The separate hosted origins matrix runs six synthetic workflows against IIS on Windows and Apache and Nginx on Linux. It uses a temporary test identity, loopback bindings and disposable state, then removes those resources. For a development checkpoint, the existing repository workflow can be selected with the origins verification marker in a development-branch commit. Check each matrix job and its workflow result before recording compatibility. A skipped job confirms nothing about that server. These cases exercise the pilot gateway and onboarding fixture. The live Web services wizard has its own browser and socket checks. Passing one suite does not establish the other suite's coverage or equivalent protection on customer applications.
+
 ## Outstanding acceptance evidence
 
 | Item | Remaining evidence |
