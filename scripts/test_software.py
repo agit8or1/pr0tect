@@ -185,6 +185,15 @@ class Updates(unittest.TestCase):
         self.assertTrue(self.up.status()['history_error'])
         self.assertEqual(self.up.status()['history'], [])
 
+    def test_candidate_reports_real_test_steps(self):
+        code = self.review()
+        self.up.browser = True
+        stages = []
+        self.run_test.side_effect = lambda *a, **kw: stages.append(self.up.progress)
+        self.up.select('install', code)
+        self.assertEqual(stages, ['Testing the candidate gateway', 'Testing the WAF worker and local rules'])
+        self.assertIn('Switching', self.up.progress)
+
     def test_install_restart_and_rollback(self):
         self.up.select('install', self.review())
         self.assertTrue(self.up.status()['restart'])

@@ -207,7 +207,7 @@ function coverageBar(c){
  const link=(key,label,n)=>`<button data-action="coverage:${key}">${esc(label)} <b>${fmt(n)}</b></button>`;
  return `<div class="coverageBar" aria-label="Rule inventory">
  <strong>${c?.services.length?'HTTPS workers':'Default workers'}</strong>
- ${link('loaded','Loaded IDs',c?.ids)}${link('tagged','Attack-tagged',c?.tagged)}
+ ${link('loaded','Loaded IDs',c?.ids)}${link('tagged','Attack signatures',c?.tagged)}
  ${link('cve','CVEs',c?.cves.length)}${link('linked','CVE-linked rules',c?.linked)}
  ${['rce','sqli','xss'].map(t=>link(t,t==='sqli'?'SQLi':t.toUpperCase(),c?(c.categories[t]||0):null)).join('')}
  ${button('prefs:catalog','All rules →','link')}

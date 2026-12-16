@@ -37,7 +37,7 @@ def endpoint(url):
     return parsed
 
 
-def post(url, payload, token=''):
+def post(url, payload, token='', *, usage=False):
     dest = endpoint(url)
     records = socket.getaddrinfo(dest.hostname,443,socket.AF_INET,socket.SOCK_STREAM)
     addresses = [ipaddress.IPv4Address(r[4][0]) for r in records]
@@ -55,9 +55,10 @@ def post(url, payload, token=''):
         if token:
             raw = response.read(65537)
             require(len(raw)<=65536)
-            answer = json.loads(raw)['choices'][0]['message']['content']
+            response_data = json.loads(raw)
+            answer = response_data['choices'][0]['message']['content']
             require(isinstance(answer,str) and answer.strip() and token not in answer)
-            return answer[:3000]
+            return (answer[:3000],response_data.get("usage")) if usage else answer[:3000]
     finally:
         conn.close()
 
@@ -76,6 +77,7 @@ class Settings:
         self.signatures = {}
         self.hits = Counter()
         self.recent = deque(maxlen=1000)
+        self.ai_health='Untested since startup'
         self.last = self.ai_last = float('-inf')
         self.delivery = 'No deliveries this run'
         self.task = None
@@ -125,7 +127,7 @@ class Settings:
 
     def public(self):
         c = self.config
-        return dict(revision=c['revision'],model=c['model'],ai=c['ai'],has_key=bool(c['token']),
+        return dict(revision=c['revision'],ai_health=self.ai_health,model=c['model'],ai=c['ai'],has_key=bool(c['token']),
                     alerts=c['alerts'],has_hook=bool(c['webhook']),threshold=c['threshold'],cooldown=c['cooldown'],
                     delivery=self.delivery,rules=[dict(r,hits=self.hits[r['id']]) for r in c['rules']],
                     signatures=[dict(r,added=c['additions'].get(k)) for k,r in self.signatures.items()])
@@ -166,10 +168,10 @@ class Settings:
         c = copy.deepcopy(self.config)
         require(isinstance(d,dict) and type(d.get('revision')) is int and d['revision']==c['revision'],
                 'Settings changed. Reload first.')
-        if action in ('analyze','test'):
+        if action in ('analyze','ai-check','test'):
             _shape(d,{'revision'})
             require(not self.busy,'An integration request is in progress.')
-            if action=='analyze':
+            if action in ('analyze','ai-check'):
                 require(c['ai'] and time.monotonic()-self.ai_last>=30,'Enable AI first. Wait 30 seconds between requests.')
                 self.ai_last = time.monotonic()
                 totals = Counter()
@@ -177,6 +179,8 @@ class Settings:
                     totals.update({k:v for k,v in hour.items() if k in ('blocked','waf','forwarded','errors')})
                 payload = dict(model=c['model'],max_completion_tokens=400,
                     messages=[dict(role='user',content='Briefly review these combined gateway counts for 24 hourly buckets. WAF is included in blocks. Give defensive operator advice only. '+json.dumps(totals))])
+                if action=='ai-check':
+                    payload['messages'][0]['content']='Respond with OK.'
                 call = (post,'https://api.openai.com/v1/chat/completions',payload,c['token'])
             else:
                 require(c['alerts'],'Enable and save alerting first.')
@@ -184,8 +188,14 @@ class Settings:
             self.busy = True
             try:
                 text = await asyncio.wait_for(asyncio.to_thread(*call),7)
-                return dict(message=text or 'Test webhook accepted.')
+                if action!='test' and self.config['revision']==c['revision']:
+                    self.ai_health='Connected · '+time.strftime('%Y-%m-%d %H:%M UTC',time.gmtime())
+                if action=='ai-check':
+                    return dict(message='AI API connection successful.',ai_health=self.ai_health)
+                return dict(message=text or 'Test webhook accepted.',ai_health=self.ai_health)
             except Exception:
+                if action!='test' and self.config['revision']==c['revision']:
+                    self.ai_health='Failed · '+time.strftime('%Y-%m-%d %H:%M UTC',time.gmtime())
                 raise Invalid('Integration request failed. Check credentials, endpoint and connectivity.') from None
             finally:
                 self.busy = False
@@ -235,6 +245,8 @@ class Settings:
         else:
             raise Invalid('Unknown setting.')
         self.save(c)
+        if action=='ai':
+            self.ai_health='Untested since settings changed'
         if action=='alerts':
             self.recent.clear()
             self.last = float('-inf')

@@ -60,14 +60,35 @@ async function securityAction(key){
  finally{securityBusy=false;}
 }
 let softwareResult=null,softwareCheckedAt=null;
+function updateActivity(message){
+ return `<div class="updateActivity"><span aria-hidden="true"></span><strong id="updateStatus" role="status" aria-live="polite">${esc(message)}</strong></div>`;
+}
+async function followUpgrade(job){
+ while(softwareResult===job){
+  await new Promise(resolve=>setTimeout(resolve,1000));
+  if(softwareResult!==job)return;
+  try{
+   const reply=await fetch('/api/software/progress',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(3000)});
+   if(!reply.ok)return;
+   const {step}=await reply.json();
+   if(softwareResult!==job)return;
+   if(step&&step!==job.message){
+    job.message=step;
+    if(page==='software'&&$('updateStatus'))$('updateStatus').textContent=step;
+   }
+  }catch{/* The original POST determines the outcome. Never repeat an install. */}
+ }
+}
 function softwarePage(){
  const s=data.software, r=softwareResult;
  const title='<div class="titlebar"><div><h1>Software updates</h1><p>Managed gateway · GitHub</p></div></div>';
  if(!s)return title+'<section class="surface"><h2>Installer required</h2><p>Run the installed gateway as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
  let panel='';
  if(r?.state==='restart'&&r.automatic){
-  panel='<h2>Restarting gateway</h2><p role="status">Waiting for build '+esc(r.revision.slice(0,12))+'. Sign in again when it responds.</p>';
- }else if(s.restart||r?.state==='restart'){
+  panel=updateActivity('Restarting gateway · waiting for build '+r.revision.slice(0,12))+'<p>Reconnecting automatically. Sign in again when the gateway responds.</p>';
+ }else if(r?.state==='busy'){
+  panel=updateActivity(r.message);
+ }else if((s.restart&&r?.state!=='error')||r?.state==='restart'){
   panel=data.managed?'<h2>Restart to switch builds</h2><p>Run <code>sudo systemctl restart pr0tect</code> and reload. Active connections will close. Saved listeners will restart.</p>':'<h2>Restart to switch builds</h2><p>Stop the preview with Ctrl+C, then run <code>~/.local/share/pr0tect-demo/start</code>. This discards the temporary session.</p>';
  }else if(r?.state==='review'){
   panel=`<h2>${r.operation==='install'?'Review GitHub build':'Review rollback'}</h2>
@@ -76,13 +97,11 @@ function softwarePage(){
    ${s.browser?`<p>Confirm within three minutes. ${s.automatic?'The gateway will restart and disconnect active clients.':'Restart the service manually after switching.'} Your signed-in administrator session authorizes this change.</p>`:
    `<p>Compare the revision with your terminal.</p><label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>`}
    <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,s.automatic?(r.operation==='install'?'Install & restart':'Roll back & restart'):r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;
- }else if(r?.state==='busy'){
-  panel='<p id="updateStatus" role="status" aria-busy="true">'+esc(r.message)+'</p>';
  }else{
   const status=r?.state==='current'?'Installed files match the published package on '+s.channel+'. This check excludes unpublished changes and other branches.':
    r?.message||'Check the published gateway package on '+s.channel+'. Checking does not install anything.';
   panel=`<p id="updateStatus" class="${esc(r?.state||'idle')}" role="status" aria-live="polite">${esc(status)}</p>
-   <div class="actions">${button('software:check','Check GitHub','primary')}${s.rollback?button('software:previous','Review rollback · '+s.rollback.slice(0,10)):''}</div>`;
+   ${s.restart?'':`<div class="actions">${button('software:check','Check GitHub','primary')}${s.rollback?button('software:previous','Review rollback · '+s.rollback.slice(0,10)):''}</div>`}`;
  }
  return title+`<section class="surface softwarePanel"><h2>Running build · ${data.version?esc("v"+data.version)+" · ":""}${esc(s.current.slice(0,12))}</h2>
  <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
@@ -96,7 +115,7 @@ function softwarePage(){
 async function softwareAction(key){
  if(!live)return;
  if(!key)return visit('software');
- if(softwareResult?.state==='busy')return;
+ if(softwareResult?.state==='busy'||(softwareResult?.state==='restart'&&softwareResult.automatic))return;
  if(key==='cancel'){softwareResult=null;render();return;}
  const headers={'X-Pr0tect-Session':data.token};
  let body;
@@ -113,6 +132,7 @@ async function softwareAction(key){
  const checking=key==='check';
  softwareResult={state:'busy',message:checking?'Checking GitHub for updates…':key==='previous'?'Checking the rollback build…':'Verifying and staging the selected build…'};
  render();
+ if(data.managed&&(key==='install'||key==='rollback'))followUpgrade(softwareResult);
  try{
   const res=await fetch('/api/software/'+key,{method:'POST',headers,body,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(checking?90000:600000)});
   if(res.ok){

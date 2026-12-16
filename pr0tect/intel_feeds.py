@@ -33,6 +33,9 @@ SOURCES = {
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS records(
  source TEXT, id TEXT, title TEXT, updated TEXT, score REAL, data TEXT, PRIMARY KEY(source,id));
+CREATE TABLE IF NOT EXISTS publication(source TEXT,id TEXT,day TEXT,PRIMARY KEY(source,id));
+CREATE INDEX IF NOT EXISTS publication_date ON publication(day);
+CREATE TABLE IF NOT EXISTS dated_sources(source TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS revisions(source TEXT,id TEXT,at INTEGER,data TEXT);
 CREATE INDEX IF NOT EXISTS prior ON revisions(source,id,at);
 CREATE TABLE IF NOT EXISTS sync(source TEXT PRIMARY KEY,at INTEGER,count INTEGER,digest TEXT,revision TEXT);
@@ -130,7 +133,7 @@ def normalize(data, nvd=False):
     title=next((d['value'] for d in desc if d['lang'].lower().startswith('en')),main.get('title') or status or key)
     scores=[dict(score=m['baseScore'],vector=m.get('vectorString')) for m in metrics if 'baseScore' in m]
     return key,title[:4096],stamp,max((float(m['score']) for m in scores),default=None),dict(
-        status=status,affected=affected,scores=scores,cwe=sorted({k for k in cwe if k.startswith('CWE-')}),
+        published=None if nvd else meta.get("datePublished"),status=status,affected=affected,scores=scores,cwe=sorted({k for k in cwe if k.startswith('CWE-')}),
         references=[v['url'] for v in main.get('references',[])][:12])
 
 
@@ -219,6 +222,14 @@ def store(folder,source,rows,digest,revision='',partial=False,part='',progress=l
         db.execute('INSERT INTO aliases SELECT * FROM links WHERE id IN (SELECT id FROM changed)')
         if source not in ('epss','drop'):
             db.execute('INSERT INTO lookup(rowid,source,id,title) SELECT rowid,source,id,title FROM records WHERE source=? AND id IN (SELECT id FROM changed)',(source,))
+        if source in ('cve','kev'):
+            db.execute('DELETE FROM publication WHERE source=? AND id IN (SELECT id FROM changed)',(source,))
+            db.execute("""INSERT INTO publication
+                SELECT ?,id,date(json_extract(data,'$.published')) FROM incoming
+                WHERE id IN (SELECT id FROM changed) AND date(json_extract(data,'$.published')) IS NOT NULL
+                AND coalesce(json_extract(data,'$.status'),'PUBLISHED')='PUBLISHED'""",(source,))
+            if not partial:
+                db.execute('INSERT OR IGNORE INTO dated_sources VALUES(?)',(source,))
         total=db.execute('SELECT COUNT(*) FROM records WHERE source=?',(source,)).fetchone()[0]
         db.execute('INSERT OR REPLACE INTO sync VALUES(?,?,?,?,?)',(source,int(time.time()),total,digest,revision))
         return total
@@ -248,6 +259,8 @@ def nvd_rows(path):
 def sync(folder,source,full=False,progress=lambda message:None):
     with connect(folder/'feeds.sqlite') as db:
         prior=db.execute('SELECT * FROM sync WHERE source=?',(source,)).fetchone()
+        if source=='cve' and not db.execute("SELECT 1 FROM dated_sources WHERE source='cve'").fetchone():
+            full=True
         done=dict(db.execute('SELECT part,digest FROM parts WHERE source=?',(source,)))
     if source=='cve':
         tip,delta,rows=git_cves(folder,prior['revision'] if prior and not full else '')
@@ -285,7 +298,7 @@ def decode(source,path):
                 entry[key]=' '.join(entry[key].split())
         for r,raw in zip(list(_kev(doc,datetime.now(timezone.utc))),doc['vulnerabilities']):
             yield r['id'],r['title'],r['modified'],None,dict(vendor=r['vendor'],product=r['product'],
-                      action=raw['requiredAction'],description=raw['shortDescription'],due=raw['dueDate'])
+                      published=r['added'],action=raw['requiredAction'],description=raw['shortDescription'],due=raw['dueDate'])
     elif source=='drop':
         grouped={}
         for line in path.open():
@@ -328,6 +341,19 @@ def inspect_db(folder):
         result={r['source']:dict(r) for r in db.execute('SELECT * FROM sync')}
         if 'nvd' in result:
             result['nvd']['years']=[r[0] for r in db.execute("SELECT part FROM parts WHERE source='nvd' AND part!='modified' ORDER BY part")]
+        return result
+
+
+def recent(folder):
+    """Cache seven UTC calendar days without scanning descriptions on dashboard refresh."""
+    with connect(folder/'feeds.sqlite') as db:
+        result={r[0]:[] for r in db.execute('SELECT source FROM dated_sources')}
+        for row in db.execute("""SELECT p.source,p.id,p.day,substr(r.title,1,180) AS title
+                FROM publication p JOIN records r USING(source,id)
+                WHERE p.day BETWEEN date('now','-6 days') AND date('now')
+                ORDER BY p.day DESC,p.id"""):
+            if row['source'] in result:
+                result[row['source']].append(dict(row))
         return result
 
 

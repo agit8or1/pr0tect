@@ -59,6 +59,29 @@ class Live(unittest.IsolatedAsyncioTestCase):
     async def call(self,action,**data):
         return await self.i.request(action,data,'reviewer')
 
+    async def test_sync_wizard_and_publication_review(self):
+        import time
+        today=time.strftime('%Y-%m-%d',time.gmtime())
+        self.assertEqual(self.i.summary()['review'],{})
+        with self.assertRaises(Invalid):
+            await self.call('setup',sources=['drop'],interval=3600)
+        await self.call('setup',sources=['cve','kev'],interval=21600)
+        self.assertTrue(self.i.wake.is_set())
+        self.assertEqual(self.i.state['jobs']['kev']['interval'],21600)
+        self.assertTrue(self.i.state['jobs']['drop']['paused'])
+        for source in ('cve','kev'):
+            feeds.store(self.i.folder,source,[
+                ('CVE-2025-12345','Example',today,None,dict(published=today)),
+                ('CVE-2025-12346','Old',today,None,dict(published='2001-01-01')),
+                ('CVE-2025-12347','Withdrawn',today,None,dict(published=today,status='REJECTED'))],'test')
+        restored=Intelligence(self.app,self.routes.folder)
+        self.assertEqual(restored.summary()['review'],dict(cve=1,kev=1))
+        self.assertEqual(restored.state['jobs']['cve']['interval'],21600)
+        rows=await restored.request('unmapped',dict(name='kev'),'admin')
+        self.assertEqual(rows['rows'][0]['id'],'CVE-2025-12345')
+        restored.pack['rules'].append(dict(cve='CVE-2025-12345'))
+        self.assertEqual(restored.summary()['review'],dict(cve=0,kev=0))
+
     async def get(self,path):
         return await self.send(f'GET {path} HTTP/1.1\r\nHost: app.example\r\n\r\n'.encode())
 
@@ -120,6 +143,30 @@ class Live(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rule['state'],'pending')
         with self.assertRaises(Invalid):
             await self.i.promote(rule,'scheduler',True)
+
+    async def test_provider_health_usage_and_independent_schedule(self):
+        config=dict(PROVIDER,provider='openai',model='one',reviewer='two',enabled=True,price=2,budget=6)
+        await self.call('provider',config=config,token='private-key',rates=[100,500])
+        self.assertTrue(self.i.state['jobs']['ai']['paused'])
+        with patch('pr0tect.intelligence.post',return_value=('{"ok":true}',dict(prompt_tokens=100,completion_tokens=10))) as api:
+            result=await self.call('test-provider')
+            self.assertEqual(api.call_count,2)
+            self.assertTrue(result['provider_check']['ok'])
+            use=result['spend'][result['month']]
+            self.assertEqual((use['calls'],use['reserved'],use['unit_cost']),(2,4,30000))
+            self.assertNotIn('private-key',json.dumps(result))
+        await self.call('provider',config=config,auto=True,interval=1800)
+        j=Intelligence(self.app,self.routes.folder).state['jobs']['ai']
+        self.assertEqual((j['paused'],j['interval']),(False,1800))
+        with patch.object(self.i,'provider',side_effect=OSError('private-key')):
+            with self.assertRaises(Invalid):
+                await self.call('test-provider')
+        self.assertFalse(self.i.view()['provider_check']['ok'])
+        self.assertNotIn('private-key',json.dumps(self.i.view()))
+        with self.assertRaisesRegex(Invalid,'allowance'):
+            await self.call('test-provider')
+        await self.call('provider',config=config,auto=False)
+        self.assertTrue(self.i.state['jobs']['ai']['paused'])
 
     async def test_local_provider_transport(self):
         import http.client

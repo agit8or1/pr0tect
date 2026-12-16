@@ -35,10 +35,11 @@ async def check():
         app.settings.load_catalog(root)
         checks = asyncio.Queue()
         async def request(action, ticket, **kwargs):
-            assert action=='check'
-            return await checks.get()
+            assert action in ('check','install')
+            async with app.software.lock:
+                return await checks.get()
         app.software = SimpleNamespace(status=lambda:dict(current='a'*40,channel='main',
-            restart=False,rollback=None,trust='development'),request=request)
+            restart=False,rollback=None,trust='development'),request=request,lock=asyncio.Lock(),progress=None)
         async with async_playwright() as pw:
             browser = await pw.chromium.launch(executable_path=os.getenv('PR0TECT_CHROMIUM'))
             page = await browser.new_page()
@@ -89,6 +90,22 @@ async def check():
                 await checks.put(reply)
                 await expect(page.locator('#gatewayView')).to_contain_text(label)
                 await expect(page.locator('#gatewayView')).to_contain_text('Last GitHub check')
+            app.software.progress='Testing the candidate gateway'
+            await click('software:install')
+            status=page.locator('#updateStatus')
+            await expect(status).to_have_text(app.software.progress)
+            spinner=page.locator('.updateActivity span')
+            await expect(spinner).to_have_css('animation-name','upgradeSpin')
+            await page.emulate_media(reduced_motion='reduce')
+            await expect(spinner).to_have_css('animation-name','none')
+            app.software.progress='Testing the WAF worker and local rules'
+            await expect(status).to_have_text(app.software.progress)
+            await checks.put(dict(state='error',message='Candidate test failed'))
+            await expect(status).to_have_text('Candidate test failed')
+            await expect(spinner).to_have_count(0)
+            await page.emulate_media(reduced_motion='no-preference')
+            await click('software:check')
+            await checks.put(reply)
             await click('software:cancel')
             await click('dashboard')
             await click('prefs:catalog')
@@ -113,6 +130,10 @@ async def check():
             await click('prefSave:ai')
             await expect(page.locator('#prefSecret')).to_have_attribute('placeholder','Saved · leave blank to retain')
             assert 'test-secret' not in await page.content()
+            with patch('pr0tect.gateway_settings.post',return_value='OK') as probe:
+                await click('prefSave:ai-check')
+                await expect(page.locator('#aiHealth')).to_contain_text('Connected')
+                assert probe.call_args.args[1]['messages'][0]['content']=='Respond with OK.'
             await click('prefs:alerts')
             await page.fill('#alertThreshold','25')
             await click('prefSave:alerts')

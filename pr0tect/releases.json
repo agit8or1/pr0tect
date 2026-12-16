@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.11",
+      "date": "2026-12-16",
+      "title": "Live software upgrade progress",
+      "changes": [
+        "Test both AI models, track monthly usage, and control scheduling separately from manual proposals.",
+        "Configure scheduled feed checks and review newly published CVEs and CISA KEV additions without mapped signatures.",
+        "Follow package verification, gateway and WAF tests, and restart checks during updates and rollbacks."
+      ]
+    },
+    {
       "version": "0.1.0-beta.10",
       "date": "2026-12-16",
       "title": "Tenant gateways, shared routing and threat intelligence",

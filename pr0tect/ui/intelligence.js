@@ -1,5 +1,5 @@
 // Authenticated management pages. Only public mitigation metadata can reach a model.
-const intelPages={overview:'Overview',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
+const intelPages={overview:'Overview',setup:'Sync wizard',review:'Signature review',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
  custom:'Custom Rules',ai:'AI Rule Generator',queue:'Approval Queue',gaps:'Protection Gaps',jobs:'Schedules',history:'Update History'};
 let intelTab='overview', intelState, intelOffset=0, intelRequest=0, intelSelection='';
 function intelMenu(){
@@ -9,7 +9,7 @@ function intelMenu(){
 function intelSummary(i){
  if(!i)return '';
  const metrics=[['CVE records',i.cves,'database'],['KEV',i.kev,'library'],['Critical',i.critical,'gaps'],
-  ['AI rules',i.ai,'ai'],['Pending',i.pending,'queue'],['Gaps',i.gaps,'gaps'],
+  ['New CVEs to review · 7d',i.review?.cve,'review:cve'],['KEVs to review · 7d',i.review?.kev,'review:kev'],['AI rules',i.ai,'ai'],['Pending',i.pending,'queue'],['Gaps',i.gaps,'gaps'],
   ['Feeds',i.failures?i.failures+' errors':i.sources+' synced','jobs']];
  return `<div class="intelSummary">${metrics.map(([label,value,k])=>`<button data-action="intel:${k}">${label} <b>${value==null?'Unknown':esc(value.toLocaleString())}</b></button>`).join('')}
  <button data-action="intel:jobs">Last sync <b>${i.last?new Date(i.last*1000).toLocaleDateString():'Never'}</b></button>
@@ -26,7 +26,21 @@ function intelFields(d){
  const templates=d.pack.rules.map(r=>r.name);
  const pagebody=html=>'<section class="surface intelPanel">'+html+'</section>';
  const jobs=Object.entries(d.jobs);
- if(intelTab==='overview')return pagebody(`<h2>Source health</h2><p>Public advisory records and reputation entries do not add WAF signatures. Missing sources remain unknown. Current population is retained offline.</p>
+ if(intelTab==='setup')return pagebody(`
+ <div id="ti-choose"><h2>1 of 2 · Choose automatic checks</h2>
+ <p>The scheduler runs without an open browser. Selected jobs run now and repeat. Unselected jobs keep their current settings. Pause them in Schedules.</p>
+ <div class="customForm">${jobs.filter(([k])=>(d.urls[k]&&k!=='drop')||k==='signatures').map(([k,j])=>`<label><input type="checkbox" name="feed" value="${k}" ${j.paused?'':'checked'}> ${k.toUpperCase()} · ${j.paused?'paused':'every '+j.interval/60+' min'}</label>`).join('')}</div>
+ <label>Repeat selected checks <select id="ti-period"><option value="0">Recommended per source</option><option value="3600">Hourly</option><option value="21600">Every six hours</option><option value="86400">Daily</option></select></label>
+ ${action('confirm','Review settings')}</div>
+ <div id="ti-confirm" hidden><h2>2 of 2 · Confirm downloads</h2><p id="ti-plan"></p>
+ <p>Allow several GiB for the initial sync. Signature checks do not install rules. AI generation and IP reputation approval are separate.</p>
+ ${action('back','Back')}${action('setup','Enable and sync now')}</div>`);
+ if(intelTab==='review')return pagebody(`<h2>Signature review · last seven UTC dates</h2>
+ <p>New CVE publications and CISA Known Exploited Vulnerabilities (KEV) additions without an explicit reference in the installed CRS catalog or managed pack. Lists may overlap. Generic rules may apply. Check service versions and vendor fixes before proposing a patch.</p>
+ ${action('list:cve','New CVEs · '+fmt(d.summary.review?.cve))}${action('list:kev','New KEVs · '+fmt(d.summary.review?.kev))}
+ ${button('intel:gaps','Check affected services')}<div id="ti-results"></div>`);
+ if(intelTab==='overview')return pagebody(`${button('intel:setup','Set up automatic sync','primary')}
+ <p>Honeypot · Lab only. The separate loopback sensor is unavailable in the managed gateway. Its observations are excluded here.</p><h2>Source health</h2><p>Public advisory records and reputation entries do not add WAF signatures. Missing sources remain unknown. Current population is retained offline.</p>
  ${Object.entries(d.urls).map(([k,v])=>`<div class="gatewayRow"><span><strong>${k.toUpperCase()}</strong> · ${fmt(d.sources[k]?.count)} records<br><small>${esc(v)} · ${when(d.sources[k]?.at)}</small></span>${action('run:'+k,'Sync')}</div>`).join('')}`);
  if(['database','library'].includes(intelTab))return pagebody(`<div class="customForm">${select('source','Source',Object.keys(d.urls),intelTab==='database'?'cve':'kev')}
  ${field('term','ID or text')}<label><input id="ti-critical" type="checkbox">CVSS ≥ 9</label><label><input id="ti-kev" type="checkbox">Known exploited</label></div>
@@ -50,13 +64,26 @@ function intelFields(d){
   ${esc(d.pack.rules.find(t=>t.cve===r.cve)?.name||'No mapped mitigation')} · ${esc(r.source)} · CVSS ${fmt(r.score)}</article>`).join(''));
  }
  if(intelTab==='ai'){
-  const c=d.config;
-  return pagebody(`<p>Local uses the loopback Ollama chat API. External providers receive only public template metadata and the draft decision. Enter a conservative reserve per call. This is a local allowance, not a billing guarantee.</p>
+  const c=d.config,check=d.provider_check,j=d.jobs.ai,u=d.spend[d.month]||{};
+  const usd=n=>'$'+(n/100).toFixed(2);
+  const status=!c.enabled?'Disabled':d.summary.suspended?'Suspended':!check?'Untested':check.ok?'Both models passed':check.model+' · '+check.reason;
+  return pagebody(`<h2>Provider · ${esc(status)}</h2>
+  <p>Last test ${check?when(check.at):'Never'} · Scheduled suggestions ${j.paused?'off':'on · next '+when(j.due)}</p>
+  <p>${esc(d.month)} UTC · ${u.calls||0} calls · ${u.failed||0} failed · ${usd(u.reserved||0)} reserved · Current cap ${c.provider==='local'?'Local':usd(c.budget)}</p>
+  <p>Reported tokens · Input ${fmt(u.input)} · Output ${fmt(u.output)} · Estimated cost ${u.priced?'$'+(u.unit_cost/1e8).toFixed(6)+' for '+u.priced+' priced calls':'unknown'}. Actual charges are available from your provider. Failed attempts retain their reserve.</p>
+  <p>Local uses the loopback Ollama chat API. External providers receive only public template metadata and the draft decision. Enter a conservative reserve per call. This is a local allowance, not a billing guarantee.</p>
   <div class="customForm">${select('provider','Provider',['local','openai','mistral'],c.provider)}${field('model','Generator',c.model)}${field('reviewer','Independent model',c.reviewer)}${field('token',d.has_token?'API key saved':'External API key','','password')}
   ${field('price','Reserve per call, cents',c.price,'number')}${field('budget','Monthly cap, cents',c.budget,'number')}
-  <label><input type="checkbox" id="ti-enabled" ${c.enabled?'checked':''}>Enable scheduled and manual proposals</label></div>
-  ${action('provider','Save provider')}<p>Monthly calls and reserves · ${esc(JSON.stringify(d.spend))}</p>
-  ${pick}${select('template','Documented mitigation',templates)}${services.length?action('generate','Generate and review'):''}`);
+  ${field('inrate','Input cents per million tokens',d.rates[0],'number')}${field('outrate','Output cents per million tokens',d.rates[1],'number')}
+  <label><input type="checkbox" id="ti-enabled" ${c.enabled?'checked':''}>Enable AI access</label>
+  <label><input type="checkbox" id="ti-auto" ${j.paused?'':'checked'}>Schedule AI suggestions for applicable mitigations</label>
+  ${field('period','Repeat every (minutes)',j.interval/60,'number')}</div>
+  <div class="actions">${action('provider','Save provider & schedule')}${c.enabled?action('test-provider','Test saved models'):''}</div>
+  <p>Testing makes two calls using saved settings. No customer data is sent. Rates are optional and apply to both models. Use zero for unknown pricing.</p>
+  <h2>Manual signature proposal</h2><p>Choose a signed mitigation. Test it directly or ask the models to suggest and review a method restriction. AI proposals require administrator approval.</p>
+  ${pick}${select('template','Documented mitigation',templates)}
+  <div class="actions">${services.length?action('manual','Test & propose signature')+(c.enabled?action('generate','Suggest with AI'):''):''}
+  ${button('intel:queue','Approval queue')}${button('intel:custom','Create custom rule')}</div>`);
  }
  const p=d.policies[intelSelection]||d.defaults;
  return pagebody(`<h2>Approval policy</h2>${pick}
@@ -79,7 +106,22 @@ async function intelAction(action,key){
  let payload={},command=action;
  msg.textContent='Working…';
  try{
-  if(['search','prev','next'].includes(action)){
+  if(['confirm','back','setup'].includes(action)){
+   const sources=Array.from(document.querySelectorAll('#ti-choose input:checked'),el=>el.value);
+   if(action==='back'||action==='confirm'){
+    if(!sources.length&&action==='confirm')throw Error('Select at least one source.');
+    $('ti-plan').textContent=sources.join(', ').toUpperCase()+' · '+$('ti-period').selectedOptions[0].text;
+    $('ti-choose').hidden=action==='confirm';
+    $('ti-confirm').hidden=action!=='confirm';
+    msg.textContent='';
+    return;
+   }
+   payload={sources,interval:number('period')};
+  }else if(['list','older','newer'].includes(action)){
+   intelOffset=action==='list'?0:Math.max(0,intelOffset+(action==='older'?50:-50));
+   command='unmapped';payload={name:key,offset:intelOffset};
+   $('ti-results').replaceChildren();
+  }else if(['search','prev','next'].includes(action)){
    intelOffset=action==='search'?0:Math.max(0,intelOffset+(action==='next'?50:-50));
    command='search';payload={source:read('source'),offset:intelOffset,term:read('term'),critical:checked('critical'),exploited:checked('kev')};
   }else if(['pause','resume','retry','run','save'].includes(action)){
@@ -94,15 +136,33 @@ async function intelAction(action,key){
    payload={service:read('service'),policy:{mode:read('mode'),template:read('template'),human:checked('human'),
     start:number('start'),end:number('end'),hours:number('hours'),samples:number('samples')}};
   }else if(action==='provider'){
-   payload={token:read('token'),config:{enabled:checked('enabled'),provider:read('provider'),model:read('model'),reviewer:read('reviewer'),price:number('price'),budget:number('budget')}};
+   payload={token:read('token'),auto:checked('auto'),interval:number('period')*60,rates:[number('inrate'),number('outrate')],config:{enabled:checked('enabled'),provider:read('provider'),model:read('model'),reviewer:read('reviewer'),price:number('price'),budget:number('budget')}};
   }else if(action==='suspend'){
    payload={value:!intelState.summary.suspended};
+  }else if(action==='manual'){
+   command='propose';payload={service:read('service'),name:read('template')};
   }else if(action==='propose'||action==='generate'){
    payload={service:read('service'),name:key||read('template')};
   }
   const result=await intelCall(command,payload);
   if(nonce!==intelRequest||!msg.isConnected)return;
-  if(result.error)throw Error(result.error);
+  if(result.error){
+   if(['test-provider','generate'].includes(command)){
+    const fresh=await intelCall('read',{});
+    if(nonce===intelRequest&&msg.isConnected&&!fresh.error){
+     intelState=fresh;$('intelBody').innerHTML=intelFields(fresh);
+    }
+   }
+   throw Error(result.error);
+  }
+  if(command==='setup')return openIntel('jobs');
+  if(command==='unmapped'){
+   const nav=(k,label)=>button('ti:'+k+':'+key,label,'ghost');
+   $('ti-results').innerHTML=result.rows.map(r=>`<article><button class="link" data-intel-id="${esc(r.id)}" data-source="${esc(r.source)}">${esc(r.id)}</button> · ${esc(r.day)} · ${esc(r.title)}</article>`).join('')+
+    (intelOffset?nav('newer','Previous'):'')+(intelOffset+50<result.total?nav('older','Next'):'');
+   msg.textContent=key.toUpperCase()+' · '+result.total+' without a mapped signature';
+   return;
+  }
   if(command==='search'){
    $('ti-results').innerHTML=result.rows.map((r,n)=>`<article><button class="link" data-intel-id="${esc(r.id)}" data-source="${esc(r.source)}">${esc(r.id)}</button> · ${fmt(r.score)} · ${esc(r.updated)}<p>${esc(r.title)}</p></article>`).join('');
    msg.textContent=result.rows.length+' results starting at '+(intelOffset+1);
@@ -112,18 +172,19 @@ async function intelAction(action,key){
   data.intelligence=result.summary;
   $('intelBody').innerHTML=intelFields(result);
   $('intelSuspend').textContent=result.summary.suspended?'Resume monitoring':'Suspend patch engine';
-  msg.textContent=action==='read'?'':'Saved · '+action;
+  msg.textContent=action==='read'?'':action==='test-provider'?'Both models returned valid JSON.':action==='generate'?'Suggestion ready in Approval Queue.':'Saved · '+action;
   if(['database','library'].includes(intelTab))return intelAction('search');
  }catch(e){msg.textContent=e.message;}
 }
-function openIntel(tab){
+function openIntel(tab,source){
  if(tab==='custom'){settingsTab='custom';return visit('settings');}
  intelTab=tab;page='intelligence';menu(false);
  $('gatewayView').classList.remove('ops');
  $('intelMenu').open=true;
  document.querySelectorAll('nav button').forEach(b=>{const active=b.dataset.action==='intel:'+tab;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false');});
  $('gatewayView').innerHTML=`<div class="titlebar"><h1>${intelPages[tab]}</h1><div class="actions">${button('ti:read','Refresh')}<button class="ghost" id="intelSuspend" data-action="ti:suspend" disabled>Checking status</button></div></div><p id="intelMessage" role="status"></p><div id="intelBody"></div>`;
- intelAction('read').then(()=>{if($('intelSuspend')&&intelState)$('intelSuspend').disabled=false;});
+ intelAction('read').then(()=>{if($('intelSuspend')&&intelState)$('intelSuspend').disabled=false;
+  if(tab==='review'&&intelTab===tab&&source&&$('ti-results'))intelAction('list',source);});
  window.scrollTo(0,0);
 }
 document.addEventListener('change',e=>{if(e.target.id==='ti-service'){intelSelection=e.target.value;$('intelBody').innerHTML=intelFields(intelState);}});

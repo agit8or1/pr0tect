@@ -142,7 +142,7 @@ class Sessions:
                         self.history.record(user,'Sign out')
                     return redirect('')
                 if head.target not in (b'/api/service/status', b'/api/live/status', b'/api/live/events', b'/api/state',
-                                        b'/api/security/activity'):
+                                        b'/api/software/progress', b'/api/security/activity'):
                     self.sessions[key] = (*session[:3], now)
                 message.operator = user
                 if head.target.startswith((b'/api/software/', b'/api/live/')):

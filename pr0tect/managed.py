@@ -84,6 +84,9 @@ class GatewayAdmin(LocalHTTP):
         if head.method == b'GET' and not message.body:
             if head.target == b'/':
                 return 'text/html; charset=utf-8',document(dict(self.state(),token=self.token))
+            if head.target == b'/api/software/progress' and self.software:
+                step = self.software.progress if self.software.lock.locked() else None
+                return 'application/json', json.dumps(dict(step=step)).encode()
             if head.target == b'/api/state':
                 return 'application/json',json.dumps(self.state()).encode()
             raise Refused(404)
@@ -113,7 +116,7 @@ class GatewayAdmin(LocalHTTP):
             try:
                 data=json.loads(message.body,object_pairs_hook=_unique)
                 result=await self.intelligence.request(action,data,message.operator)
-                if action not in ('read','search','detail'):
+                if action not in ('read','search','detail','unmapped'):
                     self.history.record(message.operator,'Intelligence '+action)
             except Invalid as exc:
                 result=dict(error=str(exc))

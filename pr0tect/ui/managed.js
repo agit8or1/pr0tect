@@ -160,7 +160,7 @@ document.addEventListener('click',e=>{
  if(!el)return;
  const [cmd,key,name]=el.dataset.action.split(':');
  if(cmd==='customers'){location.href='/customers';return;}
- if(cmd==='intel')return openIntel(key);
+ if(cmd==='intel')return openIntel(key,name);
  if(cmd==='ti')return intelAction(key,name);
  if(cmd==='range'){horizon=+key;render();return;}
  if(cmd==='coverage')return coverageDetails(key);

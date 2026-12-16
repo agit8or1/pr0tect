@@ -282,6 +282,7 @@ class Software:
 
     def __init__(self, release):
         self.release = release
+        self.progress = None
         self.channel = channel_for(version_of(release))
         self.root = release.parent
         self.link = self.root / 'start'
@@ -434,6 +435,7 @@ class Software:
 
     def select(self, operation, code):
         import fcntl
+        self.progress = 'Checking the selected revision and release policy'
         review, self.review = self.review, None
         if not (review and operation == review[0] and time.monotonic() < review[3]
                 and hmac.compare_digest(code, review[2].encode())):
@@ -452,7 +454,9 @@ class Software:
                 require(dest.parent == self.root and not dest.is_symlink())
                 app = dest / 'app'
                 if fresh:
+                    self.progress = 'Downloading the selected package from GitHub'
                     unpack(download(ARCHIVE + target['revision'], 32 * 1024 * 1024), target['revision'], app)
+                    self.progress = 'Verifying package files and checksums'
                     require((app / 'pr0tect/software.py').is_file())
                     if os.environ.get('PR0TECT_SYSTEMD') == '1':
                         for file in ('operators.py', 'management.py', 'live.py', 'managed.py', 'ui/managed.html', 'ui/managed.js', 'ui/admin.js', 'ui/listeners.js', 'ui/login.html'):
@@ -460,6 +464,7 @@ class Software:
                     require(table(app) == target['package_sha256'])
                     self.authorize(evidence, target, config)
                     if (app / 'requirements.txt').read_bytes() != (self.release / 'app/requirements.txt').read_bytes():
+                        self.progress = 'Preparing updated dependencies'
                         prepare_environment(dest, self.release)
                     else:
                         (dest / 'env').symlink_to((self.release / 'env').resolve())
@@ -468,6 +473,7 @@ class Software:
                     if config:
                         record['evidence'] = evidence
                     (dest / 'build.json').write_text(json.dumps(record))
+                self.progress = 'Verifying the staged build and access controls'
                 require(not app.is_symlink() and table(app) == target['package_sha256'])
                 # Earlier gateways interpret every MFA-enabled operator as a platform admin.
                 if self.browser and (Path.home()/'listeners/rbac-v1').exists():
@@ -477,10 +483,12 @@ class Software:
                 record = metadata(dest)
                 require(identity(record) == target and record.get('evidence') == evidence)
                 self.authorize(evidence, target, config)
+                self.progress = 'Testing the candidate gateway'
                 subprocess.run([str(dest / 'env/bin/python'), '-EsB', '-m', 'pr0tect', 'gateway-demo'],
                                cwd=app, timeout=60, check=True, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if self.browser:
+                    self.progress = 'Testing the WAF worker and local rules'
                     # Load the actual packaged worker and host rules before switching.
                     probe = ('import asyncio, pr0tect.managed as m\n'
                              'async def test():\n'
@@ -492,6 +500,7 @@ class Software:
                                    timeout=45, check=True, stdin=subprocess.DEVNULL,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 require(table(app) == target['package_sha256'])
+                self.progress = 'Switching the gateway launcher to the verified build'
                 candidate = dest / 'run'
                 if fresh and os.environ.get('PR0TECT_SYSTEMD') == '1':
                     require(b'def accept_trial(' in (app / 'pr0tect/software.py').read_bytes())
@@ -518,6 +527,7 @@ class Software:
             if self.status()['restart']:
                 return dict(state='restart')
             async with self.lock:
+                self.progress = None
                 if action in ('check', 'previous'):
                     self.reviewer = session
                     return await asyncio.to_thread(self.check, action)

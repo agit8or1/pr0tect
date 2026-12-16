@@ -45,7 +45,10 @@ class Intelligence:
         if self.path.exists():
             self.state=json.loads(self.path.read_bytes(),object_pairs_hook=_unique)
             require(self.state['schema']==1,'Unsupported intelligence state.')
+        self.state.setdefault('rates',[0,0])
+        self.state.setdefault('provider_check',None)
         self.sources=feeds.inspect_db(self.folder)
+        self.recent=feeds.recent(self.folder)
         self.findings=[]
         self.progress={}
         self.tallies={}
@@ -83,6 +86,13 @@ class Intelligence:
         if assets==self.active_assets():
             self.findings=findings
 
+    def review_queue(self):
+        linked={c for r in self.app.settings.signatures.values() for c in r['cves']}
+        linked.update(r['cve'] for r in self.pack['rules'])
+        start=time.strftime('%Y-%m-%d',time.gmtime(now()-6*86400))
+        return {k:[r for r in rows if r['day']>=start and r['id'] not in linked]
+                for k,rows in self.recent.items()}
+
     def summary(self):
         jobs=self.state['jobs']
         rules=list(self.state['rules'].values())
@@ -90,7 +100,7 @@ class Intelligence:
         valid=[r for r in self.findings if r['service'] in assets]
         times=[v['at'] for v in self.sources.values()]
         critical={(r['service'],r['cve']) for r in valid if r['status']=='affected' and (r['score'] or 0)>=9}
-        return dict(cves=self.sources.get('cve',{}).get('count'),kev=self.sources.get('kev',{}).get('count'),
+        return dict(review={k:len(v) for k,v in self.review_queue().items()},cves=self.sources.get('cve',{}).get('count'),kev=self.sources.get('kev',{}).get('count'),
                     pending=sum(r['state']=='pending' for r in rules),last=max(times,default=None),
                     due=min((j['due'] for j in jobs.values() if not j['paused']),default=None),
                     failures=sum(bool(j['error']) for j in jobs.values()),sources=len(self.sources),
@@ -108,6 +118,7 @@ class Intelligence:
                     assets={k:{a:b for a,b in v.items() if a!='components'} for k,v in assets.items()},
                     findings=[r for r in self.findings if r['service'] in assets][:500],
                     jobs=state['jobs'],events=state['events'],progress=self.progress,
+                    rates=state['rates'],provider_check=state['provider_check'],month=time.strftime('%Y-%m',time.gmtime()),
                     config=state['ai'],has_token=bool(state['token']),spend=state['spend'],
                     policies=state['policies'],defaults=POLICY,pack=self.pack,
                     rules=[dict(r,attached=r['service'] in service and binding(service[r['service']])==r['binding'],
@@ -232,21 +243,66 @@ class Intelligence:
                 connection.request('POST','/v1/chat/completions',json.dumps(payload),{'Content-Type':'application/json'})
                 reply=connection.getresponse()
                 require(reply.status==200,'Local provider unavailable.')
-                answer=json.loads(reply.read(65536))['choices'][0]['message']['content']
+                result=json.loads(reply.read(65536))
+                usage=result.get('usage')
+                answer=result['choices'][0]['message']['content']
             finally:
                 connection.close()
         else:
-            answer=post(EXTERNAL[config['provider']],payload,token)
-        return json.loads(answer,object_pairs_hook=_unique)
+            answer,usage=post(EXTERNAL[config['provider']],payload,token,usage=True)
+        return answer,usage
+
+    async def model_call(self,cfg,model,prompt):
+        state=self.state
+        require(state['ai'] is cfg and cfg['enabled'] and not state['suspend'],'Enable and save the provider first.')
+        month=time.strftime('%Y-%m',time.gmtime())
+        use=state['spend'].setdefault(month,dict(reserved=0,calls=0))
+        require(use['calls']<1000 and use['reserved']+cfg['price']<=cfg['budget'],'Monthly model allowance exhausted.')
+        rates=state['rates']
+        use['reserved']+=cfg['price']
+        use['calls']+=1
+        self.save()
+        try:
+            result=await asyncio.to_thread(self.provider,model,prompt,cfg,state['token'])
+            if isinstance(result,tuple):
+                answer,usage=result
+                if isinstance(usage,dict):
+                    counts=[usage.get(k) for k in ('prompt_tokens','completion_tokens')]
+                    if all(type(v) is int and 0<=v<=10**9 for v in counts):
+                        for k,v in zip(('input','output'),counts):
+                            use[k]=use.get(k,0)+v
+                        if cfg['provider']!='local' and all(rates):
+                            use['unit_cost']=use.get('unit_cost',0)+sum(x*y for x,y in zip(counts,rates))
+                            use['priced']=use.get('priced',0)+1
+                result=json.loads(answer,object_pairs_hook=_unique)
+            require(isinstance(result,dict))
+        except Exception:
+            use['failed']=use.get('failed',0)+1
+            raise Invalid('Model call failed. Check credentials, model names, connectivity and JSON support.') from None
+        finally:
+            self.save()
+        require(state['ai'] is cfg and not state['suspend'],'AI configuration changed.')
+        return result
+
+    async def test_provider(self):
+        cfg=self.state['ai']
+        for model in (cfg['model'],cfg['reviewer']):
+            try:
+                result=await self.model_call(cfg,model,'Return only the JSON object {"ok":true}.')
+                require(result=={'ok':True} and result['ok'] is True,'Model failed the structured reply test.')
+            except Invalid as exc:
+                if self.state['ai'] is cfg:
+                    self.state['provider_check']=dict(at=now(),ok=False,model=model,reason=str(exc))
+                    self.save()
+                raise
+        self.state['provider_check']=dict(at=now(),ok=True)
+
 
     async def generate(self,service,name,actor):
         cfg=self.state['ai']
-        token=self.state['token']
         require(cfg['enabled'] and not self.state['suspend'],'Enable AI explicitly first.')
         rule=self.template(name)
         require(service in self.services(),'Select an HTTPS service.')
-        month=time.strftime('%Y-%m',time.gmtime())
-        use=self.state['spend'].setdefault(month,dict(reserved=0,calls=0))
         expected=binding(self.services()[service])
         public=json.dumps(rule,sort_keys=True)
         def unchanged():
@@ -254,11 +310,7 @@ class Intelligence:
                     and service in self.services() and binding(self.services()[service])==expected,'AI configuration changed.')
         async def call(model,text):
             unchanged()
-            require(use['calls']<1000 and use['reserved']+cfg['price']<=cfg['budget'],'Monthly model allowance exhausted.')
-            use['reserved']+=cfg['price']
-            use['calls']+=1
-            self.save()
-            answer=await asyncio.to_thread(self.provider,model,text,cfg,token)
+            answer=await self.model_call(cfg,model,text)
             unchanged()
             return answer
         proposal=await call(cfg['model'],'Draft an HTTP access restriction for this public mitigation. Return only JSON with template equal to name and method ANY, GET or POST. '+public)
@@ -294,6 +346,8 @@ class Intelligence:
             for source in (['cve','nvd'] if name=='reconcile' else [name]):
                 await asyncio.to_thread(feeds.sync,self.folder,source,name=='reconcile',report)
                 self.sources=await asyncio.to_thread(feeds.inspect_db,self.folder)
+                if source in ('cve','kev'):
+                    self.recent=await asyncio.to_thread(feeds.recent,self.folder)
                 await self.correlate()
             if name=='reconcile':
                 await asyncio.to_thread(feeds.verify_db,self.folder)
@@ -368,10 +422,30 @@ class Intelligence:
         service=d.get('service')
         if service is not None:
             require(service in self.services(),'Choose a configured HTTPS service.')
-        if command=='schedule':
+        if command=='unmapped':
+            offset=d.get('offset',0)
+            require(key in ('kev','cve') and type(offset) is int and offset>=0)
+            rows=self.review_queue().get(key)
+            require(rows is not None,'Waiting for the first successful sync with publication dates.')
+            return dict(rows=rows[offset:offset+50],total=len(rows))
+        if command=='setup':
+            selected=d['sources']
+            require(isinstance(selected,list) and selected and all(
+                isinstance(k,str) and k in (*feeds.SOURCES,'signatures') and k!='drop' for k in selected))
+            require(type(d['interval']) is int and d['interval'] in (0,3600,21600,86400))
+            for k in selected:
+                j=state['jobs'][k]
+                j.update(paused=False,interval=d['interval'] or PERIOD[k])
+                if not j['running']:
+                    j.update(due=now())
+            key=','.join(selected)
+            self.wake.set()
+        elif command=='schedule':
             j=state['jobs'][key]
             op=d['op']
             require(op in ('run','retry','pause','resume','save'))
+            if key=='ai' and op in ('run','retry','resume'):
+                require(state['ai']['enabled'] and not state['suspend'],'Enable the AI provider first.')
             if op=='save':
                 require(type(d['interval']) is int and 900<=d['interval']<=2592000,'Use 15 minutes to 30 days.')
                 j.update(interval=d['interval'],due=now()+d['interval'])
@@ -416,8 +490,19 @@ class Intelligence:
                 token=state['token']
             require(type(token) is str and len(token)<2048 and
                     (not config['enabled'] or config['provider']=='local' or token),'Provide a key for this provider.')
-            state.update(ai=config,token=token)
-            state['jobs']['ai']['paused']=not config['enabled']
+            rates=d.get('rates',state['rates'] if config['provider']==state['ai']['provider'] else [0,0])
+            require(type(rates) is list and len(rates)==2 and all(type(v) is int and 0<=v<=10**7 for v in rates),
+                    'Use whole cents per million tokens.')
+            auto=d.get('auto',False)
+            interval=d.get('interval',state['jobs']['ai']['interval'])
+            require(type(auto) is bool and type(interval) is int and 900<=interval<=2592000,
+                    'Use a schedule between 15 minutes and 30 days.')
+            require(not auto or config['enabled'],'Enable AI before scheduling it.')
+            state.update(ai=config,token=token,rates=rates,provider_check=None)
+            state['jobs']['ai'].update(paused=not auto,interval=interval,due=now()+interval)
+            self.wake.set()
+        elif command=='test-provider':
+            await self.test_provider()
         elif command=='propose':
             await self.propose(service,key,actor)
         elif command=='generate':

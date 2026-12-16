@@ -69,7 +69,7 @@ function preferenceView(s){
  return '<section class="surface"><h2>'+(ai?'OpenAI API':'Webhook alerts')+'</h2><p>'+(ai?'Analyze the last 24 hourly buckets on demand. Only aggregate forwarded, blocked, WAF and error counts are sent to OpenAI. Advice cannot change policy. Usage may incur API charges.':'Send a JSON event and aggregate count to a public HTTPS endpoint when blocked traffic reaches the threshold in a rolling minute. Last automatic delivery · '+esc(s.delivery))+'</p>'+
  '<div class="customForm"><label>Status<select id="prefEnabled"><option value="off">Off</option><option value="on" '+(s[settingsTab]?'selected':'')+'>On</option></select></label><label>'+(ai?'API key':'HTTPS webhook URL')+'<input type="password" autocomplete="new-password" id="prefSecret" placeholder="'+(saved?'Saved · leave blank to retain':'Not configured')+'"></label>'+
  (ai?'<label>Model<input id="aiModel" value="'+esc(s.model)+'"></label>':'<label>Blocked requests per minute<input type="number" min="1" max="1000" value="'+s.threshold+'" id="alertThreshold"></label><label>Cooldown in minutes<input type="number" min="1" max="1440" value="'+s.cooldown+'" id="alertCooldown"></label>')+
- '</div><p><label><input type="checkbox" id="prefClear"> Remove stored credential when saving with status off</label></p><div class="actions">'+button('prefSave:'+settingsTab,'Save settings','primary')+button('prefSave:'+(ai?'analyze':'test'),ai?'Analyze traffic now':'Send test event')+'</div><p>Test actions use the saved configuration. Credentials are stored on this VM in a service-only file.</p><div id="prefMessage" role="status"></div></section>';
+ '</div><p><label><input type="checkbox" id="prefClear"> Remove stored credential when saving with status off</label></p><div class="actions">'+button('prefSave:'+settingsTab,'Save settings','primary')+(ai?button('prefSave:ai-check','Test AI API')+button('intel:ai','Rule suggestions, usage & scheduling'):'')+button('prefSave:'+(ai?'analyze':'test'),ai?'Analyze traffic now':'Send test event')+'</div>'+(ai?'<p>Traffic analysis · <span id="aiHealth">'+esc(s.ai_health)+'</span>. Rule suggestions have separate credentials and usage accounting.</p>':'')+'<p>Test actions use the saved configuration. Credentials are stored on this VM in a service-only file.</p><div id="prefMessage" role="status"></div></section>';
 }
 document.addEventListener('input',e=>{
  if(e.target.id==='patchState')document.querySelectorAll('.patchRow').forEach(row=>row.hidden=!!e.target.value&&row.dataset.enabled!==e.target.value);
@@ -131,6 +131,8 @@ async function preferenceAction(cmd,key,name){
   if($('prefMessage'))$('prefMessage').textContent='Working…';
   const result=await customerRequest(route,JSON.stringify(body));
   if(!area.isConnected)return;
+  if($('aiHealth')&&result.ai_health)$('aiHealth').textContent=result.ai_health;
+  if($('aiHealth')&&result.error&&['analyze','ai-check'].includes(key))$('aiHealth').textContent='Check failed';
   if(result.error)throw Error(result.error);
   if(result.message){$('prefMessage').textContent=result.message;return;}
   if(cmd==='rotate')data.protection=result;

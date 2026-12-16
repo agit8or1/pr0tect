@@ -175,3 +175,8 @@ pre.box { white-space:pre-wrap; overflow-wrap:anywhere }
 .realRoute p {line-height:1.55}
 .realRoute input[type=file] {padding-top:.55rem}
 .realRoute #lr-result {color:var(--text);font-weight:600}
+
+.updateActivity{display:flex;gap:12px;align-items:center;padding:12px 0}
+.updateActivity>span{flex:none;width:20px;height:20px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;color:var(--accent,currentColor);animation:upgradeSpin .85s linear infinite}
+@keyframes upgradeSpin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.updateActivity>span{animation:none}}
