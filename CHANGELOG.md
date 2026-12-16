@@ -2,6 +2,14 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.16 · Main release
+
+- Add a second signed template pack for three vendor-documented CVE mitigations. Search by CVE, service product and path.
+- Group up to eight exact HTTP paths into one service-bound proposal and reject conflicts across the entire group.
+- Test against the selected worker configuration, detect worker replacement and check rule and policy fingerprints before promotion.
+
+See [review and rollback instructions](docs/BETA16.md).
+
 ## v0.1.0-beta.15 · Main release
 
 - Check, verify, review and approve signed OWASP releases from the dashboard, loaded attack signature details or Software updates.
