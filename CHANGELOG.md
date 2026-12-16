@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.15 · Main release
+
+- Check, verify, review and approve signed OWASP releases from the dashboard, loaded attack signature details or Software updates.
+- Discover stable releases on schedule without changing a manual LTS selection. Confirm worker versions and report dashboard coverage after approval.
+- Remove installation event panels from Software updates and the lab version view. Preserve audit storage and rollback.
+
 ## v0.1.0-beta.14 · Main release
 
 - Add a guided service route preview, origin test and editable review. Search across settings and threat pages.

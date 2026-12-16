@@ -261,8 +261,10 @@ async def browser(app,output,origin=None):
         await page.locator('[data-action="crs:policy"]').click()
         await page.locator('[data-action="crs:approve"]').wait_for(timeout=25000)
         page.once('dialog',lambda dialog:asyncio.create_task(dialog.accept()))
-        await page.locator('[data-action="crs:approve"]').click()
-        await page.locator('[data-action="crs:approve"]').wait_for(state='detached',timeout=25000)
+        async with page.expect_response(lambda r:r.url.endswith('/api/settings/crs-approve'),timeout=30000) as approval:
+            await page.locator('[data-action="crs:approve"]').click()
+        approved=await (await approval.value).json()
+        assert approved.get('policies',{}).get('portal',{}).get('mode')=='monitor',approved.get('error')
         await expect(page.locator('#toast')).to_contain_text('applied',timeout=25000)
         await page.locator('[data-action="dashboard"]').first.click()
         await expect(page.locator('.opsService')).to_contain_text('Monitoring only')

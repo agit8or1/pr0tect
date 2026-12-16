@@ -36,7 +36,7 @@ The gateway stores a SQLite index and private control file under its intelligenc
 |---|---|
 | Hourly | CVE List V5, CISA KEV, AI when enabled |
 | Two hours | NVD |
-| Six hours | LTS release check and bundled pack verification |
+| Six hours | Latest stable OWASP release check and bundled pack verification. LTS remains available manually |
 | Daily | FIRST EPSS, OSV PyPI, Debian, regression, optional Spamhaus DROP IPv4 |
 | Weekly | Enterprise ATT&CK, full CVE and NVD reconciliation and SQLite integrity check |
 

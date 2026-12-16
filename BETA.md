@@ -1,10 +1,14 @@
-# pr0tect v0.1.0-beta.14
+# pr0tect v0.1.0-beta.15
 
-**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/d0f7bf864e72cd35a79dde2aa3f20ee6bf931da1) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
+**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/b209afe36c6796e92517838a0fe79d8b39ac746f) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
 
-The pinned package SHA-256 is `e2c8313d79100aa9284d265e6196c4ee8f4a6d6f75c74e8044be0048bf2ffd98`. The package revision precedes the installer and documentation commits by design.
+The pinned package SHA-256 is `87657d6d7f5844b2238efa7b5cdde8af415ae3fa5180a6582f2f038e3f6df461`. The package revision precedes the installer and documentation commits by design.
 
-## New in beta.14
+## New in beta.15
+
+Select **Check & update signatures** on the dashboard or Software updates. Verify the signed release, review added and removed IDs, then approve. The running gateway keeps its existing rules until approval. See [signature updates](docs/UPDATE_CHANNELS.md#signature-updates).
+
+## Beta.14
 
 Use [guided setup](docs/BETA14.md) for services, signed rule previews and AI suggestions. Upgrading the application keeps the current OWASP package and provider settings.
 
@@ -20,9 +24,9 @@ Open **Threat Intelligence → Schedules** for live synchronization status. The 
 
 See the [operator guide](docs/BETA11.md) for live upgrade steps, the feed sync wizard, signature review, AI connectivity checks and monthly usage.
 
-## Upgrading from beta.9 through beta.13
+## Upgrading from beta.9 through beta.14
 
-On a private test guest, take an encrypted VM snapshot. Open **Software updates → Check GitHub** and review the package above. Installation restarts the gateway. After the restart confirm beta.14 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
+On a private test guest, take an encrypted VM snapshot. Open **Software updates → Check GitHub** and review the package above. Installation restarts the gateway. After the restart confirm beta.15 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
 
 The gateway now starts background threat feed downloads. Check available storage and outbound access before upgrading. Review [feed behavior](docs/DEVELOPMENT_GATEWAY.md) and [remaining acceptance work](docs/TENANT_GATEWAY.md#resumable-checklist).
 
