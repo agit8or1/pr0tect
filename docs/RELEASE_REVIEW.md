@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/0ffa941cb1664e294292473e7821a912af76ec6f) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/4c8ac63d6a8f2f40f6bbaf89c3e97f1b390c28b7) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `85472e65c75671f41ac24c5f9bbe8d31b136d47fa8df849f590db8e71e9a2261` |
-| Canonical review subject | `bf8fd4bb0e8b553a2c44dd31e10a9fc9fe2c82e6d4354cbf1e474285256fcab2` |
+| Package file table | `58fce0ef4c612720360fe6cb6dbe0f33bfd90a5f7e776dbca464ad62aa36613a` |
+| Canonical review subject | `b0f53ae456e878c278e7d67987248511acfff37d943f9d5b2806696d2edca706` |
 
 ## Review scope
 
