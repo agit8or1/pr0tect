@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.10.dev.4 · Development branch
+
+- Select development for installed beta development previews. Continue using main for releases.
+- Check immutable manifests and ancestry on the selected branch, including the limited offline fallback.
+- Add read-only channel regression checks and document the one-time test VM transition.
+
 ## v0.1.0-beta.10.dev.3 · Development branch
 
 - Add a restricted portal, customer policies, versioned SQLite state, role assignments and customer-specific event views.

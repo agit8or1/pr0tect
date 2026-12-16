@@ -12,12 +12,16 @@ For new cloud-image guests, see [headless VM provisioning and reboot checks](APP
 
 ## Existing installation · Upgrade to live service protection
 
-**The published beta.9 uses main.** If Software updates shows `main`, use [Check GitHub](#github-software-updates). If the installed build still follows the previous wizard branch, use the pinned repair command below once to migrate. Back up the VM first, verify management access restrictions, retain console access and schedule downtime. The gateway process restarts. After signing in check for the intended revision. This checkout targets `e6df8984ba`. See [Settings](SETTINGS.md) for users, signatures and certificate management.
+### One-time transition on a disposable VM
 
-If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to install the live gateway branch and retain existing accounts. It never asks for the workstation address.
+**Beta.9 at `4c54f5d9667d` checks main.** The message that installed files match main is expected. It cannot discover development previews. Earlier previews through dev.3 also check main. No change to GitHub alone can switch the updater in those builds while main remains unchanged.
+
+Use the command below only on a disposable private clone after taking an encrypted VM snapshot. Isolate customer traffic, DNS, external integrations and network access first. The repair installs prerequisites and restarts the service. Keep console access. If a signed release policy is configured, do not remove it to install this preview. Use a fresh isolated VM instead.
+
+After startup verify **v0.1.0-beta.10.dev.4**, revision `adad6adad598`, and **agit8or1/pr0tect · development** under Software updates. Check GitHub should report the current preview or open a review for a newer development descendant. Do not use this procedure to update an operating gateway.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/42960506a4c8d34ab2673dce0d6caa5a3dc7aa63/scripts/install-service.sh -o "$f"; echo "990d9e83813a8b70c93bee8aec61e858ce9c6c93badf4fb948ffe269f6371ca7  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/3e28db2c32fbfc13bb02bd3aa29f8d1278e3decd/scripts/install-service.sh -o "$f"; echo "fe84b018c9934c8c0a47f5ebb86fc2a4f3fb5e8e25bf60106751f636543c80b0  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -46,7 +50,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/42960506a4c8d34ab2673dce0d6caa5a3dc7aa63/scripts/install-service.sh -o "$f"; echo "990d9e83813a8b70c93bee8aec61e858ce9c6c93badf4fb948ffe269f6371ca7  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/3e28db2c32fbfc13bb02bd3aa29f8d1278e3decd/scripts/install-service.sh -o "$f"; echo "fe84b018c9934c8c0a47f5ebb86fc2a4f3fb5e8e25bf60106751f636543c80b0  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin security**.
@@ -100,7 +104,7 @@ sudo journalctl -u pr0tect -n 30 --no-pager -o cat | grep 'one-time code' | tail
 
 The updater checks github.com via Git HTTPS first. If both Git and the GitHub API are unavailable, the updater can compare the published manifest. A cached match cannot establish the latest revision or authorize installation. For DNS, TLS or connectivity errors, check the VM's access to api.github.com, raw.githubusercontent.com and codeload.github.com over HTTPS. For a local integrity mismatch, inspect unexpected changes before repairing. A new review invalidates earlier confirmation codes.
 
-Only the pr0tect `main` branch is queried, on demand. The installer pins a fixed build. By default, subsequent updates trust GitHub and the pinned file table. [Signed web updates](RELEASE_REVIEW.md#signed-web-updates) can require separate publisher and reviewer signatures. No independently signed release is available yet. Changed pinned Python wheels are staged in a separate environment. New host packages or migration from another channel require the VM installer. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
+On demand, release builds check `main` and previews from beta.10.dev.4 check `development`. The installer pins a fixed build. By default, subsequent updates trust GitHub and the pinned file table. [Signed web updates](RELEASE_REVIEW.md#signed-web-updates) can require separate publisher and reviewer signatures. No independently signed release is available yet. Changed pinned Python wheels are staged in a separate environment. New host packages or migration from another channel require the VM installer. Source checkouts, the original foreground demo and offline exports cannot use this update mechanism.
 
 ## Two-guest recovery rehearsal
 
