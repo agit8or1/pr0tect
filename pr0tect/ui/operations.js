@@ -210,6 +210,7 @@ function coverageBar(c){
  ${link('loaded','Loaded IDs',c?.ids)}
  ${link('cve','CVEs',c?.cves.length)}${link('linked','CVE-linked rules',c?.linked)}
  ${['rce','sqli','xss'].map(t=>link(t,t==='sqli'?'SQLi':t.toUpperCase(),c?(c.categories[t]||0):null)).join('')}
+ <button data-action="intel:managed">Managed templates <b>${fmt(data.intelligence?.templates)}</b></button>
  ${button('prefs:catalog','All rules →','link')}
  ${c?.cves.length?`<div class="coverageNames"><span>Named in loaded rules</span>${c.cves.slice(0,4).map(id=>button('coverage:'+id,esc(id),'link')).join('')}${c.cves.length>4?button('coverage:cve','View all CVEs','link'):''}</div>`:''}</div>`;
 }

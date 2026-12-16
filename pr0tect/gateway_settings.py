@@ -225,6 +225,12 @@ class Settings:
             require(isinstance(d['path'],str) and re.fullmatch(r'/[A-Za-z0-9._~/-]{0,255}',d['path'])
                     and '//' not in d['path'] and not {'.','..'}.intersection(d['path'].split('/')),
                     'Use a literal path beginning with / and no query string.')
+            if getattr(self,'intelligence',None):
+                from .patches import overlaps
+                require(not any(r['service']==d['service'] and r['state']!='retired'
+                                and overlaps(r['rule'],dict(route=d['path']))
+                                for r in self.intelligence.state['rules'].values()),
+                        'This path overlaps an existing mitigation. Review the approval queue.')
             require(len(c['rules'])<128 and all(r['name']!=d['name'] for r in c['rules']),
                     'Choose a unique rule name. Maximum 128 rules.')
             now = int(time.time())

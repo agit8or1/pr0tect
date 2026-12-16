@@ -80,7 +80,22 @@ class Records(unittest.TestCase):
         with self.assertRaises(Invalid):
             patches.read_pack(raw.replace(b'/.env',b'/other'))
         for rule in patches.load_pack()['rules']:
-            self.assertEqual(patches.isolated(rule)['controls'],6)
+            report=patches.isolated(rule)
+            self.assertGreaterEqual(report['controls'],3+3*len(patches.paths(rule)))
+            if report['native']:
+                self.assertEqual(report['controls'],report['native']['controls'])
+
+    def test_group_signature_scope_and_boundary(self):
+        raw=Path(patches.__file__).with_name('managed_groups.json').read_bytes()
+        with self.assertRaises(Invalid):
+            patches.read_pack(raw)
+        with self.assertRaises(Invalid):
+            patches.read_pack(raw.replace(b'calendar-proxy-write',b'calendar-proxy-other'),groups=True)
+        rule=next(r for r in patches.load_pack()['rules'] if r['name']=='nextcloud-calendar-proxy')
+        path=rule['additional'][0]
+        self.assertTrue(patches.overlaps(rule,dict(route=path.replace('{user}','alice'))))
+        for user in ('','two/parts'):
+            self.assertFalse(patches.matches(rule,path.replace('{user}',user),'GET'))
 
 
 class Live(unittest.IsolatedAsyncioTestCase):
@@ -175,6 +190,53 @@ class Live(unittest.IsolatedAsyncioTestCase):
         self.assertIn(b'200 OK',await self.get(args['path']+'/other'))
         await self.call('decision',name=key,op='retired')
         self.assertIn(b'200 OK',await self.get(args['path']))
+
+    async def test_worker_replacement_invalidates_check(self):
+        pool=SimpleNamespace(options={},manifest={'hashes':{},'package':'test'},root=Path('/'),
+                             health=lambda:dict(ready=True))
+        self.app.firewall=SimpleNamespace(pools={'':pool})
+        def switch(*args):
+            self.app.firewall.pools['']=object()
+            return dict(native={'version':'test'})
+        with patch.object(patches,'isolated',side_effect=switch),self.assertRaisesRegex(Invalid,'configuration changed'):
+            await self.i.validate_rule(self.i.template('confluence-restore'),'portal')
+
+    @unittest.skipUnless(Path('/var/lib/dpkg/info/modsecurity-crs.list').exists(),'Requires native CRS')
+    async def test_group_review_and_rollback(self):
+        cve='CVE-2026-12345'
+        feeds.store(self.i.folder,'cve',[(cve,'Fixture','2026-01-01',None,dict(status='PUBLISHED'))],'a')
+        args=dict(service='portal',cve=cve,method='GET',reason='Synthetic mitigation review')
+        for path in ('/first\n/first','/first\n/*','\n'.join('/item'+str(n) for n in range(9))):
+            with self.assertRaises(Invalid):
+                await self.call('build-check',path=path,**args)
+        await self.call('build-check',path='/first\n/second\n/first/item',**args)
+        with self.assertRaisesRegex(Invalid,'conflicting'):
+            await self.call('build-check',path='/second',**args)
+        with self.assertRaisesRegex(Invalid,'overlaps'):
+            await self.app.settings.change('create',dict(revision=self.app.settings.config['revision'],service='portal',
+                name='Overlapping',method='GET',path='/second'),self.routes)
+        key,r=next(iter(self.i.state['rules'].items()))
+        self.assertEqual(r['state'],'pending')
+        restored=Intelligence(self.app,self.routes.folder)
+        self.assertEqual(patches.paths(restored.state['rules'][key]['rule']),('/first','/second','/first/item'))
+        await self.call('decision',name=key,op='monitor')
+        self.assertIn(b'200 OK',await self.get('/second'))
+        self.assertEqual(self.i.tallies[key]['hits'],1)
+        await self.call('decision',name=key,op='pending')
+        await self.call('decision',name=key,op='monitor')
+        self.i.state['policies']['portal']=dict(POLICY,samples=100)
+        for _ in range(100):
+            self.assertIn(b'200 OK',await self.get('/ordinary'))
+        self.i.tallies[key]['start']-=3600*POLICY['hours']+1
+        await self.call('decision',name=key,op='block')
+        before=len(self.received)
+        for path in patches.paths(r['rule']):
+            self.assertIn(b'403',await self.get(path))
+        self.assertEqual(before,len(self.received))
+        self.assertIn(b'200 OK',await self.get('/second/other'))
+        await self.call('decision',name=key,op='retired')
+        for path in patches.paths(r['rule']):
+            self.assertIn(b'200 OK',await self.get(path))
 
     async def test_findings_and_service_binding(self):
         cve='CVE-2024-23897'

@@ -47,6 +47,7 @@ class Intelligence:
         if self.path.exists():
             self.state=json.loads(self.path.read_bytes(),object_pairs_hook=_unique)
             require(self.state['schema']==1,'Unsupported intelligence state.')
+        self.state['pack']=self.pack['version']
         self.state.setdefault('rates',[0,0])
         self.state.setdefault('provider_check',None)
         self.sources=feeds.inspect_db(self.folder)
@@ -88,6 +89,28 @@ class Intelligence:
         items=self.services()
         return {k:v for k,v in self.state['assets'].items() if k in items and v['binding']==binding(items[k])}
 
+    def pool_for(self,service):
+        fw=getattr(self.app,'firewall',None)
+        return fw.pools.get(service,fw.pools['']) if fw else None
+
+    async def validate_rule(self,rule,service=''):
+        # Worker options originate in the selected local pool, never in a proposal.
+        pool=self.pool_for(service)
+        if pool is None:
+            return await asyncio.to_thread(patches.isolated,rule)
+        require(pool.manifest and pool.health()['ready'],'Wait for both WAF workers before testing.')
+        settings=dict(pool.options,hashes=pool.manifest['hashes'])
+        # Exercise denial in the disposable engine only. Never change the running mode.
+        if settings.get('policy'):
+            settings['policy']=dict(settings['policy'],mode='block')
+        result=await asyncio.to_thread(patches.isolated,rule,(str(pool.root),settings))
+        require(pool is self.pool_for(service) and pool.health()['ready'] and
+                result['native']['version']==pool.manifest['package'],'Worker configuration changed. Retry the check.')
+        return result
+
+    def validated(self,name):
+        return name in self.validation and self.validation[name] is self.pool_for('')
+
     async def correlate(self,update=None):
         async with self.match_lock:
             assets=self.active_assets()
@@ -98,11 +121,11 @@ class Intelligence:
             # Validate only mapped, signed templates. No advisory text enters the matcher.
             affected={f['cve'] for f in findings if f['status']=='affected'}
             for template in self.pack['rules']:
-                if template['cve'] in affected and template['name'] not in self.validation:
+                if template['cve'] in affected and not self.validated(template['name']):
                     try:
-                        report=await asyncio.to_thread(patches.isolated,template)
+                        report=await self.validate_rule(template)
                         if report.get('native'):
-                            self.validation[template['name']]=report
+                            self.validation[template['name']]=self.pool_for('')
                     except (ValueError,OSError,subprocess.SubprocessError):
                         self.event('Validation withheld',template['name'],reason='Check the native WAF worker.')
             if update:
@@ -140,8 +163,8 @@ class Intelligence:
             if mode in ('monitor','block') and (self.state['suspend'] or not services[service].server):
                 mode='inactive'
             name=template['name'] if template else None
-            yield dict(f,template=name,validated=name in self.validation,references=references.get(f['cve'],[]),mode=mode,
-                       risk=template['risk'] if template else '',route=rule['rule']['route'] if rule else None)
+            yield dict(f,template=name,validated=self.validated(name),references=references.get(f['cve'],[]),mode=mode,
+                       risk=template['risk'] if template else '',route=', '.join(patches.paths(rule['rule'])) if rule else None)
 
     def priorities(self,query):
         group=query.get('group','affected')
@@ -207,7 +230,8 @@ class Intelligence:
             job=jobs[source]
             sync[source]=('Paused' if job['paused'] else 'Syncing' if job['running'] else
                           'Retry due' if job['error'] else 'Queued' if source not in self.recent else 'Ready')
-        return dict(sync=sync,active_job=next((k for k,j in jobs.items() if j['running']),None),cve_checks=sum(r['library']=='custom-cve' and r['state']!='retired' for r in rules),review={k:len(v) for k,v in self.review_queue().items()},cves=self.sources.get('cve',{}).get('count'),kev=self.sources.get('kev',{}).get('count'),
+        return dict(templates=len(self.pack['rules']),template_cves=len({t['cve'] for t in self.pack['rules'] if t['cve']}),
+                    sync=sync,active_job=next((k for k,j in jobs.items() if j['running']),None),cve_checks=sum(r['library']=='custom-cve' and r['state']!='retired' for r in rules),review={k:len(v) for k,v in self.review_queue().items()},cves=self.sources.get('cve',{}).get('count'),kev=self.sources.get('kev',{}).get('count'),
                     pending=sum(r['state']=='pending' for r in rules),last=max(times,default=None),
                     due=min((j['due'] for j in jobs.values() if not j['paused']),default=None),
                     failures=sum(bool(j['error']) for j in jobs.values()),sources=len(self.sources),
@@ -259,8 +283,12 @@ class Intelligence:
     async def build_check(self,service,d,actor):
         require(set(d)=={'service','cve','path','method','reason'} and service in self.services(),
                 'Choose an HTTPS service and a documented mitigation.')
-        path=d['path']
-        patches.validate_literal(path,d['method'])
+        require(isinstance(d['path'],str) and len(d['path'])<=1024,'Enter up to eight exact paths.')
+        routes=[line.strip() for line in d['path'].splitlines() if line.strip()]
+        require(1<=len(routes)<=8 and len(set(routes))==len(routes),'Enter one to eight distinct paths.')
+        for path in routes:
+            patches.validate_literal(path,d['method'])
+        path=routes[0]
         reason=d['reason']
         require(isinstance(reason,str) and 12<=len(reason.strip())<=320 and reason.isprintable(),
                 'Explain the documented mitigation in 12–320 characters.')
@@ -268,28 +296,31 @@ class Intelligence:
         record=await asyncio.to_thread(feeds.mitigation_record,self.folder,d['cve'])
         rule=dict(kind='manual-cve',name=d['cve'],cve=d['cve'],method=d['method'],route=path,prefix=False,
                   source=record,risk=reason.strip())
+        if len(routes)>1:
+            rule['additional']=routes[1:]
         require(service in self.services() and binding(self.services()[service])==expected,'Service changed.')
         await self.propose(service,d['cve'],actor,custom=rule)
 
     async def propose(self,service,name,actor,ai=None,custom=None,*,pending_only=False):
         item=self.services()[service]
         expected=binding(item)
+        pool=self.pool_for(service)
         rule=dict(custom or self.template(name))
         if ai:
             rule['method']=ai['method']
         try:
-            report=await asyncio.to_thread(patches.isolated,rule)
+            report=await self.validate_rule(rule,service)
         except (ValueError, OSError, RuntimeError, subprocess.SubprocessError):
             raise Invalid('Isolated rule validation failed. Check the path, worker and CRS installation.') from None
         if custom:
             require(report.get('native'),'Native WAF validation is required for a custom CVE check.')
             require(rule['source']==await asyncio.to_thread(feeds.mitigation_record,self.folder,name),
                     'The advisory changed. Review the source and try again.')
-        require(self.services().get(service) is item and expected==binding(item),'Service changed.')
+        require(self.pool_for(service) is pool and self.services().get(service) is item and expected==binding(item),'Service or workers changed.')
         require(not self.state['suspend'] and (not ai or self.state['ai']['enabled']),'Automation suspended.')
-        require(not any(r['service']==service and r['rule']['route']==rule['route'] and r['state']!='retired'
+        require(not any(r['service']==service and patches.overlaps(r['rule'],rule) and r['state']!='retired'
                         for r in self.state['rules'].values()),'Duplicate or conflicting mitigation.')
-        require(not any(r['service']==service and r['path']==rule['route']
+        require(not any(r['service']==service and patches.overlaps(dict(route=r['path']),rule)
                         for r in self.app.settings.config['rules']),'Conflicts with a custom rule.')
         require(len(self.state['rules'])<512,'Rule history limit reached.')
         key=secrets.token_hex(8)
@@ -327,7 +358,8 @@ class Intelligence:
         if r['library']=='custom-cve':
             require(r['rule']['source']==await asyncio.to_thread(feeds.mitigation_record,self.folder,r['rule']['cve']),
                     'The source record changed. Retire this check and review the advisory again.')
-        result=await asyncio.to_thread(patches.isolated,r['rule'])
+        pool=self.pool_for(service)
+        result=await self.validate_rule(r['rule'],service)
         require(result['native'] and r['test'].get('native')==result['native'],
                 'Independent native controls are missing or changed. Repeat the proposal.')
         await asyncio.wait_for(item.probe(),8)
@@ -335,7 +367,7 @@ class Intelligence:
                 and state['policies'].get(service,POLICY)==p and not state['suspend']
                 and self.tallies.get(r['id']) is stat and not stat['hits'] and not stat['slow']
                 and not r['false_positive'] and r['state']=='monitor'
-                and result['digest']==r['test']['digest'],'Review changed. Repeat validation.')
+                and self.pool_for(service) is pool and result['digest']==r['test']['digest'],'Review changed. Repeat validation.')
         r.update(test=result,baseline=item.origin_ms,samples=stat['samples'])
         self.transition(r,'block',actor)
 
@@ -515,7 +547,7 @@ class Intelligence:
             approved=p.get('binding')==asset['binding'] and p['mode']!='manual'
             for t in self.pack['rules']:
                 authorized=approved and p['template']==t['name']
-                if not (authorized or asset.get('stage')) or not t['cve'] or t['name'] not in self.validation:
+                if not (authorized or asset.get('stage')) or not t['cve'] or not self.validated(t['name']):
                     continue
                 if self.active_assets().get(service)!=asset or self.deployed(service,t['name']):
                     continue

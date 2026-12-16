@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.16",
+      "date": "2026-12-16",
+      "title": "Grouped CVE mitigations",
+      "changes": [
+        "Search signed managed templates by product, CVE and path. Review multi-path restrictions for Confluence, Grafana and Nextcloud.",
+        "Test and approve up to eight exact paths together for one CVE and service.",
+        "Validate proposals in isolated workers using the selected CRS inventory."
+      ]
+    },
+    {
       "version": "0.1.0-beta.15",
       "date": "2026-12-16",
       "title": "Direct signature upgrades",

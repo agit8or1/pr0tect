@@ -1,0 +1,49 @@
+{
+  "payload": {
+    "version": 2,
+    "rules": [
+      {
+        "name": "confluence-restore",
+        "product": "Confluence",
+        "cve": "CVE-2023-22518",
+        "route": "/json/setup-restore.action",
+        "additional": [
+          "/json/setup-restore-local.action",
+          "/json/setup-restore-progress.action"
+        ],
+        "prefix": false,
+        "method": "ANY",
+        "risk": "Restricts setup restore and progress at the site root. Prevents legitimate restoration through these routes. Apply vendor fixes on every node.",
+        "source": "https://confluence.atlassian.com/security/cve-2023-22518-improper-authorization-vulnerability-in-confluence-data-center-and-server-1311473907.html"
+      },
+      {
+        "name": "grafana-snapshot",
+        "product": "Grafana",
+        "cve": "CVE-2021-39226",
+        "route": "/api/snapshots/:key",
+        "additional": [
+          "/api/snapshots-delete/:deleteKey",
+          "/dashboard/snapshot/:key"
+        ],
+        "prefix": false,
+        "method": "ANY",
+        "risk": "The colon and key names are literal text. Ordinary snapshot keys stay accessible. Upgrade Grafana.",
+        "source": "https://github.com/grafana/grafana/security/advisories/GHSA-69j6-29vr-p3j9"
+      },
+      {
+        "name": "nextcloud-calendar-proxy",
+        "product": "Nextcloud",
+        "cve": "CVE-2026-45281",
+        "route": "/remote.php/dav/principals/users/{user}/calendar-proxy-read",
+        "additional": [
+          "/remote.php/dav/principals/users/{user}/calendar-proxy-write"
+        ],
+        "prefix": false,
+        "method": "ANY",
+        "risk": "Restricts calendar delegation for every user including legitimate access. {user} means one nonempty path segment. Upgrade Nextcloud and review delegation records.",
+        "source": "https://github.com/nextcloud/security-advisories/security/advisories/GHSA-hrrv-mp25-26vv"
+      }
+    ]
+  },
+  "signature": "93a5f15f4df0796651a922506731dc0ad918285d0f75182ac927b2ea19266ed60652618c1181e7faee33460fe28f2b2d3f6e3b430fe4b80e5cd3e04784a77605"
+}

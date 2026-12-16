@@ -98,6 +98,9 @@ setInterval(async()=>{
   }
  }finally{syncPolling=false;}
 },2000);
+function restrictionPaths(rule){
+ return [rule.route,...(rule.additional||[])].map(path=>'<li><code>'+esc(path+(rule.prefix?'/*':''))+'</code></li>').join('');
+}
 function intelFields(d){
  const field=(id,label,value='',type='text')=>`<label>${label}<input type="${type}" id="ti-${id}" value="${esc(value)}"></label>`;
  const select=(id,label,values,chosen)=>`<label>${label}<select id="ti-${id}">${values.map(v=>`<option ${chosen===v?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
@@ -114,9 +117,9 @@ function intelFields(d){
  ${field('cve','CVE identifier',selectedCve)}${action('lookup','Read advisory')}
  <div id="ti-advisory"></div>
  ${pick}
- ${services.length?`<div class="customForm">${select('verb','HTTP method',['GET','POST'])}${field('path','Exact path without query')}</div>
+ ${services.length?`<div class="customForm">${select('verb','HTTP method',['GET','POST'])}<label>Exact paths · one per line<textarea id="ti-path" rows="4" maxlength="1024"></textarea></label></div>
  <label>Mitigation reference and reason<textarea id="ti-reason" maxlength="320"></textarea></label>
- <p>Tests run in isolation. A successful check enters Approval Queue. Monitoring and blocking require separate decisions.</p>
+ <p>Enter up to eight paths without queries or wildcards. They share a method, approval and rollback. Tests run in isolation. A successful check enters Approval Queue. Monitoring and blocking require separate decisions.</p>
  ${action('build-check','Test and submit for review')}`:''}
  ${button('intel:queue','Approval queue')}`);
  if(intelTab==='setup')return pagebody(`
@@ -144,10 +147,21 @@ function intelFields(d){
  <p id="ti-times-${k}"></p>
  <div class="actions">${field('interval-'+k,'Minutes',j.interval/60,'number')}${action('save:'+k,'Save interval')}${action((j.error?'retry:':'run:')+k,j.error?'Retry':'Run now')}${action((j.paused?'resume:':'pause:')+k,j.paused?'Resume':'Pause')}</div></article>`).join(''));
  if(intelTab==='history')return pagebody(d.events.map(e=>`<p>${esc([when(e.at),e.actor,e.action,e.name,e.reason].join(' · '))}</p>`).join('')||'No operations recorded.');
- if(intelTab==='managed')return pagebody(`<h2>Signed path restrictions · Pack ${d.pack.version}</h2>
- <p>Development signing key. Human review required for new logic. A path restriction cannot replace a vendor update.</p>${pick}
- ${d.pack.rules.map(t=>`<article><strong>${esc(t.name+' · '+(t.cve||'Generic')+' · '+t.route+(t.prefix?'/*':''))}</strong><p>${esc(t.risk)}</p><small>${esc(t.source)}</small>
- ${services.length?action('propose:'+t.name,'Test and propose'):''}</article>`).join('')}`);
+ if(intelTab==='managed'){
+  const active=d.rules.filter(r=>r.service===intelSelection&&r.attached&&r.state!=='retired');
+  return pagebody(`<h2>Managed rules · Pack ${d.pack.version}</h2>
+  <p>${d.summary.templates} signed templates · ${d.summary.template_cves} distinct CVEs. Each group is one restriction. Templates are separate from loaded CRS signatures. Patch the application even when a restriction is blocking.</p>
+  <p>Development signing keys. Review every path before deploying. The paths assume a root installation.</p>
+  <div class="customForm">${pick}<label>Find a product, CVE or path<input type="search" id="ti-find-rule"></label></div>
+  <p id="ti-rule-count" role="status"></p>
+  ${d.pack.rules.map(t=>{
+   const used=active.find(r=>r.rule.name===t.name);
+   const mode=used&&(!d.summary.suspended&&data.protection.services.find(s=>s.name===intelSelection)?.running?used.state:'inactive');
+   return `<article class="managedTemplate"><strong>${esc(t.product+' · '+(t.cve||'Generic')+' · '+t.name)}</strong>
+   <p>${esc(t.risk)}</p><ul>${restrictionPaths(t)}</ul><small>${esc(t.source)}</small>
+   <div class="actions">${services.length?(used?button('intel:queue',esc(mode+' · '+used.rule.method+' · Review')):action('propose:'+t.name,'Test and propose')):''}</div></article>`;
+  }).join('')}`);
+ }
  if(intelTab==='priorities'){
   const i=d.summary,missing=services.filter(name=>!d.assets[name]);
   return pagebody(`<h2>Service findings</h2>
@@ -212,9 +226,9 @@ function intelFields(d){
  ${field('hours','Minimum observation hours',p.hours,'number')}${field('samples','Minimum clean requests',p.samples,'number')}
  <label><input type="checkbox" id="ti-human" ${p.human?'checked':''}>Require human approval</label></div>
  <p>Automatic blocking applies only to this service and signed template. All AI decisions require human review. Shadow hits prevent promotion. Restarting resets observation.</p>${action('policy','Save policy')}`:''}
- ${d.rules.map(r=>`<article><b>${esc([r.library,r.service,r.rule.name,r.rule.method,r.rule.route,r.state].join(' · '))}</b>
- ${r.library==='custom-cve'?`<p>${esc(r.rule.source.source.toUpperCase())} · ${esc(r.rule.risk)} · Exact path only · Manual review required</p>`:''}
-  <p>${r.attached?'Service binding current':'Service changed or removed'} · ${r.observed.samples||0} observations · ${r.observed.hits||0} matches · ${r.test.controls} isolated controls · ${r.test.mean_ns} ns</p>
+ ${d.rules.map(r=>`<article><b>${esc([r.library,r.service,r.rule.name,r.rule.method,r.state].join(' · '))}</b><ul>${restrictionPaths(r.rule)}</ul>
+ ${r.library==='custom-cve'?`<p>${esc(r.rule.source.source.toUpperCase())} · ${esc(r.rule.risk)} · Exact paths only · Manual review required</p>`:''}
+  <p>${r.attached?'Service binding current':'Service changed or removed'} · ${r.observed.samples||0} observations · ${r.observed.hits||0} matches · ${r.test.controls} isolated controls · Tested CRS ${esc(r.test.native?.version||'unavailable')} · ${r.test.mean_ns} ns</p>
  <div class="actions">${r.state==='retired'?'':(r.state==='block'?action('monitor:'+r.id,'Roll back to monitor'):r.state==='monitor'?action('block:'+r.id,'Review for blocking'):action('monitor:'+r.id,'Monitor'))+action('false-positive:'+r.id,'False positive and retire')+action('retired:'+r.id,'Retire')}</div></article>`).join('')}`);
 }
 
@@ -338,10 +352,16 @@ async function intelAction(action,key){
     findingLabels[findingFilter]+' · '+result.total+' recorded matches';
    return;
   }
-  if(['assist','prepare'].includes(action))return openIntel('queue');
+  if(['assist','prepare'].includes(action)||action==='propose'&&intelTab==='builder')return openIntel('queue');
   if(command==='detail'){
    const records=result.rows.filter(r=>['cve','kev'].includes(r.source));
    $('ti-advisory').innerHTML=records.map(r=>`<article><strong>${esc(r.id)} · ${esc(r.source.toUpperCase())}</strong><p>${esc(r.title)}</p><p>${esc(r.data.action||'')}</p>${(r.data.references||[]).map(ref=>`<p>${esc(ref)}</p>`).join('')}</article>`).join('');
+   const mapped=intelState.pack.rules.find(t=>t.cve===payload.key);
+   if(mapped){
+    $('ti-advisory').insertAdjacentHTML('afterbegin',`<article><strong>Signed mitigation available · ${esc(mapped.product)}</strong>
+     <p>${esc(mapped.risk)}</p><ul>${restrictionPaths(mapped)}</ul>
+     ${$('ti-service')?button('ti:propose:'+mapped.name,'Test and propose signed rule','primary'):''}</article>`);
+   }
    msg.textContent=records.length?'Review applicability before proposing a check.':'No synchronized record. Check Schedules.';
    return;
   }
@@ -386,6 +406,16 @@ function openIntel(tab,source){
   if(tab==='review'&&intelTab===tab&&source&&$('ti-results'))intelAction('list',source);});
  window.scrollTo(0,0);
 }
+document.addEventListener('input',e=>{
+ if(e.target.id!=='ti-find-rule')return;
+ const query=e.target.value.trim().toLowerCase();
+ let count=0;
+ for(const card of document.querySelectorAll('.managedTemplate')){
+  card.hidden=!card.textContent.toLowerCase().includes(query);
+  if(!card.hidden)count++;
+ }
+ $('ti-rule-count').textContent=count+' matching templates';
+});
 document.addEventListener('change',e=>{if(e.target.id==='ti-scope')intelAction('group',findingFilter);if(e.target.id==='ti-service'){intelSelection=e.target.value;if(['builder','ai'].includes(intelTab))return;$('intelBody').innerHTML=intelFields(intelState);}});
 document.addEventListener('click',async e=>{
  const target=e.target.closest('[data-intel-id]');

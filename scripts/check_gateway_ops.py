@@ -187,6 +187,7 @@ async def browser(app,output,origin=None):
             await page.keyboard.press('Escape')
         await page.locator('.opsHead').wait_for()
         assert await page.locator('.opsBin i.blocked').first.evaluate('e=>e.getBoundingClientRect().width>0')
+        await expect(page.locator('.coverageBar [data-action="intel:managed"] b')).to_have_text(str(len(app.intelligence.pack['rules'])))
         await page.locator('nav [data-action="software"]').click()
         await expect(page.locator('#gatewayView')).not_to_contain_text('Installation history')
         await expect(page.locator('[data-action="crs:start"]')).to_be_visible()
@@ -200,6 +201,11 @@ async def browser(app,output,origin=None):
             await page.locator('#applySignatures').click()
             await expect(page.locator('#signatureProgress')).to_contain_text('Verified CRS',timeout=90000)
             assert app.firewall.manifest['package']!=before
+            for template in app.intelligence.pack['rules']:
+                if 'additional' in template:
+                    tested=await app.intelligence.validate_rule(template,'portal')
+                    assert tested['native']['version']==app.firewall.manifest['package']
+                    print('Signed group',template['name'],tested['native']['version'],tested['controls'],flush=True)
             await page.keyboard.press('Escape')
             active=app.ops.coverage()[0]['tagged']
             await expect(page.locator('[data-action="coverage:tagged"] b')).to_have_text(str(active))
@@ -440,6 +446,13 @@ async def browser(app,output,origin=None):
         await ti('prepare:0')
         await expect(page.locator('#intelBody')).to_contain_text('jenkins-cli')
         await section('managed')
+        await page.fill('#ti-find-rule','CVE-2026-45281')
+        await expect(page.locator('.managedTemplate:visible')).to_have_count(1)
+        await expect(page.locator('.managedTemplate:visible li')).to_have_count(2)
+        await page.fill('#ti-find-rule','calendar-proxy-write')
+        await expect(page.locator('.managedTemplate:visible')).to_contain_text('Nextcloud')
+        await page.fill('#ti-find-rule','')
+        await page.screenshot(path=output/'managed-templates.png')
         await ti('propose:dotenv')
         await expect(page.locator('#intelMessage')).to_contain_text('Saved')
         await section('queue')
@@ -490,10 +503,11 @@ async def browser(app,output,origin=None):
         await ti('build-check')
         await expect(page.locator('#intelMessage')).to_contain_text('literal')
         await expect(page.locator('#ti-reason')).to_have_value('Test documented mitigation')
-        await page.fill('#ti-path','/restricted/export')
+        await page.fill('#ti-path','/restricted/export\n/restricted/report')
         await ti('build-check')
         await expect(page.locator('#intelBody')).to_contain_text('custom-cve',timeout=15000)
         await expect(page.locator('#intelBody')).to_contain_text('Manual review required')
+        await expect(page.locator('#intelBody')).to_contain_text('/restricted/report')
         await section('history')
         await expect(page.locator('#intelBody')).to_contain_text('monitor')
         await ti('suspend')
