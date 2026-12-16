@@ -241,6 +241,10 @@ async def browser(app,output,origin=None):
             await page.locator('#applySignatures').click()
             await expect(page.locator('#signatureProgress')).to_contain_text('Verified CRS',timeout=90000)
             assert app.firewall.manifest['package']!=before
+            upgraded=app.ops.service_checks()['portal']['waf']
+            print('Signed service policy',upgraded,flush=True)
+            assert upgraded['package']==app.firewall.manifest['package']
+            assert upgraded['tagged']==sum(upgraded['levels'].values())+upgraded['removed']
             for template in app.intelligence.pack['rules']:
                 if 'additional' in template:
                     tested=await app.intelligence.validate_rule(template,'portal')
@@ -250,6 +254,10 @@ async def browser(app,output,origin=None):
             active=app.ops.coverage()[0]['tagged']
             await expect(page.locator('[data-action="coverage:tagged"] b')).to_have_text(str(active))
             await page.locator('[data-action="coverage:tagged"]').click()
+            await page.select_option('#coverageService','portal')
+            await page.locator('#policySummary [data-scope="within"]').click()
+            await expect(page.locator('#coverageRows article')).to_have_count(upgraded['within'])
+            await page.screenshot(path=output/'signed-policy.png')
             await page.locator('.coverageDetail [data-action="crs:start"]').click()
             await expect(page.locator('#signatureProgress')).to_contain_text('already installed',timeout=45000)
             await page.keyboard.press('Escape')

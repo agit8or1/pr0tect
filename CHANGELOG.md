@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.21 · Main release
+
+- Inspect a service’s rule IDs by configured paranoia level and separate unknown levels and explicit removals.
+- Limit per-service rule matches to the selected instance and CRS release. Omit paused and inactive routes from worker assignments.
+- See [service coverage, isolated traffic results and recovery](docs/BETA21.md).
+
 ## v0.1.0-beta.20 · Main release
 
 - Reduce the sidebar from 35 destinations to 12. Open related tools above each page and search across sections with Ctrl+K.

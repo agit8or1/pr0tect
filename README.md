@@ -1,6 +1,6 @@
-**[v0.1.0-beta.20 on main](BETA.md)** · [New menu and AI drafts](docs/BETA20.md) · [Coverage and rule lab](docs/BETA19.md) · [What gets checked?](docs/BETA18.md) · [Upload protection](docs/BETA17.md) · [Managed CVE checks](docs/BETA16.md) · [Update signatures](docs/UPDATE_CHANNELS.md#signature-updates) · [Guided setup](docs/BETA14.md) · [Install or upgrade](docs/TEST_INSTALL.md) · [Customer administration and routing](docs/TENANT_GATEWAY.md) · [Release policy](docs/UPDATE_CHANNELS.md)
+**[v0.1.0-beta.21 on main](BETA.md)** · [Service rule coverage](docs/BETA21.md) · [New menu and AI drafts](docs/BETA20.md) · [Coverage and rule lab](docs/BETA19.md) · [What gets checked?](docs/BETA18.md) · [Upload protection](docs/BETA17.md) · [Managed CVE checks](docs/BETA16.md) · [Update signatures](docs/UPDATE_CHANNELS.md#signature-updates) · [Guided setup](docs/BETA14.md) · [Install or upgrade](docs/TEST_INSTALL.md) · [Customer administration and routing](docs/TENANT_GATEWAY.md) · [Release policy](docs/UPDATE_CHANNELS.md)
 
-Every release, including each beta, is published on `main`. Beta.9 through beta.19 users can check for beta.20 under **Software updates → Check GitHub**. Back up the complete test VM first.
+Every release, including each beta, is published on `main`. Beta.9 through beta.20 users can check for beta.21 under **Updates → Check GitHub** (called **Software updates** on older builds). Back up the complete test VM first.
 
 <div align="center">
 
