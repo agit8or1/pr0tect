@@ -1,0 +1,41 @@
+:root {
+  color-scheme: dark;
+  --bg: #091423;
+  --text: #f3f7ff;
+  --muted: #b4c7dd;
+  --line: #2c4058;
+  --accent: #65dbca;
+  font: 16px/1.55 system-ui, sans-serif;
+}
+* { box-sizing: border-box }
+body { max-width: 1190px; margin: auto; padding: 0 clamp(16px,4vw,52px); background: var(--bg); color: var(--text) }
+a { color: inherit; text-decoration: none }
+a:hover { text-decoration: underline; text-underline-offset: .25em }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px }
+header,nav,footer { display: flex; align-items: center; flex-wrap: wrap; gap: clamp(14px,3vw,32px); font-size: .92rem; font-weight: 600 }
+header { justify-content: space-between; padding: 18px 0; border-bottom: 1px solid var(--line) }
+.brand { font-size: 1.6rem; font-weight: 800; letter-spacing: -.05em }
+.brand span,.tag { color: var(--accent) }
+.tag { font-weight: 700; font-size: .84rem; letter-spacing: .04em }
+.intro,.screens { display: grid; gap: clamp(24px,4vw,58px) }
+.intro { grid-template-columns: 3fr 2fr; align-items: end; margin: clamp(30px,5vw,64px) 0 }
+h1,h2,h3 { line-height: 1.1; letter-spacing: -.04em; margin: .4em 0 0; text-wrap: balance }
+h1 { font-size: clamp(2.1rem,4.6vw,3.8rem) }
+h2 { font-size: clamp(1.7rem,3vw,2.4rem); margin: 1.8em 0 1em }
+h3 { font-size: 1.32rem }
+p,figcaption { color: var(--muted); margin: .7em 0 1.2em }
+.intro p { margin-top: 0; font-size: 1.1rem }
+.primary { display: inline-block; padding: .74em 1.1em; border-radius: 7px; color: #fff; background: #1262d6; font-weight: 650 }
+figure { margin: 0 }
+img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line) }
+img:hover { border-color: var(--accent) }
+figcaption { font-size: .87rem }
+.screens { grid-template-columns: repeat(2,minmax(0,1fr)) }
+footer { border-top: 1px solid var(--line); margin-top: 56px; padding: 24px 0 36px }
+@media (max-width: 720px) {
+  .intro,.screens { grid-template-columns: minmax(0,1fr) }
+  nav { font-size: .83rem }
+}
+@media (prefers-color-scheme: light) {
+  :root { color-scheme: light; --bg: #f8fbff; --text: #122840; --muted: #405a74; --line: #cbd9e8; --accent: #036d65 }
+}

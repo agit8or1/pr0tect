@@ -2,7 +2,11 @@
 
 This log tracks changes to the project.
 
-## Unreleased
+## v0.1.0-beta.22 · Main release
+
+- Show the number of distinct attack rules within running service policies. Separate blocking and monitoring assignments and count CVEs on bound patches.
+- Display zero findings for an empty inventory and preserve feed and worker availability indicators.
+- Replace the repository overview mockups with [captured gateway screens](docs/BETA22.md).
 
 - Establish shared engineering and security review standards, independent audit cadences and private finding management.
 - Pin workflow actions and Linux CI dependency hashes. Add scheduled Python dependency audits, CycloneDX reports and static checks.

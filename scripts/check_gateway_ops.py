@@ -123,6 +123,10 @@ async def browser(app,output,origin=None):
             await page.set_viewport_size(dict(width=1280,height=720))
             await expect(page.locator('.opsHead')).to_contain_text('no HTTPS service running')
             await expect(page.locator('.coverageBar')).to_contain_text('Default workers')
+            await expect(page.locator('[data-action="coverage:policy"] b')).to_have_text('0')
+            await expect(page.locator('.intelCounts button').nth(3).locator('b')).to_have_text('0')
+            await expect(page.locator('.intelCounts button').nth(4).locator('b')).to_have_text('0')
+            await expect(page.locator('.intelSummary')).not_to_contain_text('Unknown')
             await page.locator('[data-action="coverage:checks"]').click()
             await expect(page.locator('.coverageBody')).to_contain_text('No services configured')
             await page.keyboard.press('Escape')
@@ -154,6 +158,22 @@ async def browser(app,output,origin=None):
             assert not errors, errors
             await chromium.close()
             return
+        if 'PR0TECT_CAPTURE_FEEDS' in os.environ:
+            from pr0tect import intel_feeds as feeds
+            path=Path(os.environ['PR0TECT_CAPTURE_FEEDS'])
+            with patch.object(app.intelligence,'folder',path), patch.object(app.intelligence,'sources',feeds.inspect_db(path)), \
+                 patch.object(app.intelligence,'recent',feeds.recent(path)), patch.object(app.intelligence,'kev_events',feeds.kev_window(path)):
+                await page.reload()
+                await expect(page.locator('.intelCounts button').first).to_contain_text(
+                    format(app.intelligence.sources['cve']['count'],','))
+                for width,height in ((1280,720),(1366,768),(1600,900),(1920,1080)):
+                    await page.set_viewport_size(dict(width=width,height=height))
+                    assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight')
+                    await page.screenshot(path=output/f'gateway-{width}x{height}.png')
+                await page.locator('[data-action="theme"]').click()
+                await page.evaluate("Promise.all(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished))")
+                await page.screenshot(path=output/'gateway-light.png')
+            await page.reload()
         for w,h in [(1920,1080),(1600,900),(1366,768),(1280,720),(390,740)]:
             await page.set_viewport_size(dict(width=w,height=h))
             await page.locator('.opsHead').wait_for()
@@ -179,10 +199,14 @@ async def browser(app,output,origin=None):
         await page.locator('#toggle').click()
         await page.locator('nav [data-action="dashboard"]').click()
         await page.set_viewport_size(dict(width=1366,height=768))
+        await page.locator('[data-action="coverage:policy"]').click()
+        await expect(page.locator('.coverageBody')).to_contain_text('in at least one blocking policy')
+        await page.keyboard.press('Escape')
         await expect(page.locator('.opsCards b').first).to_have_text(str(len(app.listeners.activity.events)))
         await expect(page.locator('.opsService')).to_contain_text('Blocking')
         await page.locator('[data-action="coverage:checks"]').click()
         check=app.ops.service_checks()['portal']
+        await expect(page.locator('.coverageBody')).to_contain_text(str(check['waf']['within'])+' unique attack rules')
         await expect(page.locator('.coverageBody')).to_contain_text(str(check['waf']['tagged'])+' carry attack tags')
         await expect(page.locator('.coverageBody')).to_contain_text('Upload scanning · off')
         await expect(page.locator('.coverageBody')).to_contain_text('distinct OWASP attack rules matched')
@@ -351,7 +375,8 @@ async def browser(app,output,origin=None):
         await expect(page.locator('#routeCards')).to_contain_text('No matching routes')
         await page.fill('#routeSearch',service['host'])
         await expect(flow).to_be_visible()
-        await page.screenshot(path=output/'routing.png')
+        await page.locator('#toast').wait_for(state='hidden',timeout=8500)
+        await page.screenshot(path=output/'routing.png',full_page=True)
         await page.locator('details.routeCard summary').click()
         for key,value in [('host','site.example'),('port',str(service['port'])),('address','10.1.2.3'),('upstream','9443')]:
             await page.fill(f'[data-draft="{key}"]',value)
@@ -398,7 +423,8 @@ async def browser(app,output,origin=None):
         await page.set_input_files('#lr-ca',dict(name='test.pem',mimeType='text/plain',buffer=origin['ca'].encode()))
         await guide('next')
         await expect(page.locator('#guideDiagram')).to_contain_text('guided.example.test')
-        await page.screenshot(path=output/'service-guide.png')
+        await page.locator('#toast').wait_for(state='hidden',timeout=8500)
+        await page.screenshot(path=output/'service-guide.png',full_page=True)
         await page.locator('[data-action="protect:test"]').click()
         await page.locator('[data-action="guide:edit"]').wait_for(timeout=12000)
         assert 'guided' not in app.listeners.items

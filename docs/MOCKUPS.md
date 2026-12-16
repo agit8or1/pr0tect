@@ -1,4 +1,6 @@
-# pr0tect interface mockups
+# Archived interface concepts
+
+**Looking for the current product?** [Open the real managed gateway screenshots](BETA22.md).
 
 [Overview](../README.md) · [Feature plan](../FEATURES.md) · [Roadmap](../ROADMAP.md)
 

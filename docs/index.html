@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>pr0tect · Self-hosted security gateway</title>
+  <link rel="stylesheet" href="overview.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="#overview">pr<span>0</span>tect</a>
+  <nav aria-label="Project">
+    <a href="#tour">Tour</a>
+    <a href="https://github.com/agit8or1/pr0tect/blob/main/docs/OPERATIONS.md">Guide</a>
+    <a href="https://github.com/agit8or1/pr0tect">GitHub ↗</a>
+  </nav>
+</header>
+<main id="overview">
+  <section class="intro">
+    <div>
+      <a class="tag" href="https://github.com/agit8or1/pr0tect/blob/main/BETA.md">Beta.22 · Private testing</a>
+      <h1>One gateway for your customers’ services.</h1>
+    </div>
+    <div>
+      <p>Route HTTPS by domain, apply a policy to each service and trace decisions back to the rule that matched.</p>
+      <a class="primary" href="https://github.com/agit8or1/pr0tect/blob/main/docs/TEST_INSTALL.md">Install or upgrade →</a>
+    </div>
+  </section>
+  <figure>
+    <a href="gateway-evidence/beta22/gateway-1920x1080.png">
+      <img src="gateway-evidence/beta22/gateway-1600x900.png" width="1600" height="900" alt="Live gateway dashboard showing the rules in policy, synchronized CVEs, HTTPS traffic and service alerts">
+    </a>
+    <figcaption>Managed gateway · Isolated traffic and a synchronized advisory snapshot. Select any screenshot to open it at full size.</figcaption>
+  </figure>
+  <section id="tour">
+    <h2>Follow a request through pr0tect</h2>
+    <div class="screens">
+      <article>
+        <h3>Find the destination</h3>
+        <p>Check the hostname, listener and backend on the routing map before changing firewall rules.</p>
+        <a href="gateway-evidence/beta22/routing.png"><img loading="lazy" src="gateway-evidence/beta22/routing.png" alt="Routing map for a private HTTPS listener"></a>
+      </article>
+      <article>
+        <h3>Review the service</h3>
+        <p>Verify TLS and access settings in the service wizard. Encrypted passthrough does not inspect HTTP content.</p>
+        <a href="gateway-evidence/beta22/service-guide.png"><img loading="lazy" src="gateway-evidence/beta22/service-guide.png" alt="Add service wizard with a routing preview"></a>
+      </article>
+      <article>
+        <h3>Inspect the rules</h3>
+        <p>Compare loaded attack rules with the service’s policy level. Request conditions and exceptions still apply.</p>
+        <a href="gateway-evidence/beta22/signed-policy.png"><img loading="lazy" src="gateway-evidence/beta22/signed-policy.png" alt="Service filters for the signed OWASP CRS update"></a>
+      </article>
+      <article>
+        <h3>Check advisory evidence</h3>
+        <p>Search synchronized CVEs and compare findings with inventory. A record alone does not establish protection.</p>
+        <a href="gateway-evidence/beta22/cve-search.png"><img loading="lazy" src="gateway-evidence/beta22/cve-search.png" alt="CVE search with the known exploited filter enabled"></a>
+      </article>
+    </div>
+  </section>
+</main>
+<footer>
+  <a href="https://github.com/agit8or1/pr0tect/blob/main/docs/BETA22.md">Test evidence</a>
+  <a href="https://github.com/agit8or1/pr0tect/blob/main/SECURITY.md">Report a security concern</a>
+  <a href="https://github.com/agit8or1/pr0tect/blob/main/CHANGELOG.md">Release notes</a>
+</footer>
+</body>
+</html>
