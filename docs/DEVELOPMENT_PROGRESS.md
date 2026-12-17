@@ -1,5 +1,10 @@
 # Standalone development handoff
 
+## Current checkpoint · 2026-12-17
+
+**Hold.** Started from 3aecb848 on the authorized development branch. [v0.1.0-dev.3](https://github.com/agit8or1/pr0tect/commit/352a65c11c6be8840313b674a7d11a2c573a761d) adds the basic live request indicator pack (three patterns) with monitoring, blocking, per-category counts and unavailable-body reporting. Existing routes are unchanged. Verified local sockets and offline recovery. The UI update preflight rejects an incompatible indicator capability and preserves the current launcher. Full local Python discovery: 404 tests, 396 passed, eight skipped. Four listener smoke measurements verified 3,840 responses; see [results](WEB_SERVICES.md#december-17-paired-indicator-smoke). Hosted browser and disposable systemd checks are requested; local Chromium failed to launch because its binary was unavailable. No user VM or other repository was accessed. No new roadmap credit; dedicated performance, independent review and native target environments are still missing.
+
+
 ## Current checkpoint · 2026-12-15
 
 **Hold installation.** The roadmap still records 95/103. See the eight open items below. The next testing checkpoint is December 21. VM commands failed during sandbox loopback initialization. No installed service, logs or VM resources were inspected. No local deployment or reboot was attempted.

@@ -2,7 +2,7 @@
 
 **Hold installation.** The target for December 21, 2026 is an isolated web rehearsal with a report of every unfinished roadmap item. Full functionality remains the installation criterion. A web rehearsal alone cannot meet that criterion.
 
-## Evidence as of December 16
+## Evidence as of December 17
 
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
@@ -65,6 +65,13 @@ The separate hosted origins matrix runs six synthetic workflows against IIS on W
 - [Pinned package CI](https://github.com/agit8or1/pr0tect/actions/runs/49813555574) passed. Hosted Python ran 399 tests with 392 passes, seven skips and zero failures. Browser onboarding, fresh install and private upgrade/reversal fixtures and second-runner restore passed.
 - [Hosted origins matrix](https://github.com/agit8or1/pr0tect/actions/runs/49813847320) recorded **6 of 6** synthetic workflows each for Apache, Nginx and IIS. This is pilot gateway compatibility evidence, with no claim of native customer application or live RD Gateway interoperability.
 - [Recovery regression](CAPACITY.md#december-16-recovery-regression) returned HTTP 200 after 9.188 ms and 543.768 ms, with zero losses or gaps at the measured rates. Dedicated capacity and independent review remain open.
+
+## December 17 verification
+
+- [Candidate v0.1.0-dev.3](https://github.com/agit8or1/pr0tect/commit/352a65c11c6be8840313b674a7d11a2c573a761d) adds the opt-in [basic request indicators](WEB_SERVICES.md#review-basic-request-indicators) to live services. New routes default to the pack on in monitoring mode. Existing routes do not change. Three limited request patterns and explicit unavailable-body counts are not general WAF or CVE coverage.
+- Local Python discovery ran 404 tests with 396 passes, eight skips and zero failures. Socket tests cover detection, monitoring, blocking before forwarding, restart and encrypted route restoration. Update tests refuse a candidate without declared saved-pack compatibility and preserve the launcher. Staged changes pause new service and selected rule edits.
+- Local JavaScript rendering checks passed. The Chromium executable was missing on the local runner. The full authenticated onboarding regression is requested in hosted CI; do not claim it until the job passes. Human usability review remains outstanding.
+- [Four paired listener smoke runs](WEB_SERVICES.md#december-17-paired-indicator-smoke) verified 3,840 expected responses. The comparison isolates the basic pack setting, not the entire gateway inspection cost. All eight acceptance criteria below remain open; no installation is authorized.
 
 ## Outstanding acceptance evidence
 
