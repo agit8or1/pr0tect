@@ -2,6 +2,10 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.30 · Main release
+
+- Count distinct feed CVEs with eligible traffic checks by mode. Search routes by CVE and review matches by engine. See [evidence](docs/BETA30.md).
+
 ## v0.1.0-beta.29 · Main release
 
 - Show traffic inspection by route. Drill into virtual patch matches and blocks on the dashboard. See [evidence](docs/BETA29.md).
