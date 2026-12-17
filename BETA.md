@@ -1,10 +1,14 @@
-# pr0tect v0.1.0-beta.22
+# pr0tect v0.1.0-beta.23
 
-**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/1b4e05b5bda5addd2f6e4a71c1e6108f26a87326) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
+**Available for isolated testing on [main](https://github.com/agit8or1/pr0tect/tree/main).** The [gateway build](https://github.com/agit8or1/pr0tect/commit/57b675670f65d0e2ace863d5fec1a820a96efccb) includes the new dashboard and [Settings](docs/SETTINGS.md). The repository also includes companion scripts. Guests on the legacy wizard channel need the [channel migration](docs/TEST_INSTALL.md#existing-installation--upgrade-to-live-service-protection) before the new dashboard appears.
 
-The pinned package SHA-256 is `2edfcbbf58982825d2a68285b179aa1b637fbae05f62f9ec755eb1e5befa4188`. The package revision precedes the installer and documentation commits by design.
+The pinned package SHA-256 is `04ed2b9960e98594f751988a0bb045763833cd973543aebdd8d99834fb23923e`. The package revision precedes the installer and documentation commits by design.
 
-## New in beta.22
+## New in beta.23
+
+[Customers and scan counts](docs/BETA23.md) shows how to organize services and read the new HTTP scan rules total. No configuration migration from beta.22.
+
+## Beta.22
 
 Open **In policy** to inspect how many attack rules fit running HTTPS policies. Check the inventory denominator before interpreting zero findings. [Screenshots and evidence](docs/BETA22.md).
 
@@ -52,9 +56,9 @@ Open **Threat Intelligence → Schedules** for live synchronization status. The 
 
 See the [operator guide](docs/BETA11.md) for live upgrade steps, the feed sync wizard, signature review, AI connectivity checks and monthly usage.
 
-## Upgrading from beta.9 through beta.21
+## Upgrading from beta.9 through beta.22
 
-On a private test guest, take an encrypted VM snapshot. Open **Updates → Check GitHub** (called **Software updates** on older builds) and review the package above. Installation restarts the gateway. After the restart confirm beta.22 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
+On a private test guest, take an encrypted VM snapshot. Open **Updates → Check GitHub** (called **Software updates** on older builds) and review the package above. Installation restarts the gateway. After the restart confirm beta.23 on main. Review [tenant migration](docs/TENANT_GATEWAY.md) before delegating access. Restore a matching VM snapshot to revert to beta.9. Older software cannot enforce the new roles.
 
 The gateway now starts background threat feed downloads. Check available storage and outbound access before upgrading. Review [feed behavior](docs/DEVELOPMENT_GATEWAY.md) and [remaining acceptance work](docs/TENANT_GATEWAY.md#resumable-checklist).
 

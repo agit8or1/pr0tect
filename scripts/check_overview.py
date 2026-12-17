@@ -29,7 +29,7 @@ def main() -> None:
                 )
                 page.get_by_role("link", name="Tour", exact=True).click()
                 assert page.url.endswith("#tour")
-                assert page.locator("img").count() == 5
+                assert page.locator("img").count() == 7
                 for image in page.locator("img").all():
                     image.scroll_into_view_if_needed()
                     image.evaluate("img => img.decode()")

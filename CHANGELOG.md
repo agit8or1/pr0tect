@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.23 · Main release
+
+- Keep platform administrators inside the gateway menu when they open Customers. Give restricted accounts navigation for assigned organizations.
+- Show the total number of configured HTTP scan rules beside Requests. Open the count to see the OWASP, custom rule and virtual patch breakdown.
+- See [screenshots and verification](docs/BETA23.md).
+
 ## v0.1.0-beta.22 · Main release
 
 - Show the number of distinct attack rules within running service policies. Separate blocking and monitoring assignments and count CVEs on bound patches.

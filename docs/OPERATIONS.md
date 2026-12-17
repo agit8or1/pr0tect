@@ -1,6 +1,6 @@
 # pr0tect gateway installation and operations
 
-See the [beta.20 menu guide](BETA20.md) for current tool locations. In older versions **Updates** is called **Software updates**.
+See [Customers and HTTP scan rules](BETA23.md) for organization access and dashboard counts. See the [beta.20 menu guide](BETA20.md) for current tool locations. In older versions **Updates** is called **Software updates**.
 
 > **Current development guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
 
