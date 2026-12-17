@@ -7,7 +7,7 @@ Publish **every release, including betas, on main**. Keep work in progress on de
 **Back up before startup.** The [beta.19 data guide](BETA19.md) covers the intelligence database upgrade and provider key. Older gateway versions require the matching pre-upgrade snapshot.
 
 1. Use a private test clone disconnected from customer traffic. Take an encrypted snapshot of the entire VM. Review [tenant migration](TENANT_GATEWAY.md) and allow space for public intelligence feeds (approximately 2.7 GiB plus temporary files).
-2. In beta.9 through beta.21 open **Updates** (previously **Software updates**) and choose **Check GitHub**. Review application revision `9851ab2d4fd5`. Beta.9 through beta.21 already check main. A reinstall is unnecessary.
+2. In beta.9 through beta.21 open **Updates** (previously **Software updates**) and choose **Check GitHub**. Review application revision `1b4e05b5bda5`. Beta.9 through beta.21 already check main. A reinstall is unnecessary.
 3. Choose **Install & restart** during a maintenance window. Active connections will close. Confirm beta.22 on main, verify administrator roles and check each route before delegating access.
 
 The historical beta.10.dev.4 build checks development. For this transition both branches receive the same release. Once upgraded, beta.22 follows main. For older installations see the [installation guide](TEST_INSTALL.md).
