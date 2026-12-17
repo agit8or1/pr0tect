@@ -320,7 +320,7 @@ async def browser(app,output,origin=None):
             assert upgraded['package']==app.firewall.manifest['package']
             assert upgraded['tagged']==sum(upgraded['levels'].values())+upgraded['removed']
             for template in app.intelligence.pack['rules']:
-                if 'additional' in template:
+                if 'additional' in template or template['name'] in ('tinyice-ingest','iris-graphql'):
                     tested=await app.intelligence.validate_rule(template,'portal')
                     assert tested['native']['version']==app.firewall.manifest['package']
                     print('Signed group',template['name'],tested['native']['version'],tested['controls'],flush=True)
@@ -661,6 +661,10 @@ async def browser(app,output,origin=None):
         await ti('prepare:0')
         await expect(page.locator('#intelBody')).to_contain_text('jenkins-cli')
         await section('managed')
+        await page.fill('#ti-find-rule','CVE-2026-44342')
+        await expect(page.locator('.managedTemplate:visible')).to_have_count(1)
+        await expect(page.locator('.managedTemplate:visible')).to_contain_text('GET only')
+        await page.screenshot(path=output/'advisory-pack.png')
         await page.fill('#ti-find-rule','CVE-2026-45281')
         await expect(page.locator('.managedTemplate:visible')).to_have_count(1)
         await expect(page.locator('.managedTemplate:visible li')).to_have_count(2)

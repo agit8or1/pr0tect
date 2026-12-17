@@ -134,6 +134,19 @@ class Records(unittest.TestCase):
         data['versions'].append(dict(version='1',lessThan='*',versionType='custom',status='affected'))
         self.assertEqual(feeds.applicable('2.441',data),'unknown')
 
+    def test_advisory_pack_integrity(self):
+        raw = Path(patches.__file__).with_name('managed_advisories.json').read_bytes()
+        pack = patches.read_pack(raw, advisories=True)
+        self.assertEqual(pack['version'], 3)
+        with self.assertRaises(Invalid):
+            patches.read_pack(raw.replace(b'/graphql', b'/other'), advisories=True)
+        with self.assertRaises(Invalid):
+            patches.read_pack(raw, groups=True)
+        for rule in pack['rules']:
+            if rule['method'] != 'ANY':
+                with self.assertRaises(Invalid):
+                    patches.native_check(dict(rule, method='ANY'), [], 'GET')
+
     def test_pack_tamper(self):
         raw=Path(patches.__file__).with_name('managed_pack.json').read_bytes()
         with self.assertRaises(Invalid):
@@ -168,11 +181,50 @@ class Live(unittest.IsolatedAsyncioTestCase):
         self.routes.settings=self.app.settings
         self.i=Intelligence(self.app,self.routes.folder)
         self.routes.settings.intelligence=self.i
+        if self._testMethodName == 'test_advisory_pack_lifecycle':
+            self.cfg['methods'] = 'GET HEAD POST'
         self.cfg['rate']=500
         await self.enable()
 
     async def call(self,action,**data):
         return await self.i.request(action,data,'reviewer')
+
+    @unittest.skipUnless(Path('/var/lib/dpkg/info/modsecurity-crs.list').exists(),'Requires native CRS')
+    async def test_advisory_pack_lifecycle(self):
+        self.origin_reply = b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok'
+        async def check(path, method, blocked=False):
+            before = len(self.received)
+            raw = f'{method} {path} HTTP/1.1\r\nHost: app.example\r\nContent-Length: 0\r\n\r\n'
+            response = await self.send(raw.encode())
+            self.assertIn(b'403' if blocked else b'200 OK', response, (method,path))
+            self.assertEqual(len(self.received)-before, int(not blocked), (method,path))
+
+        pack = patches.read_pack(Path(patches.__file__).with_name('managed_advisories.json').read_bytes(),
+                                 advisories=True)
+        for template in pack['rules']:
+            await self.call('propose', service='portal', name=template['name'])
+        rules = self.i.state['rules']
+        self.assertEqual(len(rules), len(pack['rules']))
+        for key, record in rules.items():
+            self.assertEqual(record['state'], 'pending')
+            await self.call('decision', name=key, op='monitor')
+        self.i.state['policies']['portal'] = dict(POLICY, samples=100)
+        for _ in range(100):
+            await check('/ordinary', 'GET')
+        for key in rules:
+            self.i.tallies[key]['start'] -= 3600*POLICY['hours']+1
+            await self.call('decision', name=key, op='block')
+        for key, record in rules.items():
+            rule = record['rule']
+            method = 'POST' if rule['method']=='POST' else 'GET'
+            for path in patches.paths(rule):
+                await check(path, method, blocked=True)
+                await check(path+'-public', method)
+                if rule['method']!='ANY':
+                    await check(path, 'POST' if method=='GET' else 'GET')
+            await self.call('decision', name=key, op='retired')
+            for path in patches.paths(rule):
+                await check(path, method)
 
     async def test_sync_wizard_and_publication_review(self):
         import time
@@ -547,6 +599,15 @@ class Live(unittest.IsolatedAsyncioTestCase):
         with patch.object(self.i,'provider') as model,self.assertRaises(Invalid):
             await self.call('draft-check',**args)
         model.assert_not_called()
+        self.assertFalse(self.i.state['rules'])
+
+    async def test_fixed_method_model_scope(self):
+        self.i.state['ai'] = dict(PROVIDER, enabled=True, model='one', reviewer='two')
+        answer = dict(template='tinyice-ingest', method='ANY')
+        with patch.object(self.i, 'model_call', return_value=answer) as call:
+            with self.assertRaisesRegex(Invalid, 'Model output rejected'):
+                await self.i.generate('portal', answer['template'], 'reviewer')
+            self.assertEqual(call.await_count, 1)
         self.assertFalse(self.i.state['rules'])
 
     async def test_models(self):

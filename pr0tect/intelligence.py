@@ -305,6 +305,7 @@ class Intelligence:
         rule=dict(custom or self.template(name))
         config=self.state['ai']
         if ai:
+            require(rule['method'] in ('ANY',ai['method']), 'Method is outside the reviewed mitigation.')
             rule['method']=ai['method']
         try:
             report=await self.validate_rule(rule,service)
@@ -505,9 +506,9 @@ class Intelligence:
             answer=await self.model_call(cfg,model,text)
             unchanged()
             return answer
-        proposal=await call(cfg['model'],'Draft an HTTP access restriction for this public mitigation. Return only JSON with template equal to name and method ANY, GET or POST. '+public)
+        proposal=await call(cfg['model'],'Draft an HTTP access restriction for this public mitigation. Return only JSON with template equal to name and method GET, POST or ANY. Preserve any fixed method in the template. '+public)
         require(set(proposal)=={'template','method'} and proposal['template']==name and
-                proposal['method'] in ('GET','POST','ANY'),'Model output rejected.')
+                proposal['method'] in ('GET','POST','ANY') and rule['method'] in ('ANY',proposal['method']),'Model output rejected.')
         vote=await call(cfg['reviewer'],'Independently assess whether the proposed restriction matches the mitigation. Reject unsafe or overly broad rules. Return JSON with only approve (boolean). '+public+' '+json.dumps(proposal))
         require(set(vote)=={'approve'} and vote['approve'] is True,'Independent model review withheld.')
         await self.propose(service,name,actor,dict(**proposal,model=cfg['model'],reviewer=cfg['reviewer'],signals=signals))

@@ -168,7 +168,7 @@ function intelFields(d){
    const used=active.find(r=>r.rule.name===t.name);
    const mode=used&&(!d.summary.suspended&&data.protection.services.find(s=>s.name===intelSelection)?.running?used.state:'inactive');
    return `<article class="managedTemplate"><strong>${esc(t.product+' · '+(t.cve||'Generic')+' · '+t.name)}</strong>
-   <p>${esc(t.risk)}</p><ul>${restrictionPaths(t)}</ul><small>${esc(t.source)}</small>
+   <p><b>${esc(t.method==='ANY'?'All supported methods':t.method+' only')}</b> · ${esc(t.risk)}</p><ul>${restrictionPaths(t)}</ul><small>${esc(t.source)}</small>
    <div class="actions">${services.length?(used?button('intel:queue',esc(mode+' · '+used.rule.method+' · Review')):action('propose:'+t.name,'Test and propose')):''}</div></article>`;
   }).join('')}`);
  }

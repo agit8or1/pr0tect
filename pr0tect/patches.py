@@ -19,11 +19,16 @@ PUBLIC = 'b67eae718ad611428ca6324fe027bb3c7ed0c6c4138c2c7a32dee06dcbab5984'
 GROUP_KEY = '7610a10b572006acf5bb0e21f691d96d748bad1634983845d14b8d53ba029019'
 
 
-def read_pack(raw,*,groups=False):
+ADVISORY_KEY = 'c1fc02d391f13ba0753e65b61533d4901d6b625818bcefa08aedf082ec87d545'
+
+
+def read_pack(raw, *, groups=False, advisories=False):
+    require(not (groups and advisories))
+    key = ADVISORY_KEY if advisories else GROUP_KEY if groups else PUBLIC
     data=json.loads(raw,object_pairs_hook=_unique)
     body=data['payload']
     try:
-        Ed25519PublicKey.from_public_bytes(bytes.fromhex(GROUP_KEY if groups else PUBLIC)).verify(
+        Ed25519PublicKey.from_public_bytes(bytes.fromhex(key)).verify(
             bytes.fromhex(data['signature']),json.dumps(body,sort_keys=True,separators=(',',':')).encode())
     except (ValueError,InvalidSignature):
         raise Invalid('Managed pack signature rejected.') from None
@@ -33,7 +38,15 @@ def read_pack(raw,*,groups=False):
     seen=set()
     for rule in body['rules']:
         require(re.fullmatch('[a-z][a-z0-9-]{1,60}',rule['name']) and rule['name'] not in seen)
-        if groups:
+        if advisories:
+            routes = paths(rule)
+            require(body['version']==3 and rule['prefix'] is False and rule['source'].startswith('https://')
+                    and re.fullmatch(r'CVE-[0-9]{4}-[0-9]{4,}', rule['cve'])
+                    and 1<=len(routes)<=8 and len(set(routes))==len(routes))
+            for route in routes:
+                require(re.fullmatch(r'/[A-Za-z0-9.!_/-]{2,120}',route)
+                        and not any(part in ('','.','..') for part in route[1:].split('/')))
+        elif groups:
             require(not rule['prefix'] and rule['method']=='ANY' and re.fullmatch(r'CVE-\d{4}-\d{4,}',rule['cve']))
             validate_group(rule)
         else:
@@ -149,9 +162,12 @@ except Invalid as exc:
 def load_pack():
     base=read_pack(Path(__file__).with_name('managed_pack.json').read_bytes())
     extra=read_pack(Path(__file__).with_name('managed_groups.json').read_bytes(),groups=True)
-    rules=base['rules']+extra['rules']
+    advisory=read_pack(Path(__file__).with_name('managed_advisories.json').read_bytes(),advisories=True)
+    rules=base['rules']+extra['rules']+advisory['rules']
+    codes=[r['cve'] for r in rules if r['cve']]
+    require(len(codes)==len(set(codes)), 'Ambiguous managed CVE mapping.')
     require(len({r['name'] for r in rules})==len(rules),'Duplicate signed template name.')
-    return dict(version=extra['version'],rules=rules)
+    return dict(version=advisory['version'],rules=rules)
 
 
 def validate_literal(path,method):
@@ -176,7 +192,7 @@ def native_check(rule,controls,method,worker=None):
         path_test='@streq '+rule['route']
     else:
         template=next((r for r in load_pack()['rules'] if r['name']==rule['name']),None)
-        require(template and rule['method'] in ('GET','POST','ANY') and
+        require(template and template['method'] in ('ANY',rule['method']) and rule['method'] in ('GET','POST','ANY') and
                 dict(template,method=rule['method'])==rule,'Not a signed template.')
         methods='(?:GET|HEAD|PUT|POST|DELETE|PATCH|OPTIONS)' if rule['method']=='ANY' else rule['method']
         method_test='@rx ^'+methods+'$'

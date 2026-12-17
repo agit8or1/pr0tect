@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.28",
+      "date": "2026-12-17",
+      "title": "Four additional signed HTTP mitigations",
+      "changes": [
+        "Test optional restrictions for Jira, New API, TinyIce and DFIR-IRIS. Review method and impact before approval.",
+        "Fixed request methods are enforced during AI review and native validation. Review older automated promotions after the pack version change."
+      ]
+    },
+    {
       "version": "0.1.0-beta.27",
       "date": "2026-12-17",
       "title": "Find affected CVEs that lack a check",

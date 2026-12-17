@@ -1,0 +1,56 @@
+{
+  "payload": {
+    "version": 3,
+    "rules": [
+      {
+        "name": "jira-admin-mail",
+        "product": "Jira",
+        "cve": "CVE-2019-11581",
+        "route": "/secure/ContactAdministrators",
+        "method": "ANY",
+        "prefix": false,
+        "source": "https://confluence.atlassian.com/adminjiraserver/jira-security-advisory-2019-07-10-1047539912.html",
+        "risk": "Disables contact and bulk mail on the listed root paths. Also disable the administrator contact form in Jira. Upgrade Jira.",
+        "additional": [
+          "/secure/admin/SendBulkMail!default.jspa",
+          "/admin/SendBulkMail!default.jspa",
+          "/SendBulkMail!default.jspa"
+        ]
+      },
+      {
+        "name": "new-api-account-binding",
+        "product": "New API",
+        "cve": "CVE-2026-44342",
+        "route": "/api/oauth/email/bind",
+        "method": "GET",
+        "prefix": false,
+        "source": "https://github.com/advisories/GHSA-26v7-h57m-gh9m",
+        "risk": "Stops GET-based email and WeChat linking. Review SameSite cookie settings and upgrade New API. POST remains available.",
+        "additional": [
+          "/api/oauth/wechat/bind"
+        ]
+      },
+      {
+        "name": "tinyice-ingest",
+        "product": "TinyIce",
+        "cve": "CVE-2026-45327",
+        "route": "/webrtc/source-offer",
+        "method": "POST",
+        "prefix": false,
+        "source": "https://github.com/advisories/GHSA-p7c4-8x34-8j8f",
+        "risk": "Stops browser live audio ingest at this root path, including legitimate broadcasts. Upgrade TinyIce."
+      },
+      {
+        "name": "iris-graphql",
+        "product": "DFIR-IRIS",
+        "cve": "CVE-2026-41522",
+        "route": "/graphql",
+        "method": "ANY",
+        "prefix": false,
+        "source": "https://github.com/dfir-iris/iris-web/security/advisories/GHSA-3mxh-x92q-9r25",
+        "risk": "Disables the optional GraphQL endpoint, including authorized clients. Confirm integrations and install the vendor fix."
+      }
+    ]
+  },
+  "signature": "adbc1f64afee127df071c5c2562fe2436ce42439a290273263d2624ea8ef3dc3acbc7da315871a4aeedfd791a798899481da26d107860623f8009906fa5cb00c"
+}
