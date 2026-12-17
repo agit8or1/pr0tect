@@ -200,17 +200,27 @@ class Operations:
         total = None if waf is None or missing else waf + custom + patches
         return dict(total=total, waf=waf, custom=custom, patches=patches, missing=missing)
 
+    @staticmethod
+    def request_findings(event: dict, rows: dict, package: str | None) -> list[dict]:
+        """Attribute one finding per reported ID to the matching CRS catalog."""
+        if not package or event.get('crs') != package:
+            return []
+        findings = []
+        for code in dict.fromkeys(event.get('ids', ())):
+            row = rows.get(code)
+            if not row or row.get('directive') != 'SecRule' or not row.get('tags'):
+                continue
+            findings.append(dict(id=code, category=row['categories'][0],
+                                 evaluation='-BLOCKING-EVALUATION.' in row.get('source', ''),
+                                 severity=row['severity'], cves=row['cves'], tags=row['tags']))
+        return findings
+
     def snapshot(self):
         rows = self.app.settings.signatures
+        package = (self.app.firewall.manifest or {}).get('package')
         decisions = {r['event_id']:r['decision'] for r in self.reviews}
-        result = []
-        for e in self.events():
-            ids = e.get('ids',[])
-            result.append(dict(e,review=decisions.get(e['event_id']),findings=[dict(id=i,category=rows[i]['categories'][0],
-                               evaluation='-BLOCKING-EVALUATION.' in rows[i].get('source', ''),
-                               severity=rows[i]['severity'],cves=rows[i]['cves'],tags=rows[i]['tags'])
-                               for i in ids if i in rows and rows[i]['tags']
-                               and e.get('crs')==(self.app.firewall.manifest or {}).get('package')]))
+        result = [dict(e, review=decisions.get(e['event_id']),
+                       findings=self.request_findings(e, rows, package)) for e in self.events()]
         activity = self.app.listeners.activity
         checks = self.service_checks()
         coverage = self.coverage()[0]

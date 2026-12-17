@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.25",
+      "date": "2026-12-17",
+      "title": "Separate detections from blocking evaluations",
+      "changes": [
+        "Matches counts each detected rule once per request. Scoring decisions no longer appear as additional detections in threat charts or repeated-source alerts.",
+        "Choose Blocking evaluation or All rule IDs under Threats & trends to inspect the supporting decisions."
+      ]
+    },
+    {
       "version": "0.1.0-beta.24",
       "date": "2026-12-17",
       "title": "Scan rules and matches by service",

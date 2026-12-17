@@ -29,7 +29,7 @@ function showEvents({label,rows,explanation}){
  ${e.origin_failure?'<p>Origin failure · '+esc(e.origin_failure)+'</p>':''}
  ${e.response?'<p>'+esc('Origin replied '+e.origin_status+' · '+(e.response==='response'?'Response inspected':'Inspection gap · '+e.response)+' · '+(e.result==='blocked'?'Withheld':'Delivered')+' · Response IDs '+(e.response_ids.join(', ')||'none reported'))+'</p>':''}
  ${e.ids?esc('CRS '+e.crs+' · '+e.mode+' · '+fmt(e.waf_ms,' ms')+' · IDs '+(e.ids.join(', ')||'none reported')):'No completed CRS inspection'}
- ${e.findings.map(f=>'<p>'+esc([f.id,f.category,f.severity,...f.cves].join(' · '))+'</p>').join('')}
+ ${e.findings.map(f=>'<p>'+esc([f.id,f.evaluation?"Blocking evaluation":f.category,f.severity,...f.cves].join(' · '))+'</p>').join('')}
  ${e.ids?.length||e.reason.startsWith('Custom rule ')?reviewControls(e):''}</article>`).join('');
  document.body.append(modal);modal.addEventListener('close',()=>modal.remove());modal.showModal();
 }
@@ -61,6 +61,7 @@ function trafficPlot(bins){
   return v.forwarded+v.blocked+v.errors?drill(text,v.rows,bars,'opsBin','Event detail is limited to the current in-memory log.'):'<span></span>';
  }).join('')+'</div>';
 }
+function isDetection(finding){return !finding.evaluation;}
 function rankings(rows){
  const groups=new Map();
  function add(name,e){
@@ -74,11 +75,16 @@ function rankings(rows){
    if(e.ids?.length||e.reason.startsWith('Custom rule '))add(e.review||'Unreviewed',e);
   }else if(grouping==='Decision')add(e.reason,e);
   else if(grouping==='Service traffic')add(e.service,e);
-  else if(grouping==='Signature')for(const id of e.ids||[])add(id,e);
+  else if(grouping==='All rule IDs')for(const id of new Set(e.ids||[]))add(id,e);
+  else if(grouping==='Blocking evaluation'){
+   for(const f of e.findings)if(f.evaluation)add(f.id,e);
+  }
   else if(['Source','Target','Path'].includes(grouping)){
-   if(e.findings.length)add(({Source:e.client,Target:e.service,Path:e.route})[grouping],e);
+   if(e.findings.some(isDetection))add(({Source:e.client,Target:e.service,Path:e.route})[grouping],e);
   }else for(const f of e.findings){
-   if(grouping==='CVE')f.cves.forEach(c=>add(c,e));
+   if(!isDetection(f))continue;
+   if(grouping==='Signature')add(f.id,e);
+   else if(grouping==='CVE')f.cves.forEach(c=>add(c,e));
    else if(grouping==='Attack tag')f.tags.forEach(t=>add(t,e));
    else add(grouping==='Severity'?f.severity:f.category,e);
   }
@@ -92,7 +98,7 @@ function operations(){
  const {events,bins,totals,start}=buckets(o);
  const requests=(totals.forwarded||0)+(totals.blocked||0)+(totals.errors||0);
  const web=p.services.filter(s=>s.kind==='https'&&s.running&&!s.paused);
- const matches=events.filter(e=>e.findings.length),inspected=events.filter(e=>e.ids);
+ const matches=events.filter(e=>e.findings.some(isDetection)),inspected=events.filter(e=>e.ids);
  const gaps=events.filter(e=>e.reason==='Inspection unavailable'||['encoded','incomplete'].includes(e.response)||(e.result==='forwarded'&&!e.ids));
  const alerts=[];
  function alertRow(level,label,reason,action,records=[]){
@@ -148,11 +154,11 @@ function operations(){
  }).join('');
  const active=web.reduce((n,s)=>n+s.active,0);
  const total=k=>all.reduce((n,x)=>n+x[k],0);
- const card=(label,rows,tone='',value=rows.length)=>drill(label,rows,`<span>${label}</span><b class="${tone}">${value}</b>`,'opsCard');
+ const card=(label,rows,tone='',value=rows.length,note='')=>drill(label,rows,`<span>${label}</span><b class="${tone}">${value}</b>`,'opsCard',note);
  const count=(label,fn,key)=>card(label,events.filter(fn),'',totals[key]||0);
  const windowStart=start;
  const rps=o.at<=windowStart?null:(requests/(o.at-windowStart)).toFixed(2);
- const groups=['Category','Attack tag','Severity','Signature','Source','Target','Path','CVE','Review status','Decision','Service traffic','WAF latency'];
+ const groups=['Category','Attack tag','Severity','Signature','Blocking evaluation','All rule IDs','Source','Target','Path','CVE','Review status','Decision','Service traffic','WAF latency'];
  const healthy=all.every(x=>x.ready);
  const name=healthy?(web.length?'Inspection running':'Workers ready · no HTTPS service running'):'Inspection unavailable';
  if(page==='alerts')return '<h1>Needs attention</h1><section class="surface">'+(alerts.join('')||'<p>No current alerts.</p>')+'</section>';
@@ -163,7 +169,7 @@ function operations(){
  ${button('protect:new','+ Add service','primary')}</div>
  <div class="opsCards">${card('Requests',events,'',requests)}<button class="opsCard scanCount" data-action="coverage:scan" title="Configured HTTP checks on running services. Open the count for a breakdown."><span>HTTP scan rules</span><b>${o.scan.total==null?'Check WAF':o.scan.total.toLocaleString()}</b></button>${card('Inspected',inspected,'blue',totals.inspected||0)}${card('Forwarded',events.filter(e=>e.result==='forwarded'),'teal',totals.forwarded||0)}
  ${card('Blocked',events.filter(e=>e.result==='blocked'),'coral',totals.blocked||0)}${card('WAF blocks',events.filter(e=>e.reason==='WAF'),'coral',totals.waf||0)}
- ${card('Matches',matches,'amber',matches.reduce((n,e)=>n+e.findings.length,0))}${count('Errors',e=>e.result==='errors','errors')}${card('Gaps',gaps,'',totals.gaps||0)}</div>
+ ${card('Matches',matches,'amber',matches.reduce((n,e)=>n+e.findings.filter(isDetection).length,0),'Each OWASP detection ID counts once per retained request in the current CRS catalog. Blocking evaluations are listed separately under Threats & trends.')}${count('Errors',e=>e.result==='errors','errors')}${card('Gaps',gaps,'',totals.gaps||0)}</div>
  <div class="opsStrip"><button data-action="prefs:rulesets"><b>${esc(w.engine||'Engine unavailable')}</b><small>${total('workers')} workers · ${total('queue')} queued · ${total('rejected')} rejected · ${total('restarts')} restarts</small></button>
  <button data-action="prefs:catalog"><b>OWASP CRS ${esc(w.package||'Unavailable')}</b><small>${ruleSummary}</small></button>
  <button data-action="prefs:rulesets"><b>${Object.keys(r.policies).length?'Per-service policies':'Inbound blocking defaults'}</b><small>${Object.keys(r.policies).length?'Review levels & thresholds':'PL '+fmt(w.settings.level)+' · threshold '+fmt(w.settings.threshold)} · Outbound ${web.filter(s=>r.workers[s.name]?.settings.response).length||'off'}</small></button>
@@ -244,8 +250,10 @@ function matchReport(service,rows,links){
   return `<button type="button" class="ghost opsRank" data-observed="${index}"><span>${esc(name)}</span>
    <span>${events.length} request${events.length===1?'':'s'} · ${events.filter(e=>e.result==='blocked').length} blocked · Last ${when(events[0].time)}</span></button>`;
  }).join('');
+ const decisions=[...groups.values()].filter(g=>g.finding.evaluation).length;
+ const split=(groups.size-decisions)+' detection IDs · '+decisions+' blocking evaluation ID'+(decisions===1?'':'s');
  const summary=groups.size+' distinct OWASP IDs matched across '+rows.filter(e=>e.findings.length).length+' of '+rows.length+' retained requests';
- return items?`<details><summary>${summary} · View requests</summary>${items}</details>`:'<p>'+summary+'</p>';
+ return items?`<details><summary>${summary} · View requests</summary><p>${split}</p>${items}</details>`:'<p>'+summary+'</p>';
 }
 function checkReport(links){
  const o=data.ops,i=data.intelligence;

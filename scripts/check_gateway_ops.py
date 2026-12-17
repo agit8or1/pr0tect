@@ -209,10 +209,16 @@ async def browser(app,output,origin=None):
         matched = [e for e in events if e['findings']]
         ids = {f['id'] for e in matched for f in e['findings']}
         assert ids
+        evaluations = {i for i in ids if '-BLOCKING-EVALUATION.' in app.settings.signatures[i]['source']}
+        detections = ids - evaluations
+        count = sum(len(detections.intersection(e.get('ids', []))) for e in events)
+        await expect(page.locator('.opsCard[aria-label="Matches"] b')).to_have_text(str(count))
+        print('Detection matches', count, 'evaluation IDs', sorted(evaluations), flush=True)
         evidence = page.locator('.coverageBody article details')
         await expect(evidence).to_contain_text(
             f'{len(ids)} distinct OWASP IDs matched across {len(matched)} of {len(events)} retained requests')
         await evidence.locator('summary').click()
+        await expect(evidence).to_contain_text(f'{len(detections)} detection IDs · {len(evaluations)} blocking evaluation ID')
         await expect(evidence.locator('[data-observed]')).to_have_count(len(ids))
         for code in ids:
             if '-BLOCKING-EVALUATION.' in app.settings.signatures[code]['source']:
@@ -258,6 +264,14 @@ async def browser(app,output,origin=None):
         await expect(page.locator('#coverageRows article')).to_have_count(w['tagged'])
         await expect(page.locator('#policySummary')).to_contain_text('Select an HTTPS service')
         await page.keyboard.press('Escape')
+        await page.locator('.opsCard[aria-label="Matches"]').click()
+        await expect(page.locator('dialog')).to_contain_text('Each OWASP detection ID counts once')
+        await page.keyboard.press('Escape')
+        for label, expected_ids in [('Signature', detections), ('Blocking evaluation', evaluations),
+                                    ('All rule IDs', {i for e in events for i in e.get('ids', [])})]:
+            await page.select_option('#opsGroup', label=label)
+            await expect(page.locator('.opsRank span')).to_have_count(len(expected_ids))
+            assert set(await page.locator('.opsRank span').all_text_contents()) == expected_ids
         for item in ['Category','Signature','Severity','Path','Service traffic','WAF latency','Source']:
             await page.select_option('#opsGroup',label=item)
             await page.locator('.opsRank').first.click()

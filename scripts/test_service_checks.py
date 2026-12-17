@@ -49,6 +49,17 @@ class Checks(unittest.TestCase):
         self.assertEqual(self.read()['detached'],2)
         self.assertFalse(self.read()['patches'])
 
+    def test_detection_and_evaluation_attribution(self):
+        rule = dict(directive='SecRule', categories=['generic'], tags=['generic'], severity='HIGH', cves=[])
+        rows = {'1': rule, '2': dict(rule, source='REQUEST-949-BLOCKING-EVALUATION.conf'),
+                '3': dict(rule, directive='SecAction'), '4': dict(rule, tags=[])}
+        event = dict(crs='current', ids=['1','1','2','3','4','5'])
+        findings = Operations.request_findings(event, rows, 'current')
+        self.assertEqual([(f['id'], f['evaluation']) for f in findings], [('1', False), ('2', True)])
+        self.assertEqual(Operations.request_findings(event, rows, 'different'), [])
+        self.assertEqual(Operations.request_findings({}, rows, None), [])
+        self.assertEqual(Operations.request_findings(dict(crs='current'), rows, 'current'), [])
+
     def test_maintenance(self):
         self.app.customers.paused=lambda s:True
         d=self.read()
