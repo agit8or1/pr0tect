@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.24",
+      "date": "2026-12-17",
+      "title": "Scan rules and matches by service",
+      "changes": [
+        "See how many HTTP checks apply to each running service on the dashboard.",
+        "Open HTTP scan rules to compare current checks with observed OWASP matches and inspect the associated requests."
+      ]
+    },
+    {
       "version": "0.1.0-beta.23",
       "date": "2026-12-17",
       "title": "Customers in the gateway and a visible HTTP scan count",

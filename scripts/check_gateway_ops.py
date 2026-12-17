@@ -204,6 +204,29 @@ async def browser(app,output,origin=None):
         await expect(page.locator('.scanCount b')).to_have_text(str(expected))
         await page.locator('.scanCount').click()
         await expect(page.locator('.scanBreakdown b')).to_have_text([str(expected),str(expected),'0','0'])
+        await expect(page.locator('.opsService')).to_contain_text(f'{expected} HTTP checks')
+        events = app.ops.snapshot()['events']
+        matched = [e for e in events if e['findings']]
+        ids = {f['id'] for e in matched for f in e['findings']}
+        assert ids
+        evidence = page.locator('.coverageBody article details')
+        await expect(evidence).to_contain_text(
+            f'{len(ids)} distinct OWASP IDs matched across {len(matched)} of {len(events)} retained requests')
+        await evidence.locator('summary').click()
+        await expect(evidence.locator('[data-observed]')).to_have_count(len(ids))
+        for code in ids:
+            if '-BLOCKING-EVALUATION.' in app.settings.signatures[code]['source']:
+                await expect(evidence).to_contain_text(code+' · Blocking evaluation')
+        await page.screenshot(path=output/'scan-evidence.png')
+        rule = sorted(ids)[0]
+        receipts = [e for e in matched if any(f['id']==rule for f in e['findings'])]
+        await evidence.locator('[data-observed]').filter(has_text=f'{rule} ·').first.click()
+        modal = page.locator('dialog.opsDetail:not(.coverageDetail)')
+        await expect(modal.locator('article')).to_have_count(len(receipts))
+        for row in await modal.locator('article').all():
+            await expect(row).to_contain_text(f'{rule} ·')
+        print('Scan evidence',expected,len(ids),len(matched),len(events),rule,len(receipts),flush=True)
+        await page.keyboard.press('Escape')
         await page.keyboard.press('Escape')
         await page.locator('[data-action="coverage:policy"]').click()
         await expect(page.locator('.coverageBody')).to_contain_text('in at least one blocking policy')
@@ -215,7 +238,7 @@ async def browser(app,output,origin=None):
         await expect(page.locator('.coverageBody')).to_contain_text(str(check['waf']['within'])+' unique attack rules')
         await expect(page.locator('.coverageBody')).to_contain_text(str(check['waf']['tagged'])+' carry attack tags')
         await expect(page.locator('.coverageBody')).to_contain_text('Upload scanning · off')
-        await expect(page.locator('.coverageBody')).to_contain_text('distinct OWASP attack rules matched')
+        await expect(page.locator('.coverageBody')).to_contain_text('distinct OWASP IDs matched')
         await page.screenshot(path=output/'service-checks.png')
         await page.locator('[data-policy-rules="portal"]').click()
         await expect(page.locator('#coverageService')).to_have_value('portal')

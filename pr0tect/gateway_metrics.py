@@ -207,6 +207,7 @@ class Operations:
         for e in self.events():
             ids = e.get('ids',[])
             result.append(dict(e,review=decisions.get(e['event_id']),findings=[dict(id=i,category=rows[i]['categories'][0],
+                               evaluation='-BLOCKING-EVALUATION.' in rows[i].get('source', ''),
                                severity=rows[i]['severity'],cves=rows[i]['cves'],tags=rows[i]['tags'])
                                for i in ids if i in rows and rows[i]['tags']
                                and e.get('crs')==(self.app.firewall.manifest or {}).get('package')]))

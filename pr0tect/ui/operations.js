@@ -15,7 +15,9 @@ function drill(label,rows,content,cls='',explanation=''){
  return `<button class="${cls}" data-action="drill:${id}" aria-label="${esc(label)}">${content}</button>`;
 }
 function detailsFor(id){
- const {label,rows,explanation}=drills[id];
+ showEvents(drills[id]);
+}
+function showEvents({label,rows,explanation}){
  const modal=document.createElement('dialog');
  modal.className='opsDetail';
  modal.innerHTML=`<form method="dialog"><button class="ghost">Close</button></form><h2>${esc(label)}</h2><p>${esc(explanation)}</p>
@@ -142,7 +144,7 @@ function operations(){
   const info=[s.host,(s.bind||p.bind)+':'+s.port,'Origin '+s.address+':'+s.upstream,'Last successful probe '+when(s.checked),fmt(s.origin_ms,' ms'),
    'Certificate '+(s.expires||'Unknown'),s.kind==='https'?('CRS '+engine.package+' · '+(policy?.mode||'block')+' · PL '+fmt(engine.settings?.level)+' · threshold '+fmt(engine.settings?.threshold)+' · '+fmt(engine.loaded)+' files · outbound '+(engine.settings.outbound||'off')):'HTTP inspection unavailable',
    blocks.length+' blocks',failures.length+' errors',missed.length+' gaps','Direct-origin bypass untested. Verify routing and restrict direct access.'].join(' · ');
-  return drill(s.name,records,`<span>${esc(s.name)}<small>${esc(s.host)} · :${s.port}</small></span><span>${s.kind==='https'?records.length+' requests':esc(s.kind)}</span><strong class="amber">${status}</strong>`,'opsService',info);
+  return drill(s.name,records,`<span>${esc(s.name)}<small>${esc(s.host)} · :${s.port}</small></span><span>${s.kind==='https'?serviceScanCount(o.checks[s.name])+' · '+records.length+' requests':esc(s.kind)}</span><strong class="amber">${status}</strong>`,'opsService',info);
  }).join('');
  const active=web.reduce((n,s)=>n+s.active,0);
  const total=k=>all.reduce((n,x)=>n+x[k],0);
@@ -220,7 +222,32 @@ document.addEventListener('click',async e=>{
  finally{delete area.dataset.busy;}
 });
 
-function checkReport(){
+function serviceScanCount(d){
+ if(!d)return 'Unavailable';
+ if(!d.running)return '0 HTTP checks';
+ if(d.waf?.within==null)return 'Check WAF';
+ return (d.waf.within+d.custom+(d.patches.block||0)+(d.patches.monitor||0)).toLocaleString()+' HTTP checks';
+}
+function matchReport(service,rows,links){
+ const groups=new Map();
+ for(const event of rows){
+  for(const finding of event.findings){
+   if(!groups.has(finding.id))groups.set(finding.id,{finding,requests:new Set()});
+   groups.get(finding.id).requests.add(event);
+  }
+ }
+ const items=[...groups.values()].sort((a,b)=>b.requests.size-a.requests.size).map(({finding,requests})=>{
+  const events=[...requests].sort((a,b)=>b.time-a.time);
+  const name=finding.id+' · '+(finding.evaluation?'Blocking evaluation':finding.category);
+  const label=service+' · '+name;
+  const index=links.push({label,rows:events,explanation:'A request can match several rules. The recorded outcome applies to the whole request.'})-1;
+  return `<button type="button" class="ghost opsRank" data-observed="${index}"><span>${esc(name)}</span>
+   <span>${events.length} request${events.length===1?'':'s'} · ${events.filter(e=>e.result==='blocked').length} blocked · Last ${when(events[0].time)}</span></button>`;
+ }).join('');
+ const summary=groups.size+' distinct OWASP IDs matched across '+rows.filter(e=>e.findings.length).length+' of '+rows.length+' retained requests';
+ return items?`<details><summary>${summary} · View requests</summary>${items}</details>`:'<p>'+summary+'</p>';
+}
+function checkReport(links){
  const o=data.ops,i=data.intelligence;
  const {events}=buckets(o);
  const sections=data.protection.services.map(s=>{
@@ -231,9 +258,10 @@ function checkReport(){
   if(!d.running)return title+'<p>Stopped or in maintenance. No new HTTP requests inspected.</p>';
   const w=d.waf,p=d.patches;
   const rows=events.filter(e=>e.instance===s.instance);
-  const hits=new Set(rows.flatMap(e=>e.findings.map(f=>f.id)));
+  const evidence=matchReport(s.name,rows,links);
   return title+(w?`<p><strong>OWASP CRS ${esc(w.package)} · ${w.mode==='monitor'?'Monitoring':'Blocking'}</strong>
-   · ${w.response?'Requests and responses':'Requests only'}</p>
+   · <strong>${serviceScanCount(d)}</strong> · ${w.response?'Requests and responses':'Requests only'}</p>
+   ${evidence}
    <p>${w.ids} loaded IDs include ${w.conditions} conditional rules. <b>${w.tagged} carry attack tags</b>.
    ${w.removed} attack rules removed by configuration.</p>
    <button type="button" class="ghost" data-policy-rules="${esc(s.name)}">Inspect ${esc(s.name)} rules and matches →</button>
@@ -244,13 +272,14 @@ function checkReport(){
    (${p.managed||0} managed, ${p['custom-cve']||0} manual, ${p.ai||0} AI) · ${d.patch_cves} distinct CVEs. ${esc(d.patch_ids.join(', '))}
    ${i.suspended?'Patch engine suspended.':''} ${d.detached?d.detached+' changed bindings require review.':''}</p>
    <p>Upload scanning · <strong>${esc(d.upload)}</strong>
-   ${['block','monitor'].includes(d.upload)?i.upload_signatures?.toLocaleString()+' malware signatures for eligible bodies'+(i.upload_stale?' · Stale database':''):d.upload_mode?' · Review assignment and scanner status':' · Enable in Upload protection'}</p>
-   <p>Retained traffic · ${hits.size} distinct OWASP attack rules matched in ${rows.length} request records in the selected window.</p>`;
+   ${['block','monitor'].includes(d.upload)?i.upload_signatures?.toLocaleString()+' malware signatures for eligible bodies'+(i.upload_stale?' · Stale database':''):d.upload_mode?' · Review assignment and scanner status':' · Enable in Upload protection'}</p>`;
  }).map(x=>'<article>'+x+'</article>').join('');
- return `<p>IPv4 reputation · ${fmt(i.network_count)} network ranges · ${i.network_assigned} assignments. Review service bindings under IP reputation.</p><p>As of ${when(o.at)}. Each rule can detect many variants. A unique threat total is unavailable.
+ return `<p>Retained requests · ${horizon<86400?horizon/3600+'h':horizon/86400+'d'} ending ${when(o.at)} · Matches use the current CRS catalog and include blocking evaluations. ${o.limited?'Older request details may have expired.':''}</p>
+ ${sections||'<p>No services configured. There is no current HTTPS traffic route.</p>'}
+ <p>IPv4 reputation · ${fmt(i.network_count)} network ranges · ${i.network_assigned} assignments. Review service bindings under IP reputation.</p><p>As of ${when(o.at)}. Each rule can detect many variants. A unique threat total is unavailable.
  Rules can overlap, skip requests or apply only to certain paths, methods and paranoia levels. A loaded rule may never run on a given request.</p>
  <p>CVE records describe vulnerabilities. Only applicable, deployed checks inspect traffic. Templates await activation until assigned and approved.</p>
- ${sections||'<p>No services configured. There is no current HTTPS traffic route.</p>'}`;
+`;
 }
 function coverageBar(c){
  const checks=Object.values(data.ops.checks);
@@ -281,17 +310,19 @@ async function coverageDetails(key,initialService=""){
   dialog.querySelector('h2').textContent='What gets checked?';
   const c=data.ops.coverage, policy=c?.policy;
   const count=policy?`<strong>${policy.within} unique attack rules within policy</strong> · ${policy.blocking} in at least one blocking policy · ${policy.monitor_only} in monitoring only`:'Policy counts unavailable. Check worker readiness and configured levels.';
-  const scan=data.ops.scan;
+  const scan=data.ops.scan,links=[];
   if(key==='scan')dialog.querySelector('h2').textContent='HTTP scan rules';
   body.innerHTML=`<div class="scanBreakdown">
     ${[['Total checks',scan.total],['OWASP rules',scan.waf],['Custom rules',scan.custom],['Virtual patches',scan.patches]].map(([label,n])=>`<div>${label}<b>${fmt(n)}</b></div>`).join('')}
    </div>
    <p>${scan.missing?scan.missing+' service(s) missing a ready WAF. ':''}This total counts OWASP IDs once and adds custom rules and virtual patches assigned to running services. It excludes advisory records, unassigned templates, IP ranges and file signatures. Which checks run depends on the request.</p>
    <p>${count}</p>
-   <p>Counts use ready workers on running HTTPS routes. The gateway counts a rule ID once across services and excludes ID removals and missing level tags. Conditions and exceptions still apply. A rule in a blocking policy can contribute to an anomaly score without blocking on its own.</p>
+   <details><summary>How these counts work</summary><p>Counts use ready workers on running HTTPS routes. The gateway counts a rule ID once across services and excludes ID removals and missing level tags. Conditions and exceptions still apply. A rule in a blocking policy can contribute to an anomaly score without blocking on its own.</p>
    ${c?.unavailable.length?'<p>Missing workers for '+esc(c.unavailable.join(', '))+'</p>':''}
-   <p>Service findings count CVE and service pairs in saved inventory. ${data.intelligence.inventoried?'':'No inventory yet. Zero findings means no services assessed.'} CVE patches count distinct CVEs with a bound monitoring or blocking check. Their coverage depends on the matched path.</p>`+checkReport();
+   <p>Service findings count CVE and service pairs in saved inventory. ${data.intelligence.inventoried?'':'No inventory yet. Zero findings means no services assessed.'} CVE patches count distinct CVEs with a bound monitoring or blocking check. Their coverage depends on the matched path.</p></details>`+checkReport(links);
   body.onclick=e=>{
+   const observed=e.target.closest('[data-observed]');
+   if(observed)return showEvents(links[observed.dataset.observed]);
    const target=e.target.closest('[data-policy-rules]');
    if(target){dialog.close();dialog.remove();coverageDetails('tagged',target.dataset.policyRules);}
   };
