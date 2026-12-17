@@ -38,8 +38,8 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
-REVISION = '53ce2c963eedbea95999f42261b55f5d69f6df55'
-EXPECTED = 'fd7e0f985460759230c3ff1ad8d06b0e85b9ba7af2809ab03f42ee6b753e56f3'
+REVISION = '0de35d77bc967c383c13cb464f31466bfbc40b9f'
+EXPECTED = '66f2f2d6ed0028fa2be1d8c99811875fcbc7ef704eabbac9aa168a22ddf80a99'
 ROOT = Path.home() / '.local' / 'share' / 'pr0tect-demo'
 SOURCE = 'https://codeload.github.com/agit8or1/pr0tect/zip/' + REVISION
 
