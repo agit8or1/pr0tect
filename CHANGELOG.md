@@ -2,6 +2,10 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.31 · Main release
+
+- Preview eligible OWASP rules and managed templates before routing traffic. See [evidence](docs/BETA31.md).
+
 ## v0.1.0-beta.30 · Main release
 
 - Count distinct feed CVEs with eligible traffic checks by mode. Search routes by CVE and review matches by engine. See [evidence](docs/BETA30.md).
