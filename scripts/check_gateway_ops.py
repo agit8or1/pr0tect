@@ -125,6 +125,7 @@ async def browser(app,output,origin=None):
             await expect(page.locator('.coverageBar')).to_contain_text('Default workers')
             await expect(page.locator('[data-action="coverage:policy"] b')).to_have_text('0')
             await expect(page.locator('.scanCount b')).to_have_text('0')
+            await expect(page.locator('.signatureSummary strong').first).to_have_text('0')
             await expect(page.locator('.intelCounts button').nth(3).locator('b')).to_have_text('0')
             await expect(page.locator('.intelCounts button').nth(4).locator('b')).to_have_text('0')
             await expect(page.locator('.intelSummary')).not_to_contain_text('Unknown')
@@ -202,6 +203,10 @@ async def browser(app,output,origin=None):
         await page.set_viewport_size(dict(width=1366,height=768))
         expected=app.ops.service_checks()['portal']['waf']['within']
         await expect(page.locator('.scanCount b')).to_have_text(str(expected))
+        await expect(page.locator('.signatureSummary strong')).to_have_text([str(expected),str(expected),'0',str(expected),'0'])
+        await page.locator('.signatureSummary').click()
+        await expect(page.locator('#coverageTitle')).to_have_text(f'Total signatures · {expected}')
+        await page.keyboard.press('Escape')
         await page.locator('.scanCount').click()
         await expect(page.locator('.scanBreakdown b')).to_have_text([str(expected),str(expected),'0','0'])
         await expect(page.locator('.opsService')).to_contain_text(f'{expected} HTTP checks')
@@ -506,6 +511,10 @@ async def browser(app,output,origin=None):
             await page.locator('.intelPanel').first.wait_for()
         async def ti(key):
             await page.locator('[data-action="ti:'+key+'"]').click()
+        av_db = os.getenv('PR0TECT_AV_DB')
+        if av_db and os.getenv('PR0TECT_CHECK_UPLOADS')=='1':
+            app.intelligence.uploads.folder=Path(av_db)
+            app.intelligence.uploads.certs=Path(os.environ['PR0TECT_AV_CERTS'])
         await section('uploads')
         await expect(page.locator('#avStatus')).to_contain_text('Scanner off')
         await expect(page.locator('[data-action="ti:uploads:block"]')).to_be_disabled()
@@ -516,7 +525,10 @@ async def browser(app,output,origin=None):
                 async def change(key):
                     page.once('dialog',lambda dialog:asyncio.create_task(dialog.accept()))
                     await ti('uploads:'+key)
-                await change('setup')
+                if av_db:
+                    await ti('uploads:load')
+                else:
+                    await change('setup')
                 await expect(page.locator('#avStatus')).to_contain_text('malware signatures',timeout=360000)
                 assert scanner.ready,scanner.error
                 print('Private database',scanner.manifest['signatures'],flush=True)
@@ -530,6 +542,11 @@ async def browser(app,output,origin=None):
                 await page.locator('nav [data-action="dashboard"]').click()
                 await expect(page.locator('.coverageBar [data-action="intel:uploads"]')).to_contain_text(format(scanner.manifest['signatures'],','))
                 assert await page.evaluate('document.documentElement.scrollHeight<=innerHeight')
+                sig=app.ops.snapshot()['signatures']
+                assert sig['total']==sig['http']+scanner.manifest['signatures']
+                await expect(page.locator('.signatureSummary strong').first).to_have_text(format(sig['total'],','))
+                print('Signature totals',sig,flush=True)
+                await page.screenshot(path=output/'signatures-with-uploads.png')
                 await page.locator('.coverageBar [data-action="intel:uploads"]').click()
                 await change('remove-portal')
                 await expect(page.locator('#avAssignments')).to_contain_text('No HTTPS services assigned')

@@ -107,6 +107,27 @@ class Checks(unittest.TestCase):
         self.assertEqual(read()['coverage']['policy']['within'],0)
         self.assertEqual(read()['signatures'][0]['services'],[])
 
+    def test_signature_totals(self):
+        coverage = dict(policy=dict(within=13, blocking=8, monitor_only=5))
+        row = dict(running=True, waf={}, custom=1, patches=dict(block=1, monitor=2), upload='monitor')
+        checks = dict(one=row, two=dict(row), paused=dict(row, running=False, upload='block'))
+        def totals(count=1000):
+            scan = Operations.scan_inventory(checks, coverage)
+            return Operations.signature_totals(checks, scan, coverage, count)
+        self.assertEqual(totals(), dict(total=1021, blocking=12, monitoring=1009,
+                                        http=21, malware=1000, scanner_missing=False))
+        checks['two']['upload']='block'
+        self.assertEqual((totals()['blocking'], totals()['monitoring']), (1012, 9))
+        for item in checks.values():
+            item['upload']='off'
+        self.assertEqual(totals()['total'], 21)
+        checks['two']['upload']='unavailable'
+        self.assertIsNone(totals(None)['total'])
+        checks['two']['upload']='off'
+        checks['two']['waf']=None
+        self.assertIsNone(totals()['total'])
+        self.assertEqual(Operations.signature_totals({}, Operations.scan_inventory({}, None), None, 1000)['total'], 0)
+
     def test_scan_inventory(self):
         coverage=dict(policy=dict(within=13))
         row=dict(running=True,waf={},custom=2,patches=dict(block=1,monitor=2,managed=3))

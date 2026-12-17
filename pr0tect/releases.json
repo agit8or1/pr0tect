@@ -3,8 +3,9 @@
     {
       "version": "0.1.0-beta.28",
       "date": "2026-12-17",
-      "title": "Four additional signed HTTP mitigations",
+      "title": "Total signatures on the dashboard and four signed mitigations",
       "changes": [
+        "See the total signatures assigned to running services, split by blocking and monitoring, with HTTP and malware subtotals.",
         "Test optional restrictions for Jira, New API, TinyIce and DFIR-IRIS. Review method and impact before approval.",
         "Fixed request methods are enforced during AI review and native validation. Review older automated promotions after the pack version change."
       ]

@@ -133,11 +133,12 @@ class Operations:
                     unavailable=sorted(set(pools)-set(ready)),
                     files=len({f for m in ready.values() for f in m['loaded'] if f in m['files']})), assignments
 
-    def service_checks(self):
+    def service_checks(self, uploads=None):
         """Count each worker ID once. PL metadata cannot prove execution."""
         from .intelligence import binding
         intel=self.app.intelligence
-        uploads=intel.uploads.status()
+        if uploads is None:
+            uploads=intel.uploads.status()
         fw=self.app.firewall
         active={}
         for rule in intel.state['rules'].values():
@@ -198,6 +199,25 @@ class Operations:
         return dict(total=total, waf=waf, custom=custom, patches=patches, missing=missing)
 
     @staticmethod
+    def signature_totals(checks: dict, scan: dict, coverage: dict | None, upload_count: int | None) -> dict:
+        """Count each shared engine inventory once, preferring blocking over monitoring."""
+        running = [check for check in checks.values() if check['running']]
+        modes = {check.get('upload') for check in running}
+        files = upload_count if modes.intersection(('monitor', 'block')) else 0
+        policy = (coverage or {}).get('policy')
+        unavailable = scan['total'] is None or files is None or 'unavailable' in modes
+        total = blocking = monitoring = None
+        if not unavailable:
+            total = scan['total'] + files
+            blocking = (policy['blocking'] if policy else 0) + scan['custom']
+            blocking += sum(check['patches'].get('block', 0) for check in running)
+            if 'block' in modes:
+                blocking += files
+            monitoring = total - blocking
+        return dict(total=total, blocking=blocking, monitoring=monitoring, http=scan['total'],
+                    malware=files, scanner_missing='unavailable' in modes)
+
+    @staticmethod
     def request_findings(event: dict, rows: dict, package: str | None) -> list[dict]:
         """Attribute one finding per reported ID to the matching CRS catalog."""
         if not package or event.get('crs') != package:
@@ -219,9 +239,14 @@ class Operations:
         result = [dict(e, review=decisions.get(e['event_id']),
                        findings=self.request_findings(e, rows, package)) for e in self.events()]
         activity = self.app.listeners.activity
-        checks = self.service_checks()
+        uploads = self.app.intelligence.uploads.status()
+        checks = self.service_checks(uploads)
         coverage = self.coverage()[0]
-        return dict(checks=checks,coverage=coverage,scan=self.scan_inventory(checks,coverage),at=int(time.time()),started=activity.started,hardware=self.hardware(),series=activity.series(),
+        scan = self.scan_inventory(checks, coverage)
+        signatures = self.signature_totals(checks, scan, coverage,
+                                           uploads['worker']['signatures'] if uploads.get('worker') else None)
+        return dict(checks=checks,coverage=coverage,scan=scan,signatures=signatures,
+                    at=int(time.time()),started=activity.started,hardware=self.hardware(),series=activity.series(),
                     limited=len(activity.events)==activity.events.maxlen,events=result,
                     rules=self.app.firewall.status(),reviews=self.reviews,review_error=self.review_error)
 

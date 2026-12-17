@@ -137,3 +137,16 @@
 .scanBreakdown{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin:14px 0}
 .scanBreakdown div{background:var(--soft);padding:10px;border-radius:8px}
 .scanBreakdown b{display:block;font-size:1.4rem}
+.signatureHeadline,.signatureSummary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
+.signatureHeadline{margin-top:6px;border:1px solid var(--teal);background:color-mix(in srgb,var(--teal) 8%,var(--card));border-radius:10px;padding:4px 12px}
+.signatureSummary{flex:1 1 auto}
+.signatureSummary span{display:inline-flex;align-items:center;gap:7px}
+.signatureSummary strong{color:var(--teal);font-size:1.1rem;font-variant-numeric:tabular-nums}
+.signatureSummary span:first-child{font-size:1.1rem;font-weight:700}
+.signatureSummary span:first-child strong{font-size:1.6rem}
+.signatureHeadline>button:last-child{color:var(--muted)}
+@media(min-width:1150px) and (max-height:800px){
+ #gatewayView.ops{gap:5px;padding-block:8px}
+ .opsCards .opsCard,.opsStrip{padding-block:6px}
+ .coverageBar button{padding-block:3px}
+}

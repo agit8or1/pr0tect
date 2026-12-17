@@ -92,6 +92,19 @@ function rankings(rows){
  const ranked=[...groups].sort((a,b)=>b[1].length-a[1].length);
  return ranked.map(([key,list])=>drill(key,[...new Set(list)],`<span>${esc(key)}</span><meter max="${ranked[0][1].length}" value="${list.length}"></meter><b>${list.length}</b>`,'opsRank')).join('')||'<p>No observations in this group.</p>';
 }
+function signatureHeadline(o){
+ const s=o.signatures;
+ const count=n=>n==null?'Unavailable':n.toLocaleString();
+ const part=(label,value)=>`<span>${label} <strong>${count(value)}</strong></span>`;
+ return `<div class="signatureHeadline">
+ <button data-action="coverage:scan" class="signatureSummary" title="Checks assigned to running HTTPS services. Open for scope and limitations.">
+  <span>Total signatures <strong>${count(s.total)}</strong></span>
+  ${part('Blocking',s.blocking)}${part('Monitor only',s.monitoring)}
+  ${part('HTTP',s.http)}${part('Malware',s.scanner_missing?null:s.malware)}
+ </button>
+ <button data-action="intel:network">IP ranges · ${data.intelligence.network_count==null?'No feed':count(data.intelligence.network_count)} listed</button>
+ </div>`;
+}
 function operations(){
  drills=[];
  const o=data.ops,p=data.protection,r=o.rules,w=r.workers[''],all=Object.values(r.workers);
@@ -163,10 +176,11 @@ function operations(){
  const name=healthy?(web.length?'Inspection running':'Workers ready · no HTTPS service running'):'Inspection unavailable';
  if(page==='alerts')return '<h1>Needs attention</h1><section class="surface">'+(alerts.join('')||'<p>No current alerts.</p>')+'</section>';
  const ruleSummary=`${fmt(w.parsed)} IDs incl. setup · ${fmt(w.files)} files (${fmt(o.coverage?.responses)} response)`;
- return `<div class="opsHead"><div><h1>Gateway health</h1>${p.customers==null?'':button('customers',p.customers+(p.customers===1?' customer':' customers'),'link')}<span class="${healthy&&web.length?'teal':'amber'}">● ${name}</span></div>
+ return `<div class="opsOverview"><div class="opsHead"><div><h1>Gateway health</h1>${p.customers==null?'':button('customers',p.customers+(p.customers===1?' customer':' customers'),'link')}<span class="${healthy&&web.length?'teal':'amber'}">● ${name}</span></div>
  <div class="opsNote">HTTPS totals · ${events.length} detail records since restart<br>Since ${when(windowStart)}${events.length<requests?' · partial detail':''}</div>
  <div class="opsRange">${[[3600,'1h'],[86400,'24h'],[604800,'7d'],[2592000,'30d']].map(([n,label])=>button('range:'+n,label,horizon===n?'selected':'')).join('')}</div>
  ${button('protect:new','+ Add service','primary')}</div>
+ ${signatureHeadline(o)}</div>
  <div class="opsCards">${card('Requests',events,'',requests)}<button class="opsCard scanCount" data-action="coverage:scan" title="Configured HTTP checks on running services. Open the count for a breakdown."><span>HTTP scan rules</span><b>${o.scan.total==null?'Check WAF':o.scan.total.toLocaleString()}</b></button>${card('Inspected',inspected,'blue',totals.inspected||0)}${card('Forwarded',events.filter(e=>e.result==='forwarded'),'teal',totals.forwarded||0)}
  ${card('Blocked',events.filter(e=>e.result==='blocked'),'coral',totals.blocked||0)}${card('WAF blocks',events.filter(e=>e.reason==='WAF'),'coral',totals.waf||0)}
  ${card('Matches',matches,'amber',matches.reduce((n,e)=>n+e.findings.filter(isDetection).length,0),'Each OWASP detection ID counts once per retained request in the current CRS catalog. Blocking evaluations are listed separately under Threats & trends.')}${count('Errors',e=>e.result==='errors','errors')}${card('Gaps',gaps,'',totals.gaps||0)}</div>
@@ -319,11 +333,14 @@ async function coverageDetails(key,initialService=""){
   const c=data.ops.coverage, policy=c?.policy;
   const count=policy?`<strong>${policy.within} unique attack rules within policy</strong> · ${policy.blocking} in at least one blocking policy · ${policy.monitor_only} in monitoring only`:'Policy counts unavailable. Check worker readiness and configured levels.';
   const scan=data.ops.scan,links=[];
-  if(key==='scan')dialog.querySelector('h2').textContent='HTTP scan rules';
-  body.innerHTML=`<div class="scanBreakdown">
-    ${[['Total checks',scan.total],['OWASP rules',scan.waf],['Custom rules',scan.custom],['Virtual patches',scan.patches]].map(([label,n])=>`<div>${label}<b>${fmt(n)}</b></div>`).join('')}
+  const totals=data.ops.signatures;
+  if(key==='scan')dialog.querySelector('h2').textContent='Total signatures · '+(totals.total?.toLocaleString()??'Unavailable');
+  body.innerHTML=`<p>HTTP rules plus malware signatures assigned to running HTTPS services. Shared OWASP IDs and the scanner database count once. A signature in both modes counts under blocking. Monitoring alone never blocks.</p>
+   <p>Malware · ${totals.scanner_missing?'Scanner unavailable. Check Upload protection.':totals.malware.toLocaleString()+' signatures for eligible uploads'}${data.intelligence.upload_stale?' · Stale database':''}. IP ranges and advisory records are separate.</p>
+   <div class="scanBreakdown">
+    ${[['HTTP checks',scan.total],['OWASP rules',scan.waf],['Custom rules',scan.custom],['Virtual patches',scan.patches]].map(([label,n])=>`<div>${label}<b>${fmt(n)}</b></div>`).join('')}
    </div>
-   <p>${scan.missing?scan.missing+' service(s) missing a ready WAF. ':''}This total counts OWASP IDs once and adds custom rules and virtual patches assigned to running services. It excludes advisory records, unassigned templates, IP ranges and file signatures. Which checks run depends on the request.</p>
+   <p>${scan.missing?scan.missing+' service(s) missing a ready WAF. ':''}The HTTP subtotal counts OWASP IDs once and adds custom rules and virtual patches assigned to running services. It excludes advisory records, unassigned templates, IP ranges and file signatures. Which checks run depends on the request.</p>
    <p>${count}</p>
    <details><summary>How these counts work</summary><p>Counts use ready workers on running HTTPS routes. The gateway counts a rule ID once across services and excludes ID removals and missing level tags. Conditions and exceptions still apply. A rule in a blocking policy can contribute to an anomaly score without blocking on its own.</p>
    ${c?.unavailable.length?'<p>Missing workers for '+esc(c.unavailable.join(', '))+'</p>':''}
