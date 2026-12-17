@@ -2,6 +2,11 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.27 · Main release
+
+- Show distinct affected CVEs without active checks and the known exploited subset. Filter service findings by the next action.
+- See [screenshots and verification](docs/BETA27.md).
+
 ## v0.1.0-beta.26 · Main release
 
 - Compare eligible OWASP rules across configured services before approving a signature update, policy change or rollback.

@@ -4,7 +4,7 @@ Optional [local malware scanning](BETA17.md) requires additional memory and disk
 
 > **Tenant gateway guide** · [Tenant roles, routing, deployment, rollback and open acceptance items](TENANT_GATEWAY.md).
 
-> **Beta.26 for isolated testing.** Use a dedicated test guest. Schedule downtime and take an encrypted VM snapshot before upgrading. The gateway starts background feed downloads. Leave space for the advisory index, revisions and staging files.
+> **Beta.27 for isolated testing.** Use a dedicated test guest. Schedule downtime and take an encrypted VM snapshot before upgrading. The gateway starts background feed downloads. Leave space for the advisory index, revisions and staging files.
 
 [Full deployment and operations guide](OPERATIONS.md) · [Firewall and NAT](OPERATIONS.md#configure-the-firewall) · [Fresh install](#fresh-install-and-enrollment)
 
@@ -18,12 +18,12 @@ For new cloud-image guests, see [headless VM provisioning and reboot checks](APP
 
 **Back up before startup.** The [beta.19 data guide](BETA19.md) covers the intelligence database upgrade and provider key. Older gateway versions require the matching pre-upgrade snapshot.
 
-Beta.9 through beta.25 already follow main. Open **Updates → Check GitHub** (called **Software updates** on older builds). Review and install beta.26 when ready. The dev.4 preview follows development for this transition. After upgrading, verify **v0.1.0-beta.26 · cb81eab42246** and **agit8or1/pr0tect · main**. Check service health, routing, certificates and customer assignments. No reinstall is needed for a working beta.9 updater.
+Beta.9 through beta.26 already follow main. Open **Updates → Check GitHub** (called **Software updates** on older builds). Review and install beta.27 when ready. The dev.4 preview follows development for this transition. After upgrading, verify **v0.1.0-beta.27 · 2c27381594ce** and **agit8or1/pr0tect · main**. Check service health, routing, certificates and customer assignments. No reinstall is needed for a working beta.9 updater.
 
 Use the following repair procedure only for a legacy guest that cannot use the normal updater. It installs prerequisites and restarts the service. Keep management access private and retain console access. Never remove a signed update policy to install this beta.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/3bd0b63d2635422a8e5608b91ba259c28db6a200/scripts/install-service.sh -o "$f"; echo "b0b125f7825e0c508a81d7ff26f8a1abcb9c70c064c326653bf97c8b83488f38  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/91c9a15be643ad95b6a61c5046ae942d7d655814/scripts/install-service.sh -o "$f"; echo "86a93a27f6c3e22b9c7053d4d8f44716d950ff99133f30eb943991dfe1d59730  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -52,7 +52,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/3bd0b63d2635422a8e5608b91ba259c28db6a200/scripts/install-service.sh -o "$f"; echo "b0b125f7825e0c508a81d7ff26f8a1abcb9c70c064c326653bf97c8b83488f38  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/91c9a15be643ad95b6a61c5046ae942d7d655814/scripts/install-service.sh -o "$f"; echo "86a93a27f6c3e22b9c7053d4d8f44716d950ff99133f30eb943991dfe1d59730  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin security**.
