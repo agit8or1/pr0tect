@@ -15,7 +15,7 @@
     "pr0tect/advisories.py": "0a999a68994bd12c92556d77492bf7d5303e09784800f20cf927429f61b49025",
     "pr0tect/advisory_ai.py": "ffbc6eb08fc46d801561690a764548e976ec2b4bfe04d6f04946ce64e70d5286",
     "pr0tect/advisory_drafts.py": "38529275f659425c72eaf6ce19747cc2eb2405656db63d41b76de4b4cfabe614",
-    "pr0tect/assessments.py": "7632f0955149f0ea0f679aaa0785329ef5cc90f431aec75a9a82f5c04e6a7662",
+    "pr0tect/assessments.py": "8c4bcc90bb20fd83dd149a6b96a926335e4480fc454e16c6781f3a2852b7dad1",
     "pr0tect/availability.py": "b37c57b817655f51012025750d121a21eec78f091a373f9e311c74bd0bb28c25",
     "pr0tect/baseline.py": "e47382078a1484f89546b1aa8bb19773730b31873a543cb0778c51d0b9852661",
     "pr0tect/certificates.py": "f0f93c8cd4789bb53a509af12b13098e6fd054090861ccb4f70790287b712688",
@@ -51,7 +51,7 @@
     "pr0tect/infrastructure_lab.py": "51298e706594744f4c12c536e1aa1b55eced7a357faf1f5a9e6f80cbb86c97fa",
     "pr0tect/intel_feeds.py": "f28809626a366ebb359f3494d21a7719627bf03f8586a7ba5aaea6bb3ffc00e6",
     "pr0tect/intel_lab.py": "06339c06c9405a613b5339d6f9fdbfc188b6db846ec0c975dd567fd3db83457e",
-    "pr0tect/intelligence.py": "a0a5e951050614e4551bb716cbea7b0bb446d1f3c21decaa3a66edbc4d0e1735",
+    "pr0tect/intelligence.py": "ab10a4556c5f99ea7447040f5ed6503e344a5efdcef62808699aeb6f237b8fb7",
     "pr0tect/inventory.py": "3232ed43057e04d30cbfd679bf05ed241f5ae605f1cd3f2624ed83dffc715add",
     "pr0tect/journal.py": "c512c621556bdc866233886739c37dd656e9172e7a66c6f544ab517cfce96ca9",
     "pr0tect/lab.py": "23ef80a11423e7f61eaf7f227c9a3731f5b300c931db950ba12e11ee0f5b4289",
@@ -84,7 +84,7 @@
     "pr0tect/registry.py": "93fb46e3b37cb98e23d482c7e5c1197e182f9cd4fa6edf442d72ffc0d08dda9e",
     "pr0tect/relay.py": "46a174bf1bc0fe28fcbd5ea911ee10aca8149524f16e074fe31ac60f722c5ea8",
     "pr0tect/release_trust.py": "6b0ce589bca68200eeae4e3e9d3fc2cdfdb252289049149c1b4f60035d12d9b6",
-    "pr0tect/releases.json": "9f9c275c6952f2ec7f74d4256018c0f8f9779f2fa7bf891ab57d9d3e5ed1f6af",
+    "pr0tect/releases.json": "fcdd5ea3905be8f7700e5392d8c438da8f90063e85281a1ae159ffa73d34724d",
     "pr0tect/rem0te.py": "43e0e1030409d271fc62b61a509a4d3e239ec47941d20204f18dc1011a42fcd4",
     "pr0tect/report.css": "e46e5ebd9953a6e1c1f7b59851c4cf134dfabf854d4cc3cfb03bc7e52fc26b8c",
     "pr0tect/report.py": "b8df1f0f7de08b9ba8d6e813a8d419f1ba8210acc8085a90fa198e2c05c9fa1b",
@@ -123,7 +123,7 @@
     "pr0tect/ui/dashboard.css": "249bc6333a8dd5573fe4be95b47a2ed9b8151a92827e0019ee39b40538ea85cb",
     "pr0tect/ui/dashboard.js": "c198ad9802fba44bb51db9f20bbb96a5ea0230e1a0a5292e3de1f0f5337bd630",
     "pr0tect/ui/index.html": "5ffe30ddd351da7134a14c1be7d6da289efc48aece36b61c83c08c5cb30c0c0f",
-    "pr0tect/ui/intelligence.js": "1b8b72bb0f2e4ce267df38fa52a437cf9cad5dfeabed8f8ac8a3681d24447168",
+    "pr0tect/ui/intelligence.js": "278dbae48e102d42d123772368e6c7d239c24e1ee21fb13526313c0c0403638c",
     "pr0tect/ui/listeners.js": "97ab9c51cd7b17c5a53f404efab4659da3321a9f451f45b05c601ee1feb87bb6",
     "pr0tect/ui/login.html": "93802153c03cf4de07d18b7fd3d2e64d0fe9cd99bf0f9a2230167e8c9c4060ce",
     "pr0tect/ui/managed.css": "5440d2c2f0f3f23cd70e71f7007e4bf91dcd4640b6f4d3caf9ce17de08ef01e2",
@@ -158,7 +158,7 @@
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "386c262144b0232fa5b40360472dec88df678b6df0db2328833b1a8083d398dc"
   },
-  "package_sha256": "44e48d138e8e79693c14dc7d595e627d518d67e1c5f53909a99c5aa81f9f1a61",
+  "package_sha256": "6ba818551e908acb22ce1b947ef405681e418a0a0b7494a87ab6650b1137c7a9",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cffi": "2.1.1",
@@ -171,6 +171,6 @@
     "qrcode": "8.2",
     "typing-extensions": "4.16.0"
   },
-  "revision": "cb81eab42246b805e489cb593f13d6852cdaf7cf",
+  "revision": "2c27381594ce85a6d4959fe265c98c9e3d74fa5f",
   "schema": "pr0tect-reviewed-build-v1"
 }
