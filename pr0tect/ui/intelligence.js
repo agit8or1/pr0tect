@@ -5,7 +5,7 @@ let intelTab='overview', intelState, intelOffset=0, intelRequest=0, intelSelecti
 let selectedCve='',findingFilter='affected',productOptions=[],serviceRows=[];
 const findingLabels={uncovered:'No active check',monitoring:'Detection only',awaiting:'Pending approval',tested:'Tested template',
  kev_gap:'KEV without check',kev_open:'KEV without block',critical_gap:'Critical without check',affected:'Affected · vendor action',kev:'Known exploited',critical:'Critical',missing:'No blocking check',
- available:'Managed mitigation available',partial:'Partial restrictions',unmapped:'No dedicated check',unknown:'Version uncertain'};
+ available:'Managed mitigation available',partial:'Partial restrictions',test_template:'Test signed template',review_pending:'Review pending check',inactive_check:'Inspect inactive check',unmapped:'No template or check',unknown:'Version uncertain'};
 
 function intelSummary(i){
  if(!i)return '';
@@ -15,7 +15,7 @@ function intelSummary(i){
  const target=action=>!i.inventoried&&action.startsWith('priorities:')?'intel:gaps':'intel:'+action;
  const tile=(action,label,n)=>`<button data-action="${action}"><span>${label}</span><b>${esc(n)}</b></button>`;
  const metrics=[['Critical gaps',i.critical_gap,'priorities:critical_gap'],['Pending',i.pending,'queue'],
-  ['Uncovered',i.uncovered,'priorities:uncovered'],['Detect only',i.monitoring,'priorities:monitoring'],['Partial blocks',i.partial,'priorities:partial'],['Version gaps',i.unknown,'priorities:unknown'],
+  ['Detect only',i.monitoring,'priorities:monitoring'],['Partial blocks',i.partial,'priorities:partial'],['Version gaps',i.unknown,'priorities:unknown'],
   ['Feeds',i.active_job?i.active_job.toUpperCase()+' running':i.failures?i.failures+' errors':i.sources+' synced','jobs']];
  return `<section class="intelSummary" aria-label="Threat intelligence">
  <div class="intelCounts">
@@ -26,7 +26,8 @@ function intelSummary(i){
  ${tile(target('priorities:kev'),i.inventoried?'Service KEV findings':'KEVs · no inventory',assessed(i.exploited))}
  ${tile('intel:gaps',i.inventoried?'HTTPS inventory':i.services?'Set up inventory':'Add HTTPS service',i.inventoried+' / '+i.services)}
  </div><div class="intelLinks">
- ${button('intel:review:cve','Unmapped 7d · '+count('cve',i.review?.cve),'link')}
+ <button data-action="${target('priorities:uncovered')}" title="Distinct affected CVEs missing an active CVE-specific check on at least one inventoried service">CVEs without checks <b>${esc(assessed(i.gap_cves))}</b></button>
+ <button data-action="${i.inventoried&&i.kev==null?'intel:jobs':target('priorities:kev_gap')}" title="Known exploited subset of CVEs without checks">KEVs without checks <b>${esc(i.inventoried&&i.kev==null?count('kev',null):assessed(i.gap_kevs))}</b></button>
  ${button('intel:kev','KEV changes 7d · '+count('kev',i.kev_changes),'link')}
  ${metrics.map(([label,value,k])=>`<button data-action="${target(k)}">${label} <b>${esc(assessed(value))}</b></button>`).join('')}
  <button data-action="intel:jobs">Last sync <b>${i.last?new Date(i.last*1000).toLocaleDateString():'Never'}</b></button>
@@ -177,7 +178,9 @@ function intelFields(d){
    <p>${i.inventoried} of ${i.services} HTTPS services inventoried · Last analysis ${when(i.analyzed)}</p>
    ${!services.length?pick:missing.length?`<p>Inventory needed for ${esc(missing.join(', '))}. ${button('intel:gaps','Add inventory')}</p>`:button('intel:gaps','Edit inventory')}
    ${i.cves==null?button('intel:jobs','Check CVE synchronization'):''}
-   <p>One finding per service and CVE. Always apply vendor fixes. Verify missing inventory and unknown versions.</p>
+   <p>One finding per service and CVE. A CVE counts once on the dashboard if any affected service lacks an active check. Always apply vendor fixes.</p>
+   <div class="actions" id="gapActions">${['test_template','review_pending','inactive_check','unmapped'].map(k=>button('ti:group:'+k,findingLabels[k]+' · '+fmt(i[k]),findingFilter===k?'primary':'ghost')).join('')}</div>
+   <p>These totals cover all inventoried services. Some issues require a vendor fix and have no safe HTTP mitigation. ${button('intel:review:cve','Unmapped feed records · 7 days','link')}</p>
    <div class="actions">${Object.entries(findingLabels).filter(([k])=>['affected','uncovered','unknown','critical'].includes(k)).map(([k,v])=>button('ti:group:'+k,v+' · '+fmt(i[({kev:'exploited',missing:'gaps'})[k]||k]),findingFilter===k?'primary':'ghost')).join('')}</div>
    <div class="customForm"><label>All filters<select id="ti-group">${Object.entries(findingLabels).map(([k,v])=>`<option value="${k}" ${findingFilter===k?'selected':''}>${esc(v)} · ${fmt(i[({kev:'exploited',missing:'gaps'})[k]||k])}</option>`).join('')}</select></label>
    ${select('scope','Service',['All services',...services],'All services')}${action('analyze','Recheck inventory')}${button('intel:queue','Approval queue')}${button('intel:builder','Build CVE check')}</div>
@@ -427,7 +430,7 @@ async function intelAction(action,key){
     ${r.mode?button('intel:queue','Review check'):r.status!=='affected'?'':r.template?button('ti:prepare:'+n,'Test and propose')+(intelState.config.enabled?button('ti:assist:'+n,'Suggest with AI'):''):button('ti:create-check:'+n,'Build documented check')}
     </article>`).join('')+(intelOffset?button('ti:prev-findings','Previous'):'')+(intelOffset+50<result.total?button('ti:more-findings','Next'):'');
    msg.textContent=intelState.summary.affected==null?'Waiting for a service inventory and successful CVE synchronization.':
-    findingLabels[findingFilter]+' · '+result.total+' recorded matches';
+    findingLabels[findingFilter]+' · '+result.total+' recorded matches · '+result.distinct+' distinct CVE'+(result.distinct===1?'':'s');
    return;
   }
   if(['assist','prepare'].includes(action)||action==='propose'&&intelTab==='builder')return openIntel('queue');

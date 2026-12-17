@@ -67,6 +67,12 @@ def filters(row):
             yield 'tested'
     if not row['active']:
         yield 'uncovered'
+        if row['pending_rules']:
+            yield 'review_pending'
+        elif row['mode']=='inactive':
+            yield 'inactive_check'
+        elif row['template']:
+            yield 'test_template'
     if row['mode']=='monitor':
         yield 'monitoring'
     yield 'partial' if row['blocking'] else 'gaps'
@@ -74,7 +80,20 @@ def filters(row):
         yield 'unmapped'
 
 
-GROUPS='affected unknown critical exploited available partial gaps unmapped awaiting tested uncovered monitoring kev_gap kev_open critical_gap'.split()
+GROUPS='affected unknown critical exploited available partial gaps unmapped awaiting tested uncovered monitoring kev_gap kev_open critical_gap review_pending inactive_check test_template'.split()
+
+
+def coverage_totals(rows):
+    totals = dict.fromkeys(GROUPS, 0)
+    gaps, exploited = set(), set()
+    for row in rows:
+        for key in filters(row):
+            totals[key] += 1
+            if key == 'uncovered':
+                gaps.add(row['cve'])
+            elif key == 'kev_gap':
+                exploited.add(row['cve'])
+    return dict(totals, gap_cves=len(gaps), gap_kevs=len(exploited))
 
 
 def priorities(owner,query):
@@ -87,6 +106,7 @@ def priorities(owner,query):
     term=term.strip().casefold()
     rows=[]
     total=0
+    distinct=set()
     for row in assessment(owner):
         if query.get('service') and row['service']!=query['service']:
             continue
@@ -97,8 +117,9 @@ def priorities(owner,query):
             continue
         if offset<=total<offset+50:
             rows.append(row)
+        distinct.add(row['cve'])
         total+=1
-    return dict(rows=rows,total=total)
+    return dict(rows=rows,total=total,distinct=len(distinct))
 
 
 def changes(owner):

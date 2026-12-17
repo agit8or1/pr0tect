@@ -192,13 +192,10 @@ class Intelligence:
         if cache and cache[0] is self.findings and cache[1]==identity:
             totals=cache[2].copy()
         else:
-            totals=dict.fromkeys(assessments.GROUPS,0)
-            for row in self.assessment():
-                for key in assessments.filters(row):
-                    totals[key]+=1
+            totals=assessments.coverage_totals(self.assessment())
             self.summary_cache=(self.findings,identity,totals.copy())
         if 'kev' not in self.sources:
-            for key in ('exploited','kev_gap','kev_open'):
+            for key in ('exploited','kev_gap','kev_open','gap_kevs'):
                 totals[key]=None
         changes=assessments.changes(self)
         times=[v['at'] for v in self.sources.values()]

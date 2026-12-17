@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.27",
+      "date": "2026-12-17",
+      "title": "Find affected CVEs that lack a check",
+      "changes": [
+        "See distinct CVEs and known exploited CVEs missing active checks on inventoried services.",
+        "Open a gap to find a signed template to test, a pending proposal, an inactive rule or a missing mitigation."
+      ]
+    },
+    {
       "version": "0.1.0-beta.26",
       "date": "2026-12-17",
       "title": "Preview signature coverage by service",

@@ -8,13 +8,30 @@ import unittest
 from unittest.mock import patch
 
 import test_live
-from pr0tect import intel_feeds as feeds, patches
+from pr0tect import assessments, intel_feeds as feeds, patches
 from pr0tect.gateway_settings import Settings
 from pr0tect.intelligence import Intelligence, POLICY, PROVIDER
 from pr0tect.profile import Invalid
 
 
 class Records(unittest.TestCase):
+    def test_distinct_service_gaps(self):
+        row = dict(status='affected', kev=True, active=0, blocking=0, pending_rules=0,
+                   score=9, mode=None, template=None, validated=False, cve='CVE-2024-23897')
+        rows = [dict(row, service=str(n)) for n in range(52)]
+        rows.extend([dict(row, template='signed'), dict(row, mode='pending', pending_rules=1),
+                     dict(row, mode='inactive'), dict(row, cve='CVE-2024-0002', kev=False),
+                     dict(row, cve='CVE-2024-0003', status='unknown'),
+                     dict(row, cve='CVE-2024-0004', active=1, mode='monitor')])
+        totals = assessments.coverage_totals(rows)
+        self.assertEqual((totals['gap_cves'], totals['gap_kevs']), (2, 1))
+        self.assertEqual((totals['uncovered'], totals['kev_gap']), (56, 55))
+        self.assertEqual([totals[k] for k in ('unmapped','test_template','review_pending','inactive_check')],
+                         [53, 1, 1, 1])
+        with patch.object(assessments, 'assessment', return_value=rows):
+            page = assessments.priorities(None, dict(group='uncovered', offset=50))
+            self.assertEqual((page['total'], page['distinct'], len(page['rows'])), (56, 2, 6))
+
     def test_openai_quick_models(self):
         with patch('pr0tect.intelligence.post',return_value=('{}',None)) as send:
             for model in ('gpt-5.4-mini','gpt-5.4'):
@@ -309,6 +326,7 @@ class Live(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.call('research',question='unknown Jenkins'))['total'],0)
         with self.assertRaises(Invalid):
             await self.call('research',question='   ')
+        self.assertEqual((info['gap_kevs'],info['gap_cves'],info['test_template']),(1,1,1))
         self.assertEqual((info['kev_gap'],info['kev_open'],info['critical_gap'],info['uncovered']),(1,1,1,1))
         self.assertEqual(self.i.priorities(dict(group='uncovered',term='jenkins'))['total'],1)
         self.assertEqual(self.i.priorities(dict(group='uncovered',term='other'))['total'],0)
@@ -333,6 +351,7 @@ class Live(unittest.IsolatedAsyncioTestCase):
             await self.call('decision',name=rule['id'],op='monitor')
             self.assertEqual(self.i.summary()['gaps'],1)
             self.assertEqual(self.i.summary()['kev_gap'],0)
+            self.assertEqual(self.i.summary()['gap_cves'],0)
             self.assertEqual(self.i.summary()['kev_open'],1)
             self.assertEqual(self.i.summary()['monitoring'],1)
             self.assertEqual(self.i.priorities(dict(group='monitoring'))['rows'][0]['coverage'],'Detection only')
