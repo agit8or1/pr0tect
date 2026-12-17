@@ -2,6 +2,11 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.28 · Main release
+
+- See total signatures under Gateway health, split by engine and policy mode.
+- Add four optional signed virtual patches. Reject AI changes to fixed methods. See [evidence and upgrade notes](docs/BETA28.md).
+
 ## v0.1.0-beta.27 · Main release
 
 - Show distinct affected CVEs without active checks and the known exploited subset. Filter service findings by the next action.
