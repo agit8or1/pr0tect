@@ -5,6 +5,8 @@ import json
 import os
 import tempfile
 import shutil
+import sqlite3
+from contextlib import closing
 import time
 
 from .inventory import policy_rules
@@ -15,6 +17,7 @@ class Operations:
     def __init__(self,app):
         self.app = app
         self.last = None
+        self._feed_cache = None
         self.path = None
         self.reviews = []
         self.review_error = ''
@@ -159,8 +162,15 @@ class Operations:
                     removed=set(manifest.get('removed',[]))
                     settings=manifest['settings']
                     level=settings.get('level')
+                    allowed = {str(i) for i in range(1, level + 1)} if level in (1, 2, 3, 4) else set()
                     levels=Counter(str(r['level']) for r in tagged if r['id'] not in removed)
-                    cache[id(manifest)]=dict(ids=len(ids),conditions=len(rows),tagged=len(tagged),
+                    references = {}
+                    for row in tagged:
+                        if row['id'] in removed or row['level'] not in allowed:
+                            continue
+                        for cve in row.get('cves', ()):
+                            references.setdefault(cve, []).append(row['id'])
+                    cache[id(manifest)]=dict(references=references,ids=len(ids),conditions=len(rows),tagged=len(tagged),
                         removed=sum(r['id'] in removed for r in tagged),levels=dict(levels),
                         within=sum(levels[str(i)] for i in range(1,level+1)) if level in (1,2,3,4) else None,
                         mode=settings['mode'],level=level,response=settings['response'],package=manifest['package'])
@@ -170,6 +180,7 @@ class Operations:
                     'stopped' if not running else 'unavailable' if not uploads['ready'] else attached['mode'])
             counts=Counter()
             cves=set()
+            patch_blocks=set()
             detached=0
             for rule in active.get(name,[]):
                 if rule['binding']!=binding(item):
@@ -180,10 +191,12 @@ class Operations:
                     cve = rule.get('rule', {}).get('cve') or rule.get('cve')
                     if cve:
                         cves.add(cve)
+                        if rule['state'] == 'block':
+                            patch_blocks.add(cve)
             custom=sum(r['enabled'] and r['service']==name for r in self.app.settings.config['rules']) if running else 0
             result[name]=dict(custom=custom,waf=waf,running=running,upload=upload,
                 upload_mode=attached['mode'] if attached else None,
-                patches=dict(counts),patch_cves=len(cves),patch_ids=sorted(cves),detached=detached)
+                patches=dict(counts),patch_cves=len(cves),patch_ids=sorted(cves),patch_blocks=sorted(patch_blocks),detached=detached)
         return result
 
     @staticmethod
@@ -232,6 +245,59 @@ class Operations:
                                  severity=row['severity'], cves=row['cves'], tags=row['tags']))
         return findings
 
+    def feed_matches(self, codes):
+        """Read only indexed IDs, with no lock wait on the gateway event loop."""
+        intel = self.app.intelligence
+        source = intel.sources.get('cve')
+        if source is None:
+            return None
+        if not codes:
+            return []
+        path = intel.folder / 'feeds.sqlite'
+        key = (path, source, frozenset(codes))
+        if self._feed_cache and self._feed_cache[0] == key:
+            return self._feed_cache[1]
+        try:
+            with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=0)) as db:
+                db.row_factory = sqlite3.Row
+                db.execute('BEGIN')
+                row = db.execute("SELECT * FROM sync WHERE source='cve'").fetchone()
+                if not row or dict(row) != source:
+                    return None
+                found = []
+                ids = sorted(codes)
+                for i in range(0, len(ids), 400):
+                    batch = ids[i:i+400]
+                    marks = ','.join('?' for _ in batch)
+                    query = "SELECT id FROM records WHERE source='cve' AND id IN (" + marks + ")"
+                    found.extend(r[0] for r in db.execute(query, batch))
+        except (sqlite3.Error, OSError):
+            return None
+        self._feed_cache = key, sorted(found)
+        return self._feed_cache[1]
+
+    def traffic_cves(self, checks):
+        """Distinct named references across running routes, before request conditions."""
+        named, blocking = set(), set()
+        missing = 0
+        for row in checks.values():
+            if not row['running']:
+                continue
+            named.update(row['patch_ids'])
+            blocking.update(row['patch_blocks'])
+            waf = row['waf']
+            if not waf or waf['within'] is None:
+                missing += 1
+                continue
+            named.update(waf['references'])
+            if waf['mode'] == 'block':
+                blocking.update(waf['references'])
+        linked = self.feed_matches(named)
+        known = None if linked is None or missing else len(linked)
+        blocked = None if known is None else len(blocking.intersection(linked))
+        return dict(named=sorted(named), linked=linked, missing=missing, count=known,
+                    blocking=blocked, monitoring=None if known is None else known - blocked)
+
     def snapshot(self):
         rows = self.app.settings.signatures
         package = (self.app.firewall.manifest or {}).get('package')
@@ -246,6 +312,7 @@ class Operations:
         signatures = self.signature_totals(checks, scan, coverage,
                                            uploads['worker']['signatures'] if uploads.get('worker') else None)
         return dict(checks=checks,coverage=coverage,scan=scan,signatures=signatures,
+                    traffic_cves=self.traffic_cves(checks),
                     at=int(time.time()),started=activity.started,hardware=self.hardware(),series=activity.series(),
                     limited=len(activity.events)==activity.events.maxlen,events=result,
                     rules=self.app.firewall.status(),reviews=self.reviews,review_error=self.review_error)

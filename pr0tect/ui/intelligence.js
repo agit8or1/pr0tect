@@ -12,8 +12,9 @@ function intelSummary(i,events){
  const count=(source,value)=>value==null?(i.sync?.[source]||'Sync needed'):value.toLocaleString();
  const tile=(action,label,n)=>`<button data-action="${action}"><span>${label}</span><b>${esc(n)}</b></button>`;
  const running=Object.values(data.ops.checks).filter(c=>c.running);
- const codes=new Set(running.flatMap(c=>c.patch_ids));
+ const cv=data.ops.traffic_cves;
  const uploads=running.filter(c=>['monitor','block'].includes(c.upload));
+ const modeCount=n=>n!=null?n.toLocaleString():!cv.missing&&!cv.named.length?'0':'Unavailable';
  const hits=events.filter(e=>e.patch_matches?.length);
  const blocks=hits.filter(e=>e.patch_matches.some(m=>m.mode==='block'));
  const metric=(name,rows)=>drill(name,rows,`${name} <b>${rows.length}</b>`,'link',
@@ -22,11 +23,12 @@ function intelSummary(i,events){
  <div class="intelCounts">
  ${tile('intel:database','CVE feed records',count('cve',i.cves))}
  ${tile('intel:kev','Known exploited',count('kev',i.kev))}
- <button data-action="coverage:tagged"><span>Loaded attack rules</span><div><b>${fmt(data.ops.coverage?.tagged)}</b> of ${fmt(data.ops.coverage?.conditions)} OWASP</div></button>
- ${tile('intel:inspection','CVEs with path checks',codes.size)}
- ${tile('intel:uploads','Routes scanning uploads',uploads.length)}
+ <button data-action="coverage:tagged"><span>Attack-tagged rules</span><div><b>${fmt(data.ops.coverage?.tagged)}</b> of ${fmt(data.ops.coverage?.conditions)} OWASP</div></button>
+ <button data-action="intel:inspection"><span>CVEs with traffic checks</span><div><b>${cv.count!=null?cv.count.toLocaleString():cv.missing?'Check WAF':cv.named.length? 'Check feed':'0'}</b> of ${count('cve',i.cves)}</div></button>
+ <button data-action="intel:inspection"><span>CVEs · blocking policy</span><div><b>${modeCount(cv.blocking)}</b> · ${modeCount(cv.monitoring)} monitor only</div></button>
  ${tile('service','HTTPS routes with WAF',running.filter(c=>c.waf).length+' / '+running.length)}
  </div><div class="intelLinks">
+ ${button('intel:uploads','Upload routes · '+uploads.length,'link')}
  ${metric('Patch matches',hits)} ${metric('Patch blocks',blocks)}
  ${button('intel:queue','Pending rules · '+i.pending,'link')}
  ${button('intel:network','IP reputation · '+i.network_assigned+' assigned','link')}
@@ -36,9 +38,19 @@ function intelSummary(i,events){
  </div></section>`;
 }
 
+function modeSummary(cv,total){
+ return cv.count.toLocaleString()+' of '+total.toLocaleString()+' CVE records named by traffic checks · '+
+  cv.blocking.toLocaleString()+' on blocking policies · '+cv.monitoring.toLocaleString()+' monitor only · '+
+  (total-cv.count).toLocaleString()+' without an explicit reference on a running route.';
+}
 function trafficCoverage(d){
  const {services}=data.protection;
  const o=data.ops;
+ const cv=o.traffic_cves;
+ const total=d.summary.cves;
+ const linked=new Set(cv.linked||[]);
+ const evidence=(cv.count==null||total==null)?(cv.missing?'WAF coverage incomplete. Check worker readiness and policy levels.':'Feed comparison unavailable. Check CVE synchronization.'):
+  modeSummary(cv,total);
  const rows=services.map(s=>{
   const check=o.checks[s.name];
   const live=s.running&&!s.paused;
@@ -51,16 +63,21 @@ function trafficCoverage(d){
   const rep=d.reputation.services[s.name];
   const ip=!rep?'off':!rep.attached?'binding changed':d.reputation.stale?'stale':rep.mode;
   const mode=check.waf?.mode;
+  const refs=Object.entries(check.waf?.references||{}).map(([code,ids])=>
+   '<p>'+esc(code+' · OWASP '+ids.join(', ')+' · '+mode+(cv.linked&&!linked.has(code)?' · Outside feed':''))+'</p>').join('');
   const rules=d.rules.filter(r=>r.attached&&r.service===s.name&&['block','monitor'].includes(r.state)&&!d.summary.suspended);
   return title+`<p>${serviceScanCount(check)} · WAF ${!mode?'unavailable':mode==='block'?'blocking':'monitor only'} · Responses ${check.waf?.response?'on':'off'}</p>
    <p>Upload inspection · ${esc(check.upload)} · IP reputation · ${esc(ip)} · Custom blocks · ${check.custom}</p>
    <p>${rules.length} assigned virtual patches · ${check.patch_cves} named CVEs</p>
-   ${rules.map(r=>`<p>${esc(r.rule.cve||r.rule.name)} · ${esc(r.rule.method)} · ${esc(r.state)} · ${r.observed.hits||0} matches in ${r.observed.samples||0} checks</p>`).join('')}`;
+   ${refs}
+   ${rules.map(r=>`<p>${esc(r.id)} · ${esc(r.rule.cve||r.rule.name)} · ${esc(r.rule.method)} · ${esc(r.state)} · ${r.observed.hits||0} matches in ${r.observed.samples||0} checks</p>`).join('')}`;
  }).map(body=>'<article>'+body+'</article>').join('');
  return `<h2>Traffic inspection by route</h2>
+ <p><strong>${esc(evidence)}</strong></p>
+ <p>Each CVE counts once across running HTTPS routes. Blocking takes priority over monitoring. Only checks within the configured level and assigned virtual patches count. Exceptions, request conditions and scoring still apply. A reference cannot prove prevention. Generic rules can match attacks without naming a CVE.</p>
  <p>As of ${when(o.at)}. Patch counters reset on restart or a change of mode. A path match alone cannot confirm an exploit.</p>
  <div class="actions">${button('coverage:checks','Inspect HTTP rules')}${button('intel:managed','Managed rules')}${button('intel:builder','Build CVE check')}${button('intel:uploads','Uploads')}${button('intel:network','IP reputation')}</div>
- ${rows||button('protect:new','Add service')}`;
+ ${rows?'<label>Find a route, CVE or rule ID<input id="routeQuery" type="search"></label><p id="routeCount" role="status"></p><div id="trafficRoutes">'+rows+'</div>':button('protect:new','Add service')}`;
 }
 function buildLink(r){
  return ['cve','kev'].includes(r.source)&&/^CVE-[0-9]{4}-[0-9]{4,}$/.test(r.id)?button('intel:builder:'+r.id,'Build check','link'):'';
@@ -531,6 +548,16 @@ function openIntel(tab,source){
  window.scrollTo(0,0);
 }
 document.addEventListener('input',e=>{
+ if(e.target.id==='routeQuery'){
+  const query=e.target.value.trim().toLowerCase();
+  let count=0;
+  for(const card of document.querySelectorAll('#trafficRoutes article')){
+   card.hidden=!card.textContent.toLowerCase().includes(query);
+   if(!card.hidden)count++;
+  }
+  $('routeCount').textContent=count?count+' matching routes':'No matching route or explicit reference.';
+  return;
+ }
  if(e.target.id==='ti-path'&&$('draftOptions'))$('draftOptions').replaceChildren();
  if(e.target.id!=='ti-find-rule')return;
  const query=e.target.value.trim().toLowerCase();

@@ -36,6 +36,47 @@ class Checks(unittest.TestCase):
         self.av['ready']=False
         self.assertEqual(self.read()['upload'],'unavailable')
 
+    def test_distinct_feed_membership(self):
+        import tempfile
+        from pathlib import Path
+        from pr0tect import intel_feeds as feeds
+        with tempfile.TemporaryDirectory() as tmp:
+            self.intel.folder = folder = Path(tmp)
+            feeds.init(folder)
+            self.intel.sources = {}
+            ops = Operations(self.app)
+            a, b, c = ('CVE-2024-1001', 'CVE-2024-1002', 'CVE-2024-1003')
+            self.assertIsNone(ops.feed_matches({a}))
+            def store(ids):
+                feeds.store(folder, 'cve', [(i, 'Test', '2026-01-01', None, {}) for i in ids], str(len(ids)))
+            store([a, b])
+            self.intel.sources = feeds.inspect_db(folder)
+            self.pool.manifest['rows'][0]['cves'] = [a, b]
+            row = self.read()
+            other = dict(row, patch_ids=[a, c], patch_blocks=[a, c])
+            checks = {'web': row, 'second': other}
+            result = ops.traffic_cves(checks)
+            self.assertEqual(result, dict(named=[a, b, c], linked=[a, b], missing=0,
+                                          count=2, blocking=1, monitoring=1))
+            self.assertEqual(ops.traffic_cves({})['count'], 0)
+            self.assertIsNone(ops.traffic_cves({'web': dict(row, waf=None)})['count'])
+            store([a, b, c])
+            self.assertIsNone(ops.feed_matches({c}))
+            self.intel.sources = feeds.inspect_db(folder)
+            self.assertEqual(ops.traffic_cves(checks)['blocking'], 2)
+
+    def test_route_cve_references(self):
+        manifest = self.pool.manifest
+        for row in manifest['rows']:
+            row['cves'] = ['CVE-2024-100' + row['id']]
+        self.assertEqual(self.read()['waf']['references'], {'CVE-2024-1001': ['1']})
+        manifest['settings']['level'] = 4
+        self.assertEqual(self.read()['waf']['references'], {'CVE-2024-1001': ['1'], 'CVE-2024-1003': ['3']})
+        manifest['settings']['level'] = None
+        self.assertEqual(self.read()['waf']['references'], {})
+        self.service.server = None
+        self.assertIsNone(self.read()['waf'])
+
     def test_bindings_and_suspension(self):
         for i,state in enumerate(('monitor','block','pending','retired')):
             self.rules[i]=dict(service='web',binding=binding(self.service),library='managed',state=state,rule=dict(cve='CVE-2024-1234'))

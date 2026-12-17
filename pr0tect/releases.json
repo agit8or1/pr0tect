@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.30",
+      "date": "2026-12-17",
+      "title": "Network inspection evidence",
+      "changes": [
+        "Search traffic coverage by CVE, service or rule ID.",
+        "Group matched requests by inspection engine or CVE across OWASP and virtual patches."
+      ]
+    },
+    {
       "version": "0.1.0-beta.29",
       "date": "2026-12-17",
       "title": "Network traffic coverage",

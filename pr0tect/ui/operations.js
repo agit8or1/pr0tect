@@ -76,6 +76,19 @@ function rankings(rows){
    if(e.ids?.length||e.reason.startsWith('Custom rule '))add(e.review||'Unreviewed',e);
   }else if(grouping==='Decision')add(e.reason,e);
   else if(grouping==='Service traffic')add(e.service,e);
+  else if(grouping==='CVE'){
+   const codes=new Set(e.findings.filter(isDetection).flatMap(f=>f.cves));
+   for(const m of e.patch_matches||[])if(m.cve)codes.add(m.cve);
+   for(const code of codes)add(code,e);
+  }else if(grouping==='Inspection matches'){
+   const seen=new Set();
+   if(e.findings.some(isDetection))seen.add('OWASP');
+   if(e.reason.startsWith('Custom rule '))seen.add('Custom rule');
+   if(e.upload==='detected')seen.add('Malware · '+e.upload_mode);
+   if(['monitor','block'].includes(e.network_feed))seen.add('IP reputation · '+e.network_feed);
+   for(const m of e.patch_matches||[])seen.add('Virtual patch · '+m.mode);
+   for(const engine of seen)add(engine,e);
+  }
   else if(grouping==='All rule IDs')for(const id of new Set(e.ids||[]))add(id,e);
   else if(grouping==='Blocking evaluation'){
    for(const f of e.findings)if(f.evaluation)add(f.id,e);
@@ -85,13 +98,14 @@ function rankings(rows){
   }else for(const f of e.findings){
    if(!isDetection(f))continue;
    if(grouping==='Signature')add(f.id,e);
-   else if(grouping==='CVE')f.cves.forEach(c=>add(c,e));
    else if(grouping==='Attack tag')f.tags.forEach(t=>add(t,e));
    else add(grouping==='Severity'?f.severity:f.category,e);
   }
  }
+ const note=grouping==='CVE'?'One request per CVE reference across OWASP and virtual patches. A match cannot confirm exploitation.':
+  grouping==='Inspection matches'?'One request per matching engine and mode. A request can appear in multiple groups.':'';
  const ranked=[...groups].sort((a,b)=>b[1].length-a[1].length);
- return ranked.map(([key,list])=>drill(key,[...new Set(list)],`<span>${esc(key)}</span><meter max="${ranked[0][1].length}" value="${list.length}"></meter><b>${list.length}</b>`,'opsRank')).join('')||'<p>No observations in this group.</p>';
+ return ranked.map(([key,list])=>drill(key,[...new Set(list)],`<span>${esc(key)}</span><meter max="${ranked[0][1].length}" value="${list.length}"></meter><b>${list.length}</b>`,'opsRank',note)).join('')||'<p>No observations in this group.</p>';
 }
 function signatureHeadline(o){
  const s=o.signatures;
@@ -170,7 +184,7 @@ function operations(){
  const count=(label,fn,key)=>card(label,events.filter(fn),'',totals[key]||0);
  const windowStart=start;
  const rps=o.at<=windowStart?null:(requests/(o.at-windowStart)).toFixed(2);
- const groups=['Category','Attack tag','Severity','Signature','Blocking evaluation','All rule IDs','Source','Target','Path','CVE','Review status','Decision','Service traffic','WAF latency'];
+ const groups=['Category','Inspection matches','Attack tag','Severity','Signature','Blocking evaluation','All rule IDs','Source','Target','Path','CVE','Review status','Decision','Service traffic','WAF latency'];
  const healthy=all.every(x=>x.ready);
  const name=healthy?(web.length?'Inspection running':'Workers ready · no HTTPS service running'):'Inspection unavailable';
  if(page==='alerts')return '<h1>Needs attention</h1><section class="surface">'+(alerts.join('')||'<p>No current alerts.</p>')+'</section>';
@@ -364,6 +378,7 @@ async function coverageDetails(key,initialService=""){
   const tags=[...new Set(rows.flatMap(r=>r.tags))].sort();
   const view=c.cves.includes(key)||['cve','linked'].includes(key)?'cve':tags.includes(key)?key:key==='tagged'?'tagged':'loaded';
   body.innerHTML=`<div class="actions">${button('crs:start','Check & update signatures','primary')}</div><p>CRS ${esc(s.manifest.package)} · ${c.ids} IDs including ${c.conditions} conditional rules in ${c.files} rule files plus setup · ${c.tagged} attack-tagged SecRule IDs</p>
+  <p>${c.conditions-c.tagged} other loaded conditions lack an attack tag. They include initialization and score evaluation. Both groups are loaded. Only rules eligible on running routes contribute to the dashboard signature total.</p>
    <p>${c.services.length?'Loaded by ready HTTPS workers.':'Default workers only. No HTTPS listener is running.'}
    ${c.unavailable.length?'Unavailable: '+esc(c.unavailable.join(', '))+'.':''}
    Loading includes controls and higher paranoia levels. Policies and exclusions determine which rules run.</p>
