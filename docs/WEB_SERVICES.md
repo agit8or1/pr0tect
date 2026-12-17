@@ -167,3 +167,6 @@ Each mode forwarded 880 requests and denied 80 before forwarding. Neither record
 | Reuse | On | 960 | 1101.33 | 29.231 / 38.158 | 9.441 / 10.911 |
 
 Each run relayed 880 and denied 80, without unexpected responses or origin calls. The two enabled runs each examined 960 requests with zero indicator matches and zero unavailable bodies in this known workload. Separate socket fixtures check matching traffic, rejection before upstream contact and recovery. The runs are short, sequential and share resources; variation in fresh connection throughput does not establish an improvement from inspection. This is not a full inspection-off baseline or dedicated P6-05 result.
+
+
+The [hosted run](https://github.com/agit8or1/pr0tect/actions/runs/50066557791) repeated the four cases, each with 960 verified responses. Fresh connections measured 365.88 requests/s with the pack off and 360.26 with it on. Reused connections measured 1804.52 and 1623.43 requests/s respectively. [Hosted aggregates](web-listener-hosted-20261217.jsonl) contain timings and counts only. All response integrity and inspection counters matched the expected synthetic workload. The shared-runner results indicate a possible overhead under connection reuse; longer paired trials on dedicated hardware are still required.
