@@ -1,6 +1,6 @@
 # pr0tect feature plan
 
-[Managed gateway screenshots](docs/BETA23.md) · [Released beta](BETA.md) · [WAF acceptance evidence](docs/GATEWAY_ACCEPTANCE.md)
+[Managed gateway screenshots](docs/BETA24.md) · [Released beta](BETA.md) · [WAF acceptance evidence](docs/GATEWAY_ACCEPTANCE.md)
 
 This plan includes future work. Check the linked acceptance evidence for verified behavior and remaining restrictions.
 

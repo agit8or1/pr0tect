@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.24 · Main release
+
+- See configured HTTP checks beside each HTTPS service.
+- Open **HTTP scan rules** to inspect matched OWASP IDs by service and time range. Blocking evaluations have a separate label.
+- See [screenshots and verification](docs/BETA24.md).
+
 ## v0.1.0-beta.23 · Main release
 
 - Keep platform administrators inside the gateway menu when they open Customers. Give restricted accounts navigation for assigned organizations.
