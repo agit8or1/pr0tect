@@ -9,6 +9,7 @@ This log tracks changes to the project.
 - Replace the repository overview mockups with [captured gateway screens](docs/BETA22.md).
 
 - Establish shared engineering and security review standards, independent audit cadences and private finding management.
+- Install the distribution ModSecurity engine and CRS before running the Linux gateway tests.
 - Pin workflow actions and Linux CI dependency hashes. Add scheduled Python dependency audits, CycloneDX reports and static checks.
 
 ## v0.1.0-beta.21 · Main release
