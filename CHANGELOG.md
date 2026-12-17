@@ -2,6 +2,10 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.29 · Main release
+
+- Show traffic inspection by route. Drill into virtual patch matches and blocks on the dashboard. See [evidence](docs/BETA29.md).
+
 ## v0.1.0-beta.28 · Main release
 
 - See total signatures under Gateway health, split by engine and policy mode.

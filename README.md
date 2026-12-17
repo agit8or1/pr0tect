@@ -7,15 +7,15 @@
 
 **A self-hosted gateway for teams managing multiple customers and private origins.**
 
-[Install or upgrade](docs/TEST_INSTALL.md) · [Screenshots](docs/BETA28.md) · [Operator guide](docs/OPERATIONS.md) · [Release notes](CHANGELOG.md)
+[Install or upgrade](docs/TEST_INSTALL.md) · [Screenshots](docs/BETA29.md) · [Operator guide](docs/OPERATIONS.md) · [Release notes](CHANGELOG.md)
 
 </div>
 
-> **[v0.1.0-beta.28](BETA.md) · Private testing only.** Back up the VM before upgrading. Choose **Updates → Check GitHub** on a supported beta installation. The release channel is `main`. Production approval is pending.
+> **[v0.1.0-beta.29](BETA.md) · Private testing only.** Back up the VM before upgrading. Choose **Updates → Check GitHub** on a supported beta installation. The release channel is `main`. Production approval is pending.
 
-[![Managed gateway dashboard with policy coverage, HTTPS traffic, service health and alerts](docs/gateway-evidence/beta28/gateway-1600x900.png)](docs/gateway-evidence/beta28/gateway-1920x1080.png)
+[![Managed gateway dashboard with policy coverage, HTTPS traffic, service health and alerts](docs/gateway-evidence/beta29/gateway-1600x900.png)](docs/gateway-evidence/beta29/gateway-1920x1080.png)
 
-*Actual managed gateway in a private lab. Traffic comes from isolated tests. Vulnerability counts come from a synchronized advisory snapshot.* [Light theme](docs/gateway-evidence/beta28/gateway-light.png)
+*Actual managed gateway in a private lab. Traffic comes from isolated tests. Vulnerability counts come from a synchronized advisory snapshot.* [Light theme](docs/gateway-evidence/beta29/gateway-light.png)
 
 ## What does it check?
 
@@ -24,10 +24,10 @@ pr0tect routes HTTPS by hostname, checks the request against the selected servic
 | Question | Where to look |
 | --- | --- |
 | Which rules can apply? | **HTTP scan rules** totals OWASP rules within policy plus assigned custom rules and virtual patches. Open it for blocking and monitoring assignments. |
-| Which vulnerabilities affect our software? | **Coverage** compares saved service inventory with synchronized advisories. Zero findings with no inventory means nothing has been assessed. |
+| Which traffic is inspected? | **Coverage → Traffic coverage** shows the checks on each route and whether they block or monitor requests. |
 | What actually happened? | **Traffic** shows observed matches, decisions and inspection gaps. A rule match alone does not establish that a request was blocked. |
 
-A CVE record is an advisory. A signature can match many variants. Neither total measures the number of attacks prevented. [See the measured breakdown](docs/BETA28.md).
+A CVE record is an advisory. A signature can match many variants. Neither total measures the number of attacks prevented. [See the measured breakdown](docs/BETA29.md).
 
 ## Connect a service
 
