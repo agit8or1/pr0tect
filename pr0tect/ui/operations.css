@@ -8,7 +8,7 @@
 .opsRange button{padding:6px 9px;border-radius:7px}
 .opsRange .selected{background:var(--soft);color:var(--blue)}
 .opsCards,.opsGrid{display:grid;gap:inherit;min-height:0}
-.opsCards{grid-template-columns:repeat(8,minmax(0,1fr))}
+.opsCards{grid-template-columns:1fr 1.25fr repeat(7,minmax(0,1fr))}
 .opsCards .opsCard{padding:1.25vh .8vw;text-align:left}
 .opsCards b{display:block;font-size:clamp(21px,2.8vh,31px)}
 .opsStrip{justify-content:space-between;padding:1.15vh 1vw;flex-wrap:wrap;gap:6px}
@@ -131,3 +131,9 @@
 .coverageDetail .ghost{padding:6px 10px}
 .coverageDetail .coverageFilters :is(select,input){border:1px solid var(--line);border-radius:6px;padding:7px;color:var(--text);background:var(--card)}
 .coverageDetail form{width:max-content;margin-left:auto;z-index:1;background:var(--card)}
+
+.opsCards .scanCount{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 9%,var(--card))}
+.scanCount b,.scanBreakdown b{color:var(--teal)}
+.scanBreakdown{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin:14px 0}
+.scanBreakdown div{background:var(--soft);padding:10px;border-radius:8px}
+.scanBreakdown b{display:block;font-size:1.4rem}

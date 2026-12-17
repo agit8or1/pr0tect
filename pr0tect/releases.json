@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.23",
+      "date": "2026-12-17",
+      "title": "Customers in the gateway and a visible HTTP scan count",
+      "changes": [
+        "Manage customer services, permissions and policies without leaving the gateway menu. Scoped accounts see only their assigned customers.",
+        "Open HTTP scan rules beside Requests to see the OWASP, custom rule and virtual patch breakdown."
+      ]
+    },
+    {
       "version": "0.1.0-beta.22",
       "date": "2026-12-16",
       "title": "Checks in service and inventory results",

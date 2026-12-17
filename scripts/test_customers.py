@@ -48,6 +48,21 @@ class Tenants(unittest.IsolatedAsyncioTestCase):
         head=SimpleNamespace(method=b'POST',target=('/api/'+action).encode(),headers=headers)
         return json.loads((await self.app.route(SimpleNamespace(head=head,operator=user,body=json.dumps(fields).encode())))[1])
 
+    async def test_role_specific_navigation(self):
+        for path in (b'/',b'/customers'):
+            head=SimpleNamespace(method=b'GET',target=path,headers=[])
+            async def get(actor):
+                return (await self.app.route(SimpleNamespace(head=head,body=b'',operator=actor)))[1]
+            for user in ('alice','operator','audit','security'):
+                portal=await get(user)
+                self.assertIn(b'Assigned customers',portal)
+                self.assertNotIn(b'id="initial"',portal)
+                self.assertNotIn(b'/api/state',portal)
+                self.assertNotIn(b'@@',portal)
+            admin=await get('root')
+            self.assertIn(b'id="initial"',admin)
+            self.assertIn(b'mountCustomers',admin)
+
     async def test_isolation_policy_restart(self):
         a=await self.add(dict(self.cfg,route=dict(network='a')))
         b=await self.add(dict(await self.second(),route=dict(network='b')))

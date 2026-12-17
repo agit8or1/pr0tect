@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const data=JSON.parse($('initial').textContent), live=true;
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(action,label,cls='ghost')=>'<button class="'+cls+'" data-action="'+action+'">'+esc(label)+'</button>';
-let page='dashboard',toastTimer;
+let page=location.pathname==='/customers'?'customers':'dashboard',toastTimer;
 $('gatewayBuild').textContent='v'+(data.version||'dev');
 $('gatewayRevision').textContent=data.software?.current?.slice(0,10)||'Source checkout';
 $('gatewayBuild').parentElement.title=$('gatewayBuild').textContent+' · '+$('gatewayRevision').textContent;
@@ -69,6 +69,9 @@ const workspaces={
  settings:[['prefs:users','Users & sessions'],['security','Admin security'],['prefs:ai','AI reports'],['prefs:alerts','Notifications'],['history','Audit history'],['sizing','VM sizing']]
 };
 function syncNavigation(id){
+ const path=id==='customers'?'/customers':'/';
+ if(location.pathname!==path)window.history.replaceState(null,'',path);
+ document.title=id==='customers'?'Customers · pr0tect':'pr0tect · Gateway administration';
  const parent=Object.keys(workspaces).find(k=>workspaces[k].some(([action])=>action===id))
    ||({policy:'service',appCheck:'service'}[id])||id;
  for(const link of $('navigation').querySelectorAll('button')){
@@ -170,6 +173,7 @@ function render(){
  if(page==='intelligence')return openIntel(intelTab);
  $('gatewayView').classList.toggle('ops',page==='dashboard');
  syncNavigation(page==='settings'?'prefs:'+currentPreference():page==='liveWizard'?'protect:new':page);
+ if(page==='customers')return mountCustomers($('gatewayView'),data.token);
  if(page==='settings'){$('gatewayView').innerHTML=settingsShell();preferenceAction('load');return;}
  if(page==='history'){showHistory();return;}
  if(page==='appCheck'){ $('gatewayView').innerHTML=applicationView();observeClients('read');return; }
@@ -192,7 +196,7 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');
  if(!el)return;
  const [cmd,key,name]=el.dataset.action.split(':');
- if(cmd==='customers'){location.href='/customers';return;}
+ if(cmd==='customers'){menu(false);return visit('customers');}
  if(cmd==='intel')return openIntel(key,name);
  if(cmd==='ti')return intelAction(key,name);
  if(cmd==='range'){horizon=+key;render();return;}

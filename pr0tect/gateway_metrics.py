@@ -188,6 +188,18 @@ class Operations:
                 patches=dict(counts),patch_cves=len(cves),patch_ids=sorted(cves),detached=detached)
         return result
 
+    @staticmethod
+    def scan_inventory(checks: dict, coverage: dict | None) -> dict:
+        """Count policy-level HTTP rules separately from service-bound checks."""
+        running = [row for row in checks.values() if row['running']]
+        policy = (coverage or {}).get('policy')
+        waf = policy['within'] if policy else (None if running else 0)
+        custom = sum(row['custom'] for row in running)
+        patches = sum(row['patches'].get(mode, 0) for row in running for mode in ('block', 'monitor'))
+        missing = sum(row['waf'] is None for row in running)
+        total = None if waf is None or missing else waf + custom + patches
+        return dict(total=total, waf=waf, custom=custom, patches=patches, missing=missing)
+
     def snapshot(self):
         rows = self.app.settings.signatures
         decisions = {r['event_id']:r['decision'] for r in self.reviews}
@@ -199,7 +211,9 @@ class Operations:
                                for i in ids if i in rows and rows[i]['tags']
                                and e.get('crs')==(self.app.firewall.manifest or {}).get('package')]))
         activity = self.app.listeners.activity
-        return dict(checks=self.service_checks(),coverage=self.coverage()[0],at=int(time.time()),started=activity.started,hardware=self.hardware(),series=activity.series(),
+        checks = self.service_checks()
+        coverage = self.coverage()[0]
+        return dict(checks=checks,coverage=coverage,scan=self.scan_inventory(checks,coverage),at=int(time.time()),started=activity.started,hardware=self.hardware(),series=activity.series(),
                     limited=len(activity.events)==activity.events.maxlen,events=result,
                     rules=self.app.firewall.status(),reviews=self.reviews,review_error=self.review_error)
 

@@ -159,9 +159,9 @@ function operations(){
  <div class="opsNote">HTTPS totals · ${events.length} detail records since restart<br>Since ${when(windowStart)}${events.length<requests?' · partial detail':''}</div>
  <div class="opsRange">${[[3600,'1h'],[86400,'24h'],[604800,'7d'],[2592000,'30d']].map(([n,label])=>button('range:'+n,label,horizon===n?'selected':'')).join('')}</div>
  ${button('protect:new','+ Add service','primary')}</div>
- <div class="opsCards">${card('Requests',events,'',requests)}${card('Inspected',inspected,'blue',totals.inspected||0)}${card('Forwarded',events.filter(e=>e.result==='forwarded'),'teal',totals.forwarded||0)}
+ <div class="opsCards">${card('Requests',events,'',requests)}<button class="opsCard scanCount" data-action="coverage:scan" title="Configured HTTP checks on running services. Open the count for a breakdown."><span>HTTP scan rules</span><b>${o.scan.total==null?'Check WAF':o.scan.total.toLocaleString()}</b></button>${card('Inspected',inspected,'blue',totals.inspected||0)}${card('Forwarded',events.filter(e=>e.result==='forwarded'),'teal',totals.forwarded||0)}
  ${card('Blocked',events.filter(e=>e.result==='blocked'),'coral',totals.blocked||0)}${card('WAF blocks',events.filter(e=>e.reason==='WAF'),'coral',totals.waf||0)}
- ${card('Attack matches',matches,'amber',matches.reduce((n,e)=>n+e.findings.length,0))}${count('Errors',e=>e.result==='errors','errors')}${card('Gaps',gaps,'',totals.gaps||0)}</div>
+ ${card('Matches',matches,'amber',matches.reduce((n,e)=>n+e.findings.length,0))}${count('Errors',e=>e.result==='errors','errors')}${card('Gaps',gaps,'',totals.gaps||0)}</div>
  <div class="opsStrip"><button data-action="prefs:rulesets"><b>${esc(w.engine||'Engine unavailable')}</b><small>${total('workers')} workers · ${total('queue')} queued · ${total('rejected')} rejected · ${total('restarts')} restarts</small></button>
  <button data-action="prefs:catalog"><b>OWASP CRS ${esc(w.package||'Unavailable')}</b><small>${ruleSummary}</small></button>
  <button data-action="prefs:rulesets"><b>${Object.keys(r.policies).length?'Per-service policies':'Inbound blocking defaults'}</b><small>${Object.keys(r.policies).length?'Review levels & thresholds':'PL '+fmt(w.settings.level)+' · threshold '+fmt(w.settings.threshold)} · Outbound ${web.filter(s=>r.workers[s.name]?.settings.response).length||'off'}</small></button>
@@ -277,11 +277,17 @@ async function coverageDetails(key,initialService=""){
  dialog.onclose=()=>dialog.remove();
  dialog.showModal();
  const body=dialog.querySelector('.coverageBody');
- if(key==='checks'||key==='policy'){
+ if(['checks','policy','scan'].includes(key)){
   dialog.querySelector('h2').textContent='What gets checked?';
   const c=data.ops.coverage, policy=c?.policy;
   const count=policy?`<strong>${policy.within} unique attack rules within policy</strong> · ${policy.blocking} in at least one blocking policy · ${policy.monitor_only} in monitoring only`:'Policy counts unavailable. Check worker readiness and configured levels.';
-  body.innerHTML=`<p>${count}</p>
+  const scan=data.ops.scan;
+  if(key==='scan')dialog.querySelector('h2').textContent='HTTP scan rules';
+  body.innerHTML=`<div class="scanBreakdown">
+    ${[['Total checks',scan.total],['OWASP rules',scan.waf],['Custom rules',scan.custom],['Virtual patches',scan.patches]].map(([label,n])=>`<div>${label}<b>${fmt(n)}</b></div>`).join('')}
+   </div>
+   <p>${scan.missing?scan.missing+' service(s) missing a ready WAF. ':''}This total counts OWASP IDs once and adds custom rules and virtual patches assigned to running services. It excludes advisory records, unassigned templates, IP ranges and file signatures. Which checks run depends on the request.</p>
+   <p>${count}</p>
    <p>Counts use ready workers on running HTTPS routes. The gateway counts a rule ID once across services and excludes ID removals and missing level tags. Conditions and exceptions still apply. A rule in a blocking policy can contribute to an anomaly score without blocking on its own.</p>
    ${c?.unavailable.length?'<p>Missing workers for '+esc(c.unavailable.join(', '))+'</p>':''}
    <p>Service findings count CVE and service pairs in saved inventory. ${data.intelligence.inventoried?'':'No inventory yet. Zero findings means no services assessed.'} CVE patches count distinct CVEs with a bound monitoring or blocking check. Their coverage depends on the matched path.</p>`+checkReport();

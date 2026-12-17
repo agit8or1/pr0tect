@@ -1,0 +1,29 @@
+.clientPanel{min-width:0;overflow-wrap:anywhere}
+.clientPanel .clientHelp,.clientPanel p{color:var(--muted);margin:8px 0}
+.clientPanel .titlebar,.clientPanel form,.limitedPortal .top{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.clientPanel .titlebar,.limitedPortal .top{justify-content:space-between}
+.clientPanel h1{font-size:1.55rem}
+.clientPanel h2{font-size:1.13rem;margin:0 0 5px}
+.clientPanel section,.clientPanel details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 15px;margin:10px 0}
+.clientPanel section details{background:var(--soft)}
+.clientPanel summary{cursor:pointer;color:var(--blue);font-weight:600}
+.clientPanel strong{color:var(--teal)}
+.clientPanel pre{white-space:pre-wrap;max-height:240px;overflow:auto}
+.clientPanel output{display:block;color:var(--blue);margin:8px 0}
+.clientPanel form{align-items:flex-end;margin-top:12px}
+.clientPanel label{max-width:100%;min-width:0;display:block;color:var(--muted);font-size:.92rem}
+.clientPanel input,.clientPanel select,.clientPanel button,.limitedPortal .top button{display:block;font:inherit;min-width:0;max-width:100%;border:1px solid var(--edge);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 10px;margin-top:4px}
+.clientPanel input[type=checkbox]{appearance:auto;width:18px;height:18px}
+.clientPanel button{display:inline-flex}
+.clientPanel form button,.clientPanel button:hover{background:#1262d6;color:white}
+.clientPanel hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+.limitedPortal .navItem{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:38px}
+.limitedPortal .brand span{display:block}
+@media(max-width:1110px){
+ .limitedPortal{display:block}
+ .limitedPortal #sidebar{width:auto;position:static;transform:none;height:auto;display:block;visibility:visible}
+ .limitedPortal .workspace{margin:0;width:100%}
+ .limitedPortal #navigation{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:6px;max-height:28vh}
+ .limitedPortal .navItem{width:auto;padding:6px 10px}
+ .limitedPortal .top{height:auto;padding:8px 12px}
+}

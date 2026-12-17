@@ -47,13 +47,14 @@ async def check():
             errors = []
             activity = []
             page.on('pageerror',lambda e:errors.append(str(e)))
+            actor='tester'
             async def handle(route):
                 req = route.request
                 if not req.url.startswith(app.url+'/'):
                     return await route.abort()
                 headers = [(k.encode(),v.encode()) for k,v in req.headers.items()]
                 head = SimpleNamespace(method=req.method.encode(),target=req.url[len(app.url):].encode(),headers=headers)
-                message = SimpleNamespace(session_key=b'test',operator='tester',head=head,body=req.post_data_buffer or b'')
+                message = SimpleNamespace(session_key=b'test',operator=actor,head=head,body=req.post_data_buffer or b'')
                 if head.target==b'/api/security/activity':
                     activity.append(head.method)
                 if head.target.startswith(b'/api/security/'):
@@ -155,7 +156,11 @@ async def check():
             assert app.authorization.security.policy.config['idle']==120
             assert activity and all(method==b'POST' for method in activity)
             assert app.settings.config['threshold']==25 and not errors,errors
+            await page.evaluate('window.sameGateway = true')
             await page.locator('nav [data-action="customers"]').click()
+            await expect(page.locator('nav .active')).to_have_attribute('data-action','customers')
+            await expect(page.locator('#gatewayBuild')).to_be_visible()
+            assert await page.evaluate('window.sameGateway') and page.url==app.url+'/customers'
             await page.get_by_text('Add customer',exact=True).click()
             create=page.locator('form[data-kind="create"]')
             await create.locator('[name=id]').fill('west')
@@ -167,10 +172,45 @@ async def check():
             await page.fill('form[data-kind=policy] [name=rate]','75')
             await page.get_by_text('Save policy',exact=True).click()
             await expect(page.locator('form[data-kind=policy] [name=rate]')).to_have_value('75')
+            app.software=None
             await page.reload()
             await page.select_option('#scope','west')
             await expect(page.locator('form[data-kind=policy] [name=rate]')).to_have_value('75')
             assert app.customers.customer('west')['policy']['rate']==75
+            await expect(page.locator('nav .active')).to_have_attribute('data-action','customers')
+            await page.select_option('#scope','')
+            if os.getenv('PR0TECT_CUSTOMER_CAPTURE'):
+                await page.screenshot(path=os.environ['PR0TECT_CUSTOMER_CAPTURE'])
+            await page.set_viewport_size(dict(width=390,height=740))
+            assert await page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            await page.locator('#toggle').click()
+            await page.locator('nav [data-action="dashboard"]').click()
+            await expect(page.locator('.opsHead')).to_be_visible()
+            assert page.url==app.url+'/'
+            await page.locator('.opsHead [data-action="customers"]').click()
+            await expect(page.locator('#scope')).to_be_visible()
+            await page.get_by_text('Customer settings',exact=True).first.click()
+            assert await page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            assert not errors,errors
+            # Use a real scoped account in the disposable operator database.
+            seed=secrets.token_bytes(20)
+            with closing(operators.connect(app.authorization.db)) as db,db:
+                access.register(db,access.Login(operators.TENANT,'reader',secrets.token_urlsafe(24),
+                                                access.totp(seed,access._now()//30)),seed)
+            app.customers.assign('reader','auditor',['west'],'tester')
+            actor='reader'
+            await page.goto(app.url+'/')
+            await expect(page.locator('nav [data-tenant="west"]')).to_be_visible()
+            await expect(page.locator('#scope option')).to_have_count(2)
+            await expect(page.locator('[data-tenant="default"], [data-action="settings"], form[data-kind]')).to_have_count(0)
+            await page.locator('nav [data-tenant="west"]').click()
+            await expect(page.locator('#scope')).to_have_value('west')
+            await expect(page.locator('h2')).to_contain_text('Western office')
+            assert await page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            await page.set_viewport_size(dict(width=1280,height=720))
+            await expect(page.locator('nav [data-tenant="west"]')).to_be_visible()
+            await page.locator('#theme').click()
+            await expect(page.locator('form[action="/logout"] button')).to_be_visible()
             assert not errors,errors
             await browser.close()
 

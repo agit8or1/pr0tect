@@ -29,13 +29,15 @@ ASSETS = Path(__file__).with_name('ui')
 UPDATES = {b'/api/software/'+op for op in (b'check',b'previous',b'install',b'rollback')}
 
 
+def bundle(names):
+    return '\n'.join((ASSETS / name).read_text(encoding='utf-8') for name in names)
+
+
 def document(state):
     nonce = secrets.token_hex(24)
-    def bundle(names):
-        return '\n'.join((ASSETS / name).read_text(encoding='utf-8') for name in names)
     return (bundle(['managed.html']).replace('@@NONCE@@',nonce)
-            .replace('@@CSS@@',bundle(['dashboard.css','views.css','sizing.css','managed.css','operations.css']))
-            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','activity.js','settings.js','operations.js','rulesets.js','uploads.js','intelligence.js','managed.js']))
+            .replace('@@CSS@@',bundle(['dashboard.css','views.css','sizing.css','managed.css','operations.css','customer_panel.css']))
+            .replace('@@JS@@',bundle(['admin.js','listeners.js','sizing.js','activity.js','settings.js','operations.js','rulesets.js','uploads.js','intelligence.js','customer_panel.js','managed.js']))
             .replace('@@DATA@@',json.dumps(state).replace('<',r'\u003c')).encode())
 
 
@@ -75,15 +77,16 @@ class GatewayAdmin(LocalHTTP):
         actor=getattr(message,'operator','')
         role,_=self.customers.account(actor)
         if head.method==b'GET' and not message.body and head.target in (b'/',b'/customers'):
-            if head.target==b'/customers' or role!='platform':
-                nonce=secrets.token_hex(24)
-                html=(ASSETS/'customers.html').read_text().replace('@@NONCE@@',nonce).replace('@@TOKEN@@',self.token)
-                return 'text/html; charset=utf-8',html.encode()
+            if role=='platform':
+                return 'text/html; charset=utf-8',document(dict(self.state(),token=self.token))
+            # The restricted portal must never serialize the platform state or admin bundle.
+            html = (bundle(['customers.html']).replace('@@NONCE@@',secrets.token_hex(24))
+                    .replace('@@CSS@@',bundle(['dashboard.css','managed.css','customer_panel.css']))
+                    .replace('@@JS@@',bundle(['customer_panel.js'])).replace('@@TOKEN@@',self.token))
+            return 'text/html; charset=utf-8',html.encode()
         if role!='platform' and not head.target.startswith(b'/api/customers/'):
             raise Refused(403)
         if head.method == b'GET' and not message.body:
-            if head.target == b'/':
-                return 'text/html; charset=utf-8',document(dict(self.state(),token=self.token))
             if head.target == b'/api/intelligence/uploads':
                 return 'application/json',json.dumps(self.intelligence.uploads.status()).encode()
             if head.target == b'/api/intelligence/status':

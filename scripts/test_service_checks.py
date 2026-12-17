@@ -95,3 +95,14 @@ class Checks(unittest.TestCase):
         self.assertEqual(read()['coverage']['services'],[])
         self.assertEqual(read()['coverage']['policy']['within'],0)
         self.assertEqual(read()['signatures'][0]['services'],[])
+
+    def test_scan_inventory(self):
+        coverage=dict(policy=dict(within=13))
+        row=dict(running=True,waf={},custom=2,patches=dict(block=1,monitor=2,managed=3))
+        checks=dict(one=row,two=row,paused=dict(row,running=False))
+        self.assertEqual(Operations.scan_inventory(checks,coverage),
+                         dict(waf=13,custom=4,patches=6,total=23,missing=0))
+        self.assertEqual(Operations.scan_inventory({},None)['total'],0)
+        self.assertIsNone(Operations.scan_inventory(checks,None)['total'])
+        checks['two']=dict(row,waf=None)
+        self.assertIsNone(Operations.scan_inventory(checks,coverage)['total'])
