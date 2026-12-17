@@ -81,8 +81,11 @@ async function followUpgrade(job){
 }
 function softwarePage(){
  const s=data.software, r=softwareResult;
+ // The standalone dashboard shares the updater but has no managed ruleset API.
+ const signatures=data.ops&&typeof signaturePanel==='function'&&!['busy','restart','review'].includes(r?.state)
+  ?signaturePanel():'';
  const title='<div class="titlebar"><div><h1>Software updates</h1><p>Managed gateway · GitHub</p></div></div>';
- if(!s)return title+signaturePanel()+'<section class="surface"><h2>Installer required</h2><p>Run the installed gateway as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
+ if(!s)return title+signatures+'<section class="surface"><h2>Installer required</h2><p>Run the installed gateway as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
  let panel='';
  if(r?.state==='restart'&&r.automatic){
   panel=updateActivity('Restarting gateway · waiting for build '+r.revision.slice(0,12))+'<p>Reconnecting automatically. Sign in again when the gateway responds.</p>';
@@ -109,7 +112,7 @@ function softwarePage(){
  <p>${s.trust==='blocked'?'Updates blocked. Check the local release policy.':s.trust==='required'?'Updates and rollbacks require publisher and reviewer signatures. '+(s.running_review?'Running build review verified · '+esc(s.running_review)+'.':'Running build has no verified review under this policy.'):'Updates trust GitHub without independent release signatures.'} New system packages require a VM administrator.</p></section>
  <section class="surface softwarePanel">${panel}
  ${softwareCheckedAt?'<p>Last GitHub check · '+esc(softwareCheckedAt)+'</p>':''}</section>
- ${['busy','restart','review'].includes(r?.state)?'':signaturePanel()}`;
+ ${signatures}`;
 }
 async function softwareAction(key){
  if(!live)return;
