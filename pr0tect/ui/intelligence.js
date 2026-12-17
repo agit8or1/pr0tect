@@ -430,7 +430,7 @@ async function intelAction(action,key){
     ${r.mode?button('intel:queue','Review check'):r.status!=='affected'?'':r.template?button('ti:prepare:'+n,'Test and propose')+(intelState.config.enabled?button('ti:assist:'+n,'Suggest with AI'):''):button('ti:create-check:'+n,'Build documented check')}
     </article>`).join('')+(intelOffset?button('ti:prev-findings','Previous'):'')+(intelOffset+50<result.total?button('ti:more-findings','Next'):'');
    msg.textContent=intelState.summary.affected==null?'Waiting for a service inventory and successful CVE synchronization.':
-    findingLabels[findingFilter]+' · '+result.total+' recorded matches · '+result.distinct+' distinct CVE'+(result.distinct===1?'':'s');
+    findingLabels[findingFilter]+' · '+result.total+' recorded service finding'+(result.total===1?'':'s')+' · '+result.distinct+' distinct CVE'+(result.distinct===1?'':'s');
    return;
   }
   if(['assist','prepare'].includes(action)||action==='propose'&&intelTab==='builder')return openIntel('queue');

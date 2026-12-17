@@ -589,6 +589,8 @@ async def browser(app,output,origin=None):
         from pr0tect import intel_feeds as feeds
         data=dict(status='PUBLISHED',affected=[dict(product='Jenkins',vendor='Jenkins Project',
                           versions=[dict(version='2.441',status='affected')])])
+        feeds.store(app.intelligence.folder,'kev',[('CVE-2024-23897','Test KEV','2026-01-01',None,
+                    dict(published='2026-01-01'))],'test-kev')
         feeds.store(app.intelligence.folder,'cve',[('CVE-2024-23897','Test advisory','2026-01-01',9.1,data)],'test')
         app.intelligence.sources=feeds.inspect_db(app.intelligence.folder)
         await section('gaps')
@@ -604,6 +606,12 @@ async def browser(app,output,origin=None):
         await page.locator('nav [data-action="dashboard"]').click()
         gap = page.locator('.intelLinks [data-action="intel:priorities:uncovered"]')
         await expect(gap.locator('b')).to_have_text('1', timeout=15000)
+        kev_gap = page.locator('.intelLinks [data-action="intel:priorities:kev_gap"]')
+        await expect(kev_gap.locator('b')).to_have_text('1')
+        await kev_gap.click()
+        await expect(page.locator('#ti-group')).to_have_value('kev_gap')
+        await expect(page.locator('#ti-findings')).to_contain_text('CVE-2024-23897')
+        await page.locator('nav [data-action="dashboard"]').click()
         await gap.click()
         await expect(page.locator('#intelMessage')).to_contain_text('1 distinct CVE')
         await expect(page.locator('#ti-group')).to_have_value('uncovered')
