@@ -2,6 +2,11 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.25 · Main release
+
+- Count each matched OWASP detection once per request and separate blocking evaluations from threat trends and repeated-source alerts.
+- Inspect blocking evaluations and raw rule IDs through the grouping menu. See [screenshots and verification](docs/BETA25.md).
+
 ## v0.1.0-beta.24 · Main release
 
 - See configured HTTP checks beside each HTTPS service.
