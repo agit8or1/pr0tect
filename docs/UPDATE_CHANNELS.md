@@ -2,15 +2,15 @@
 
 Publish **every release, including betas, on main**. Keep work in progress on development or feature branches. The browser compares installed application files with the pinned inventory. Documentation commits alone do not trigger an update.
 
-## Upgrade to v0.1.0-beta.25
+## Upgrade to v0.1.0-beta.26
 
 **Back up before startup.** The [beta.19 data guide](BETA19.md) covers the intelligence database upgrade and provider key. Older gateway versions require the matching pre-upgrade snapshot.
 
 1. Use a private test clone disconnected from customer traffic. Take an encrypted snapshot of the entire VM. Review [tenant migration](TENANT_GATEWAY.md) and allow space for public intelligence feeds (approximately 2.7 GiB plus temporary files).
-2. In beta.9 through beta.24 open **Updates** (previously **Software updates**) and choose **Check GitHub**. Review application revision `a49e140ecd07`. Beta.9 through beta.24 already check main. A reinstall is unnecessary.
-3. Choose **Install & restart** during a maintenance window. Active connections will close. Confirm beta.25 on main, verify administrator roles and check each route before delegating access.
+2. In beta.9 through beta.25 open **Updates** (previously **Software updates**) and choose **Check GitHub**. Review application revision `cb81eab42246`. Beta.9 through beta.25 already check main. A reinstall is unnecessary.
+3. Choose **Install & restart** during a maintenance window. Active connections will close. Confirm beta.26 on main, verify administrator roles and check each route before delegating access.
 
-The historical beta.10.dev.4 build checks development. For this transition both branches receive the same release. Once upgraded, beta.25 follows main. For older installations see the [installation guide](TEST_INSTALL.md).
+The historical beta.10.dev.4 build checks development. For this transition both branches receive the same release. Once upgraded, beta.26 follows main. For older installations see the [installation guide](TEST_INSTALL.md).
 
 **Rollback requires the matching pre-upgrade snapshot.** Beta.9 cannot enforce tenant roles in the migrated SQLite database. Keep signed update requirements intact. This beta relies on GitHub and pinned digests without independent release signatures. It has no production sign-off.
 
@@ -30,7 +30,7 @@ Fast-forward main after validation. Verify the remote SHA and run
 python scripts/check_published_update.py "$previous_main" "$candidate_tip"
 ```
 
-For this release also check the dev.4 transition with `python scripts/check_channels.py 278f490bfe5074215552c76a387ba7b772a1466f`. The earlier [channel report](gateway-evidence/channels.json) and browser captures predate beta.25.
+For this release also check the dev.4 transition with `python scripts/check_channels.py 278f490bfe5074215552c76a387ba7b772a1466f`. The earlier [channel report](gateway-evidence/channels.json) and browser captures predate beta.26.
 
 ## Upgrade status
 
@@ -41,7 +41,7 @@ Starting with beta.11, an animated indicator shows the current installation or r
 Software updates and OWASP updates have separate approvals. Upgrading the gateway preserves the selected CRS version. The Ubuntu 3.3.5-2 default inbound pool on the test VM loaded 227 attack-tagged SecRule IDs. A successful feed sync or a new application build can leave that number unchanged.
 
 1. In beta.15 or later, open **Software updates → Check & update signatures**. The same action is on the dashboard and in **Loaded attack signatures**. When the scheduler finds a newer release, the dashboard shows **Update signatures** with its version.
-2. Wait for download verification and isolated worker tests. Check the version, changes, policies and exclusions. The comparison uses the default pool. Check legitimate application traffic on a private clone before approving.
+2. Wait for download verification and isolated worker tests. Check the version, changes, policies and exclusions. Beta.26 compares the default inventory and the eligible OWASP IDs for each configured HTTPS service. Expand Show IDs to review changes. Check legitimate application traffic on a private clone before approving.
 3. Choose **Approve and apply CRS** within five minutes. The gateway repeats its checks, switches the worker pools and reads back the worker versions and dashboard coverage. No software restart is needed. A failed preview leaves the original rules in place.
 4. Confirm the CRS version on the dashboard. **Loaded attack signatures** counts distinct attack-tagged SecRule IDs in the ready pools assigned to running HTTPS services, using the default pool when there are none. Policy levels and exclusions can limit enforcement. Without a running HTTPS service, traffic remains uninspected.
 5. For ruleset rollback use **Settings → Ruleset management → Preview rollback** and approve the tested previous selection. For VM rollback use the snapshot described above.

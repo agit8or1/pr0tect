@@ -2,6 +2,11 @@
 
 This log tracks changes to the project.
 
+## v0.1.0-beta.26 · Main release
+
+- Compare eligible OWASP rules across configured services before approving a signature update, policy change or rollback.
+- Require a new review if a service is replaced during approval. See [signed upgrade evidence](docs/BETA26.md).
+
 ## v0.1.0-beta.25 · Main release
 
 - Count each matched OWASP detection once per request and separate blocking evaluations from threat trends and repeated-source alerts.
