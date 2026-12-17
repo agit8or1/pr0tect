@@ -117,7 +117,7 @@ class Operations:
         eligible: set[str] = set()
         blocking: set[str] = set()
         unknown_level = False
-        for manifest in unique.values() if services else ():
+        for manifest in unique.values():
             policy = manifest['settings']
             within = policy_rules(manifest)
             if within is None:
@@ -126,9 +126,16 @@ class Operations:
             eligible.update(within)
             if policy['mode']=='block':
                 blocking.update(within)
-        policy_counts = None if unknown_level else dict(
-            within=len(eligible), blocking=len(blocking), monitor_only=len(eligible - blocking))
-        return dict(policy=policy_counts, ids=len(assignments), conditions=len(rows), tagged=sum(bool(r['tags']) for r in rows),
+        policy_counts = None if services and unknown_level else dict(
+            within=len(eligible) if services else 0, blocking=len(blocking) if services else 0,
+            monitor_only=len(eligible - blocking) if services else 0)
+        references = {}
+        for row in rows:
+            if row['id'] in eligible:
+                for cve in row['cves']:
+                    references.setdefault(cve, []).append(row['id'])
+        return dict(eligible_count=None if unknown_level or len(ready) != len(pools) else len(eligible), references=references,
+                    policy=policy_counts, ids=len(assignments), conditions=len(rows), tagged=sum(bool(r['tags']) for r in rows),
                     categories=dict(counts), linked=sum(bool(r['cves']) for r in rows),
                     cves=sorted({c for r in rows for c in r['cves']}),
                     services=services, levels={k:m['settings'].get('level') for k,m in ready.items()},
@@ -276,7 +283,7 @@ class Operations:
         self._feed_cache = key, sorted(found)
         return self._feed_cache[1]
 
-    def traffic_cves(self, checks):
+    def traffic_cves(self, checks, catalog=None):
         """Distinct named references across running routes, before request conditions."""
         named, blocking = set(), set()
         missing = 0
@@ -292,11 +299,16 @@ class Operations:
             named.update(waf['references'])
             if waf['mode'] == 'block':
                 blocking.update(waf['references'])
-        linked = self.feed_matches(named)
+        matched = self.feed_matches(named.union(catalog or ()))
+        linked = None if matched is None else sorted(named.intersection(matched))
         known = None if linked is None or missing else len(linked)
         blocked = None if known is None else len(blocking.intersection(linked))
-        return dict(named=sorted(named), linked=linked, missing=missing, count=known,
-                    blocking=blocked, monitoring=None if known is None else known - blocked)
+        result = dict(named=sorted(named), linked=linked, missing=missing, count=known,
+                      blocking=blocked, monitoring=None if known is None else known - blocked)
+        if catalog is not None:
+            result['catalog'] = dict(codes=sorted(catalog), in_feed=(
+                None if matched is None else sorted(catalog.intersection(matched))))
+        return result
 
     def snapshot(self):
         rows = self.app.settings.signatures
@@ -311,8 +323,11 @@ class Operations:
         scan = self.scan_inventory(checks, coverage)
         signatures = self.signature_totals(checks, scan, coverage,
                                            uploads['worker']['signatures'] if uploads.get('worker') else None)
+        templates = {r['cve'] for r in self.app.intelligence.pack['rules'] if r['cve']}
+        catalog = templates.union((coverage or {}).get('references', {}))
+        traffic = self.traffic_cves(checks, catalog)
         return dict(checks=checks,coverage=coverage,scan=scan,signatures=signatures,
-                    traffic_cves=self.traffic_cves(checks),
+                    traffic_cves=traffic,
                     at=int(time.time()),started=activity.started,hardware=self.hardware(),series=activity.series(),
                     limited=len(activity.events)==activity.events.maxlen,events=result,
                     rules=self.app.firewall.status(),reviews=self.reviews,review_error=self.review_error)

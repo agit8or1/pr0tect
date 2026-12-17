@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.31",
+      "date": "2026-12-17",
+      "title": "Available and active network checks",
+      "changes": [
+        "See which CVEs are named by eligible OWASP rules and signed templates before configuring HTTPS.",
+        "Compare available references with assigned checks. No traffic or blocking settings change."
+      ]
+    },
+    {
       "version": "0.1.0-beta.30",
       "date": "2026-12-17",
       "title": "Network inspection evidence",

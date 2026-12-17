@@ -59,6 +59,12 @@ class Checks(unittest.TestCase):
             self.assertEqual(result, dict(named=[a, b, c], linked=[a, b], missing=0,
                                           count=2, blocking=1, monitoring=1))
             self.assertEqual(ops.traffic_cves({})['count'], 0)
+            available = ops.traffic_cves({}, {a, b, c})
+            self.assertEqual(available['catalog'], dict(codes=[a, b, c], in_feed=[a, b]))
+            self.assertEqual((available['count'], available['blocking']), (0, 0))
+            active = ops.traffic_cves(checks, {b, c})
+            self.assertEqual(active['catalog']['in_feed'], [b])
+            self.assertEqual(active['linked'], [a, b])
             self.assertIsNone(ops.traffic_cves({'web': dict(row, waf=None)})['count'])
             store([a, b, c])
             self.assertIsNone(ops.feed_matches({c}))
@@ -146,6 +152,15 @@ class Checks(unittest.TestCase):
         self.service.server=NS(is_serving=lambda:False)
         self.assertEqual(read()['coverage']['services'],[])
         self.assertEqual(read()['coverage']['policy']['within'],0)
+        manifest['rows'][0]['cves'] = ['CVE-2024-1001']
+        manifest['rows'][1]['cves'] = ['CVE-2024-1002']
+        preview = read()['coverage']
+        self.assertEqual(preview['eligible_count'], 1)
+        self.assertEqual(preview['references'], {'CVE-2024-1001': ['1']})
+        manifest["settings"]["level"] = None
+        preview = read()["coverage"]
+        self.assertIsNone(preview["eligible_count"])
+        self.assertEqual(preview["policy"]["within"], 0)
         self.assertEqual(read()['signatures'][0]['services'],[])
 
     def test_signature_totals(self):
