@@ -154,3 +154,16 @@ The [development candidate](https://github.com/agit8or1/pr0tect/commit/4c8ac63d6
 | Reuse | 960 | 1549.03 | 80 | 26.646 / 34.857 | 4.924 / 5.284 |
 
 Each mode forwarded 880 requests and denied 80 before forwarding. Neither recorded unexpected errors or uninspected rule inputs. This short test exercised the live listener, with no load ceiling or inspection-off control established. It cannot satisfy the dedicated P6-05 capacity trial. Do not extrapolate either throughput value to customer workloads.
+
+### December 17 paired indicator smoke
+
+[Candidate v0.1.0-dev.3](https://github.com/agit8or1/pr0tect/commit/352a65c11c6be8840313b674a7d11a2c573a761d) completed four consecutive local runs with the basic pack disabled or enabled. All four retained the same existing method, size and JSON field rules. See [aggregate observations](web-listener-smoke-20261217.jsonl).
+
+| Connection behavior | Basic pack | Verified responses | Requests/s | Read p95 / p99 ms | JSON p95 / p99 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Fresh | Off | 960 | 198.44 | 57.437 / 66.784 | 56.241 / 84.259 |
+| Fresh | On | 960 | 219.69 | 53.002 / 66.639 | 50.938 / 63.536 |
+| Reuse | Off | 960 | 1189.13 | 34.417 / 50.487 | 5.895 / 7.621 |
+| Reuse | On | 960 | 1101.33 | 29.231 / 38.158 | 9.441 / 10.911 |
+
+Each run relayed 880 and denied 80, without unexpected responses or origin calls. The two enabled runs each examined 960 requests with zero indicator matches and zero unavailable bodies in this known workload. Separate socket fixtures check matching traffic, rejection before upstream contact and recovery. The runs are short, sequential and share resources; variation in fresh connection throughput does not establish an improvement from inspection. This is not a full inspection-off baseline or dedicated P6-05 result.

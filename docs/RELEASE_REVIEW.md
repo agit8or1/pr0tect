@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/4c8ac63d6a8f2f40f6bbaf89c3e97f1b390c28b7) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/352a65c11c6be8840313b674a7d11a2c573a761d) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `58fce0ef4c612720360fe6cb6dbe0f33bfd90a5f7e776dbca464ad62aa36613a` |
-| Canonical review subject | `b0f53ae456e878c278e7d67987248511acfff37d943f9d5b2806696d2edca706` |
+| Package file table | `385b242f3eb6d4aa71c451dfc1987bb28ce12831a52dc7f00aa0d162c60431fc` |
+| Canonical review subject | `a590498daf1486b02c8965dbadf501b8b3c8eb3a95207051194a0476860e4a85` |
 
 ## Review scope
 
@@ -55,3 +55,5 @@ The [offline verifier](../scripts/review_build.py) rebuilds the package table fr
 A detached packet can contain a publisher signature over the subject and a separate reviewer signature over the assessment. The assessment binds the subject digest, SHA-256 of the original findings bytes, UTC review time and one of two outcomes, `findings-open` or `reviewed`. The [signature domains](../scripts/review_build.py) separate the two roles. Obtain both Ed25519 public keys through independent trusted channels. A packet cannot supply either trust anchor. The checker preserves open findings and never authorizes deployment. Distinct keys alone cannot establish independence of the people controlling them.
 
 Keep the report and keys outside the public repository. Only a digest, timestamp and result are returned. The [tests](../scripts/test_release_review.py) use disposable keys and fictional findings. There is no release signing identity in this repository.
+
+Review the [live request indicator pack](WEB_SERVICES.md#review-basic-request-indicators) for bounded parsing, detection gaps, false positives, per-request count semantics, downgrade compatibility and privacy. Its three literal patterns are not a comprehensive WAF signature set. Review the distinction between unavailable-body counters and actual enforcement. No independent assessment has been granted.
