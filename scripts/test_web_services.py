@@ -276,9 +276,58 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             await self.web.action('block', dict(id=key))
             self.assertIn(b'200 OK', await self.request())
 
+    async def test_basic_indicators_monitor_block_and_restore(self):
+        with self.isolated():
+            with self.assertRaisesRegex(Invalid, 'Unknown request indicator pack'):
+                await self.web.action('test', dict(self.cfg, screen='unknown'))
+            review = await self.web.action('test', dict(self.cfg, mode='monitor', profile='forms',
+                                                        screen='basic-v1'))
+            route = (await self.web.action('apply', dict(id=review['ticket'])))['routes'][0]
+            key = dict(id=route['id'])
+            self.assertEqual(route['screening']['requests'], 0)
+            self.assertTrue(self.web.requires_screen())
+            with self.assertRaisesRegex(Invalid, 'software change is staged'):
+                await self.web.action('screen', dict(key, enabled=False), staged=lambda: True)
+            self.assertEqual((await self.web.action('status', {}, staged=lambda: True))['routes'][0]['screen'], 'basic-v1')
+            sample = '/search?q=UNION+SELECT'
+            self.assertIn(b'200 OK', await self.request(path=sample))
+            media = 'Content-Type: application/json\r\n'
+            body = b'{"fixture":"<script>"}'
+            self.assertIn(b'200 OK', await self.request('POST', body=body, headers=media))
+            self.assertIn(b'200 OK', await self.request('POST', body=b'opaque'))
+            before = self.calls
+            await self.web.action('block', key)
+            with self.assertRaisesRegex(Invalid, 'Switch to monitoring'):
+                await self.web.action('screen', dict(key, enabled=False))
+            self.assertIn(b'403 Refused', await self.request(path=sample))
+            self.assertIn(b'403 Refused', await self.request('POST', body=body, headers=media))
+            self.assertIn(b'403 Refused', await self.request(path='/../fixture?q=UNION+SELECT'))
+            self.assertEqual(self.calls, before)
+            self.assertIn(b'200 OK', await self.request('POST', body=b'opaque'))
+            self.assertIn(b'200 OK', await self.request(path='/normal'))
+            row = self.web.snapshot()['routes'][0]
+            self.assertEqual((row['matches'], row['blocked'], row['delivered']), (5, 3, 5))
+            counts = row['screening']
+            self.assertEqual((counts['requests'], counts['matches'], counts['unavailable_bodies']), (8, 5, 2))
+            self.assertEqual(counts['indicators'], dict(path_traversal=1, script_markup=2, sql_union=3))
+            self.assertNotIn('UNION SELECT', json.dumps(row))
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            await self.web.restore()
+            row = self.web.snapshot()['routes'][0]
+            self.assertEqual(row['screen'], 'basic-v1')
+            self.assertEqual(row['screening']['requests'], 0)
+            self.assertIn(b'403 Refused', await self.request(path=sample))
+            await self.web.action('monitor', key)
+            await self.web.action('screen', dict(key, enabled=False))
+            self.assertIsNone(self.web.snapshot()['routes'][0]['screen'])
+            self.assertFalse(self.web.requires_screen())
+            await self.web.action('block', key)
+            self.assertIn(b'200 OK', await self.request(path=sample))
+
     async def test_encrypted_offline_listener_recovery(self):
         with self.isolated():
-            result = await self.web.action('test', dict(self.cfg, mode='monitor'))
+            result = await self.web.action('test', dict(self.cfg, mode='monitor', screen='basic-v1'))
             active = await self.web.action('apply', dict(id=result['ticket']))
             identity = active['routes'][0]['id']
             await self.web.action('add-rule', dict(id=identity, method='GET',
@@ -321,6 +370,8 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(self.web.routes)
             await self.web.restore()
             self.assertEqual(self.web.routes[identity].status()['blocked'], 0)
+            self.assertEqual(self.web.routes[identity].status()['screen'], 'basic-v1')
+            self.assertIn(b'403 Refused', await self.request(path='/../fixture'))
             self.assertIn(b'403 Refused', await self.request())
             self.assertIn(b'200 OK', await self.request(path='/'))
 

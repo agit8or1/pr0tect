@@ -333,7 +333,7 @@ class Software:
         print(f"pr0tect {operation} {target['revision']} · one-time code {code}", flush=True)
         return dict(state='review', operation=operation, **target)
 
-    def select(self, operation, code):
+    def select(self, operation, code, *, requires_screen=False):
         import fcntl
         review, self.review = self.review, None
         if not (review and operation == review[0] and time.monotonic() < review[3]
@@ -363,6 +363,13 @@ class Software:
                     shutil.copy2(self.release / 'run', dest / 'run')
                     (dest / 'build.json').write_text(json.dumps(dict(target, previous=self.release.name)))
                 require(not app.is_symlink() and table(app) == target['package_sha256'])
+                if requires_screen:
+                    try:
+                        capabilities = json.loads((app / 'pr0tect/releases.json').read_bytes()).get('capabilities', [])
+                    except (OSError, ValueError, TypeError, AttributeError, RecursionError):
+                        capabilities = []
+                    if type(capabilities) is not list or 'web-basic-v1' not in capabilities:
+                        raise UpdateError('The selected build does not declare the saved basic indicator pack. Keep this build running. Review the saved services and their protection before selecting another build.')
                 require(not (dest / 'run').is_symlink() and (dest / 'run').is_file())
                 subprocess.run([str(dest / 'env/bin/python'), '-EsB', '-m', 'pr0tect', 'gateway-demo'],
                                cwd=app, timeout=60, check=True, stdin=subprocess.DEVNULL,
@@ -386,7 +393,7 @@ class Software:
         return dict(state='restart', revision=target['revision'], history=self.history, history_error=self.history_error,
                     software=self.status())
 
-    async def request(self, action, code):
+    async def request(self, action, code, *, requires_screen=False):
         if self.lock.locked():
             return dict(state='error', message='Another update request is running. Try again shortly.')
         try:
@@ -400,7 +407,7 @@ class Software:
                 if action in ('check', 'previous'):
                     return await asyncio.to_thread(self.check, action)
                 require(action in ('install', 'rollback'))
-                return await asyncio.to_thread(self.select, action, code)
+                return await asyncio.to_thread(self.select, action, code, requires_screen=requires_screen)
         except UpdateError as exc:
             message = str(exc)
         except subprocess.SubprocessError:

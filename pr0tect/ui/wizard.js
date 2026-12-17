@@ -312,7 +312,7 @@ async function wizardAction(action,id,seconds){
 // Installed Web services have their own routes, counts and actions.
 let webTicket=null, webBusy=false;
 const webMethods=r=>r.profile==='forms'?'GET, HEAD and POST':'GET and HEAD';
-const webPolicy=r=>webMethods(r)+' · Up to 64 KiB per request body'+(r.rules?.length?' · '+r.rules.length+' request rules':'')+(r.sources?' · Source controls active':'');
+const webPolicy=r=>webMethods(r)+' · Up to 64 KiB per request body'+(r.rules?.length?' · '+r.rules.length+' request rules':'')+(r.sources?' · Source controls active':'')+(r.screen?' · Basic request indicators':'');
 function webProbeAdvice(status){
  if(status<300)return '';
  if([301,302,303,307,308].includes(status))return 'Redirect received. The check did not follow it. Verify the destination in a browser.';
@@ -378,6 +378,17 @@ function webSourceInput(id){
  }
  return {allow:lines('allow'),reputation:lines('reputation'),countries,allow_countries:lines('codes').map(code=>code.toUpperCase())};
 }
+function webScreenPanel(r){
+ const id=esc(r.id), active=Boolean(r.screen), counts=r.screening;
+ const mode=!r.running?'Inactive · Listener stopped':!active?'Off':r.mode==='block'?'On · Matching requests blocked':'On · Matches recorded';
+ return `<details class="customForm"><summary>Request indicators · ${mode}</summary>
+ <p>Basic pack v1 checks three specific patterns: parent-directory segments, script markup and the SQL UNION SELECT phrase. It checks the request address and supported JSON, form or text bodies up to 64 KiB. It is not a full WAF or a CVE signature feed.</p>
+ <p>Unsupported, encoded or malformed bodies can be unavailable for inspection. The pack does not deny a request solely because its body was unavailable. Other policies may still deny it. Headers and responses are outside this pack.</p>
+ ${dl([['Requests screened',counts.requests],['Requests with indicators',counts.matches],['Bodies unavailable',counts.unavailable_bodies],['Parent-directory segments',counts.indicators.path_traversal],['Script markup',counts.indicators.script_markup],['SQL phrase',counts.indicators.sql_union]])}
+ <p>Counts since listener start, including earlier settings. A request may match more than one indicator. Review normal workflows for false positives before enabling blocking.</p>
+ ${r.mode==='monitor'?button('web:screen:'+id,active?'Turn off basic indicators':'Enable basic indicators','primary'):'<p>Switch to monitoring to edit this pack. This suspends blocking for the entire service.</p>'}
+ </details>`;
+}
 function webRulePanel(r){
  const id=esc(r.id), editable=r.mode==='monitor';
  const rules=r.rules||[];
@@ -429,6 +440,9 @@ function webHome(){
  ${webHealth(r)}
  ${dl([['Forwarded',r.delivered],['Policy matches',r.matches+' · Method '+r.reasons.method+' · Size '+r.reasons.size],['Blocked by policy',r.blocked],['Other errors',r.errors]])}
  ${webSourcePanel(r)}
+ ${r.screen?`<p>Basic indicators · ${esc(r.screening.matches)} matches in ${esc(r.screening.requests)} screened requests.
+ ${r.screening.unavailable_bodies?`<strong>${esc(r.screening.unavailable_bodies)} bodies unavailable for inspection.</strong> Review the request indicators below.`:'No unavailable bodies recorded.'}</p>`:''}
+ ${webScreenPanel(r)}
  ${webRulePanel(r)}
  ${data.web.renewals?.[r.id]?'<p>'+esc(data.web.renewals[r.id])+'</p>':''}
  ${r.protocol==='http'?'':webReplacement(r.id)}
@@ -458,6 +472,8 @@ function webForm(){
  <div class="customPair"><label>Mode<select id="wMode"><option value="monitor">Monitor only (recommended first)</option><option value="block">Block violations</option></select></label>
  <label>Allowed requests<select id="wProfile"><option value="read">Read only (GET, HEAD)</option><option value="forms">Forms (GET, HEAD, POST)</option></select></label></div>
  <p>Monitoring forwards requests and counts which ones blocking would refuse. Blocking refuses other methods and bodies over 64 KiB. Both modes reject invalid requests, upgrades and requests over 1 MiB. Responses are limited to 4 MiB.</p>
+ <label class="customCheck"><input id="wScreen" type="checkbox" checked> Check basic request indicators (recommended with monitoring)</label>
+ <p>Checks three patterns: parent-directory segments, script markup and a SQL phrase. This limited pack is not comprehensive exploit or CVE protection.</p>
  <div id="wIdentity"><h2>Gateway certificate</h2><p>Use PEM files. The gateway saves the unencrypted key in private service storage. Only upload it over a trusted management connection.</p>
  <div class="customPair"><label>Certificate chain<input type="file" id="wCert"></label><label>Matching private key<input type="file" id="wKey"></label></div></div>
  <details><summary>Advanced · Ports and private certificate authority</summary>
@@ -498,9 +514,10 @@ async function webAction(command,id){
   if(command==='test'){
    const plain=$('wProtocol').value==='http';
    body={...(plain?{protocol:'http'}:{}),host:$('wHost').value.trim().toLowerCase(),address:$('wAddress').value.trim(),
-    mode:$('wMode').value,profile:$('wProfile').value,listen:$('wListen').value.trim(),port:$('wPort').value.trim(),
+    ...($('wScreen').checked?{screen:'basic-v1'}:{}),mode:$('wMode').value,profile:$('wProfile').value,listen:$('wListen').value.trim(),port:$('wPort').value.trim(),
     cert:plain?'':await webFile('wCert'),key:plain?'':await webFile('wKey'),ca:plain?'':await webFile('wCA',true)};
   }
+  if(command==='screen')body={id,enabled:!r.screen};
   if(command==='sources')body={id,sources:webSourceInput(id)};
   if(command==='remove-rule')body={id,rule:ruleId};
   if(command==='add-rule'){
@@ -537,7 +554,7 @@ async function webAction(command,id){
     <p>${row.protocol==='http'?'<strong>HTTP is unencrypted on both connections. Do not send secrets.</strong>':'Server TLS verified.'} ${webProbeAdvice(row.checked)} Starting checks the server again, then opens a private listener and saves the route across restarts. DNS and firewall settings stay unchanged.</p>
     ${dl([['Website',row.host],['Listen on',data.web.address+':'+row.listen],['Send to',row.address+':'+row.port],['Policy',webPolicy(row)],['Action',row.mode==='block'?'Block violations':'Record violations only']])}
     ${row.protocol==='http'?'':'<p>'+webCertificate(row,row.checked_at)+'</p>'}
-    <p>Only traffic routed through this listener is checked. This policy does not inspect attack signatures.</p>
+    <p>Only traffic routed through this listener is checked. ${row.screen?'The basic pack checks three request indicators. Unsupported bodies are counted separately and are not denied solely for missing inspection. Test normal workflows before enforcing.':'Basic request indicator pack is off.'} No comprehensive CVE protection is included.</p>
     <div class="wizActions">${button('web:back','Edit settings')}${button('web:apply',row.mode==='block'?'Start blocking':'Start monitoring','primary')}</div>`;
    notice.textContent='Review expires in two minutes.';
    $('webReview').scrollIntoView({block:'start'});
@@ -546,6 +563,7 @@ async function webAction(command,id){
    if(!notice.isConnected)return;
    visit('web');
    $('webMessage').textContent=command==='sources'?'Source controls saved. Test allowed and restricted clients before blocking.':
+    command==='screen'?'Request indicator setting saved. Test normal traffic before blocking.':
     command==='add-rule'?'Rule saved. Test it in monitoring mode.':
     command==='remove-rule'?'Rule removed.':command==='replace'?
     (result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):

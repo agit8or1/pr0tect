@@ -60,6 +60,20 @@ class Updates(unittest.TestCase):
         self.assertNotIn(code, json.dumps(result))
         return code.encode()
 
+    def test_saved_indicator_pack_cannot_be_silently_downgraded(self):
+        with self.assertRaisesRegex(ValueError, 'does not declare the saved basic indicator pack'):
+            self.up.select('install', self.review(), requires_screen=True)
+        self.assertEqual(self.link.resolve(), self.base / 'run')
+        (self.app / 'pr0tect/releases.json').write_text(json.dumps({'capabilities': ['web-basic-v1']}))
+        self.doc['package_sha256'] = sw.table(self.app)
+        self.up.select('install', self.review(), requires_screen=True)
+        selected = self.link.resolve()
+        upgraded = sw.Software(selected.parent)
+        upgraded.check('previous')
+        with self.assertRaisesRegex(ValueError, 'does not declare the saved basic indicator pack'):
+            upgraded.select('rollback', upgraded.review[2].encode(), requires_screen=True)
+        self.assertEqual(self.link.resolve(), selected)
+
     def test_persistent_build_history_matches_actual_start(self):
         self.up.record_start()
         self.up.record_start()

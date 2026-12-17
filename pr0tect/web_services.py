@@ -17,6 +17,7 @@ from cryptography import x509
 from .custom import CustomRules, rule_id, validate as validate_custom
 from .policy import literal_path
 from .sources import Sources
+from . import web_signatures
 from .management import PRIVATE
 from .profile import Invalid
 from .transport import (MAX_HEADERS, IdleClose, Message, OriginSession, Refused, _tokens,
@@ -61,9 +62,11 @@ def source_policy(settings):
 
 
 def validate(cfg, local):
-    if (type(cfg) is not dict or set(cfg) - {'rules', 'protocol', 'sources'} != FIELDS or
+    if (type(cfg) is not dict or set(cfg) - {'rules', 'protocol', 'sources', 'screen'} != FIELDS or
             any(type(cfg[k]) is not str for k in FIELDS)):
         raise Invalid('Complete all service fields.')
+    if 'screen' in cfg and cfg['screen'] != web_signatures.PACK:
+        raise Invalid('Unknown request indicator pack. Check the saved build and settings.')
     if 'sources' in cfg:
         source_policy(cfg['sources'])
     if cfg.get('protocol', 'https') not in ('https', 'http'):
@@ -135,6 +138,8 @@ class WebService:
         self.problem = ''
         self.reasons = dict(method=0, size=0, rule=0, uninspected=0,
                             source_allow=0, source_reputation=0, source_country=0, unmapped=0)
+        self.screened = self.screen_matches = self.screen_gaps = 0
+        self.indicators = {name: 0 for name, _ in web_signatures.RULES}
 
     async def upstream(self, request, session=None):
         return await forward(request, self.origin, self.trust, address=self.cfg['address'],
@@ -229,7 +234,15 @@ class WebService:
                 self.reasons[name] += int(matched)
             self.reasons['unmapped'] += int(bool(gaps))
             source_match = any(flags.values()) or bool(gaps)
-        if method or size or hits or missing or source_match:
+        screen_hits = set()
+        if cfg.get('screen') == web_signatures.PACK:
+            screen_hits, gap = web_signatures.inspect(request)
+            self.screened += 1
+            self.screen_matches += int(bool(screen_hits))
+            self.screen_gaps += int(gap)
+            for name in screen_hits:
+                self.indicators[name] += 1
+        if method or size or hits or missing or source_match or screen_hits:
             self.reasons['rule'] += int(bool(hits))
             self.reasons['uninspected'] += int(bool(missing))
             self.reasons['method'] += int(method)
@@ -287,6 +300,9 @@ class WebService:
                            for r in self.cfg.get('rules', [])],
                     running=bool(not expired and self.server and self.server.is_serving()),
                     sources=self.cfg.get('sources'),
+                    screen=self.cfg.get('screen'),
+                    screening=dict(requests=self.screened, matches=self.screen_matches,
+                                   unavailable_bodies=self.screen_gaps, indicators=self.indicators.copy()),
                     protocol=self.protocol, expires=self.expiry.date().isoformat() if self.expiry else None,
                     delivered=self.delivered, matches=self.matches, blocked=self.blocked, errors=self.errors,
                     last=self.last, checked=self.checked, reasons=self.reasons.copy(),
@@ -378,12 +394,25 @@ class WebServices:
                     failed=self.failed.copy(), failed_http=sorted(self.failed_http),
                     renewals=self.renewal_status.copy())
 
-    async def action(self, command, obj):
+    def requires_screen(self):
+        # Include stopped routes and fail conservatively on damaged settings.
+        try:
+            for raw, in self.db.execute('SELECT config FROM routes'):
+                cfg = json.loads(raw)
+                if not isinstance(cfg, dict) or 'screen' in cfg:
+                    return True
+            return False
+        except (sqlite3.Error, ValueError, TypeError, RecursionError):
+            return True
+
+    async def action(self, command, obj, *, staged=None):
         if type(obj) is not dict:
             raise Invalid('Review the service settings.')
         if command == 'status' and not obj:
             return self.snapshot()
         async with self.lock:
+            if staged and command in ('test', 'apply', 'screen', 'add-rule', 'sources') and staged():
+                raise Invalid('A software change is staged. Verify the next running build before adding services or changing these rules.')
             try:
                 return await self.change(command, obj)
             except sqlite3.Error:
@@ -431,6 +460,24 @@ class WebServices:
         key = obj.get('id')
         if command == 'replace':
             self.replace_certificate(key, obj)
+            return self.snapshot()
+        if command == 'screen':
+            if (type(key) is not str or key not in self.routes or set(obj) != {'id', 'enabled'}
+                    or type(obj['enabled']) is not bool):
+                raise Invalid('Refresh services and choose whether to enable the indicator pack.')
+            route = self.routes[key]
+            if route.cfg['mode'] != 'monitor':
+                raise Invalid('Switch to monitoring before editing request indicators.')
+            updated = dict(route.cfg)
+            if obj['enabled']:
+                updated['screen'] = web_signatures.PACK
+            else:
+                updated.pop('screen', None)
+            with self.db:
+                changed = self.db.execute('UPDATE routes SET config=? WHERE id=?', (json.dumps(updated), key))
+                if changed.rowcount != 1:
+                    raise Invalid('Refresh services and try again.')
+            route.cfg = updated
             return self.snapshot()
         if command == 'sources':
             if type(key) is not str or key not in self.routes or set(obj) != {'id', 'sources'}:

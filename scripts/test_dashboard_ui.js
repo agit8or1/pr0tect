@@ -22,7 +22,7 @@ $('initial').textContent=JSON.stringify(initial);$('graph').clientWidth=658;$('g
 const context={document,window:{addEventListener(){},scrollTo(){}},console,setTimeout(){},clearTimeout(){},URL,Blob};
 // Expose the live service helpers only inside this test's VM.
 vm.runInNewContext(source.replace('function webHealth(r){',
- 'window.live={webCertificate,webProbeAdvice,webHealth,webTotals,webRulePanel};function webHealth(r){'),context);
+ 'window.live={webCertificate,webProbeAdvice,webHealth,webTotals,webRulePanel,webScreenPanel};function webHealth(r){'),context);
 
 // Gateway snapshots use UTC. A review result has a check time but no running listener.
 const live=context.window.live;
@@ -37,6 +37,14 @@ const ruleCard={...activeRoute,profile:'forms',id:'fixture',reasons:{rule:0,unin
 assert.match(live.webRulePanel(ruleCard),/order_id/);
 assert.doesNotMatch(live.webRulePanel(ruleCard),/Add rule|Remove rule/);
 assert.match(live.webRulePanel({...ruleCard,mode:'monitor'}),/web:remove-rule:fixture~example/);
+const indicatorCard={...ruleCard,screen:'basic-v1',screening:{requests:5,matches:1,unavailable_bodies:2,
+ indicators:{path_traversal:1,script_markup:0,sql_union:1}}};
+assert.match(live.webScreenPanel(indicatorCard),/Matching requests blocked/);
+assert.match(live.webScreenPanel(indicatorCard),/Bodies unavailable<\/dt><dd>2/);
+assert.doesNotMatch(live.webScreenPanel(indicatorCard),/Turn off basic indicators/);
+assert.match(live.webScreenPanel({...indicatorCard,mode:'monitor'}),/Turn off basic indicators/);
+assert.match(live.webScreenPanel({...indicatorCard,screen:null,mode:'monitor'}),/Enable basic indicators/);
+assert.match(live.webScreenPanel({...indicatorCard,running:false}),/Listener stopped/);
 const snapshot='2026-12-15T23:59:59+00:00';
 const expiry=expires=>live.webCertificate({expires},snapshot);
 assert.match(expiry('2026-12-14'),/expired/);

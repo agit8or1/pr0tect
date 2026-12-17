@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.3",
+      "date": "2026-12-17",
+      "title": "Basic live request indicators",
+      "changes": [
+        "Inspect three bounded request indicators on selected live HTTP and HTTPS services, with separate matches and unavailable-body counts.",
+        "Keep saved indicators across restart and offline route recovery. Prevent staging a build that lacks the declared indicator pack.",
+        "Show detection scope and monitoring or blocking status during onboarding and per service."
+      ]
+    },
+    {
       "version": "0.1.0-dev.2",
       "date": "2026-12-16",
       "title": "Startup status and capacity planning",
@@ -68,5 +78,8 @@
       "title": "Replace saved HTTPS certificates without removing listeners or resetting counters",
       "at": "2026-12-15T16:22:53Z"
     }
+  ],
+  "capabilities": [
+    "web-basic-v1"
   ]
 }

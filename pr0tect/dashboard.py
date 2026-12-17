@@ -294,7 +294,8 @@ class Dashboard(LocalHTTP):
                 raise Refused(400)
             try:
                 obj = json.loads(message.body.decode(), object_pairs_hook=_unique)
-                result = await self.web.action(head.target[9:].decode(), obj)
+                result = await self.web.action(head.target[9:].decode(), obj,
+                    staged=(lambda: self.software.next_launch()['state'] == 'staged') if self.software else None)
             except Invalid as error:
                 result = dict(error=str(error), field=getattr(error, 'field', None))
                 if head.target == b'/api/web/check':
@@ -307,7 +308,15 @@ class Dashboard(LocalHTTP):
             code = values(head.headers, b'x-pr0tect-code')
             if len(code) > 1:
                 raise Refused(400)
-            result = await self.software.request(head.target.split(b'/')[-1].decode(), code[0] if code else b'')
+            operation = head.target.split(b'/')[-1].decode()
+            if self.web and operation in ('install', 'rollback'):
+                # Hold the route edit lock across selection so the compatibility
+                # check cannot race a saved policy change.
+                async with self.web.lock:
+                    result = await self.software.request(operation, code[0] if code else b'',
+                                                         requires_screen=self.web.requires_screen())
+            else:
+                result = await self.software.request(operation, code[0] if code else b'')
             return 'application/json', json.dumps(result).encode()
         if self.updates and head.target in (b'/api/updates/preview', b'/api/updates/confirm', b'/api/updates/recovery'):
             if head.target.endswith(b'/preview'):

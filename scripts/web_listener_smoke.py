@@ -67,7 +67,10 @@ class ListenerSmoke(fixtures.WebTests):
                 await asyncio.gather(*(lane(i, cycles, reuse, samples) for i in range(8)))
 
             async with asyncio.timeout(120):
-                for reuse in (False, True):
+                for screen, reuse in ((False, False), (True, False), (False, True), (True, True)):
+                    await self.web.action('monitor', dict(id=key))
+                    await self.web.action('screen', dict(id=key, enabled=screen))
+                    await self.web.action('block', dict(id=key))
                     await run(1, reuse)
                     samples = {name: [] for name in ('read', 'json', 'denial')}
                     route = self.web.routes[key]
@@ -82,7 +85,11 @@ class ListenerSmoke(fixtures.WebTests):
                     self.assertEqual(self.origin_requests - requests, 880)
                     self.assertEqual(self.origin_connections - sockets, 80 if reuse else 880)
                     self.assertEqual(after['reasons']['uninspected'], 0)
-                    report = dict(clients=8, requests=960, forwarded=880, denied=80,
+                    self.assertEqual(after['screening']['requests'] - before['screening']['requests'],
+                                     960 if screen else 0)
+                    self.assertEqual(after['screening']['matches'], 0)
+                    self.assertEqual(after['screening']['unavailable_bodies'], 0)
+                    report = dict(screen=screen, clients=8, requests=960, forwarded=880, denied=80,
                                   reuse=reuse, upstream_connections=self.origin_connections - sockets,
                                   seconds=round(elapsed, 4), requests_per_second=round(960 / elapsed, 2))
                     for kind, values in samples.items():
