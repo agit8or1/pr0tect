@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.26",
+      "date": "2026-12-17",
+      "title": "Preview signature coverage by service",
+      "changes": [
+        "Compare OWASP checks at each configured service level before approving an update, policy change or rollback.",
+        "Inspect added, removed and revised IDs. A changed service selection requires a fresh preview."
+      ]
+    },
+    {
       "version": "0.1.0-beta.25",
       "date": "2026-12-17",
       "title": "Separate detections from blocking evaluations",

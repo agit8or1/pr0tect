@@ -305,10 +305,17 @@ async def browser(app,output,origin=None):
             await page.locator('.opsStrip [data-action="crs:start"]').click()
             await page.locator('#applySignatures').wait_for(timeout=120000)
             assert app.firewall.manifest['package']==before
+            impact=page.locator('#signatureProgress .serviceImpact strong')
+            old_count=app.ops.service_checks()['portal']['waf']['within']
+            await expect(impact).to_contain_text(f'portal · {old_count} → ')
+            proposed_count=int((await impact.inner_text()).split('→ ')[1])
+            await page.locator('#signatureProgress .serviceImpact summary').click()
+            await page.screenshot(path=output/'signature-impact.png')
             await page.locator('#applySignatures').click()
             await expect(page.locator('#signatureProgress')).to_contain_text('Verified CRS',timeout=90000)
             assert app.firewall.manifest['package']!=before
             upgraded=app.ops.service_checks()['portal']['waf']
+            assert upgraded['within']==proposed_count
             print('Signed service policy',upgraded,flush=True)
             assert upgraded['package']==app.firewall.manifest['package']
             assert upgraded['tagged']==sum(upgraded['levels'].values())+upgraded['removed']
@@ -383,6 +390,8 @@ async def browser(app,output,origin=None):
         await page.fill('#policyOutbound','4')
         await page.locator('[data-action="crs:policy"]').click()
         await page.locator('[data-action="crs:approve"]').wait_for(timeout=25000)
+        await expect(page.locator('#reviewResult .serviceImpact')).to_contain_text('portal')
+        await expect(page.locator('#reviewResult .serviceImpact')).to_contain_text('Monitor')
         page.once('dialog',lambda dialog:asyncio.create_task(dialog.accept()))
         async with page.expect_response(lambda r:r.url.endswith('/api/settings/crs-approve'),timeout=30000) as approval:
             await page.locator('[data-action="crs:approve"]').click()

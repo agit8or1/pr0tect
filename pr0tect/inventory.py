@@ -176,3 +176,15 @@ def inventory(root, expected=None):
     return dict(comment_cves=comment_cves,modified=modified,extras=extras,package=version,source='dpkg modsecurity-crs' if package.exists() else 'Staged CRS',
                 files=[p.name for p in files],hashes=hashes,controls=controls,rows=rows,
                 ids=sorted(counts),errors=errors,loaded=[],ready=False,effective=None,active=None)
+
+
+def policy_rules(manifest: dict) -> dict | None:
+    """Loaded attack-tagged rules within the selected level, before request conditions."""
+    level = manifest['settings'].get('level')
+    if level not in (1, 2, 3, 4):
+        return None
+    accepted = set(manifest['accepted_ids']).difference(manifest.get('removed', ()))
+    levels = {str(i) for i in range(1, level + 1)}
+    return {r['id']: r.get('definition') for r in manifest['rows']
+            if r['id'] in accepted and r['directive'] == 'SecRule'
+            and r['tags'] and r['level'] in levels}

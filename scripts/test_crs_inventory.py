@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from pr0tect.gateway_settings import Settings
 from pr0tect.inventory import RULES, SETUP, inventory, parse
-from pr0tect.rulesets import Rulesets, DEFAULT, Invalid, validate, verify
+from pr0tect.rulesets import Rulesets, DEFAULT, Invalid, validate, verify, service_impact
 from pr0tect.waf import Firewall
 
 
@@ -19,6 +19,20 @@ class Inventory(unittest.TestCase):
         self.file.parent.mkdir(parents=True)
         (self.root/SETUP).parent.mkdir(parents=True)
         (self.root/SETUP).write_text('SecAction "id:2,phase:1,pass"\n')
+
+    def test_service_impact(self):
+        def pool(level, definition, removed=()):
+            rows = [dict(id=str(n), level=str(n), tags=['test'], directive='SecRule',
+                         definition=definition) for n in range(1, 4)]
+            return SimpleNamespace(manifest=dict(rows=rows, settings=dict(level=level),
+                                   accepted_ids=['1','2','2','3'], removed=removed))
+        current = {'': pool(2, 'old')}
+        staged = {'': pool(3, 'new', ['2']), 'private': pool(None, 'new')}
+        shared, dedicated = service_impact(current, staged, [('a','a'), ('private','c'), ('b','b')])
+        self.assertEqual(shared['services'], ['a','b'])
+        self.assertEqual(shared['changes'], dict(added=['3'], removed=['2'], revised=['1']))
+        self.assertIsNone(dedicated['after'])
+        self.assertIsNone(dedicated['changes'])
 
     def test_chain(self):
         self.file.write_text("""# id:19
@@ -120,6 +134,13 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
             return await fw.request(op,data,'operator',routes)
         sample = dict(DEFAULT,mode='monitor',level=2)
         preview = await change('policy',service='portal',policy=sample)
+        impact = preview['impact'][0]
+        self.assertGreater(impact['after'], impact['before'])
+        routes.items['portal'].instance = 'replacement'
+        with self.assertRaises(Invalid):
+            await change('approve', ticket=preview['ticket'])
+        self.assertNotIn('portal', fw.pools)
+        preview = await change('policy', service='portal', policy=sample)
         self.assertFalse(preview['tests'][-1]['blocked'])
         self.assertTrue(preview['tests'][-1]['ids'])
         self.assertNotIn('portal',fw.pools)
@@ -128,6 +149,7 @@ class WorkerTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(Invalid):
             await change('approve',ticket=preview['ticket'])
         undo = await change('rollback')
+        self.assertEqual(undo['impact'][0]['after'], impact['before'])
         await change('approve',ticket=undo['ticket'])
         self.assertNotIn('portal',fw.pools)
         self.assertEqual(Rulesets(root).status()['policies'],{})

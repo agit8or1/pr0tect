@@ -15,7 +15,7 @@ import zipfile
 
 import h11
 
-from .inventory import RULES, SETUP, inventory
+from .inventory import RULES, SETUP, inventory, policy_rules
 from .profile import Invalid
 from .transport import Message, Refused
 from .waf import Firewall
@@ -117,6 +117,32 @@ def diff(before,after):
     return dict(attacks=dict(before=len(old),after=len(new),added=sorted(new-old),removed=sorted(old-new)),
                 added=sorted(b.keys()-a.keys()),removed=sorted(a.keys()-b.keys()),
                 changed=sorted(k for k in a.keys() & b.keys() if a[k]!=b[k]))
+
+
+def service_impact(current, candidate, services):
+    """Compare each distinct pair of configured worker pools once."""
+    groups = {}
+    for name, _ in services:
+        pair = (name if name in current else '', name if name in candidate else '')
+        groups.setdefault(pair, []).append(name)
+    result = []
+    for (old, new), names in groups.items():
+        before, after = current[old].manifest, candidate[new].manifest
+        a = policy_rules(before) if before else None
+        b = policy_rules(after)
+        change = None
+        if a is not None and b is not None:
+            change = dict(added=sorted(b.keys()-a.keys()), removed=sorted(a.keys()-b.keys()),
+                          revised=sorted(k for k in a.keys() & b.keys() if a[k] != b[k]))
+        result.append(dict(services=names, before=None if a is None else len(a),
+                           after=None if b is None else len(b), changes=change,
+                           previous=before['settings'] if before else {}, proposed=after['settings']))
+    return result
+
+
+def service_selection(routes):
+    return [(n, s.c['host'], getattr(s, 'instance', None)) for n, s in routes.items.items()
+            if s.c['kind'] == 'https']
 
 
 class Rulesets:
@@ -254,7 +280,8 @@ class Rulesets:
                 return dict(current=True,version=release['version'])
             op='stage'
         current = self.state['current']
-        services = [(n,s.c['host']) for n,s in routes.items.items() if s.c['kind']=='https']
+        selection = service_selection(routes)
+        services = [(n, host) for n, host, _ in selection]
         candidate = json.loads(json.dumps(current))
         if op=='policy':
             name = data['service']
@@ -294,7 +321,7 @@ class Rulesets:
         elif op=='approve':
             pending,self.pending = self.pending,None
             require(pending and pending['actor']==actor and pending['ticket']==data['ticket']
-                    and pending['until']>time.monotonic() and services==pending['services'],
+                    and pending['until']>time.monotonic() and selection==pending['selection'],
                     'Review expired or services changed. Preview again.')
             candidate = pending['config']
             require(set(candidate['policies'])<=dict(services).keys(),'Service no longer available.')
@@ -306,11 +333,13 @@ class Rulesets:
             if candidate['release']==current['release']:
                 require(manifest['hashes']==self.manifest['hashes'],'Rule files changed outside the gateway.')
             tests = await self.regression(pools,services)
+            require(selection == service_selection(routes), 'Services changed during validation. Preview again.')
             if op!='approve':
+                impact = service_impact(self.pools, pools, services)
                 ticket = secrets.token_urlsafe()
                 self.pending = dict(actor=actor,ticket=ticket,config=candidate,until=time.monotonic()+300,
-                                    services=services,hashes=manifest['hashes'],operation=op)
-                return dict(ticket=ticket,tests=tests,version=manifest['package'],policies=candidate['policies'],
+                                    selection=selection,hashes=manifest['hashes'],operation=op)
+                return dict(ticket=ticket,impact=impact,tests=tests,version=manifest['package'],policies=candidate['policies'],
                             changes=diff(self.manifest,manifest),digest=candidate['release'].get('digest'))
             require(manifest['hashes']==pending['hashes'],'Files changed. Preview again.')
             record = dict(time=now,actor=actor,operation=pending['operation'],version=manifest['package'],

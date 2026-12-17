@@ -1,3 +1,19 @@
+function serviceImpact(groups){
+ if(!groups.length)return '<p>No HTTPS services configured.</p>';
+ const policy=p=>p.level==null?'Level unavailable':
+  (p.mode==='monitor'?'Monitor':'Block')+' · Level '+p.level+' · '+(p.response?'Requests and responses':'Requests only');
+ return '<h3>OWASP checks by service</h3><p>Configured policy levels, including stopped services. Request conditions and exceptions still apply.</p>'+
+ groups.map(g=>{
+  const delta=g.changes;
+  const ids=delta?Object.entries(delta).map(([label,list])=>list.length?
+   '<p>'+esc(label)+' · '+esc(list.join(', '))+'</p>':'').join(''):'';
+  const summary=delta?delta.added.length+' added · '+delta.removed.length+' removed · '+delta.revised.length+' revised':'Comparison unavailable';
+  return `<article class="serviceImpact"><strong>${esc(g.services.join(', '))} · ${g.before??'Unavailable'} → ${g.after??'Unavailable'}</strong>
+   <p>${esc(policy(g.previous))} → ${esc(policy(g.proposed))}</p>
+   ${ids?'<details><summary>'+summary+' · Show IDs</summary>'+ids+'</details>':'<p>'+summary+'</p>'}</article>`;
+ }).join('');
+}
+
 let reviewTicket=null;
 function rulesetView(s){
  const state=s.rulesets,m=s.manifest,w=state.workers[''];
@@ -66,6 +82,7 @@ async function startSignatureUpdate(){
   const a=report.changes.attacks;
   area.innerHTML=`<h2>CRS ${esc(report.version)} passed validation</h2>
    <p>Default worker · Loaded attack signatures <b>${a.before} → ${a.after}</b> · ${a.added.length} added · ${a.removed.length} removed</p>
+   ${serviceImpact(report.impact)}
    <p>Review changed rules for your services. Approval replaces the rules across the gateway and keeps the previous configuration for rollback. Approval expires in five minutes.</p>
    <details><summary>Tests, policies and changed IDs</summary><pre class="ruleData">${esc(JSON.stringify(report,null,2))}</pre></details>
    <button class="primary" id="applySignatures">Approve and apply CRS ${esc(report.version)}</button>`;
@@ -119,7 +136,7 @@ async function rulesetAction(action){
   if(result.ticket){
    reviewTicket=result.ticket;delete result.ticket;
    const a=result.changes.attacks;
-   target.innerHTML='<h2>OWASP CRS '+esc(result.version)+'</h2><p>Default worker · Loaded attack signatures '+a.before+' → '+a.after+' · '+a.added.length+' added · '+a.removed.length+' removed. Individual services may load different rules. Paranoia level and exclusions affect enforcement.</p><h2>Review before applying</h2><p>Check the proposed modes and exclusions below. Changed IDs include definition changes. Approval expires in five minutes.</p><details><summary>Tests, policies and changed IDs</summary><pre class="ruleData">'+esc(JSON.stringify(result,null,2))+'</pre></details>'+button('crs:approve','Approve and apply','primary');
+   target.innerHTML='<h2>OWASP CRS '+esc(result.version)+'</h2><p>Default worker · Loaded attack signatures '+a.before+' → '+a.after+' · '+a.added.length+' added · '+a.removed.length+' removed. Individual services may load different rules. Paranoia level and exclusions affect enforcement.</p>'+serviceImpact(result.impact)+'<h2>Review before applying</h2><p>Check the proposed modes and exclusions below. Changed IDs include definition changes. Approval expires in five minutes.</p><details><summary>Tests, policies and changed IDs</summary><pre class="ruleData">'+esc(JSON.stringify(result,null,2))+'</pre></details>'+button('crs:approve','Approve and apply','primary');
    target.scrollIntoView({block:'nearest'});
   }else{
    reviewTicket=null;toast(['check','lts'].includes(action)?'Release check complete.':'Validated selection applied.');visit('settings');

@@ -7,6 +7,7 @@ import tempfile
 import shutil
 import time
 
+from .inventory import policy_rules
 from .profile import Invalid, _shape
 
 
@@ -115,14 +116,10 @@ class Operations:
         unknown_level = False
         for manifest in unique.values() if services else ():
             policy = manifest['settings']
-            level = policy.get('level')
-            if level not in (1, 2, 3, 4):
+            within = policy_rules(manifest)
+            if within is None:
                 unknown_level = True
                 continue
-            accepted = set(manifest['accepted_ids']).difference(manifest.get('removed', ()))
-            levels = {str(i) for i in range(1, level + 1)}
-            within = {r['id'] for r in manifest['rows'] if r['id'] in accepted
-                      and r['directive']=='SecRule' and r['tags'] and r['level'] in levels}
             eligible.update(within)
             if policy['mode']=='block':
                 blocking.update(within)
