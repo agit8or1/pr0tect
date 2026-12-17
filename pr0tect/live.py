@@ -396,7 +396,7 @@ class Listener:
                     denied=Refused(403)
                     denied.reason='Reputation list'
                     raise denied
-                patch=controls.inspect(self,req.head)
+                patch=controls.inspect(self,req.head,trace)
                 if patch:
                     denied=Refused(403)
                     denied.reason='Virtual patch '+patch

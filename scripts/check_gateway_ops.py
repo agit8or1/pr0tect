@@ -80,7 +80,7 @@ async def observe(case,output):
     print([(r['category'],r['verdict'],r['status']) for r in rows if r['verdict']!='pass'],flush=True)
 
 
-async def browser(app,output,origin=None):
+async def browser(app,output,origin=None,client=None):
     async with async_playwright() as pw:
         chromium = await pw.chromium.launch()
         page = await chromium.new_page()
@@ -503,7 +503,7 @@ async def browser(app,output,origin=None):
         async def section(key):
             parent=('rules' if key in ('uploads','network','managed') else
                     'intel:ai' if key in ('ai','lab','builder','queue') else
-                    'intel:priorities' if key in ('categories','kev','priorities','gaps') else 'intel:overview')
+                    'intel:inspection' if key in ('categories','kev','inspection') else 'intel:overview')
             await page.locator(f'nav [data-action="{parent}"]').click()
             if parent!='intel:'+key:
                 await page.locator(f'#workspaceLinks [data-action="intel:{key}"]').click()
@@ -610,7 +610,18 @@ async def browser(app,output,origin=None):
                     dict(published='2026-01-01'))],'test-kev')
         feeds.store(app.intelligence.folder,'cve',[('CVE-2024-23897','Test advisory','2026-01-01',9.1,data)],'test')
         app.intelligence.sources=feeds.inspect_db(app.intelligence.folder)
-        await section('gaps')
+        await section('inspection')
+        await expect(page.locator('#intelBody')).to_contain_text('HTTP checks')
+        await expect(page.locator('#gatewayView')).not_to_contain_text('Service inventory')
+        await page.screenshot(path=output/'traffic-coverage.png')
+        # Verify migrations can still reach an explicitly saved legacy comparison.
+        await app.intelligence.request('inventory',dict(service='portal',application='App',
+            product='Jenkins',vendor='Jenkins Project',version='2.441',os='',build='',sbom={}), 'tester')
+        async def legacy(action):
+            await section('overview')
+            await page.locator('#savedComparisons summary').click()
+            await page.locator(f'#savedComparisons [data-action="intel:{action}"]').click()
+        await legacy('gaps')
         await page.fill('#ti-product','jenk')
         await ti('products')
         await ti('pick-product:0')
@@ -621,15 +632,14 @@ async def browser(app,output,origin=None):
         await ti('inventory')
         await expect(page.locator('#intelMessage')).to_contain_text('Saved')
         await page.locator('nav [data-action="dashboard"]').click()
-        gap = page.locator('.intelLinks [data-action="intel:priorities:uncovered"]')
-        await expect(gap.locator('b')).to_have_text('1', timeout=15000)
-        kev_gap = page.locator('.intelLinks [data-action="intel:priorities:kev_gap"]')
-        await expect(kev_gap.locator('b')).to_have_text('1')
-        await kev_gap.click()
+        await expect(page.locator('.opsHead')).to_be_visible()
+        await expect(page.locator('#gatewayView')).not_to_contain_text('inventory')
+        await expect(page.locator('.intelLinks')).to_contain_text('Patch matches')
+        await legacy('priorities:kev_gap')
         await expect(page.locator('#ti-group')).to_have_value('kev_gap')
         await expect(page.locator('#ti-findings')).to_contain_text('CVE-2024-23897')
         await page.locator('nav [data-action="dashboard"]').click()
-        await gap.click()
+        await legacy('priorities:uncovered')
         await expect(page.locator('#intelMessage')).to_contain_text('1 distinct CVE')
         await expect(page.locator('#ti-group')).to_have_value('uncovered')
         await page.screenshot(path=output/'gap-actions.png')
@@ -654,7 +664,7 @@ async def browser(app,output,origin=None):
         await page.screenshot(path=output/'rule-lab.png')
         await section('kev')
         await expect(page.locator('#kevChanges')).to_contain_text('No recorded changes')
-        await section('priorities')
+        await legacy('priorities')
         await page.fill('#ti-filter','unrelated')
         await ti('group')
         await expect(page.locator('#intelMessage')).to_contain_text('0 recorded')
@@ -695,8 +705,24 @@ async def browser(app,output,origin=None):
         await ti('policy')
         await expect(page.locator('#intelMessage')).to_contain_text('Saved')
         page.once('dialog',lambda dialog:asyncio.create_task(dialog.accept()))
-        await page.locator('[data-action^="ti:monitor:"]').first.click()
-        await page.locator('[data-action^="ti:block:"]').first.wait_for()
+        rule_id=next(k for k,r in app.intelligence.state['rules'].items() if r['rule']['name']=='jenkins-cli')
+        await ti('monitor:'+rule_id)
+        await page.locator('[data-action="ti:block:'+rule_id+'"]').wait_for()
+        app.listeners.items['portal'].clients.clear()
+        before=len(client.received)
+        await client.send(b'GET /cli?ignored=synthetic-private HTTP/1.1\r\nHost: app.example\r\n\r\n')
+        assert len(client.received)==before+1
+        await page.locator('nav [data-action="dashboard"]').click()
+        hits=page.locator('.intelLinks [aria-label="Patch matches"]')
+        await expect(hits.locator('b')).to_have_text('1',timeout=16000)
+        await expect(page.locator('.intelLinks [aria-label="Patch blocks"] b')).to_have_text('0')
+        await hits.click()
+        await expect(page.locator('dialog article')).to_contain_text('CVE-2024-23897 · Monitor only')
+        await expect(page.locator('dialog article')).not_to_contain_text('synthetic-private')
+        await page.screenshot(path=output/'patch-event.png')
+        await page.keyboard.press('Escape')
+        await section('inspection')
+        await expect(page.locator('#intelBody')).to_contain_text('CVE-2024-23897')
         await section('ai')
         await page.screenshot(path=output/'ai-setup.png')
         await ti('connect')
@@ -722,6 +748,7 @@ async def browser(app,output,origin=None):
         await page.uncheck('#ti-auto')
         await ti('provider')
         await expect(page.locator('#intelBody')).to_contain_text('Scheduled suggestions off')
+        await page.locator('#priorFindings summary').click()
         await page.fill('#ti-question','Research Jenkins vulnerabilities')
         await ti('research')
         await expect(page.locator('#researchRows')).to_contain_text('CVE-2024-23897')
@@ -829,15 +856,15 @@ class Validation(LiveProtection):
         self.assertEqual(default['ids'],len(app.firewall.manifest['accepted_ids']))
         if os.getenv('PR0TECT_CHECK_LIVE_KEV')=='1':
             # Use only this disposable gateway's database, never a supplied feed directory.
-            await browser(app,output,self.cfg)
+            await browser(app,output,self.cfg,self)
             return
         if 'PR0TECT_TEST_FEEDS' in os.environ:
             from pr0tect.intel_feeds import inspect_db
             path=Path(os.environ['PR0TECT_TEST_FEEDS'])
             with patch.object(app.intelligence,'folder',path), patch.object(app.intelligence,'sources',inspect_db(path)):
-                await browser(app,output,self.cfg)
+                await browser(app,output,self.cfg,self)
         else:
-            await browser(app,output,self.cfg)
+            await browser(app,output,self.cfg,self)
         self.http_only = True
         self.cfg['methods'] = 'GET HEAD POST'
         await self.enable()
@@ -847,7 +874,7 @@ class Validation(LiveProtection):
         self.assertNotIn('preference=dark',report)
         self.assertNotIn('/search?',report)
         self.assertEqual(app.listeners.activity.events[0]['reason'],'Rate limit')
-        await browser(app,output,self.cfg)
+        await browser(app,output,self.cfg,self)
         self.assertTrue(all(r['verdict'] in ('pass','unscored') for r in
                             json.loads((output/'validation.json').read_text())))
 

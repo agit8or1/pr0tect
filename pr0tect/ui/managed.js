@@ -55,7 +55,7 @@ document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.i
 // Keep all tools searchable, but only show siblings of the current page.
 const navGroups=[
  ['Monitor',['dashboard','Dashboard','grid'],['alerts','Alerts','bell'],['events','Traffic','logs']],
- ['Protection',['service','Services','server'],['routing','Routing','flow'],['rules','Rules','shield'],['intel:priorities','Coverage','globe'],['intel:overview','Threat feeds','download'],['intel:ai','AI & approvals','cpu']],
+ ['Protection',['service','Services','server'],['routing','Routing','flow'],['rules','Rules','shield'],['intel:inspection','Coverage','globe'],['intel:overview','Threat feeds','download'],['intel:ai','AI & approvals','cpu']],
  ['Manage',['customers','Customers','grid'],['settings','Settings','lock'],['software','Updates','download']]
 ];
 const workspaces={
@@ -63,7 +63,7 @@ const workspaces={
  service:[['service','Services'],['protect:new','Add service'],['prefs:tls','Certificates']],
  routing:[['routing','Routing map'],['firewall','Firewall setup']],
  rules:[['rules','WAF & policies'],['prefs:catalog','Signatures'],['prefs:rulesets','Rulesets'],['prefs:custom','Custom rules'],['intel:managed','Managed rules'],['intel:uploads','Uploads'],['intel:network','IP reputation']],
- 'intel:priorities':[['intel:priorities','Coverage'],['intel:gaps','Service inventory'],['intel:categories','Attack categories'],['intel:kev','Known exploits']],
+ 'intel:inspection':[['intel:inspection','Traffic coverage'],['intel:categories','Attack categories'],['intel:kev','Known exploits']],
  'intel:overview':[['intel:overview','Overview'],['intel:database','CVE database'],['intel:library','Threat library'],['intel:review','Changes'],['intel:setup','Set up sync'],['intel:jobs','Schedules'],['intel:history','Update history']],
  'intel:ai':[['intel:ai','AI assistant'],['intel:builder','Build CVE check'],['intel:lab','Test rules'],['intel:queue','Approvals']],
  settings:[['prefs:users','Users & sessions'],['security','Admin security'],['prefs:ai','AI reports'],['prefs:alerts','Notifications'],['history','Audit history'],['sizing','VM sizing']]

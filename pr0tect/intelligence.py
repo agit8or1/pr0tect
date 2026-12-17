@@ -237,7 +237,7 @@ class Intelligence:
                     rules=[dict(r,attached=r['service'] in service and binding(service[r['service']])==r['binding'],
                                 observed=self.tallies.get(k,{})) for k,r in keys.items()])
 
-    def inspect(self,item,head):
+    def inspect(self,item,head,trace=None):
         if self.state['suspend'] or not self.state['rules']:
             return None
         path=unquote_to_bytes(head.target.partition(b'?')[0]).decode('utf-8','replace')
@@ -254,6 +254,9 @@ class Intelligence:
             stat['methods'][verb]=stat['methods'].get(verb,0)+1
             if hit:
                 stat['hits']+=1
+                if trace is not None:
+                    trace.setdefault('patch_matches', []).append(
+                        dict(id=k, cve=r['rule'].get('cve') or None, mode=r['state']))
                 if r['state']=='block':
                     blocked=k
         return blocked
@@ -649,7 +652,11 @@ class Intelligence:
         state=self.state
         require(type(d) is dict)
         if command=='read':
-            return self.view()
+            result=self.view()
+            if d.get('traffic') is True:
+                result['traffic']=dict(services=[item.status() for item in self.app.listeners.items.values()],
+                                       ops=self.app.ops.snapshot())
+            return result
         if command=='uploads':
             self.uploads.command(d,actor)
             return self.view()

@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.29",
+      "date": "2026-12-17",
+      "title": "Network traffic coverage",
+      "changes": [
+        "See inspection by traffic route without entering product names or versions.",
+        "Open retained virtual patch matches to review the service, rule ID, CVE, mode and request outcome."
+      ]
+    },
+    {
       "version": "0.1.0-beta.28",
       "date": "2026-12-17",
       "title": "Total signatures on the dashboard and four signed mitigations",

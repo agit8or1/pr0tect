@@ -25,6 +25,7 @@ function showEvents({label,rows,explanation}){
  rows.map(e=>`<article><b>${esc(e.service)} · ${esc(e.reason)} · ${e.status||'No response'}</b>
  <p>${when(e.time)} · ${esc(e.client)} · ${esc(e.route||'No path')} · ${fmt(e.ms,' ms')}</p>
  ${e.network_feed?'<p>Network feed · '+esc(e.network_feed)+'</p>':''}
+ ${(e.patch_matches||[]).map(m=>'<p>'+esc('Virtual patch · '+m.id+' · '+(m.cve||'Generic')+' · '+(m.mode==='block'?'Blocked':'Monitor only'))+'</p>').join('')}
  ${e.upload?'<p>Upload · '+esc(e.upload)+' · '+esc(e.upload_mode)+' · '+fmt(e.upload_ms,' ms')+'</p>':''}
  ${e.origin_failure?'<p>Origin failure · '+esc(e.origin_failure)+'</p>':''}
  ${e.response?'<p>'+esc('Origin replied '+e.origin_status+' · '+(e.response==='response'?'Response inspected':'Inspection gap · '+e.response)+' · '+(e.result==='blocked'?'Withheld':'Delivered')+' · Response IDs '+(e.response_ids.join(', ')||'none reported'))+'</p>':''}
@@ -123,9 +124,7 @@ function operations(){
  if(o.review_error)alertRow('amber','Finding reviews unavailable',o.review_error,'Check storage permissions.');
  const av=data.intelligence;
  if(av?.network_assigned&&av.network_stale)alertRow('amber','IP reputation','Network list is stale or unavailable.','Review IP reputation and refresh DROP.');
- if(av?.kev_gap)alertRow('coral','Exploited vulnerabilities',av.kev_gap+' service findings without an active path check.','Open KEV monitoring and prioritize vendor fixes.');
- if(av?.critical_gap)alertRow('coral','Critical coverage gaps',av.critical_gap+' service findings without an active path check.','Review Protection coverage and vendor guidance.');
- if(av?.kev_changes)alertRow('amber','KEV changes',av.kev_changes+' catalog changes received in seven days.','Review KEV monitoring and inventory.');
+ if(av?.kev_changes)alertRow('amber','KEV changes',av.kev_changes+' catalog changes received in seven days.','Review documented HTTP mitigations.');
  if(av?.lab_failed)alertRow('amber','Lab history',av.lab_failed+' failed tests among recent runs.','Review the latest results for each rule in Rule testing lab.');
  if(av?.pending)alertRow('amber','Pending rules',av.pending+' proposals await review.','Check the Approval Queue before monitoring.');
  if(av?.upload_enabled&&(av.upload_error||av.upload_stale||(!av.upload_signatures&&!av.upload_loading)))
@@ -189,7 +188,7 @@ function operations(){
  <button data-action="prefs:rulesets"><b>${Object.keys(r.policies).length?'Per-service policies':'Inbound blocking defaults'}</b><small>${Object.keys(r.policies).length?'Review levels & thresholds':'PL '+fmt(w.settings.level)+' · threshold '+fmt(w.settings.threshold)} · Outbound ${web.filter(s=>r.workers[s.name]?.settings.response).length||'off'}</small></button>
  <button data-action="crs:start"><b>${r.newer?'Update signatures · '+esc(r.stable.version):'Check & update signatures'}</b><small>${r.updated?'Updated '+when(r.updated):'Preview before activation'}</small></button></div>
  ${coverageBar(o.coverage)}
- ${intelSummary(data.intelligence)}
+ ${intelSummary(data.intelligence,events)}
  <div class="opsGrid">
  <section><header><h2>HTTPS traffic</h2><span class="teal">Forwarded</span><span class="coral">Blocked</span><span class="amber">Errors</span></header>
  ${requests?trafficPlot(bins):'<div class="opsEmpty">No retained HTTPS requests in this window.</div>'}
@@ -344,7 +343,7 @@ async function coverageDetails(key,initialService=""){
    <p>${count}</p>
    <details><summary>How these counts work</summary><p>Counts use ready workers on running HTTPS routes. The gateway counts a rule ID once across services and excludes ID removals and missing level tags. Conditions and exceptions still apply. A rule in a blocking policy can contribute to an anomaly score without blocking on its own.</p>
    ${c?.unavailable.length?'<p>Missing workers for '+esc(c.unavailable.join(', '))+'</p>':''}
-   <p>Service findings count CVE and service pairs in saved inventory. ${data.intelligence.inventoried?'':'No inventory yet. Zero findings means no services assessed.'} CVE patches count distinct CVEs with a bound monitoring or blocking check. Their coverage depends on the matched path.</p></details>`+checkReport(links);
+   <p>Assigned CVE checks compare incoming HTTP methods and paths. A match can be legitimate traffic. The gateway does not establish the software version or vulnerability of the origin.</p></details>`+checkReport(links);
   body.onclick=e=>{
    const observed=e.target.closest('[data-observed]');
    if(observed)return showEvents(links[observed.dataset.observed]);

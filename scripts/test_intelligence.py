@@ -333,6 +333,9 @@ class Live(unittest.IsolatedAsyncioTestCase):
         await self.call('decision',name=key,op='monitor')
         self.assertIn(b'200 OK',await self.get('/second'))
         self.assertEqual(self.i.tallies[key]['hits'],1)
+        self.assertEqual(self.routes.activity.events[0]['patch_matches'],
+                         [dict(id=key, cve=cve, mode='monitor')])
+        self.assertNotIn('/second', json.dumps(self.routes.activity.events[0]))
         await self.call('decision',name=key,op='pending')
         await self.call('decision',name=key,op='monitor')
         self.i.state['policies']['portal']=dict(POLICY,samples=100)
@@ -343,8 +346,11 @@ class Live(unittest.IsolatedAsyncioTestCase):
         before=len(self.received)
         for path in patches.paths(r['rule']):
             self.assertIn(b'403',await self.get(path))
+            self.assertEqual(self.routes.activity.events[0]['patch_matches'],
+                             [dict(id=key, cve=cve, mode='block')])
         self.assertEqual(before,len(self.received))
         self.assertIn(b'200 OK',await self.get('/second/other'))
+        self.assertNotIn('patch_matches', self.routes.activity.events[0])
         await self.call('decision',name=key,op='retired')
         for path in patches.paths(r['rule']):
             self.assertIn(b'200 OK',await self.get(path))

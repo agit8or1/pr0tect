@@ -1,5 +1,5 @@
 // Authenticated management pages. Only public mitigation metadata can reach a model.
-const intelPages={overview:'Overview',categories:'Attack categories',kev:'KEV monitoring',lab:'Rule testing lab',setup:'Sync wizard',review:'Feed changes',priorities:'Protection coverage',builder:'Build CVE check',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
+const intelPages={inspection:'Traffic coverage',overview:'Overview',categories:'Attack categories',kev:'KEV monitoring',lab:'Rule testing lab',setup:'Sync wizard',review:'Feed changes',priorities:'Protection coverage',builder:'Build CVE check',database:'CVE Database',library:'Threat Library',managed:'Managed Rules',
  network:'IP reputation',uploads:'Upload protection',custom:'Custom Rules',ai:'AI rule assistant',queue:'Approval Queue',gaps:'Protection Gaps',jobs:'Schedules',history:'Update History'};
 let intelTab='overview', intelState, intelOffset=0, intelRequest=0, intelSelection='';
 let selectedCve='',findingFilter='affected',productOptions=[],serviceRows=[];
@@ -7,32 +7,60 @@ const findingLabels={uncovered:'No active check',monitoring:'Detection only',awa
  kev_gap:'KEV without check',kev_open:'KEV without block',critical_gap:'Critical without check',affected:'Affected · vendor action',kev:'Known exploited',critical:'Critical',missing:'No blocking check',
  available:'Managed mitigation available',partial:'Partial restrictions',test_template:'Test signed template',review_pending:'Review pending check',inactive_check:'Inspect inactive check',unmapped:'No template or check',unknown:'Version uncertain'};
 
-function intelSummary(i){
+function intelSummary(i,events){
  if(!i)return '';
  const count=(source,value)=>value==null?(i.sync?.[source]||'Sync needed'):value.toLocaleString();
- // Counts are scoped to saved inventory. A pending analysis is not an empty result.
- const assessed=value=>value!=null?value.toLocaleString():!i.inventoried?'0':i.cves==null?'Sync needed':'Pending';
- const target=action=>!i.inventoried&&action.startsWith('priorities:')?'intel:gaps':'intel:'+action;
  const tile=(action,label,n)=>`<button data-action="${action}"><span>${label}</span><b>${esc(n)}</b></button>`;
- const metrics=[['Critical gaps',i.critical_gap,'priorities:critical_gap'],['Pending',i.pending,'queue'],
-  ['Detect only',i.monitoring,'priorities:monitoring'],['Partial blocks',i.partial,'priorities:partial'],['Version gaps',i.unknown,'priorities:unknown'],
-  ['Feeds',i.active_job?i.active_job.toUpperCase()+' running':i.failures?i.failures+' errors':i.sources+' synced','jobs']];
- return `<section class="intelSummary" aria-label="Threat intelligence">
+ const running=Object.values(data.ops.checks).filter(c=>c.running);
+ const codes=new Set(running.flatMap(c=>c.patch_ids));
+ const uploads=running.filter(c=>['monitor','block'].includes(c.upload));
+ const hits=events.filter(e=>e.patch_matches?.length);
+ const blocks=hits.filter(e=>e.patch_matches.some(m=>m.mode==='block'));
+ const metric=(name,rows)=>drill(name,rows,`${name} <b>${rows.length}</b>`,'link',
+  'Retained HTTPS requests in the selected window. Matching a path does not confirm exploitation.');
+ return `<section class="intelSummary" aria-label="Network traffic coverage">
  <div class="intelCounts">
- ${tile('intel:database','CVE records',count('cve',i.cves))}
+ ${tile('intel:database','CVE feed records',count('cve',i.cves))}
  ${tile('intel:kev','Known exploited',count('kev',i.kev))}
  <button data-action="coverage:tagged"><span>Loaded attack rules</span><div><b>${fmt(data.ops.coverage?.tagged)}</b> of ${fmt(data.ops.coverage?.conditions)} OWASP</div></button>
- ${tile(target('priorities:affected'),i.inventoried?'Service CVE findings':'CVEs · no inventory',assessed(i.affected))}
- ${tile(target('priorities:kev'),i.inventoried?'Service KEV findings':'KEVs · no inventory',assessed(i.exploited))}
- ${tile('intel:gaps',i.inventoried?'HTTPS inventory':i.services?'Set up inventory':'Add HTTPS service',i.inventoried+' / '+i.services)}
+ ${tile('intel:inspection','CVEs with path checks',codes.size)}
+ ${tile('intel:uploads','Routes scanning uploads',uploads.length)}
+ ${tile('service','HTTPS routes with WAF',running.filter(c=>c.waf).length+' / '+running.length)}
  </div><div class="intelLinks">
- <button data-action="${target('priorities:uncovered')}" title="Distinct affected CVEs missing an active CVE-specific check on at least one inventoried service">CVEs without checks <b>${esc(assessed(i.gap_cves))}</b></button>
- <button data-action="${i.inventoried&&i.kev==null?'intel:jobs':target('priorities:kev_gap')}" title="Known exploited subset of CVEs without checks">KEVs without checks <b>${esc(i.inventoried&&i.kev==null?count('kev',null):assessed(i.gap_kevs))}</b></button>
- ${button('intel:kev','KEV changes 7d · '+count('kev',i.kev_changes),'link')}
- ${metrics.map(([label,value,k])=>`<button data-action="${target(k)}">${label} <b>${esc(assessed(value))}</b></button>`).join('')}
+ ${metric('Patch matches',hits)} ${metric('Patch blocks',blocks)}
+ ${button('intel:queue','Pending rules · '+i.pending,'link')}
+ ${button('intel:network','IP reputation · '+i.network_assigned+' assigned','link')}
+ ${button('intel:jobs','Feeds · '+(i.active_job?i.active_job.toUpperCase()+' running':i.failures?i.failures+' errors':i.sources+' synced'),'link')}
  <button data-action="intel:jobs">Last sync <b>${i.last?new Date(i.last*1000).toLocaleDateString():'Never'}</b></button>
  <button data-action="intel:jobs">Next <b>${i.due?new Date(i.due*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Paused'}</b></button>
  </div></section>`;
+}
+
+function trafficCoverage(d){
+ const {services}=data.protection;
+ const o=data.ops;
+ const rows=services.map(s=>{
+  const check=o.checks[s.name];
+  const live=s.running&&!s.paused;
+  const state=s.paused?'Paused':live?'Listening':'Stopped';
+  const title=`<strong>${esc(s.name)} · ${esc(s.kind.toUpperCase())} · ${state}</strong>
+   <p>${esc(s.host||s.bind)} · Port ${s.port} · ${s.active} active</p>`;
+  if(!live)return title+'<p>No incoming traffic inspected on this route.</p>';
+  if(s.kind!=='https')return title+'<p>Network policy only. No HTTP, upload or encrypted payload inspection.</p>';
+  if(!check?.running)return title+'<p>Inspection status unavailable. Check the listener.</p>';
+  const rep=d.reputation.services[s.name];
+  const ip=!rep?'off':!rep.attached?'binding changed':d.reputation.stale?'stale':rep.mode;
+  const mode=check.waf?.mode;
+  const rules=d.rules.filter(r=>r.attached&&r.service===s.name&&['block','monitor'].includes(r.state)&&!d.summary.suspended);
+  return title+`<p>${serviceScanCount(check)} · WAF ${!mode?'unavailable':mode==='block'?'blocking':'monitor only'} · Responses ${check.waf?.response?'on':'off'}</p>
+   <p>Upload inspection · ${esc(check.upload)} · IP reputation · ${esc(ip)} · Custom blocks · ${check.custom}</p>
+   <p>${rules.length} assigned virtual patches · ${check.patch_cves} named CVEs</p>
+   ${rules.map(r=>`<p>${esc(r.rule.cve||r.rule.name)} · ${esc(r.rule.method)} · ${esc(r.state)} · ${r.observed.hits||0} matches in ${r.observed.samples||0} checks</p>`).join('')}`;
+ }).map(body=>'<article>'+body+'</article>').join('');
+ return `<h2>Traffic inspection by route</h2>
+ <p>As of ${when(o.at)}. Patch counters reset on restart or a change of mode. A path match alone cannot confirm an exploit.</p>
+ <div class="actions">${button('coverage:checks','Inspect HTTP rules')}${button('intel:managed','Managed rules')}${button('intel:builder','Build CVE check')}${button('intel:uploads','Uploads')}${button('intel:network','IP reputation')}</div>
+ ${rows||button('protect:new','Add service')}`;
 }
 function buildLink(r){
  return ['cve','kev'].includes(r.source)&&/^CVE-[0-9]{4}-[0-9]{4,}$/.test(r.id)?button('intel:builder:'+r.id,'Build check','link'):'';
@@ -110,10 +138,11 @@ function intelFields(d){
  const services=data.protection.services.filter(s=>s.kind==='https').map(s=>s.name);
  if(!services.includes(intelSelection))intelSelection=services[0]||'';
  const service=select('service','HTTPS service',services,intelSelection);
- const pick=services.length?service:'<p>Add an HTTPS service to assign a rule or inventory.</p>'+button('protect:new','Add service');
+ const pick=services.length?service:'<p>Add an HTTPS service to assign a rule.</p>'+button('protect:new','Add service');
  const templates=d.pack.rules.map(r=>r.name);
  const pagebody=html=>'<section class="surface intelPanel">'+html+'</section>';
  const jobs=Object.entries(d.jobs);
+ if(intelTab==='inspection')return pagebody(trafficCoverage(d));
  if(intelTab==='network')return pagebody(networkPage(d,pick,services.length));
  if(intelTab==='categories')return pagebody(`<h2>OWASP category coverage</h2>
  <p>Category names come from rule metadata and message keywords. A loaded rule may be skipped by policy. No mapping means no identified CRS rule in that category. Review other engines separately.</p>
@@ -141,12 +170,16 @@ function intelFields(d){
  <div id="ti-confirm" hidden><h2>2 of 2 · Confirm downloads</h2><p id="ti-plan"></p>
  <p>Allow several GiB for the initial sync. Signature checks do not install rules. AI generation and IP reputation approval are separate.</p>
  ${action('back','Back')}${action('setup','Enable and sync now')}</div>`);
- if(intelTab==='review')return pagebody(`<h2>Feed changes · last seven UTC dates</h2><p>For service-specific priorities, use ${button('intel:priorities','Service findings','link')}. These global lists are for research.</p>
+ if(intelTab==='review')return pagebody(`<h2>Feed changes · last seven UTC dates</h2><p>For active traffic checks, use ${button('intel:inspection','Traffic coverage','link')}. These global lists are for research.</p>
  <p>CVE sync · <span id="ti-review-cve"></span> · KEV sync · <span id="ti-review-kev"></span> ${button('intel:jobs','View schedules','link')}</p>
  <p>New CVE publications and CISA Known Exploited Vulnerabilities (KEV) additions without an explicit reference in the installed CRS catalog or managed pack. Lists may overlap. Service-specific checks stay in the global review lists because they cover a single service. Generic rules may apply. Check service versions and vendor fixes before proposing a patch.</p>
  ${action('list:cve','New CVEs · '+fmt(d.summary.review?.cve))}${action('list:kev','New KEVs · '+fmt(d.summary.review?.kev))}
- ${button('intel:gaps','Check affected services')}<div id="ti-results"></div>`);
+ ${button('intel:builder','Build CVE check')}<div id="ti-results"></div>`);
  if(intelTab==='overview')return pagebody(`${button('intel:setup','Set up automatic sync','primary')}
+ ${d.summary.inventoried?`<details id="savedComparisons"><summary>Previously saved advisory comparisons</summary>
+ ${button('intel:gaps','Saved records')}${button('intel:priorities','Service findings')}
+ ${button('intel:priorities:uncovered','No active check · '+d.summary.gap_cves)}
+ ${button('intel:priorities:kev_gap','Known exploited · '+fmt(d.summary.gap_kevs))}</details>`:''}
  <p>Honeypot · Lab only. The separate loopback sensor is unavailable in the managed gateway. Its observations are excluded here.</p><h2>Source health</h2><p>Public advisory records and reputation entries do not add WAF signatures. Missing sources remain unknown. Current population is retained offline.</p>
  ${Object.entries(d.urls).map(([k,v])=>`<div class="gatewayRow"><span><strong id="ti-state-${k}"></strong><br><small>${esc(v)} · <span id="ti-times-${k}"></span></small></span>${action('run:'+k,'Sync')}</div>`).join('')}`);
  if(['database','library'].includes(intelTab))return pagebody(`<div class="customForm">${select('source','Source',Object.keys(d.urls),intelTab==='database'?'cve':'kev')}
@@ -226,13 +259,13 @@ function intelFields(d){
 
   <p>Use zero for unknown token prices. Rates apply to both models. Changing models requires another test.</p>
   ${action('provider','Save provider & schedule')}</details>
-  <h2>Research service findings</h2>
+  ${d.summary.inventoried?`<details id="priorFindings"><summary>Saved advisory comparisons</summary>
   <p>Search the current inventory locally. Try a vendor, CVE, RCE, SQL injection, XSS, SSRF, critical, uncovered, KEVs or uncertain. Results follow risk priority. Questions never go to a model.</p>
   <div class="customForm">${field('question','What should I review?','Review uncovered KEVs','search')}${action('research','Search inventory')}</div>
-  <div id="researchRows"></div>
+  <div id="researchRows"></div></details>`:''}
   <h2>Find a protection gap</h2>
   <p>Research synchronized advisories by vendor, product or CVE. Use a signed mitigation or provide a documented list of exact paths. AI suggestions require two models, isolated testing and human review.</p>
-  <div class="actions">${button('intel:priorities:kev_gap','Exploited without checks · '+fmt(d.summary.kev_gap))}${button('intel:priorities:uncovered','Search uncovered findings')}${button('intel:lab','Test a rule')}</div>
+  <div class="actions">${button('intel:kev','Known exploits')}${button('intel:inspection','Traffic coverage')}${button('intel:lab','Test a rule')}</div>
   <h2>Draft a rule</h2>
   <p>Choose a service and a signed mitigation. You can propose it directly or ask AI to narrow it to one HTTP method. An administrator reviews the proposal before deployment.</p>
   <div class="customForm">${pick}${select('template','Mitigation',templates)}</div>
@@ -376,6 +409,7 @@ async function intelAction(action,key){
   }else if(action==='propose'||action==='generate'){
    payload={service:read('service'),name:key||read('template')};
   }
+  if(command==='read'&&intelTab==='inspection')payload.traffic=true;
   const result=await intelCall(command,payload);
   if(nonce!==intelRequest||!msg.isConnected)return;
   if(result.error){
@@ -407,7 +441,7 @@ async function intelAction(action,key){
   }
   if(command==='kev-changes'){
    $('kevChanges').innerHTML=(result.rows.map(r=>`<article><b>${esc(r.kind)} · ${esc(r.id)}</b> · ${when(r.at)}
-    <p>${esc(r.title)}</p><p>${r.services.map(s=>esc(s.service+' · '+s.coverage)).join(' / ')||'No current service match'}</p>
+    <p>${esc(r.title)}</p><p>${button('intel:builder:'+r.id,'Build HTTP check','link')}</p>
     ${r.kind==='removed'?'':`<button class="link" data-intel-id="${esc(r.id)}" data-source="kev">Source records</button>`}</article>`).join('')||'<p>No recorded changes in this window.</p>')+
     (intelOffset?button('ti:newer-kev','Previous'):'')+(intelOffset+50<result.total?button('ti:older-kev','Next'):'');
    msg.textContent=result.total+' changes recorded';return;
@@ -462,6 +496,10 @@ async function intelAction(action,key){
    $('ti-results').innerHTML=result.rows.map((r,n)=>`<article><button class="link" data-intel-id="${esc(r.id)}" data-source="${esc(r.source)}">${esc(r.id)}</button> ${buildLink(r)} · ${fmt(r.score)} · ${esc(r.updated)}<p>${esc(r.title)}</p></article>`).join('');
    msg.textContent=result.rows.length+' results starting at '+(intelOffset+1);
    return;
+  }
+  if(result.traffic){
+   data.protection.services=result.traffic.services;
+   data.ops=result.traffic.ops;
   }
   intelState=result;
   data.intelligence=result.summary;
@@ -538,12 +576,9 @@ function kevView(d){
  const s=d.summary;
  return `<h2>Known exploited vulnerabilities</h2>
  <p>${fmt(s.kev)} in the CISA catalog · Last successful sync ${when(d.sources.kev?.at)}</p>
- <div class="actions">${button('intel:priorities:kev','Applicable · '+fmt(s.exploited))}
- ${button('intel:priorities:kev_gap','No active check · '+fmt(s.kev_gap))}
- ${button('intel:priorities:kev_open','No path block · '+fmt(s.kev_open))}
- ${button('intel:jobs','Manage updates')}${button('intel:gaps','Service inventory')}</div>
+ <div class="actions">${button('intel:inspection','Traffic coverage')}${button('intel:managed','Managed rules')}${button('intel:jobs','Manage updates')}</div>
  <h2>Changes received in seven days</h2>
- <p>The first import establishes a baseline. Later additions, revisions and removals appear here. Service matches reflect current inventory. Missing matches do not establish safety.</p>
+ <p>The first import establishes a baseline. Later additions, revisions and removals appear here. Catalog entries do not count as traffic detections.</p>
  <div id="kevChanges"></div>`;
 }
 
