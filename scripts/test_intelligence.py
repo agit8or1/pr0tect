@@ -59,6 +59,39 @@ class Records(unittest.TestCase):
         feeds.init(folder)
         self.assertEqual(len(feeds.kev_window(folder)),3)
 
+    def test_kev_network_comparison(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            feeds.init(folder)
+            cache = {}
+            def lookup(group='all', complete=True, **query):
+                return feeds.kev_traffic(folder, dict(group=group, **query), library, active, complete, cache)
+            codes = ['CVE-2025-' + str(1000+i) for i in range(30)]
+            a, b, c, d = codes[:4]
+            library = {a: ['Template']}
+            active = {b: [dict(service='web', blocking=False)]}
+            self.assertIsNone(lookup()['totals'])
+            def rows(keys, vector):
+                return [(key, 'Example', '2026-01-01', None, dict(vendor='TestCo', published='2026-01-01',
+                         scores=[dict(vector='CVSS:3.1/AV:'+vector+'/AC:L')])) for key in keys]
+            feeds.store(folder, 'kev', rows(codes, 'N'), 'one')
+            feeds.store(folder, 'cve', rows([a,b,c,d], 'N'), 'two')
+            self.assertEqual(lookup()['totals'], dict(all=30, network=4, gap=2, active=1, library=1, uncertain=26))
+            self.assertEqual(len(lookup(offset=25)['rows']), 5)
+            self.assertEqual(lookup('active')['rows'][0]['routes'], active[b])
+            self.assertEqual(lookup('library', term='testco')['total'], 1)
+            self.assertIsNone(lookup(complete=False)['totals']['gap'])
+            with self.assertRaises(Invalid):
+                lookup('gap', complete=False)
+            feeds.store(folder, 'nvd', rows([d], 'L'), 'three')
+            self.assertEqual(lookup('gap')['total'], 1)
+            self.assertEqual(lookup(term=d)['rows'][0]['vector'], 'conflict')
+            active[c] = [dict(service='web', blocking=True)]
+            self.assertEqual(lookup('gap')['total'], 0)
+            for query in (dict(group='invalid'), dict(offset=-1), dict(term=1)):
+                with self.assertRaises(Invalid):
+                    lookup(**query)
+
     def test_feed_origins(self):
         with self.assertRaises(Invalid):
             feeds.fetch('https://unapproved.example/feed',None)
@@ -459,6 +492,24 @@ class Live(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result['lab'][0]['ok'])
         self.assertEqual(result['summary']['lab_failed'],1)
         self.assertFalse(self.i.state['rules'])
+
+    async def test_kev_policy_changes(self):
+        key = 'CVE-2024-23897'
+        feeds.store(self.i.folder, 'kev', [(key, 'Test', '', None, dict(published='2026-01-01'))], 'kev')
+        check = dict(running=False, waf=dict(mode='monitor', within=1, references={key: ['123']}),
+                     patch_ids=[], patch_blocks=[])
+        self.app.ops = SimpleNamespace(
+            coverage=lambda: (dict(eligible_count=1, references={key: ['123']}), {}),
+            service_checks=lambda: {'portal': check})
+        self.assertEqual((await self.call('kev-traffic', group='active'))['total'], 0)
+        check['running'] = True
+        result = await self.call('kev-traffic', group='active')
+        self.assertEqual(result['rows'][0]['routes'], [dict(service='portal', blocking=False)])
+        check['patch_ids'] = check['patch_blocks'] = [key]
+        result = await self.call('kev-traffic', group='active')
+        self.assertEqual(result['rows'][0]['routes'], [dict(service='portal', blocking=True)])
+        check['waf'] = None
+        self.assertIsNone((await self.call('kev-traffic'))['totals']['gap'])
 
     async def test_network_feed(self):
         import time

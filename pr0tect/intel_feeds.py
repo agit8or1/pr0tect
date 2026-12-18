@@ -652,3 +652,88 @@ def verify_db(folder):
         for src,count in db.execute('SELECT source,count FROM sync'):
             require(db.execute('SELECT count(*) FROM records WHERE source=?',(src,)).fetchone()[0]==count,
                     'Feed count mismatch. Run reconciliation.')
+
+
+def kev_vectors(*sources):
+    """Only explicit CVSS attack vectors. Network reachability does not establish HTTP exposure."""
+    vectors = set()
+    for source in sources:
+        for score in json.loads(source or '[]'):
+            vector = score.get('vector')
+            if isinstance(vector, str):
+                vectors.update(re.findall(r'(?:^|/)AV:([NALP])(?=/|$)', vector))
+    if len(vectors) > 1:
+        return 'conflict'
+    if not vectors:
+        return 'unknown'
+    return {'N': 'network', 'A': 'adjacent', 'P': 'physical', 'L': 'local'}[vectors.pop()]
+
+
+def kev_traffic(folder, query, library, active, complete, cache=None):
+    """Page a consistent CISA catalog using indexed CVE and NVD lookups off the request loop."""
+    term = query.get('term', '')
+    group = query.get('group', 'all')
+    offset = query.get('offset', 0)
+    require(type(term) is str and len(term) <= 100 and type(offset) is int and 0 <= offset <= 1000000,
+            'Use a shorter search or reset the page.')
+    groups = ('all', 'network', 'gap', 'library', 'active', 'uncertain')
+    require(group in groups, 'Choose a valid catalog filter.')
+    needle = term.strip().casefold()
+    totals = dict.fromkeys(groups, 0)
+    results = []
+    matches = 0
+    with closing(sqlite3.connect((folder / 'feeds.sqlite').resolve().as_uri() + '?mode=ro',
+                                 uri=True, timeout=1)) as db:
+        db.row_factory = sqlite3.Row
+        db.execute('PRAGMA trusted_schema=OFF')
+        db.execute('BEGIN')
+        sync = db.execute("SELECT at,count FROM sync WHERE source='kev'").fetchone()
+        if not sync:
+            return dict(at=None, totals=None, rows=[], total=None, complete=complete)
+        key = (folder, tuple(map(tuple, db.execute(
+            "SELECT * FROM sync WHERE source IN ('kev','cve','nvd') ORDER BY source"))))
+        if cache is not None and cache.get('key') == key:
+            records = cache['records']
+        else:
+            rows = db.execute("""
+                SELECT k.id,k.title,json_extract(k.data,'$.published') AS added,
+                       json_extract(k.data,'$.vendor') AS vendor,json_extract(k.data,'$.product') AS product,
+                       json_extract(c.data,'$.scores') AS cve,json_extract(n.data,'$.scores') AS nvd
+                FROM records k LEFT JOIN records c ON c.source='cve' AND c.id=k.id
+                LEFT JOIN records n ON n.source='nvd' AND n.id=k.id
+                WHERE k.source='kev' ORDER BY added DESC,k.id""")
+            records = []
+            for row in rows:
+                require(CVE.fullmatch(row['id']), 'Refresh the KEV feed to repair an invalid identifier.')
+                records.append(dict(id=row['id'], title=row['title'][:500], added=row['added'],
+                                    vendor=row['vendor'], product=row['product'],
+                                    vector=kev_vectors(row['cve'], row['nvd'])))
+            require(len(records) == sync['count'], 'KEV catalog incomplete. Synchronize the feed again.')
+            if cache is not None:
+                cache.update(key=key, records=records)
+    for row in records:
+        code, vector = row['id'], row['vector']
+        tags = {'all'}
+        if vector == 'network':
+            tags.add('network')
+            if complete and code not in library and code not in active:
+                tags.add('gap')
+        elif vector in ('unknown', 'conflict'):
+            tags.add('uncertain')
+        if code in library:
+            tags.add('library')
+        if code in active:
+            tags.add('active')
+        for tag in tags:
+            totals[tag] += 1
+        if group not in tags or (needle and not any(needle in (row[k] or '').casefold()
+                                                   for k in ('id', 'title', 'vendor', 'product'))):
+            continue
+        if offset <= matches < offset + 25:
+            results.append(dict(id=code, title=row['title'][:500], added=row['added'], vector=vector,
+                                sources=library.get(code, []), routes=active.get(code, [])))
+        matches += 1
+    if not complete:
+        totals['gap'] = None
+        require(group != 'gap', 'Restore worker health before checking for missing references.')
+    return dict(at=sync['at'], totals=totals, rows=results, total=matches, complete=complete)

@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "0.1.0-beta.32",
+      "date": "2026-12-18",
+      "title": "Known exploited vulnerabilities and network checks",
+      "changes": [
+        "Search the full CISA catalog by network vector, rule references and running route assignments."
+      ]
+    },
+    {
       "version": "0.1.0-beta.31",
       "date": "2026-12-17",
       "title": "Available and active network checks",

@@ -371,6 +371,12 @@ async function intelAction(action,key){
   }else if(action==='lab'){
    payload={service:read('service'),target:read('target')};
    msg.textContent='Running isolated controls. Deployment is unchanged…';
+  }else if(['kev-filter','kev-next','kev-prev'].includes(action)){
+   command='kev-traffic';
+   const offset=Number($('kevCatalog').dataset.offset||0);
+   payload={term:read('kev-term'),group:read('kev-group'),
+    offset:action==='kev-filter'?0:Math.max(0,offset+(action==='kev-next'?25:-25))};
+   msg.textContent='Comparing CISA entries with CVSS vectors and route policies…';
   }else if(['changes','older-kev','newer-kev'].includes(action)){
    intelOffset=action==='changes'?0:Math.max(0,intelOffset+(action==='older-kev'?50:-50));
    command='kev-changes';payload={offset:intelOffset};
@@ -492,11 +498,17 @@ async function intelAction(action,key){
     ${r.ids.length?`<details><summary>Rule IDs</summary>${esc(r.ids.join(', '))}</details>`:''}</article>`).join('')||'<p>No matching categories.</p>';
    return;
   }
+  if(command==='kev-traffic'){
+   renderKevCatalog(result,payload.offset);
+   msg.textContent=result.totals?'CISA feed synced · '+when(result.at):'Synchronize CISA KEV under Schedules.';
+   return;
+  }
   if(command==='kev-changes'){
    $('kevChanges').innerHTML=(result.rows.map(r=>`<article><b>${esc(r.kind)} · ${esc(r.id)}</b> · ${when(r.at)}
     <p>${esc(r.title)}</p><p>${button('intel:builder:'+r.id,'Build HTTP check','link')}</p>
     ${r.kind==='removed'?'':`<button class="link" data-intel-id="${esc(r.id)}" data-source="kev">Source records</button>`}</article>`).join('')||'<p>No recorded changes in this window.</p>')+
     (intelOffset?button('ti:newer-kev','Previous'):'')+(intelOffset+50<result.total?button('ti:older-kev','Next'):'');
+   if(action==='changes')return intelAction('kev-filter');
    msg.textContent=result.total+' changes recorded';return;
   }
   if(command==='assessment'){
@@ -635,11 +647,40 @@ function labView(d,pick,hasServices){
   ${t.fixtures.map(f=>`<p>${esc(f.method+' '+f.path)} · expected ${f.expected?'deny':'allow'} · ${f.matched?'matched and denied':'no rule match'}</p>`).join('')}</details>`:`<p>${esc(x.error)}</p>`}</article>`;
  }).join('')||'<p>No manual tests recorded yet.</p>'}`;
 }
+function renderKevCatalog(result,offset){
+ const list=$('kevCatalog'),t=result.totals;
+ list.dataset.offset=offset;
+ $('kevTotals').textContent=t?
+  t.network+' network vectors · '+fmt(t.gap)+' without explicit references · '+t.library+' in library · '+
+  t.active+' on running routes · '+t.uncertain+' missing or conflicting vectors'+
+  (result.complete?'':' · Incomplete comparison. Check WAF workers and policy levels.'):'CISA catalog unavailable';
+ if(!t){list.replaceChildren();return;}
+ const pages=(offset?button('ti:kev-prev','Previous'):'')+(offset+25<result.total?button('ti:kev-next','Next'):'');
+ list.innerHTML='<p>'+result.total+' results'+(result.rows.length?' · '+(offset+1)+'–'+(offset+result.rows.length):'')+'</p>'+pages+
+  result.rows.map(r=>{
+   const routes=r.routes.map(a=>a.service+' · '+(a.blocking?'blocking policy':'monitor only'));
+   const evidence=[...r.sources,...routes].join(' · ')||(result.complete?'No explicit reference':'Coverage incomplete');
+   return `<article><b>${esc(r.id)}</b> · Added ${esc(r.added||'date unavailable')} · CVSS vector · ${esc(r.vector)}
+   <p>${esc(r.title)}</p><p>${esc(evidence)}</p>
+   <button class="link" data-intel-id="${esc(r.id)}" data-source="kev">Source records</button>
+   ${r.vector==='network'?button('intel:builder:'+r.id,'Review HTTP check','link'):''}</article>`;
+  }).join('');
+}
+
 function kevView(d){
  const s=d.summary;
  return `<h2>Known exploited vulnerabilities</h2>
  <p>${fmt(s.kev)} in the CISA catalog · Last successful sync ${when(d.sources.kev?.at)}</p>
  <div class="actions">${button('intel:inspection','Traffic coverage')}${button('intel:managed','Managed rules')}${button('intel:jobs','Manage updates')}</div>
+ <h3>Full catalog · network checks</h3>
+ <p>The network filter uses CVSS attack vectors from the CVE List and NVD. HTTP visibility and exploit prevention require separate evidence. A generic rule may still match traffic without naming the CVE.</p>
+ <div id="kevTotals"></div>
+ <div class="coverageFilters"><label>CVE, vendor or product<input type="search" maxlength="100" id="ti-kev-term"></label>
+ <label>Show<select id="ti-kev-group"><option value="all">All entries</option><option value="network">Network vector</option>
+ <option value="gap">Network · no explicit reference</option><option value="library">In rule library</option>
+ <option value="active">On running routes</option><option value="uncertain">Missing or conflicting vector</option></select></label>
+ ${button('ti:kev-filter','Search catalog','primary')}</div>
+ <div id="kevCatalog"></div>
  <h2>Changes received in seven days</h2>
  <p>The first import establishes a baseline. Later additions, revisions and removals appear here. Catalog entries do not count as traffic detections.</p>
  <div id="kevChanges"></div>`;

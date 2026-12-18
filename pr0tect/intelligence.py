@@ -53,6 +53,8 @@ class Intelligence:
         self.state.setdefault('token','')
         intel_lab.unlock(self)
         self.sealed_token=self.state['token'] if self.state.get('credential') else None
+        self.kev_cache = {}
+        self.kev_lock = asyncio.Lock()
         self.lab_lock=asyncio.Lock()
         self.test_lock=asyncio.Lock()
         self.uploads=Uploads(self)
@@ -648,6 +650,29 @@ class Intelligence:
             await asyncio.sleep(60)
             await self.supervise()
 
+    async def kev_traffic(self, query):
+        require(not self.kev_lock.locked(), 'A catalog comparison is running. Try again shortly.')
+        async with self.kev_lock:
+            coverage, _ = self.app.ops.coverage()
+            checks = self.app.ops.service_checks()
+            complete = bool(coverage and coverage['eligible_count'] is not None)
+            library = {code: ['OWASP ' + key for key in ids]
+                       for code, ids in (coverage or {}).get('references', {}).items()}
+            for template in self.pack['rules']:
+                if template['cve']:
+                    library.setdefault(template['cve'], []).append('Template ' + template['name'])
+            active = {}
+            for name, check in checks.items():
+                if not check['running']:
+                    continue
+                waf = check['waf'] or {}
+                complete = complete and waf.get('within') is not None
+                for code in set(check['patch_ids']).union(waf.get('references', {})):
+                    block = code in check['patch_blocks'] or (
+                        code in waf.get('references', {}) and waf['mode'] == 'block')
+                    active.setdefault(code, []).append(dict(service=name, blocking=block))
+            return await asyncio.to_thread(feeds.kev_traffic, self.folder, query, library, active, complete, self.kev_cache)
+
     async def request(self,command,d,actor):
         state=self.state
         require(type(d) is dict)
@@ -671,6 +696,8 @@ class Intelligence:
             return advisory_drafts.research(self,d)
         if command=='categories':
             return assessments.categories(self,d)
+        if command=='kev-traffic':
+            return await self.kev_traffic(d)
         if command=='kev-changes':
             return assessments.kev_page(self,d)
         if command=='assessment':
