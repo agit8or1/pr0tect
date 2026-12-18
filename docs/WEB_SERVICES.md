@@ -180,3 +180,8 @@ Each run relayed 880 and denied 80, without unexpected responses or origin calls
 
 
 The [hosted run](https://github.com/agit8or1/pr0tect/actions/runs/50066557791) repeated the four cases, each with 960 verified responses. Fresh connections measured 365.88 requests/s with the pack off and 360.26 with it on. Reused connections measured 1804.52 and 1623.43 requests/s respectively. [Hosted aggregates](web-listener-hosted-20261217.jsonl) contain timings and counts only. All response integrity and inspection counters matched the expected synthetic workload. The shared-runner results indicate a possible overhead under connection reuse; longer paired trials on dedicated hardware are still required.
+
+
+### December 18 pause and resume smoke
+
+A [local synthetic two-listener fixture](../scripts/test_web_services.py) measured 0.573 ms for pause and 17.856 ms for resume, with 41 expected responses and zero errors on the other listener. The result is from a shared runner with loopback destinations, not a production outage guarantee or P6-05 capacity result. Separate checks exercise storage write refusal, closed active connections, port reservation, failed destination and port checks, certificate replacement while paused, persistence and encrypted offline recovery.

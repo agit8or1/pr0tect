@@ -1,5 +1,10 @@
 # Standalone development handoff
 
+## Current checkpoint · 2026-12-18
+
+**Hold.** Started from 396a044 on the development branch. [v0.1.0-dev.4](https://github.com/agit8or1/pr0tect/commit/466d87b4118097392b4922caa4cc4fe3547d2d14) adds durable [pause and resume](WEB_SERVICES.md#pause-and-resume-a-service) for HTTP and HTTPS routes, encrypted recovery, destination and port checks, storage failure rollback, and a candidate capability guard. Local socket tests (19), update tests (19), dashboard tests (7) and JavaScript checks passed. A two-listener fixture verified 41 responses with no errors on the unaffected service. Hosted onboarding and disposable systemd checks are requested. The pause control interrupts traffic; it is not transparent failover. No new acceptance credit or user-system changes.
+
+
 ## Current checkpoint · 2026-12-17
 
 **Hold.** Started from 3aecb848 on the authorized development branch. [v0.1.0-dev.3](https://github.com/agit8or1/pr0tect/commit/352a65c11c6be8840313b674a7d11a2c573a761d) adds the basic live request indicator pack (three patterns) with monitoring, blocking, per-category counts and unavailable-body reporting. Existing routes are unchanged. Verified local sockets and offline recovery. The UI update preflight rejects an incompatible indicator capability and preserves the current launcher. Full local Python discovery: 404 tests, 396 passed, eight skipped. Four listener smoke measurements verified 3,840 responses; see [results](WEB_SERVICES.md#december-17-paired-indicator-smoke). [Hosted CI](https://github.com/agit8or1/pr0tect/actions/runs/50066557791) passed authenticated browser onboarding, 398 Python passes (six skips), the disposable systemd fresh and repair restart fixture, package reversal and inactive restore on a second runner. Local Chromium failed to launch because its binary was unavailable; the hosted browser supplied the missing automated evidence. Full local readiness exercise exited 2 (HOLD), with no rehearsal failures. No user VM or other repository was accessed. No new roadmap credit; dedicated performance, independent review and native target environments are still missing.

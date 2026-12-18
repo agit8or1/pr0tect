@@ -2,7 +2,7 @@
 
 **Hold installation.** The target for December 21, 2026 is an isolated web rehearsal with a report of every unfinished roadmap item. Full functionality remains the installation criterion. A web rehearsal alone cannot meet that criterion.
 
-## Evidence as of December 17
+## Evidence as of December 18
 
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
@@ -72,6 +72,12 @@ The separate hosted origins matrix runs six synthetic workflows against IIS on W
 - Local readiness exercise completed with exit 2 (HOLD). Python discovery ran 404 tests with 396 passes, eight skips and zero failures. Signed trial, rollback under traffic, recovery, timed HTTPS outage, DNS, mail, identity, infrastructure and short synthetic RD Gateway transport exercises passed. Socket tests cover detection, monitoring, blocking before forwarding, restart and encrypted route restoration. Update tests refuse a candidate without declared saved-pack compatibility and preserve the launcher. Staged changes pause new service and selected rule edits.
 - Local JavaScript rendering checks passed. The Chromium executable was missing on the local runner. [Hosted verification](https://github.com/agit8or1/pr0tect/actions/runs/50066557791) passed the full authenticated browser rehearsal, 404 Python tests (398 passes, six skips), fresh install and repair on a disposable systemd runner, private package upgrade/reversal and second-runner inactive restore. The systemd fixture verified enabled state, service-account isolation setting, private setup page, restart and API denial; it did not reboot the VM. The origins matrix was skipped today; December 16 results remain separate. Human usability review remains outstanding.
 - [Four paired listener smoke runs](WEB_SERVICES.md#december-17-paired-indicator-smoke) verified 3,840 expected responses. The comparison isolates the basic pack setting, not the entire gateway inspection cost. Four hosted runs independently verified another 3,840 expected responses. All eight acceptance criteria below remain open; no installation is authorized.
+
+## December 18 verification
+
+- [Candidate v0.1.0-dev.4](https://github.com/agit8or1/pr0tect/commit/466d87b4118097392b4922caa4cc4fe3547d2d14) adds [persistent service pause and resume](WEB_SERVICES.md#pause-and-resume-a-service). Pausing closes the listener without deleting credentials or rules. A paused service stays inactive across restart and encrypted recovery; resume checks the destination and port, and failed checks or storage writes preserve the pause. The UI refuses to select an incompatible build.
+- Targeted local socket tests passed (19), software update tests passed (19), dashboard Python tests passed (7) and JavaScript checks passed. A two-listener loopback rehearsal recorded 41 responses and zero errors on the other listener during pause and resume. Local measurements are shared-runner smoke evidence, not dedicated capacity evidence.
+- The authenticated browser regression includes pause, a conflicting port on resume, correction, successful resume and renewed blocking. Hosted CI is required to confirm the browser fixture. Full readiness exercise and hosted systemd checks are in progress; no acceptance credit or installation authorization.
 
 ## Outstanding acceptance evidence
 
