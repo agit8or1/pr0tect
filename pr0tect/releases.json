@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.4",
+      "date": "2026-12-18",
+      "title": "Pause and recover live web services",
+      "changes": [
+        "Pause a live listener without deleting its certificate, destination or saved policies; remain paused after restart and encrypted recovery.",
+        "Resume only after a fresh destination check and successful listener binding. Report a failed attempt and retain the paused configuration.",
+        "Show paused services separately and refuse selecting a build without declared pause support."
+      ]
+    },
+    {
       "version": "0.1.0-dev.3",
       "date": "2026-12-17",
       "title": "Basic live request indicators",
@@ -80,6 +90,7 @@
     }
   ],
   "capabilities": [
-    "web-basic-v1"
+    "web-basic-v1",
+    "web-pause-v1"
   ]
 }

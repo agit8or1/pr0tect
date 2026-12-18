@@ -62,9 +62,11 @@ def source_policy(settings):
 
 
 def validate(cfg, local):
-    if (type(cfg) is not dict or set(cfg) - {'rules', 'protocol', 'sources', 'screen'} != FIELDS or
+    if (type(cfg) is not dict or set(cfg) - {'rules', 'protocol', 'sources', 'screen', 'paused'} != FIELDS or
             any(type(cfg[k]) is not str for k in FIELDS)):
         raise Invalid('Complete all service fields.')
+    if 'paused' in cfg and cfg['paused'] is not True:
+        raise Invalid('Invalid saved pause state.')
     if 'screen' in cfg and cfg['screen'] != web_signatures.PACK:
         raise Invalid('Unknown request indicator pack. Check the saved build and settings.')
     if 'sources' in cfg:
@@ -131,6 +133,7 @@ class WebService:
         self.front, self.trust, self.expiry = contexts(cfg) if self.protocol == 'https' else (None, None, None)
         self.origin = urlsplit(f"{self.protocol}://{cfg['host']}:{cfg['port']}")
         self.server = None
+        self.accepting = False
         self.tasks = set()
         self.matches = self.blocked = self.delivered = self.errors = 0
         self.last = self.checked = self.checked_at = None
@@ -182,6 +185,8 @@ class WebService:
         connection.context = self.front
 
     async def start(self):
+        if self.cfg.get('paused'):
+            raise Invalid('Resume the paused service explicitly.')
         options = {}
         if self.protocol == 'https':
             dispatcher = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -195,6 +200,9 @@ class WebService:
             raise FieldError('listen', 'Listener unavailable. Free the gateway port or choose another one and retry.') from None
 
     async def stop(self):
+        # A previously accepted TCP connection may complete TLS after close.
+        # Do not admit those callbacks or let them reach the destination.
+        self.accepting = False
         if self.server:
             self.server.close()
             for task in list(self.tasks):
@@ -262,7 +270,7 @@ class WebService:
         task = asyncio.current_task()
         session = None
         try:
-            if len(self.tasks) >= 16 or (self.expiry and datetime.now(timezone.utc) >= self.expiry):
+            if not self.accepting or len(self.tasks) >= 16 or (self.expiry and datetime.now(timezone.utc) >= self.expiry):
                 raise Refused(503)
             self.tasks.add(task)
             session = OriginSession() if self.protocol == 'https' else None
@@ -323,26 +331,52 @@ class WebServices:
         self.address = address
         self.routes = {}
         self.failed = {}
+        self.paused = {}
         self.failed_http = set()
         self.pending = {}
         self.lock = asyncio.Lock()
 
-    async def resume(self, key, raw, *, check=False):
+    def paused_view(self, cfg):
+        # Validate settings without opening sockets or requiring the certificate
+        # to be current. Expired paused certificates can be replaced in the UI.
+        validate(cfg, self.address)
+        web_rules(cfg.get('rules', []))
+        return dict({k: cfg[k] for k in ('host', 'address', 'port', 'listen', 'mode')},
+                    protocol=cfg.get('protocol', 'https'), screen=cfg.get('screen'), problem='')
+
+    async def resume(self, key, raw, *, check=False, unpause=False):
         try:
-            route = WebService(json.loads(raw), self.address)
+            cfg = json.loads(raw)
+            if unpause:
+                if not isinstance(cfg, dict) or cfg.get('paused') is not True:
+                    raise Invalid('Service is not paused.')
+                cfg.pop('paused')
+            route = WebService(cfg, self.address)
+        except Invalid:
+            raise
         except (ValueError, OSError, KeyError, TypeError, RecursionError):
-            raise Invalid('Check the saved settings and certificate. Replace the route if needed.') from None
+            raise Invalid('Check the saved settings and certificate before starting the listener.') from None
         if check:
             await route.check()
         await route.start()
         try:
-            await route.server.start_serving()
+            if unpause:
+                with self.db:
+                    changed = self.db.execute('UPDATE routes SET config=? WHERE id=? AND config=?',
+                                              (json.dumps(cfg), key, raw))
+                    if changed.rowcount != 1:
+                        raise Invalid('Service changed. Refresh before resuming.')
+                    await route.server.start_serving()
+            else:
+                await route.server.start_serving()
         except BaseException:
             await route.stop()
             raise
+        route.accepting = True
         self.routes[key] = route
         self.failed.pop(key, None)
         self.failed_http.discard(key)
+        self.paused.pop(key, None)
 
     async def process_renewals(self, *, startup=False):
         async with self.lock:
@@ -372,11 +406,17 @@ class WebServices:
     async def restore(self):
         await self.process_renewals(startup=True)
         for key, raw in self.db.execute('SELECT id,config FROM routes'):
-            if key in self.routes:
+            if key in self.routes or key in self.paused:
                 continue
             try:
+                cfg = json.loads(raw)
+                if isinstance(cfg, dict) and cfg.get('paused') is True:
+                    self.paused[key] = self.paused_view(cfg)
+                    self.failed.pop(key, None)
+                    self.failed_http.discard(key)
+                    continue
                 await self.resume(key, raw)
-            except (Invalid, OSError) as exc:
+            except (ValueError, OSError, TypeError, RecursionError) as exc:
                 problem = str(exc) if isinstance(exc, Invalid) else 'Check the gateway port.'
                 try:
                     cfg = json.loads(raw)
@@ -392,14 +432,21 @@ class WebServices:
         return dict(address=self.address, as_of=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                     routes=[dict(id=k, **r.status()) for k, r in self.routes.items()],
                     failed=self.failed.copy(), failed_http=sorted(self.failed_http),
+                    paused={k: r.copy() for k, r in self.paused.items()},
                     renewals=self.renewal_status.copy())
 
     def requires_screen(self):
+        return self.requires_setting('screen')
+
+    def requires_pause(self):
+        return self.requires_setting('paused')
+
+    def requires_setting(self, setting):
         # Include stopped routes and fail conservatively on damaged settings.
         try:
             for raw, in self.db.execute('SELECT config FROM routes'):
                 cfg = json.loads(raw)
-                if not isinstance(cfg, dict) or 'screen' in cfg:
+                if not isinstance(cfg, dict) or setting in cfg:
                     return True
             return False
         except (sqlite3.Error, ValueError, TypeError, RecursionError):
@@ -411,8 +458,8 @@ class WebServices:
         if command == 'status' and not obj:
             return self.snapshot()
         async with self.lock:
-            if staged and command in ('test', 'apply', 'screen', 'add-rule', 'sources') and staged():
-                raise Invalid('A software change is staged. Verify the next running build before adding services or changing these rules.')
+            if staged and command in ('test', 'apply', 'screen', 'add-rule', 'sources', 'pause', 'resume') and staged():
+                raise Invalid('A software change is staged. Verify the next running build before adding services, changing rules or pausing or resuming a listener.')
             try:
                 return await self.change(command, obj)
             except sqlite3.Error:
@@ -423,7 +470,7 @@ class WebServices:
                 any(type(obj[f]) is not str or not 0 < len(obj[f]) <= 20000 for f in ('cert', 'key'))):
             raise Invalid('Choose a PEM chain and matching private key, each up to 20 KB.')
         route = self.routes.get(key)
-        if not startup and not route and key not in self.failed:
+        if not startup and not route and key not in self.failed and key not in self.paused:
             raise Invalid('Service unavailable. Refresh and try again.')
         row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
         if not row:
@@ -453,6 +500,8 @@ class WebServices:
         self.renewal_status.pop(key, None)
         if route:
             route.cfg, route.front, route.expiry = cfg, front, expiry
+        elif key in self.paused:
+            self.paused[key] = self.paused_view(cfg)
         elif not startup:
             self.failed[key] = f"{cfg['host']} · Certificate saved. Choose Retry start to check the server and reopen the listener."
 
@@ -537,11 +586,12 @@ class WebServices:
             route.cfg, route.rules = updated, compiled
             return self.snapshot()
         if command == 'test':
-            if 'rules' in obj or 'sources' in obj:
-                raise Invalid('Add rules and source controls to the saved listener in monitoring mode.')
-            if len(self.pending) >= 8 or len(self.routes) + len(self.failed) >= 16:
+            if 'rules' in obj or 'sources' in obj or 'paused' in obj:
+                raise Invalid('Add rules and source controls after saving the listener. Pause a saved service separately.')
+            if len(self.pending) >= 8 or len(self.routes) + len(self.failed) + len(self.paused) >= 16:
                 raise Invalid('Service or review limit reached. Close a service or wait two minutes.')
             route = WebService(obj, self.address)
+            self.check_paused_port(route.cfg)
             await route.check()
             ticket = secrets.token_hex(24)
             self.pending[ticket] = route
@@ -551,8 +601,9 @@ class WebServices:
             raise Invalid('Refresh services and try again.')
         if command == 'apply':
             route = self.pending.pop(key, None)
-            if not route or len(self.routes) + len(self.failed) >= 16:
+            if not route or len(self.routes) + len(self.failed) + len(self.paused) >= 16:
                 raise Invalid('Review expired or service limit reached. Check the connection again.')
+            self.check_paused_port(route.cfg)
             await route.check()
             await route.start()
             key = secrets.token_hex(12)
@@ -560,11 +611,48 @@ class WebServices:
                 with self.db:
                     self.db.execute('INSERT INTO routes VALUES (?,?)', (key, json.dumps(route.cfg)))
                     await route.server.start_serving()
+                route.accepting = True
                 self.routes[key] = route
             except BaseException:
                 await route.stop()
                 raise
-        elif command == 'remove' and (key in self.routes or key in self.failed):
+        elif command == 'pause' and (key in self.routes or key in self.failed):
+            row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
+            if not row:
+                raise Invalid('Refresh services and try again.')
+            try:
+                cfg = json.loads(row[0])
+                cfg['paused'] = True
+                view = self.paused_view(cfg)
+            except (ValueError, TypeError, RecursionError):
+                raise Invalid('Check the saved settings before pausing this service.') from None
+            # Persist the intended inactive state before closing the listener.
+            # A crash or restart cannot reopen a successfully paused route.
+            with self.db:
+                changed = self.db.execute('UPDATE routes SET config=? WHERE id=? AND config=?',
+                                          (json.dumps(cfg), key, row[0]))
+                if changed.rowcount != 1:
+                    raise Invalid('Service changed. Refresh before pausing.')
+            self.paused[key] = view
+            self.failed.pop(key, None)
+            self.failed_http.discard(key)
+            if key in self.routes:
+                route = self.routes.pop(key)
+                await route.stop()
+        elif command == 'resume' and key in self.paused:
+            row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
+            if not row:
+                raise Invalid('Refresh services and try again.')
+            try:
+                await self.resume(key, row[0], check=True, unpause=True)
+            except (Invalid, OSError) as exc:
+                problem = str(exc) if isinstance(exc, Invalid) else 'Check the gateway port and retry.'
+                self.paused[key]['problem'] = problem
+                raise Invalid(problem) from None
+            except sqlite3.Error:
+                self.paused[key]['problem'] = 'Could not save the resume. Check service storage and retry.'
+                raise
+        elif command == 'remove' and (key in self.routes or key in self.failed or key in self.paused):
             with self.db:
                 self.db.execute('DELETE FROM routes WHERE id=?', (key,))
                 self.db.execute('DELETE FROM renewals WHERE id=?', (key,))
@@ -573,6 +661,7 @@ class WebServices:
                 await self.routes.pop(key).stop()
             self.failed.pop(key, None)
             self.failed_http.discard(key)
+            self.paused.pop(key, None)
         elif command == 'retry' and key in self.failed:
             row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
             if not row:
@@ -592,6 +681,10 @@ class WebServices:
         else:
             raise Invalid('Service unavailable. Refresh and try again.')
         return self.snapshot()
+
+    def check_paused_port(self, cfg):
+        if any(row['listen'] == cfg['listen'] for row in self.paused.values()):
+            raise FieldError('listen', 'This gateway port is reserved by a paused service. Choose another port.')
 
     async def close(self):
         if self.watcher:

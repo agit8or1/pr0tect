@@ -9,6 +9,7 @@ import subprocess
 import sys
 import ssl
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -62,11 +63,12 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
     def isolated(self):
         return patch('pr0tect.web_services.PRIVATE', (ipaddress.ip_network('127.0.0.2/32'),))
 
-    async def request(self, method='GET', host=None, body=b'', path='/headers', headers=''):
-        ctx = ssl.create_default_context(cadata=self.cfg['ca'])
-        reader, writer = await asyncio.open_connection('127.0.0.1', int(self.cfg['listen']),
-            ssl=ctx, server_hostname=self.cfg['host'])
-        writer.write((f"{method} {path} HTTP/1.1\r\nHost: {host or self.cfg['host']}\r\n"
+    async def request(self, method='GET', host=None, body=b'', path='/headers', headers='', cfg=None):
+        cfg = cfg or self.cfg
+        ctx = ssl.create_default_context(cadata=cfg['ca'])
+        reader, writer = await asyncio.open_connection('127.0.0.1', int(cfg['listen']),
+            ssl=ctx, server_hostname=cfg['host'])
+        writer.write((f"{method} {path} HTTP/1.1\r\nHost: {host or cfg['host']}\r\n"
                       f"{headers}Content-Length: {len(body)}\r\nConnection: close\r\n\r\n").encode() + body)
         result = await asyncio.wait_for(reader.read(), 5)
         writer.close()
@@ -142,6 +144,166 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(Invalid):
                 await self.web.action('retry', dict(id=key))
             self.assertIn(b'403 Refused', await self.request('POST'))
+
+    async def test_pause_preserves_route_and_refuses_unsafe_resume(self):
+        with self.isolated():
+            for paused in (True, False, 'yes'):
+                with self.assertRaises(Invalid):
+                    await self.web.action('test', dict(self.cfg, paused=paused))
+            result = await self.web.action('test', dict(self.cfg, screen='basic-v1'))
+            state = await self.web.action('apply', dict(id=result['ticket']))
+            key = dict(id=state['routes'][0]['id'])
+            route = self.web.routes[key['id']]
+            # A failed durable write must leave the running service intact.
+            with self.web.db:
+                self.web.db.execute("CREATE TRIGGER reject_update BEFORE UPDATE ON routes "
+                                    "BEGIN SELECT RAISE(ABORT, 'synthetic storage failure'); END")
+            with self.assertRaisesRegex(Invalid, 'Could not save'):
+                await self.web.action('pause', key)
+            self.assertTrue(route.accepting)
+            self.assertIn(b'200 OK', await self.request())
+            with self.web.db:
+                self.web.db.execute('DROP TRIGGER reject_update')
+            with self.assertRaisesRegex(Invalid, 'software change is staged'):
+                await self.web.action('pause', key, staged=lambda: True)
+            ctx = ssl.create_default_context(cadata=self.cfg['ca'])
+            reader, writer = await asyncio.open_connection('127.0.0.1', int(self.cfg['listen']),
+                ssl=ctx, server_hostname=self.cfg['host'])
+            try:
+                async with asyncio.timeout(3):
+                    while not route.tasks:
+                        await asyncio.sleep(0.01)
+                calls = self.calls
+                state = await self.web.action('pause', key)
+                self.assertEqual(await asyncio.wait_for(reader.read(), 3), b'')
+                self.assertFalse(route.accepting)
+                self.assertEqual(self.calls, calls)
+            finally:
+                writer.close()
+            self.assertFalse(state['routes'])
+            self.assertFalse(state['failed'])
+            self.assertEqual(state['paused'][key['id']]['mode'], 'block')
+            self.assertTrue(self.web.requires_pause())
+            self.assertTrue(self.web.requires_screen())
+            self.assertNotIn('PRIVATE KEY', json.dumps(state))
+            with self.assertRaises(OSError):
+                await self.request()
+            with self.assertRaisesRegex(Invalid, 'reserved by a paused service'):
+                await self.web.action('test', self.cfg)
+            await self.web.close()
+            self.web = WebServices(self.root / 'state', '127.0.0.1')
+            await self.web.restore()
+            self.assertEqual(self.calls, calls)
+            self.assertIn(key['id'], self.web.snapshot()['paused'])
+            change = self.replacement(key['id'])
+            state = await self.web.action('replace', change)
+            self.assertIn(key['id'], state['paused'])
+            with self.assertRaises(OSError):
+                await self.request()
+            with patch('pr0tect.web_services.WebService.probe', side_effect=Invalid('Fixture destination unavailable')):
+                with self.assertRaisesRegex(Invalid, 'Fixture destination unavailable'):
+                    await self.web.action('resume', key)
+            self.assertIn('Fixture destination unavailable', self.web.snapshot()['paused'][key['id']]['problem'])
+            conflict = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
+            async with conflict:
+                with self.assertRaisesRegex(Invalid, 'Listener unavailable'):
+                    await self.web.action('resume', key)
+                self.assertIn(key['id'], self.web.snapshot()['paused'])
+            with self.web.db:
+                self.web.db.execute("CREATE TRIGGER reject_update BEFORE UPDATE ON routes "
+                                    "BEGIN SELECT RAISE(ABORT, 'synthetic storage failure'); END")
+            with self.assertRaisesRegex(Invalid, 'Could not save'):
+                await self.web.action('resume', key)
+            self.assertTrue(self.web.requires_pause())
+            with self.assertRaises(OSError):
+                await self.request()
+            with self.web.db:
+                self.web.db.execute('DROP TRIGGER reject_update')
+            state = await self.web.action('resume', key)
+            self.assertFalse(state['paused'])
+            self.assertFalse(self.web.requires_pause())
+            self.assertEqual(state['routes'][0]['id'], key['id'])
+            self.assertEqual(state['routes'][0]['delivered'], 0)
+            self.assertEqual(ssl.PEM_cert_to_DER_cert(change['cert']), await self.presented())
+            before = self.calls
+            self.assertIn(b'403 Refused', await self.request('POST'))
+            self.assertIn(b'403 Refused', await self.request(path='/../fixture'))
+            self.assertEqual(self.calls, before)
+            self.assertIn(b'200 OK', await self.request())
+            # Remove a paused route permanently, including its reserved port.
+            await self.web.action('pause', key)
+            state = await self.web.action('remove', key)
+            self.assertFalse(state['paused'])
+            self.assertFalse(self.web.requires_pause())
+
+    async def test_pause_and_resume_leave_other_listener_available(self):
+        with self.isolated():
+            first = await self.web.action('test', self.cfg)
+            key = dict(id=(await self.web.action('apply', dict(id=first['ticket'])))['routes'][0]['id'])
+            other_cfg = dict(self.cfg, listen=free_port(), mode='monitor')
+            second = await self.web.action('test', other_cfg)
+            state = await self.web.action('apply', dict(id=second['ticket']))
+            other = next(r['id'] for r in state['routes'] if r['id'] != key['id'])
+            started = asyncio.Event()
+            continued = asyncio.Event()
+
+            async def traffic():
+                responses = 0
+                for _ in range(40):
+                    result = await self.request(cfg=other_cfg)
+                    self.assertIn(b'200 OK', result)
+                    responses += 1
+                    started.set()
+                    if responses == 5:
+                        await continued.wait()
+                return responses
+
+            task = asyncio.create_task(traffic())
+            try:
+                await asyncio.wait_for(started.wait(), 5)
+                start = time.perf_counter()
+                state = await self.web.action('pause', key)
+                pause_ms = (time.perf_counter() - start) * 1000
+                self.assertIn(key['id'], state['paused'])
+                self.assertIn(b'200 OK', await self.request(cfg=other_cfg))
+                with self.assertRaises(OSError):
+                    await self.request()
+                continued.set()
+                start = time.perf_counter()
+                await self.web.action('resume', key)
+                resume_ms = (time.perf_counter() - start) * 1000
+                self.assertEqual(await asyncio.wait_for(task, 10), 40)
+                self.assertIn(b'403 Refused', await self.request('POST'))
+                by_id = {r['id']: r for r in self.web.snapshot()['routes']}
+                self.assertEqual((by_id[other]['delivered'], by_id[other]['errors']), (41, 0))
+                print('WEB_PAUSE_SMOKE ' + json.dumps(dict(other_responses=41, other_errors=0,
+                    pause_ms=round(pause_ms, 3), resume_ms=round(resume_ms, 3))), flush=True)
+            finally:
+                if not task.done():
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+
+    async def test_offline_recovery_preserves_paused_state(self):
+        with self.isolated():
+            result = await self.web.action('test', dict(self.cfg, screen='basic-v1'))
+            state = await self.web.action('apply', dict(id=result['ticket']))
+            key = dict(id=state['routes'][0]['id'])
+            await self.web.action('pause', key)
+            archive, secret, target = self.root / 'paused.enc', self.root / 'key', self.root / 'offline'
+            web_backup.write_new(secret, b'x'*32)
+            self.assertEqual(web_backup.save(self.root / 'state', secret, archive), 1)
+            self.assertEqual(web_backup.restore(archive, secret, target), 1)
+            await self.web.close()
+            self.web = WebServices(target, '127.0.0.1')
+            calls = self.calls
+            await self.web.restore()
+            self.assertFalse(self.web.routes)
+            self.assertIn(key['id'], self.web.snapshot()['paused'])
+            self.assertEqual(self.calls, calls)
+            with self.assertRaises(OSError):
+                await self.request()
+            await self.web.action('resume', key)
+            self.assertIn(b'403 Refused', await self.request(path='/../fixture'))
 
     async def test_check_failure_and_recovery_do_not_count_as_traffic(self):
         with self.isolated():
@@ -431,6 +593,14 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.calls, before)
             with self.assertRaises(Invalid):
                 await self.web.action('replace', self.replacement(row['id']))
+            key = dict(id=row['id'])
+            state = await self.web.action('pause', key)
+            self.assertEqual(state['paused'][row['id']]['protocol'], 'http')
+            with self.assertRaises(OSError):
+                await self.plain_request(cfg)
+            state = await self.web.action('resume', key)
+            self.assertFalse(state['paused'])
+            self.assertIn(b'403 Refused', await self.plain_request(cfg, 'POST'))
             await self.web.close()
             self.web = WebServices(self.root / 'state', '127.0.0.1')
             await self.web.restore()

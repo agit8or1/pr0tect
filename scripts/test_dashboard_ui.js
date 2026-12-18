@@ -26,12 +26,13 @@ vm.runInNewContext(source.replace('function webHealth(r){',
 
 // Gateway snapshots use UTC. A review result has a check time but no running listener.
 const live=context.window.live;
-const listenerCounts=(routes,failed={})=>Array.from(live.webTotals({routes,failed}),pair=>pair[1]);
-assert.deepEqual(listenerCounts([]),[0,0,0,0,0,0,0]);
+const listenerCounts=(routes,failed={},paused={})=>Array.from(live.webTotals({routes,failed,paused}),pair=>pair[1]);
+assert.deepEqual(listenerCounts([]),[0,0,0,0,0,0,0,0]);
 const activeRoute={running:true,mode:'block',delivered:3,matches:2,blocked:1,errors:0};
 assert.deepEqual(listenerCounts([activeRoute,{...activeRoute,mode:'monitor',blocked:0,errors:1},
- {...activeRoute,running:false}],{saved:'Port busy'}),[2,2,1,9,6,2,1]);
-assert.deepEqual(listenerCounts([],{saved:'Unavailable'}),[0,1,0,0,0,0,0]);
+ {...activeRoute,running:false}],{saved:'Port busy'}),[2,2,0,1,9,6,2,1]);
+assert.deepEqual(listenerCounts([],{saved:'Unavailable'}),[0,1,0,0,0,0,0,0]);
+assert.deepEqual(listenerCounts([],{}, {saved:{host:"example.test"}}),[0,0,1,0,0,0,0,0]);
 const ruleCard={...activeRoute,profile:'forms',id:'fixture',reasons:{rule:0,uninspected:0},
  rules:[{id:'example',method:'POST',path:'/orders',kind:'json',required:['order_id']}]};
 assert.match(live.webRulePanel(ruleCard),/order_id/);

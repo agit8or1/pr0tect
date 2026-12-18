@@ -443,7 +443,7 @@ function softwarePage(){
   panel=`<h2>${r.operation==='install'?'Review GitHub build':'Review rollback'}</h2>
    <p>Revision <code>${esc(r.revision)}</code></p><p>Package SHA-256 <code>${esc(r.package_sha256)}</code></p>
    <p>Confirm the revision against the one in your terminal. This runs the selected build’s gateway test and changes the next launch.</p>
-   ${data.managed?'<p>Saved basic request indicator rules require a compatible build. Once a change is staged, adding services and rule changes are paused until the next build starts. Mode changes and removal remain available. Check protection after restart.</p>':''}
+   ${data.managed?'<p>Saved indicator rules and paused services require a compatible build. Once a change is staged, adding services, pausing, resuming and selected rule edits wait until the next build starts. Mode changes and removal remain available. Check protection after restart.</p>':''}
    ${data.managed?'<p>Read the code with <code>sudo journalctl -u pr0tect -n 10 --no-pager</code></p>':''}
    <label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>
    <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;

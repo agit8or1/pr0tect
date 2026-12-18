@@ -341,12 +341,13 @@ function webHealth(r){
   r.running?'No client requests seen. Send a request through the gateway, then choose Refresh.':'Client traffic unknown. Restore the listener first.';
  return `<p>${result}${checked}</p><p>${traffic}</p>`;
 }
-function webTotals({routes,failed}){
+function webTotals({routes,failed,paused={}}){
  const total=key=>routes.reduce((sum,r)=>sum+r[key],0);
  const running=routes.filter(r=>r.running);
  return [
   ['Listening',running.length],
-  ['Stopped',routes.length-running.length+Object.keys(failed).length],
+  ['Stopped unexpectedly',routes.length-running.length+Object.keys(failed).length],
+  ['Paused',Object.keys(paused).length],
   ['Enforcing policy',running.filter(r=>r.mode==='block').length],
   ['Responses relayed',total('delivered')],
   ['Matched policy',total('matches')],
@@ -408,13 +409,13 @@ function webReplacement(id){
  const key=esc(id);
  return `<details class="customForm"><summary>Replace certificate</summary>
  <p>Issuer hook route ID <code>${key}</code>. The gateway checks for queued renewals every minute.</p>
- <p>Choose a new PEM chain for this website and its matching unencrypted private key. New connections will use the replacement. A stopped listener stays stopped until you retry it.</p>
+ <p>Choose a new PEM chain for this website and its matching unencrypted private key. New connections will use the replacement. A stopped or paused listener stays inactive until you retry or resume it.</p>
  <div class="customPair"><label>New certificate chain<input type="file" id="chain-${key}"></label>
  <label>New private key<input type="file" id="key-${key}"></label></div>
  ${button('web:replace:'+key,'Save certificate','primary')}</details>`;
 }
 function webHome(){
- const {routes,failed,address,as_of}=data.web;
+ const {routes,failed,paused={},address,as_of}=data.web;
  return `<div class="titlebar"><div><h1>Web services</h1>
  <p>Gateway ${esc(address)} · Snapshot ${esc(timeLabel(as_of))}</p>
  <p>Choose Refresh for current results. Lab traffic, decoys and connection checks are excluded.</p></div>
@@ -423,15 +424,24 @@ function webHome(){
  <section class="surface onboard" aria-label="Live web totals">
  <h2>Live web totals</h2>
  ${dl(webTotals(data.web))}
- <p>Each listener counts from its latest start. Removing a listener removes its counts. Policy matches include both monitored and blocked requests.</p></section>
- ${!routes.length&&!Object.keys(failed).length?`<section class="surface"><h2>No services connected</h2>
+ <p>Each listener counts from its latest start. Paused and removed services do not contribute to the traffic totals. Policy matches include both monitored and blocked requests.</p></section>
+ ${!routes.length&&!Object.keys(failed).length&&!Object.keys(paused).length?`<section class="surface"><h2>No services connected</h2>
  <p>Choose Add service to check your first website. Start in monitoring mode to see what would be blocked. You control when clients reach the gateway.</p>
  <p>Have the website name and private server IP ready. HTTPS also requires a certificate chain and private key.</p></section>`:''}
+ ${Object.entries(paused).map(([id,r])=>`<section class="surface onboard"><div class="heading"><h2>${esc(r.host)}</h2>
+ <span class="badge amber">Paused · No traffic</span></div>
+ <p>${esc(address)}:${esc(r.listen)} → ${esc(r.address)}:${esc(r.port)} · ${r.protocol==='http'?'HTTP · Unencrypted':'HTTPS'}</p>
+ <p>Listener closed. No requests are forwarded or blocked. The destination, certificate and rules are saved. This service stays paused after a restart.</p>
+ <p>Saved mode: ${r.mode==='block'?'Blocking':'Monitoring only'}. Resume checks the destination and opens the reserved gateway port in that mode.</p>
+ ${r.problem?'<strong role="alert">Resume failed · '+esc(r.problem)+'</strong>':''}
+ ${data.web.renewals?.[id]?'<p>'+esc(data.web.renewals[id])+'</p>':''}
+ ${r.protocol==='http'?'':webReplacement(id)}
+ <div class="wizActions">${button('web:resume:'+esc(id),'Resume service','primary')}${button('web:remove:'+esc(id),'Remove permanently')}</div></section>`).join('')}
  ${Object.entries(failed).map(([id,reason])=>`<section class="surface"><h2>Stopped · Blocking inactive</h2><p>${esc(reason)}</p>
  <p>Retry checks the server and reopens the saved port with the same settings. Remove deletes the settings and key.</p>
  ${data.web.renewals?.[id]?'<p>'+esc(data.web.renewals[id])+'</p>':''}
  ${data.web.failed_http?.includes(id)?'HTTP · Unencrypted':webReplacement(id)}
- <div class="wizActions">${button('web:retry:'+esc(id),'Retry start','primary')}${button('web:remove:'+esc(id),'Remove')}</div></section>`).join('')}
+ <div class="wizActions">${button('web:retry:'+esc(id),'Retry start','primary')}${button('web:pause:'+esc(id),'Keep paused')}${button('web:remove:'+esc(id),'Remove permanently')}</div></section>`).join('')}
  ${routes.map(r=>`<section class="surface onboard"><div class="heading"><h2>${esc(r.host)}</h2>
  <span class="badge ${r.running&&r.mode==='block'?'teal':'amber'}">${!r.running?'Stopped':r.mode==='block'?'Blocking':'Monitoring only'}</span></div>
  <p>${esc(address)}:${esc(r.listen)} → ${esc(r.address)}:${esc(r.port)} · ${r.protocol==='http'?'HTTP · Unencrypted on both connections':'HTTPS · '+webCertificate(r,as_of)}</p>
@@ -446,7 +456,7 @@ function webHome(){
  ${webRulePanel(r)}
  ${data.web.renewals?.[r.id]?'<p>'+esc(data.web.renewals[r.id])+'</p>':''}
  ${r.protocol==='http'?'':webReplacement(r.id)}
- <div class="wizActions">${button('web:check:'+r.id,'Check server')}${button('web:remove:'+r.id,'Remove')}${button('web:'+(r.mode==='block'?'monitor':'block')+':'+r.id,r.mode==='block'?'Switch to monitoring':'Enable blocking','primary')}</div></section>`).join('')}`;
+ <div class="wizActions">${button('web:check:'+r.id,'Check server')}${button('web:pause:'+r.id,'Pause service')}${button('web:remove:'+r.id,'Remove permanently')}${button('web:'+(r.mode==='block'?'monitor':'block')+':'+r.id,r.mode==='block'?'Switch to monitoring':'Enable blocking','primary')}</div></section>`).join('')}`;
 }
 document.addEventListener('change',event=>{
  if(event.target.id!=='wProtocol')return;
@@ -498,8 +508,11 @@ async function webAction(command,id){
  let ruleId;
  if(command==='remove-rule')[id,ruleId]=id.split('~');
  const r=data.web.routes.find(row=>row.id===id);
+ const pausedRow=data.web.paused?.[id];
  if(command==='remove-rule'&&(!r||!confirm('Remove this rule from '+r.host+'?')))return;
- if(command==='remove'&&!confirm('Stop '+(r?.host||id)+' and delete its configuration and key? Clients using this listener will lose access.'))return;
+ if(command==='pause'&&!confirm('Close the listener for '+(r?.host||data.web.failed[id]||id)+'? Clients using it will lose access. Settings and the key stay saved. Resume is required to reopen it.'))return;
+ if(command==='resume'&&(!pausedRow||!confirm('Check the destination and reopen '+pausedRow.host+' in '+(pausedRow.mode==='block'?'blocking':'monitoring')+' mode? DNS and firewall settings stay unchanged.')))return;
+ if(command==='remove'&&!confirm('Stop '+(r?.host||pausedRow?.host||id)+' and delete its configuration and key? Clients using this listener will lose access.'))return;
  if(command==='block'&&(!r||!confirm('Block requests outside this policy for '+r.host+'? '+webPolicy(r))))return;
  if(command==='monitor'&&(!r||!confirm('Stop blocking policy violations for '+r.host+'? Requests will still be checked.')))return;
  if(command==='test'){
@@ -531,7 +544,7 @@ async function webAction(command,id){
     input.removeAttribute('aria-describedby');
    }
    body={id,cert:await webFile('chain-'+id),key:await webFile('key-'+id)};
-   if(!confirm('Replace the gateway certificate for '+(r?.host||data.web.failed[id])+'?')){notice.textContent='';return;}
+   if(!confirm('Replace the gateway certificate for '+(r?.host||pausedRow?.host||data.web.failed[id])+'?')){notice.textContent='';return;}
    notice.textContent='Saving certificate…';
   }
   if(command==='apply')body={id:webTicket};
@@ -566,7 +579,8 @@ async function webAction(command,id){
     command==='screen'?'Request indicator setting saved. Test normal traffic before blocking.':
     command==='add-rule'?'Rule saved. Test it in monitoring mode.':
     command==='remove-rule'?'Rule removed.':command==='replace'?
-    (result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):
+    (result.paused?.[id]?'Certificate saved. Service remains paused.':result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):
+    command==='pause'?'Service paused. Configuration remains saved.':command==='resume'?'Service resumed. Verify client traffic below.':
     command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Verify client traffic below.':'Services refreshed.';
   }
  }catch(e){

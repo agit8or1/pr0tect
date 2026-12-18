@@ -298,7 +298,7 @@ class Dashboard(LocalHTTP):
                     staged=(lambda: self.software.next_launch()['state'] == 'staged') if self.software else None)
             except Invalid as error:
                 result = dict(error=str(error), field=getattr(error, 'field', None))
-                if head.target == b'/api/web/check':
+                if head.target in (b'/api/web/check', b'/api/web/resume'):
                     result['status'] = self.web.snapshot()
             except (ValueError, RecursionError):
                 raise Refused(400) from None
@@ -314,7 +314,8 @@ class Dashboard(LocalHTTP):
                 # check cannot race a saved policy change.
                 async with self.web.lock:
                     result = await self.software.request(operation, code[0] if code else b'',
-                                                         requires_screen=self.web.requires_screen())
+                                                         requires_screen=self.web.requires_screen(),
+                                                         requires_pause=self.web.requires_pause())
             else:
                 result = await self.software.request(operation, code[0] if code else b'')
             return 'application/json', json.dumps(result).encode()

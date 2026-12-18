@@ -9,7 +9,7 @@ On a new installation, open the private setup link to choose an administrator us
 3. Verify the management connection before uploading the gateway's PEM chain and matching unencrypted private key. Use an isolated test identity. Under **Advanced**, change the server port (443) or private listener port (8443) or add a private issuer for server verification. Each listener needs its own port from 1024 to 65535, excluding management port 8787.
 4. **Check connection** sends HEAD / without credentials and never follows redirects. Review the HTTP status. A login challenge or a redirect can mean TLS succeeded while the application still needs a separate functional test. The review expires in two minutes. If the connection fails, correct the indicated setting, then choose **Check connection** again. The form retains your choices while it stays open.
 5. Review the addresses and policy, then start the listener. This saves the route and opens the selected port on the VM's private address. No DNS or firewall changes are made. Requests sent directly to the server bypass the gateway.
-6. From an isolated client, send a normal request to the gateway using the configured hostname and port. Select **Refresh** and confirm the forwarded count increases. Test the site's normal workflows before switching modes. **Switch to monitoring** keeps forwarding. **Remove** ends active connections and deletes the saved route. Restore client routing first.
+6. From an isolated client, send a normal request to the gateway using the configured hostname and port. Select **Refresh** and confirm the forwarded count increases. Test the site's normal workflows before switching modes. **Switch to monitoring** keeps forwarding. **Pause service** closes the listener but preserves its settings. **Remove permanently** ends active connections and deletes the saved route. Restore client routing first.
 
 ## Add an isolated HTTP service
 
@@ -50,7 +50,7 @@ The counters show how many requests were screened, how many matched at least one
 
 Monitoring records matches and forwards requests. Blocking refuses matching requests before contacting the destination. A body that is compressed, unsupported, malformed or outside inspection limits is counted as unavailable. This pack alone does not block such a body. Method, size, source and configured JSON rules may still refuse it. Request headers, responses, file uploads, opaque transports, comprehensive normalization and other exploit patterns are outside its scope. There is no CVE-specific signature feed, automatic threat update or claim of full WAF coverage. Legitimate content may match these patterns. Test application workflows in monitoring mode before enabling blocking.
 
-The saved pack survives restart and encrypted route recovery. A candidate selected through the UI must declare support in its verified package metadata when a saved route has the pack enabled, including stopped routes. An older build without support cannot be selected through this UI while the pack is saved. Keep protection intact; do not turn off protections merely to force a downgrade. During a staged software switch, adding services and changing the indicator pack, adding rules or changing source controls are paused until the next build starts. Monitoring mode and removal remain available. A manual repair or rollback outside the UI still needs a separate compatibility and offline recovery rehearsal.
+The saved pack survives restart and encrypted route recovery. A candidate selected through the UI must declare support in its verified package metadata when a saved route has the pack enabled, including stopped routes. An older build without support cannot be selected through this UI while the pack is saved. Keep protection intact; do not turn off protections merely to force a downgrade. During a staged software switch, adding services, pausing, resuming, changing the indicator pack, adding rules and changing source controls wait until the next build starts. Monitoring mode and removal remain available. A manual repair or rollback outside the UI still needs a separate compatibility and offline recovery rehearsal.
 
 ## Read the live dashboard
 
@@ -60,7 +60,7 @@ The saved pack survives restart and encrypted route recovery. A candidate select
 - **Matched policy** counts a request once even when both method and size match. A monitored match can also be forwarded. **Denied by policy** counts policy refusals. Do not add these three totals together.
 - **Request errors** includes protocol and exchange failures. Review the individual listener and check the destination before changing policy.
 
-Totals cover each listener since its latest start. Removal discards that listener's counters. Restart clears all counts. The separate demo lab cannot populate this view.
+Totals cover each listener since its latest start. Paused and removed listeners do not contribute to the counters. Resuming starts new counters. Restart clears all counts. The separate demo lab cannot populate this view.
 
 ## Interpret a connection check
 
@@ -79,9 +79,19 @@ During review and on the service card, the gateway certificate warning begins 30
 
 Both modes reject unsupported protocol upgrades, malformed requests, oversized headers and requests above 1 MiB. Responses are buffered up to 4 MiB. Each service allows 16 active connections. A request has a 12-second exchange limit. Clients explicitly sending Connection: keep-alive can make up to 32 sequential requests, with five seconds to submit each subsequent request. Every request uses the current policy. Denials close the connection. HTTPS can reuse a verified, length-delimited upstream session only within the same client connection. Requests are never retried automatically. There are 16 service slots. Streaming, WebSockets, direct certificate issuance and HTTP/2 are outside this wizard's scope.
 
-Configuration and unencrypted TLS keys persist in the service account's private directory at /var/lib/pr0tect/web-services. Restrict access to the VM and its backups. Restart restores listeners and resets counters. **Server status unknown** means there has been no connection check since that restart. Choose **Check server**. This tests the destination only. **Last client request** records a request reaching the listener even if it was blocked. Check the snapshot time and choose **Refresh** to see newer results.
+Configuration and unencrypted TLS keys persist in the service account's private directory at /var/lib/pr0tect/web-services. Restrict access to the VM and its backups. Restart restores active listeners and resets counters. Intentionally paused listeners stay inactive. **Server status unknown** means there has been no connection check since that restart. Choose **Check server**. This tests the destination only. **Last client request** records a request reaching the listener even if it was blocked. Check the snapshot time and choose **Refresh** to see newer results.
 
-If a saved listener cannot restart because its port is occupied, resolve the conflict and choose **Retry start**. This checks the destination again and reopens the saved port with the original policy. A failed retry preserves the settings and key. **Remove** deletes both. Rolling back to a build without the wizard stops these listeners.
+If a saved listener cannot restart because its port is occupied, resolve the conflict and choose **Retry start**. This checks the destination again and reopens the saved port with the original policy. A failed retry preserves the settings and key. **Keep paused** prevents a failed listener from restarting. **Remove permanently** deletes both. Rolling back to a build without the wizard stops these listeners.
+
+## Pause and resume a service
+
+Use **Pause service** in Web services when you need to stop forwarding temporarily. Confirm the interruption first. This closes the listening socket, cancels active gateway exchanges and saves the inactive state. Requests that already reached the destination cannot be undone. The destination, gateway port, certificate/key, source controls, request rules and selected monitoring or blocking mode remain saved. It does not modify DNS, firewall rules or direct access to the destination. Clients routed through the listener will lose access until it resumes.
+
+A paused service appears separately from a failed listener and contributes no traffic or blocking counts. Its gateway port is reserved within pr0tect, but another application outside pr0tect may occupy that port. To reopen it, choose **Resume service** and confirm the saved mode. pr0tect checks the destination and its certificate (HTTPS), binds the saved port, commits the active state, and only then admits gateway traffic. If any check or save fails, the service stays paused. Correct the destination or port conflict and retry. Resuming resets listener counters. Check client traffic and normal workflows from an isolated client.
+
+On a paused HTTPS listener, **Replace certificate** updates the saved identity without opening the port. The issuer hook can also renew its saved identity. A paused route stays paused across service restart and encrypted route backup/recovery. A candidate selected through the UI must declare pause support when paused routes exist. Do not resume a listener merely to force an older build. Manual repair and rollback require separate compatibility and recovery checks. While a software change is staged, pause and resume are unavailable until the next build starts; removal and switching active listeners to monitoring remain available.
+
+This control is an interruption, not transparent failover or emergency bypass. The operator must decide how clients reach the service during maintenance.
 
 ## Replace a gateway certificate
 
@@ -121,7 +131,7 @@ python -m pr0tect.web_backup save "$KEY_FILE" "$ARCHIVE" "$ROUTE_DIR"
 python -m pr0tect.web_backup restore "$KEY_FILE" "$ARCHIVE" "$STAGING_DIR"
 ```
 
-The read-only snapshot includes saved routes, rule settings, issuer certificates and unencrypted gateway keys **inside the encrypted archive**. It excludes operators, MFA, session state, counters, lab policies and application binaries. Keep the AES-256-GCM key separately and retain it for the lifetime of the backups. Losing it prevents recovery. Do not upload either file to support channels.
+The read-only snapshot includes saved routes, intentional pause state, rule settings, issuer certificates and unencrypted gateway keys **inside the encrypted archive**. It excludes operators, MFA, session state, counters, lab policies and application binaries. Keep the AES-256-GCM key separately and retain it for the lifetime of the backups. Losing it prevents recovery. Do not upload either file to support channels.
 
 Restore authenticates the archive, checks the settings and writes an inactive database under an owner-only directory. Existing destinations are refused. The restored database contains plaintext key material. Secure or dispose of the staging directory after testing. Verify the expected route count, certificate validity, server trust, ports and matching application revision on an isolated recovery VM before considering activation. Restoring an older archive can also restore old policy or revoked credentials. This command never starts a service or replaces an installation.
 
@@ -134,7 +144,7 @@ python -m unittest discover -s scripts -p test_web_services.py
 PYTHONPATH=. python scripts/check_web_wizard.py Wizard.test_browser
 ```
 
-Tests use separate loopback addresses and disposable certificates. The Chromium fixture pins a temporary dashboard key and uses the actual enrollment and session handlers. It checks password correction, a time-based code, the empty dashboard, narrow-screen layout, failed connection and correction, a port conflict at activation, zero initial counts, monitoring, indicator settings and match counts, blocking and loss of contact with the server. Separate socket tests cover restoring a stopped listener without deleting it.
+Tests use separate loopback addresses and disposable certificates. The Chromium fixture pins a temporary dashboard key and uses the actual enrollment and session handlers. It checks password correction, a time-based code, the empty dashboard, narrow-screen layout, failed connection and correction, a port conflict at activation, zero initial counts, monitoring, indicator settings and match counts, blocking, paused-state recovery after a port conflict, and loss of contact with the server. Separate socket tests cover restoring a stopped listener without deleting it.
 
 These are automated checks. Human review should confirm that a new administrator can distinguish the public name from the destination, choose the right certificate files and tell when a client has actually used the gateway. Private LAN routing, production trust and authenticator app scanning still need separate verification.
 
