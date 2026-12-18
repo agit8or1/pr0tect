@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/352a65c11c6be8840313b674a7d11a2c573a761d) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/466d87b4118097392b4922caa4cc4fe3547d2d14) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `385b242f3eb6d4aa71c451dfc1987bb28ce12831a52dc7f00aa0d162c60431fc` |
-| Canonical review subject | `a590498daf1486b02c8965dbadf501b8b3c8eb3a95207051194a0476860e4a85` |
+| Package file table | `b4b3d34732298f1701141dcaf6a4638e87029a643f0b203695ba898428a74a5b` |
+| Canonical review subject | `c9e417fa968d9b010c6b0d684991e42b184a64c4df80ef146223e0447f8e257b` |
 
 ## Review scope
 
@@ -57,3 +57,5 @@ A detached packet can contain a publisher signature over the subject and a separ
 Keep the report and keys outside the public repository. Only a digest, timestamp and result are returned. The [tests](../scripts/test_release_review.py) use disposable keys and fictional findings. There is no release signing identity in this repository.
 
 Review the [live request indicator pack](WEB_SERVICES.md#review-basic-request-indicators) for bounded parsing, detection gaps, false positives, per-request count semantics, downgrade compatibility and privacy. Its three literal patterns are not a comprehensive WAF signature set. Review the distinction between unavailable-body counters and actual enforcement. No independent assessment has been granted.
+
+Review the [persistent route pause and resume](WEB_SERVICES.md#pause-and-resume-a-service) for interruption semantics, startup and backup behavior, failed storage writes, late TLS callbacks, separate listener isolation and downgrade compatibility. The local checks are not independent review.
