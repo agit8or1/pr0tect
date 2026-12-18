@@ -1,6 +1,6 @@
 # pr0tect gateway installation and operations
 
-See [Network traffic coverage](BETA31.md) to verify inspection by route and review matched requests. No software inventory is required.
+See [Network traffic coverage](BETA31.md) for inspections by route and [Known exploits](BETA32.md) for network vector filters. No software inventory is required.
 
 See [Customers and HTTP scan rules](BETA23.md) for organization access and dashboard counts. See the [beta.20 menu guide](BETA20.md) for current tool locations. In older versions **Updates** is called **Software updates**.
 
