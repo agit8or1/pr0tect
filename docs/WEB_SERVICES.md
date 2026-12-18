@@ -185,3 +185,5 @@ The [hosted run](https://github.com/agit8or1/pr0tect/actions/runs/50066557791) r
 ### December 18 pause and resume smoke
 
 A [local synthetic two-listener fixture](../scripts/test_web_services.py) measured 0.573 ms for pause and 17.856 ms for resume, with 41 expected responses and zero errors on the other listener. The result is from a shared runner with loopback destinations, not a production outage guarantee or P6-05 capacity result. Separate checks exercise storage write refusal, closed active connections, port reservation, failed destination and port checks, certificate replacement while paused, persistence and encrypted offline recovery.
+
+The [full local regression](TEST_READINESS.md#december-18-verification) repeated the two-listener fixture (pause 0.968 ms, resume 28.011 ms); the [hosted fixture](https://github.com/agit8or1/pr0tect/actions/runs/50308000130/job/155178671047) measured 1.022 ms and 10.807 ms. Both returned 41 expected responses and zero errors on the unaffected listener. The timings reflect the isolated fixture only, not latency at customer sites.
