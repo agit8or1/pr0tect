@@ -334,13 +334,17 @@ function webCertificate(r,asOf){
 }
 function webHealth(r){
  const checked=r.checked_at?' · '+esc(timeLabel(r.checked_at)):'';
- const result=r.check_error?'Check failed · '+esc(r.check_error):r.checked?
-  'Last check · HTTP '+esc(r.checked)+(r.checked>=300?' · '+webProbeAdvice(r.checked):''):
-  'Server status unknown. Choose Check server to test the connection.';
+ let label='Status unknown', tone='amber', result='Waiting for the first automatic check. Choose Check server to test now.';
+ if(!r.running){label='Checks inactive';result='Restore the listener before relying on automatic checks.';}
+ else if(r.check_state==='stale'){label='Status unknown · Check stale';result='No completed check in the last three minutes. Choose Check server to retry.';}
+ else if(r.check_state==='failed'){label='Check failed';tone='coral';result=esc(r.check_error||'Could not verify the destination. Choose Check server to retry.');}
+ else if(r.check_state==='responding'){label='Destination responding';tone='teal';result='Last check · HTTP '+esc(r.checked)+' · The root path answered.';}
+ else if(r.check_state==='review'){label='Review destination response';result='Last check · HTTP '+esc(r.checked)+' · '+webProbeAdvice(r.checked);}
  const traffic=r.last?'Last client request · '+esc(timeLabel(r.last)):
   r.running?'No client requests seen. Send a request through the gateway, then choose Refresh.':'Client traffic unknown. Restore the listener first.';
- return `<p>${result}${checked}</p><p>${traffic}</p>`;
+ return `<p><span class="badge ${tone}">${label}</span> · ${result}${checked}</p><p>${traffic}</p>`;
 }
+const webNeedsAttention=r=>!r.running||r.check_state!=='responding'||Boolean(r.problem);
 function webTotals({routes,failed,paused={}}){
  const total=key=>routes.reduce((sum,r)=>sum+r[key],0);
  const running=routes.filter(r=>r.running);
@@ -348,6 +352,7 @@ function webTotals({routes,failed,paused={}}){
   ['Listening',running.length],
   ['Stopped unexpectedly',routes.length-running.length+Object.keys(failed).length],
   ['Paused',Object.keys(paused).length],
+  ['Needs attention',routes.filter(webNeedsAttention).length+Object.keys(failed).length],
   ['Enforcing policy',running.filter(r=>r.mode==='block').length],
   ['Responses relayed',total('delivered')],
   ['Matched policy',total('matches')],
@@ -418,12 +423,13 @@ function webHome(){
  const {routes,failed,paused={},address,as_of}=data.web;
  return `<div class="titlebar"><div><h1>Web services</h1>
  <p>Gateway ${esc(address)} · Snapshot ${esc(timeLabel(as_of))}</p>
- <p>Choose Refresh for current results. Lab traffic, decoys and connection checks are excluded.</p></div>
+ <p>Choose Refresh for current results. Active services check their destination about once a minute. Checks, lab traffic and decoys are excluded from client counts.</p></div>
  <div class="wizActions">${button('web:status','Refresh')}${button('web:new','+ Add service','primary')}</div></div>
  <div role="status" id="webMessage"></div>
  <section class="surface onboard" aria-label="Live web totals">
  <h2>Live web totals</h2>
  ${dl(webTotals(data.web))}
+ <p>Needs attention includes stopped listeners, unverified destination checks and last traffic warnings. Paused services are separate. A successful destination check is not proof of client access or application security.</p>
  <p>Each listener counts from its latest start. Paused and removed services do not contribute to the traffic totals. Policy matches include both monitored and blocked requests.</p></section>
  ${!routes.length&&!Object.keys(failed).length&&!Object.keys(paused).length?`<section class="surface"><h2>No services connected</h2>
  <p>Choose Add service to check your first website. Start in monitoring mode to see what would be blocked. You control when clients reach the gateway.</p>
@@ -490,6 +496,7 @@ function webForm(){
  <div class="customPair"><label>Server port<input id="wPort" value="443"></label><label>Gateway port<input id="wListen" value="8443"></label></div>
  <label id="wIssuer">Private CA for server verification (optional)<input type="file" id="wCA"></label></details>
  <p id="wProbe">Check connection verifies TLS and sends one HEAD request to / on the destination.</p>
+ <p>Once started, pr0tect repeats the destination check about once a minute without credentials or client traffic. Failed checks report a warning; they do not change forwarding or blocking.</p>
  <div class="wizActions">${button('web:home','Cancel')}${button('web:test','Check connection','primary')}</div></div>
  <div id="webReview" hidden></div><p id="webMessage" role="status"></p></section>`;
 }

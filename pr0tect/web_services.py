@@ -8,6 +8,7 @@ import secrets
 import sqlite3
 import ssl
 import tempfile
+import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
@@ -25,6 +26,9 @@ from .transport import (MAX_HEADERS, IdleClose, Message, OriginSession, Refused,
 
 SESSION_REQUESTS = 32
 NEXT_REQUEST_TIMEOUT = 5
+HEALTH_INTERVAL = 60
+HEALTH_STALE = 180
+HEALTH_CONCURRENCY = 4
 
 LABEL = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
 FIELDS = {'host', 'address', 'port', 'listen', 'mode', 'profile', 'cert', 'key', 'ca'}
@@ -138,6 +142,9 @@ class WebService:
         self.matches = self.blocked = self.delivered = self.errors = 0
         self.last = self.checked = self.checked_at = None
         self.check_error = ''
+        self.checked_monotonic = None
+        self.check_lock = asyncio.Lock()
+        self.health_task = None
         self.problem = ''
         self.reasons = dict(method=0, size=0, rule=0, uninspected=0,
                             source_allow=0, source_reputation=0, source_country=0, unmapped=0)
@@ -149,15 +156,51 @@ class WebService:
                              authority=self.cfg['host'], session=session)
 
     async def check(self):
-        try:
-            self.checked = await self.probe()
-            self.check_error = ''
-        except Invalid as exc:
-            self.checked = None
-            self.check_error = str(exc)
-            raise
-        finally:
-            self.checked_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
+        async with self.check_lock:
+            try:
+                self.checked = await self.probe()
+                self.check_error = ''
+            except Invalid as exc:
+                self.checked = None
+                self.check_error = str(exc)
+                self.stamp_check()
+                raise
+            self.stamp_check()
+
+    def stamp_check(self):
+        self.checked_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
+        self.checked_monotonic = time.monotonic()
+
+    def running(self):
+        return bool(self.accepting and self.server and self.server.is_serving() and
+                    (not self.expiry or datetime.now(timezone.utc) < self.expiry))
+
+    def check_state(self):
+        if self.checked_monotonic is None:
+            return 'unknown'
+        if time.monotonic() - self.checked_monotonic >= HEALTH_STALE:
+            return 'stale'
+        if self.check_error or self.checked is None:
+            return 'failed'
+        return 'responding' if 200 <= self.checked < 300 else 'review'
+
+    async def background_check(self, slots, due):
+        async with slots:
+            # Recheck after waiting for a slot. Paused/stopped routes must
+            # never initiate new probes, and a manual check takes precedence.
+            if (not self.running() or self.check_lock.locked() or
+                    (self.checked_monotonic is not None and time.monotonic() - self.checked_monotonic < due)):
+                return
+            try:
+                await self.check()
+            except Invalid:
+                pass  # The failed result is already visible on the service.
+            except Exception:
+                # A failed background check must not present an old success.
+                # Do not expose internal exception details to the dashboard.
+                self.checked = None
+                self.check_error = 'Automatic check unavailable. Choose Check server to retry.'
+                self.stamp_check()
 
     async def probe(self):
         head = h11.Request(method=b'HEAD', target=b'/', headers=[(b'host', self.cfg['host'].encode())])
@@ -205,9 +248,16 @@ class WebService:
         self.accepting = False
         if self.server:
             self.server.close()
-            for task in list(self.tasks):
-                task.cancel()
-            await asyncio.gather(*self.tasks, return_exceptions=True)
+        tasks = list(self.tasks)
+        if self.health_task:
+            tasks.append(self.health_task)
+        # Close the listener and cancel traffic and probes before the first
+        # await, so probe cleanup cannot delay the interruption.
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        self.health_task = None
+        if self.server:
             await self.server.wait_closed()
             self.server = None
 
@@ -306,7 +356,7 @@ class WebService:
                     rules=[dict(id=rule_id(r), method=r['method'], path=r['route'], kind=r['kind'],
                                 required=r.get('schema', {}).get('required', []))
                            for r in self.cfg.get('rules', [])],
-                    running=bool(not expired and self.server and self.server.is_serving()),
+                    running=self.running(),
                     sources=self.cfg.get('sources'),
                     screen=self.cfg.get('screen'),
                     screening=dict(requests=self.screened, matches=self.screen_matches,
@@ -315,6 +365,7 @@ class WebService:
                     delivered=self.delivered, matches=self.matches, blocked=self.blocked, errors=self.errors,
                     last=self.last, checked=self.checked, reasons=self.reasons.copy(),
                     checked_at=self.checked_at, check_error=self.check_error,
+                    check_state=self.check_state(),
                     problem='Gateway certificate expired. Replace the certificate.' if expired else self.problem)
 
 
@@ -328,6 +379,8 @@ class WebServices:
         self.db.execute('CREATE TABLE IF NOT EXISTS renewals (id TEXT PRIMARY KEY, cert TEXT NOT NULL, secret TEXT NOT NULL)')
         self.renewal_status = {}
         self.watcher = None
+        self.health_watcher = None
+        self.health_slots = asyncio.Semaphore(HEALTH_CONCURRENCY)
         self.address = address
         self.routes = {}
         self.failed = {}
@@ -402,6 +455,30 @@ class WebServices:
             except sqlite3.Error:
                 # A failed transaction leaves the delivery queued for retry.
                 continue
+
+    async def check_health(self, due=HEALTH_INTERVAL):
+        """Bounded, direct destination checks with no route-edit lock or client counts."""
+        now = time.monotonic()
+        scheduled = []
+        for route in tuple(self.routes.values()):
+            if (not route.running() or route.health_task or route.check_lock.locked() or
+                    (route.checked_monotonic is not None and now - route.checked_monotonic < due)):
+                continue
+            task = asyncio.create_task(route.background_check(self.health_slots, due))
+            route.health_task = task
+            scheduled.append((route, task))
+        try:
+            if scheduled:
+                await asyncio.gather(*(task for _, task in scheduled), return_exceptions=True)
+        finally:
+            for route, task in scheduled:
+                if route.health_task is task:
+                    route.health_task = None
+
+    async def watch_health(self, interval=10):
+        while True:
+            await self.check_health()
+            await asyncio.sleep(interval)
 
     async def restore(self):
         await self.process_renewals(startup=True)
@@ -687,6 +764,10 @@ class WebServices:
             raise FieldError('listen', 'This gateway port is reserved by a paused service. Choose another port.')
 
     async def close(self):
+        if self.health_watcher:
+            self.health_watcher.cancel()
+            await asyncio.gather(self.health_watcher, return_exceptions=True)
+            self.health_watcher = None
         if self.watcher:
             self.watcher.cancel()
             await asyncio.gather(self.watcher, return_exceptions=True)

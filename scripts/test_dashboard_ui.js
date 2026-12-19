@@ -27,12 +27,14 @@ vm.runInNewContext(source.replace('function webHealth(r){',
 // Gateway snapshots use UTC. A review result has a check time but no running listener.
 const live=context.window.live;
 const listenerCounts=(routes,failed={},paused={})=>Array.from(live.webTotals({routes,failed,paused}),pair=>pair[1]);
-assert.deepEqual(listenerCounts([]),[0,0,0,0,0,0,0,0]);
-const activeRoute={running:true,mode:'block',delivered:3,matches:2,blocked:1,errors:0};
+assert.deepEqual(listenerCounts([]),[0,0,0,0,0,0,0,0,0]);
+const activeRoute={running:true,mode:'block',delivered:3,matches:2,blocked:1,errors:0,check_state:'responding'};
 assert.deepEqual(listenerCounts([activeRoute,{...activeRoute,mode:'monitor',blocked:0,errors:1},
- {...activeRoute,running:false}],{saved:'Port busy'}),[2,2,0,1,9,6,2,1]);
-assert.deepEqual(listenerCounts([],{saved:'Unavailable'}),[0,1,0,0,0,0,0,0]);
-assert.deepEqual(listenerCounts([],{}, {saved:{host:"example.test"}}),[0,0,1,0,0,0,0,0]);
+ {...activeRoute,running:false}],{saved:'Port busy'}),[2,2,0,2,1,9,6,2,1]);
+assert.deepEqual(listenerCounts([],{saved:'Unavailable'}),[0,1,0,1,0,0,0,0,0]);
+assert.deepEqual(listenerCounts([],{}, {saved:{host:"example.test"}}),[0,0,1,0,0,0,0,0,0]);
+assert.equal(listenerCounts([{...activeRoute,check_state:'stale'}, {...activeRoute,check_state:'failed'},
+ {...activeRoute,check_state:'review'}, {...activeRoute,check_state:'unknown'}, {...activeRoute,problem:'Failed request'}])[3],5);
 const ruleCard={...activeRoute,profile:'forms',id:'fixture',reasons:{rule:0,uninspected:0},
  rules:[{id:'example',method:'POST',path:'/orders',kind:'json',required:['order_id']}]};
 assert.match(live.webRulePanel(ruleCard),/order_id/);
@@ -57,9 +59,14 @@ assert.doesNotMatch(expiry('<unsafe>'),/<unsafe>/);
 assert.equal(live.webProbeAdvice(200),'');
 for(const [checked,expected] of [[302,/did not follow/],[401,/credentials/],[403,/sign-in/],
  [404,/application path/],[405,/HEAD/],[429,/Rate limited/],[400,/server logs/]]){
- assert.match(live.webHealth({checked,running:true}),expected);
+ assert.match(live.webHealth({checked,running:true,check_state:'review'}),expected);
 }
-assert.doesNotMatch(live.webHealth({check_error:'Unavailable',checked:302}),/Redirect/);
+assert.doesNotMatch(live.webHealth({check_error:'Unavailable',checked:302,running:true,check_state:'failed'}),/Redirect/);
+assert.match(live.webHealth({checked:200,running:true,check_state:'responding'}),/Destination responding/);
+assert.match(live.webHealth({checked:200,running:true,check_state:'stale'}),/Check stale/);
+assert.doesNotMatch(live.webHealth({checked:200,running:true,check_state:'stale'}),/Destination responding|HTTP 200/);
+assert.match(live.webHealth({running:true,check_state:'unknown'}),/Status unknown/);
+assert.match(live.webHealth({running:false,check_state:'responding'}),/Checks inactive/);
 
 const click=action=>document.events.click({target:{closest(){return {dataset:{action}}}}});
 assert.equal($('versionNumber').textContent,'v'+initial.releases.versions[0].version);

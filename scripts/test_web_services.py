@@ -1,5 +1,6 @@
 """Real TLS sockets with two loopback addresses, no connection outside the fixture."""
 import asyncio
+from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 import ipaddress
 import json
@@ -118,6 +119,152 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             await self.web.action('remove', key)
             await self.web.restore()
             self.assertFalse(self.web.routes)
+
+    async def restart_origin(self):
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(self.root / 'server.pem')
+
+        async def count(reader, writer):
+            self.calls += 1
+            await echo(reader, writer)
+
+        self.origin = await asyncio.start_server(count, '127.0.0.2', int(self.cfg['port']), ssl=ctx)
+        self.addAsyncCleanup(self.origin.wait_closed)
+        self.addCleanup(self.origin.close)
+
+    async def test_automatic_destination_check_and_recovery(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            saved = await self.web.action('apply', dict(id=review['ticket']))
+            key = dict(id=saved['routes'][0]['id'])
+            route = self.web.routes[key['id']]
+            self.assertEqual(route.status()['check_state'], 'responding')
+            calls = self.calls
+            # A recent activation check is not repeated immediately.
+            await self.web.check_health()
+            self.assertEqual(self.calls, calls)
+            self.origin.close()
+            await self.origin.wait_closed()
+            route.checked_monotonic -= 181
+            self.assertEqual(route.status()['check_state'], 'stale')
+            self.web.health_watcher = asyncio.create_task(self.web.watch_health(0.01))
+            async with asyncio.timeout(3):
+                while route.status()['check_state'] != 'failed':
+                    await asyncio.sleep(0.01)
+            failed = route.status()
+            self.assertIn('Connection refused', failed['check_error'])
+            self.assertIsNone(failed['checked'])
+            self.assertTrue(failed['running'])
+            self.assertEqual(failed['mode'], 'block')
+            await self.restart_origin()
+            route.checked_monotonic -= 61
+            async with asyncio.timeout(3):
+                while route.status()['check_state'] != 'responding':
+                    await asyncio.sleep(0.01)
+            recovered = route.status()
+            self.assertEqual(recovered['checked'], 200)
+            self.assertFalse(recovered['check_error'])
+            for field in ('matches', 'blocked', 'errors', 'delivered'):
+                self.assertEqual(recovered[field], 0)
+            self.assertIsNone(recovered['last'])
+            self.assertIn(b'403 Refused', await self.request('POST'))
+            self.assertIn(b'200 OK', await self.request())
+            await self.web.action('pause', key)
+            calls = self.calls
+            await self.web.check_health(due=0)
+            self.assertEqual(self.calls, calls)
+            self.assertIn(key['id'], self.web.snapshot()['paused'])
+            await self.web.action('resume', key)
+            self.assertEqual(self.web.routes[key['id']].status()['check_state'], 'responding')
+
+    async def test_health_check_cancelled_by_pause(self):
+        with self.isolated():
+            review = await self.web.action('test', self.cfg)
+            saved = await self.web.action('apply', dict(id=review['ticket']))
+            key = dict(id=saved['routes'][0]['id'])
+            route = self.web.routes[key['id']]
+            entered, cancelled = asyncio.Event(), asyncio.Event()
+
+            async def pending_probe():
+                entered.set()
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    cancelled.set()
+
+            before = route.checked_at
+            with patch.object(route, 'probe', pending_probe):
+                check = asyncio.create_task(self.web.check_health(due=0))
+                try:
+                    await asyncio.wait_for(entered.wait(), 3)
+                    await asyncio.wait_for(self.web.action('pause', key), 3)
+                    await asyncio.wait_for(check, 3)
+                    self.assertTrue(cancelled.is_set())
+                    self.assertEqual(route.checked_at, before)
+                    self.assertIsNone(route.health_task)
+                    self.assertFalse(route.running())
+                finally:
+                    check.cancel()
+                    await asyncio.gather(check, return_exceptions=True)
+            self.assertIn(key['id'], self.web.paused)
+
+    async def test_health_concurrency_does_not_hold_listener_or_edit_lock(self):
+        with self.isolated(), ExitStack() as stack:
+            plain = await self.plain_origin()
+            listeners = []
+            for _ in range(5):
+                cfg = dict(plain, listen=free_port())
+                review = await self.web.action('test', cfg)
+                saved = await self.web.action('apply', dict(id=review['ticket']))
+                key = saved['routes'][-1]['id']
+                listeners.append((key, cfg, self.web.routes[key]))
+            entered, release = asyncio.Event(), asyncio.Event()
+            active = peak = started = 0
+
+            async def pending_probe():
+                nonlocal active, peak, started
+                active += 1
+                started += 1
+                peak = max(peak, active)
+                if active == 4:
+                    entered.set()
+                try:
+                    await release.wait()
+                    return 200
+                finally:
+                    active -= 1
+
+            for _, _, route in listeners:
+                stack.enter_context(patch.object(route, 'probe', pending_probe))
+            checks = asyncio.create_task(self.web.check_health(due=0))
+            try:
+                await asyncio.wait_for(entered.wait(), 3)
+                self.assertEqual(peak, 4)
+                # Four outstanding probes consume all probe slots, not the
+                # listener's client slots or the configuration edit lock.
+                t0 = time.perf_counter()
+                self.assertIn(b'200 OK', await self.plain_request(listeners[0][1]))
+                self.assertIn(b'403 Refused', await self.plain_request(listeners[0][1], 'POST'))
+                elapsed = (time.perf_counter() - t0) * 1000
+                await asyncio.wait_for(self.web.action('pause', dict(id=listeners[-1][0])), 3)
+                self.assertEqual(started, 4)
+                self.assertIn(listeners[-1][0], self.web.paused)
+                release.set()
+                await asyncio.wait_for(checks, 3)
+                self.assertEqual(active, 0)
+                self.assertEqual(peak, 4)
+                self.assertEqual(started, 4)
+                for i, (_, _, route) in enumerate(listeners[:-1]):
+                    status = route.status()
+                    self.assertEqual(status['check_state'], 'responding')
+                    self.assertEqual(status['delivered'], int(i == 0))
+                    self.assertEqual(status['blocked'], int(i == 0))
+                    self.assertEqual(status['errors'], 0)
+                print('WEB_HEALTH_SMOKE', json.dumps(dict(probe_peak=peak, queued_cancelled=1,
+                    client_responses=2, client_errors=0, client_ms=round(elapsed, 3))))
+            finally:
+                checks.cancel()
+                await asyncio.gather(checks, return_exceptions=True)
 
 
     async def test_resume_saved_route_after_port_conflict(self):

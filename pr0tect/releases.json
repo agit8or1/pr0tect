@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.5",
+      "date": "2026-12-19",
+      "title": "Live destination health",
+      "changes": [
+        "Automatically check active HTTP and HTTPS destinations about once a minute without changing policy or client traffic counts.",
+        "Show unknown, stale, failed, review and responding states separately from client traffic and a Needs attention count.",
+        "Cancel in-flight background checks when a listener is paused or removed. Retry without changing the saved protection mode."
+      ]
+    },
+    {
       "version": "0.1.0-dev.4",
       "date": "2026-12-18",
       "title": "Pause and recover live web services",
