@@ -2,7 +2,7 @@
 
 **Hold installation.** The target for December 21, 2026 is an isolated web rehearsal with a report of every unfinished roadmap item. Full functionality remains the installation criterion. A web rehearsal alone cannot meet that criterion.
 
-## Evidence as of December 18
+## Evidence as of December 19
 
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
@@ -79,6 +79,12 @@ The separate hosted origins matrix runs six synthetic workflows against IIS on W
 - Targeted local socket tests passed (19), software update tests passed (19), dashboard Python tests passed (7) and JavaScript checks passed. A two-listener loopback rehearsal recorded 41 responses and zero errors on the other listener during pause and resume. Local measurements are shared-runner smoke evidence, not dedicated capacity evidence.
 - Local readiness exercise completed with exit 2 (HOLD): 408 Python tests, 400 passes, eight skips, zero failures. The signed trial, rollback under traffic, operations restore, timed HTTPS outage, DNS, mail, identity, infrastructure and five-second synthetic RD Gateway transport exercises completed. The 113 application files and both downloaded installer pins match their Git blobs.
 - [Hosted verification](https://github.com/agit8or1/pr0tect/actions/runs/50308000130) passed the authenticated browser fixture (first setup, correction, onboarding, pause, conflicting port on resume, successful retry and blocking), 408 Python tests (402 passes, six skips), disposable systemd enabled state, private login, restart and API authentication, and fresh/upgrade/reversal package checks. The local Chromium binary was unavailable; hosted Chromium supplies automated browser evidence, not human usability review. The optional origins matrix was skipped; December 16 evidence is unchanged. Second-runner isolated restore passed with no listeners activated. No acceptance credit or installation authorization.
+
+## December 19 verification
+
+- [Candidate v0.1.0-dev.5](https://github.com/agit8or1/pr0tect/commit/35092f634616897f6aba716f09022758f680c354) adds automatic live [destination health](WEB_SERVICES.md#destination-health) checks about once a minute, four scheduled probes at most, and explicit unknown, stale, failed, review and responding states. The dashboard distinguishes destination results from routed client traffic, and the Needs attention total excludes intentionally paused routes. Health checking never modifies rules or forwarding mode.
+- Local socket tests (22), version (1), dashboard (7) and JavaScript rendering checks passed. A synthetic outage and recovery changed the destination status while the listener remained in blocking mode. A five-listener fixture stalled four probes, cancelled the queued fifth by pausing its route, and verified two expected client responses in 5.970 ms with zero errors. The local Chromium binary was missing, so hosted browser evidence is required. The full readiness and hosted checks are in progress.
+- [Paired pilot capacity smoke](CAPACITY.md#december-19-regression-check) returned 4,160 expected responses, 260 requests/s in each of four intervals and no audit write losses. HTTP/1.1 met the added-latency limits in this short sample; HTTP/2 missed them. Dedicated target capacity remains open. No new acceptance credit or installation authorization.
 
 ## Outstanding acceptance evidence
 

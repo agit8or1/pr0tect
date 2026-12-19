@@ -56,6 +56,22 @@ The saved pack survives restart and encrypted route recovery. A candidate select
 
 **Live web totals** uses the saved web listeners. A new installation starts at zero. **Listening** counts active listeners, **Stopped** includes failed starts and **Enforcing policy** counts only running listeners in blocking mode. Choose **Refresh** after sending a client request. A successful **Check server** alone leaves the traffic counters unchanged.
 
+### Destination health
+
+After starting a listener, pr0tect checks the configured destination about once a minute. The check is a direct HEAD request to /, using the saved private address, server port and DNS name (including TLS verification in HTTPS mode). It does not send credentials, follow redirects, traverse the gateway listener or count as client traffic. The scheduled checks use at most four concurrent connections, each with a four-second limit. Paused or stopped listeners are excluded; stopping a route also cancels its pending check. A failed check does not change the saved policy, route or client blocking mode.
+
+Choose **Refresh** for a current dashboard snapshot or **Check server** to retry immediately. The **Needs attention** total includes inactive listeners that stopped unexpectedly, unknown/stale/failed checks, destination responses needing review and last traffic warnings. Intentionally paused routes count separately.
+
+| Destination label | Meaning |
+| --- | --- |
+| Destination responding | The root path returned a recent HTTP 2xx. Test actual application workflows separately. |
+| Review destination response | The destination replied, but returned a non-2xx status below 500. Follow the status-specific advice. |
+| Check failed | The destination was unreachable, could not be verified, returned HTTP 5xx or the check could not complete. Check the server and retry. |
+| Status unknown / Check stale | No completed check yet or the last completed check is at least three minutes old. Do not infer health from an earlier result. |
+| Checks inactive | The listener is not running. Restore it before relying on automatic checks. |
+
+The destination result and last client request are independent. A responding destination with no client traffic may mean that DNS or routing does not yet point to the gateway. Automatic checks do not confirm that the public route is reachable, authentication works, or protection is comprehensive. Check the snapshot time; the UI refresh is manual so it does not discard unsaved rule or certificate inputs.
+
 - **Responses relayed** counts forwarded server responses, including upstream errors. Check the response itself to confirm application success.
 - **Matched policy** counts a request once even when both method and size match. A monitored match can also be forwarded. **Denied by policy** counts policy refusals. Do not add these three totals together.
 - **Request errors** includes protocol and exchange failures. Review the individual listener and check the destination before changing policy.
@@ -79,7 +95,7 @@ During review and on the service card, the gateway certificate warning begins 30
 
 Both modes reject unsupported protocol upgrades, malformed requests, oversized headers and requests above 1 MiB. Responses are buffered up to 4 MiB. Each service allows 16 active connections. A request has a 12-second exchange limit. Clients explicitly sending Connection: keep-alive can make up to 32 sequential requests, with five seconds to submit each subsequent request. Every request uses the current policy. Denials close the connection. HTTPS can reuse a verified, length-delimited upstream session only within the same client connection. Requests are never retried automatically. There are 16 service slots. Streaming, WebSockets, direct certificate issuance and HTTP/2 are outside this wizard's scope.
 
-Configuration and unencrypted TLS keys persist in the service account's private directory at /var/lib/pr0tect/web-services. Restrict access to the VM and its backups. Restart restores active listeners and resets counters. Intentionally paused listeners stay inactive. **Server status unknown** means there has been no connection check since that restart. Choose **Check server**. This tests the destination only. **Last client request** records a request reaching the listener even if it was blocked. Check the snapshot time and choose **Refresh** to see newer results.
+Configuration and unencrypted TLS keys persist in the service account's private directory at /var/lib/pr0tect/web-services. Restrict access to the VM and its backups. Restart restores active listeners and resets counters. Intentionally paused listeners stay inactive. Destination health starts unknown until a check completes. Choose **Check server** or wait for an automatic check. This tests the destination only. **Last client request** records a request reaching the listener even if it was blocked. Check the snapshot time and choose **Refresh** to see newer results.
 
 If a saved listener cannot restart because its port is occupied, resolve the conflict and choose **Retry start**. This checks the destination again and reopens the saved port with the original policy. A failed retry preserves the settings and key. **Keep paused** prevents a failed listener from restarting. **Remove permanently** deletes both. Rolling back to a build without the wizard stops these listeners.
 
@@ -187,3 +203,8 @@ The [hosted run](https://github.com/agit8or1/pr0tect/actions/runs/50066557791) r
 A [local synthetic two-listener fixture](../scripts/test_web_services.py) measured 0.573 ms for pause and 17.856 ms for resume, with 41 expected responses and zero errors on the other listener. The result is from a shared runner with loopback destinations, not a production outage guarantee or P6-05 capacity result. Separate checks exercise storage write refusal, closed active connections, port reservation, failed destination and port checks, certificate replacement while paused, persistence and encrypted offline recovery.
 
 The [full local regression](TEST_READINESS.md#december-18-verification) repeated the two-listener fixture (pause 0.968 ms, resume 28.011 ms); the [hosted fixture](https://github.com/agit8or1/pr0tect/actions/runs/50308000130/job/155178671047) measured 1.022 ms and 10.807 ms. Both returned 41 expected responses and zero errors on the unaffected listener. The timings reflect the isolated fixture only, not latency at customer sites.
+
+
+### December 19 destination health smoke
+
+The [local five-listener test](../scripts/test_web_services.py) held four background probes pending with a fifth queued. Two real loopback client exchanges returned the expected allowed and denied results in 5.970 ms, without errors. Pausing the fifth listener cancelled its queued check without waiting for the other probes. A separate TLS fixture recovered from a refused destination connection without resetting counters or changing blocking mode. The local tests are not a target capacity measurement; they demonstrate independent client and probe paths and safe cancellation.

@@ -163,3 +163,15 @@ The [local readiness run](TEST_READINESS.md#december-16-verification) on the v0.
 | HTTP/2 | 258.714 | 2,602 | 0 | 0 | 543.768 ms |
 
 The isolated rollback fixture maintained 199 background connections in each case. Both rates exceeded 250 requests/s and the restored request completed within the recovery budget. This is a ten-second, shared-runner recovery exercise. It does not establish the 15-minute paired latency results, recovery on the target hardware, or live listener capacity.
+
+
+## December 19 regression check
+
+The [v0.1.0-dev.5 candidate](https://github.com/agit8or1/pr0tect/commit/35092f634616897f6aba716f09022758f680c354) completed a [four-run paired smoke](capacity-smoke-20261219.jsonl) on a shared Linux runner with four assigned gateway CPUs, one origin CPU and four client CPUs. Each run held 200 TLS connections open, warmed for two seconds and measured four seconds at 260 offered requests/s. The pilot gateway is separate from the installed live web listeners.
+
+| Protocol | Requests/s off | Requests/s on | Added read p95 ms | Added JSON p95 ms | Added read p99 ms | Added JSON p99 ms | Latency limits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| HTTP/1.1 | 260.000 | 260.000 | +0.091 | −0.934 | −0.334 | −6.746 | Met |
+| HTTP/2 | 260.000 | 260.000 | +6.006 | +7.386 | +37.844 | +40.538 | Miss |
+
+All four runs returned 1,040 expected responses with an observation for each, zero errors and zero lost writes. Both inspected runs reported zero gaps; each disabled control had 1,040 intentional gaps. Maximum average CPU was 11.13% of four CPUs and maximum process RSS was 210.23 MiB. These four-second, same-host samples cannot explain the HTTP/2 latency miss or satisfy the dedicated 15-minute trials. Keep P6-05 open.
