@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/466d87b4118097392b4922caa4cc4fe3547d2d14) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/35092f634616897f6aba716f09022758f680c354) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `b4b3d34732298f1701141dcaf6a4638e87029a643f0b203695ba898428a74a5b` |
-| Canonical review subject | `c9e417fa968d9b010c6b0d684991e42b184a64c4df80ef146223e0447f8e257b` |
+| Package file table | `fbe57f9965c0efb2cd870b3279bd7e25b1befce8ba19bf66ceb1fd6330bc0813` |
+| Canonical review subject | `caaefc7c197b148718b63976f699b45da063f58b92ed1e13bb8261dcc3c10be8` |
 
 ## Review scope
 
@@ -59,3 +59,5 @@ Keep the report and keys outside the public repository. Only a digest, timestamp
 Review the [live request indicator pack](WEB_SERVICES.md#review-basic-request-indicators) for bounded parsing, detection gaps, false positives, per-request count semantics, downgrade compatibility and privacy. Its three literal patterns are not a comprehensive WAF signature set. Review the distinction between unavailable-body counters and actual enforcement. No independent assessment has been granted.
 
 Review the [persistent route pause and resume](WEB_SERVICES.md#pause-and-resume-a-service) for interruption semantics, startup and backup behavior, failed storage writes, late TLS callbacks, separate listener isolation and downgrade compatibility. The local checks are not independent review.
+
+Review [live destination health](WEB_SERVICES.md#destination-health) for the fixed-address, credential-free HEAD check, cancellation at pause/removal, bounded concurrent probes, stale status and distinction between destination and client traffic. Confirm the probe is safe for the intended application and measure its cost during sustained traffic on target hardware. No release approval is implied.
