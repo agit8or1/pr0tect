@@ -440,6 +440,13 @@ function webHome(){
  <p>Listener closed. No requests are forwarded or blocked. The destination, certificate and rules are saved. This service stays paused after a restart.</p>
  <p>Saved mode: ${r.mode==='block'?'Blocking':'Monitoring only'}. Resume checks the destination and opens the reserved gateway port in that mode.</p>
  ${r.problem?'<strong role="alert">Resume failed · '+esc(r.problem)+'</strong>':''}
+ ${r.destination_status?'<p>Destination check before saving · HTTP '+esc(r.destination_status)+' · '+esc(timeLabel(r.destination_checked))+' '+webProbeAdvice(r.destination_status)+'</p>':''}
+ <details class="customForm"><summary>Change destination</summary>
+ <p>Move this website to another private server without changing its name, certificate, gateway port or protection rules. Check and save sends a credential-free HEAD request. The listener stays paused until you resume it.</p>
+ <div class="customPair"><label>Destination IPv4 address<input id="dest-address-${esc(id)}" value="${esc(r.address)}" placeholder="10.0.0.20" autocomplete="off"></label>
+ <label>Destination port<input id="dest-port-${esc(id)}" value="${esc(r.port)}" inputmode="numeric" autocomplete="off"></label></div>
+ ${button('web:destination:'+esc(id),'Check and save destination','primary')}
+ <p role="status" id="destination-message-${esc(id)}"></p></details>
  ${data.web.renewals?.[id]?'<p>'+esc(data.web.renewals[id])+'</p>':''}
  ${r.protocol==='http'?'':webReplacement(id)}
  <div class="wizActions">${button('web:resume:'+esc(id),'Resume service','primary')}${button('web:remove:'+esc(id),'Remove permanently')}</div></section>`).join('')}
@@ -509,7 +516,7 @@ async function webFile(id,optional=false){
 async function webAction(command,id){
  if(!data.web||webBusy)return;
  if(command==='new'||command==='home'){webTicket=null;visit(command==='new'?'webAdd':'web');return;}
- let notice=$('webMessage');
+ let notice=command==='destination'?$('destination-message-'+id):$('webMessage');
  if(!notice)return;
  if(command==='back'){$('webFields').hidden=false;$('webReview').hidden=true;notice.textContent='';webTicket=null;return;}
  let ruleId;
@@ -538,6 +545,16 @@ async function webAction(command,id){
     cert:plain?'':await webFile('wCert'),key:plain?'':await webFile('wKey'),ca:plain?'':await webFile('wCA',true)};
   }
   if(command==='screen')body={id,enabled:!r.screen};
+  if(command==='destination'){
+   if(!pausedRow)return;
+   for(const input of [$('dest-address-'+id),$('dest-port-'+id)]){
+    input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');
+   }
+   body={id,address:$('dest-address-'+id).value.trim(),port:$('dest-port-'+id).value.trim()};
+   if(!confirm('Check and replace the saved destination for '+pausedRow.host+' with '+body.address+':'+body.port+'? The listener stays paused; all protection settings are kept.')){
+    notice.textContent='';return;
+   }
+  }
   if(command==='sources')body={id,sources:webSourceInput(id)};
   if(command==='remove-rule')body={id,rule:ruleId};
   if(command==='add-rule'){
@@ -561,7 +578,8 @@ async function webAction(command,id){
     data.web=result.status;
     visit('web');notice=$('webMessage');
    }
-   const input=command==='replace'?'chain-'+id:{host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',cert:'wCert',ca:'wCA'}[result.field];
+   const input=command==='replace'?'chain-'+id:command==='destination'?{address:'dest-address-'+id,port:'dest-port-'+id}[result.field]:
+    {host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',cert:'wCert',ca:'wCA'}[result.field];
    throw Object.assign(Error(result.error),{input});
   }
   if(command==='test'){
@@ -587,6 +605,7 @@ async function webAction(command,id){
     command==='add-rule'?'Rule saved. Test it in monitoring mode.':
     command==='remove-rule'?'Rule removed.':command==='replace'?
     (result.paused?.[id]?'Certificate saved. Service remains paused.':result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):
+    command==='destination'?'Destination saved. Service stays paused. Choose Resume service when ready.':
     command==='pause'?'Service paused. Configuration remains saved.':command==='resume'?'Service resumed. Verify client traffic below.':
     command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Verify client traffic below.':'Services refreshed.';
   }
@@ -596,7 +615,7 @@ async function webAction(command,id){
   const field=e.input&&$(e.input);
   if(field){
    field.closest('details')?.setAttribute('open','');
-   field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby','webMessage');
+   field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby',notice.id);
    field.focus();
   }
   notice.textContent=e.message==='Request refused'||e.name==='TimeoutError'||e.name==='TypeError'?'Could not confirm the result. Refresh services before retrying.':e.message;
@@ -604,6 +623,7 @@ async function webAction(command,id){
    notice.textContent=(command==='test'?'Connection check failed. ':field?'Listener did not start. ':'Start unconfirmed. ')+notice.textContent;
    if(field)notice.textContent+=' Choose Check connection to retry.';
   }
+  if(command==='destination'&&field)notice.textContent+=' Correct the setting and choose Check and save destination again.';
   notice.scrollIntoView({block:'nearest'});
  }finally{webBusy=false;}
 }

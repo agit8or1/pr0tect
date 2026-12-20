@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.6",
+      "date": "2026-12-20",
+      "title": "Destination recovery and bounded HTTP/2 writes",
+      "changes": [
+        "Check and change a paused website's private destination without deleting its public name, certificate, policy or reserved listener. Failed checks or saves preserve the previous destination.",
+        "Keep the listener paused after a successful destination change, including across restart, until the operator explicitly resumes it.",
+        "Batch HTTP/2 response frames in at most 64 KiB of body data per flush, preserving flow control, payload, audit and stream limits."
+      ]
+    },
+    {
       "version": "0.1.0-dev.5",
       "date": "2026-12-19",
       "title": "Live destination health",

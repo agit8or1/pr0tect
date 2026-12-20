@@ -237,6 +237,21 @@ class Wizard(fixtures.WebTests):
                     self.assertFalse(self.web.routes)
                     with self.assertRaises(OSError):
                         await self.request()
+                    await page.get_by_text('Change destination', exact=True).click()
+                    bad_port = fixtures.free_port()
+                    await page.get_by_label('Destination port', exact=True).fill(bad_port)
+                    page.once('dialog', lambda dialog: dialog.accept())
+                    await page.get_by_text('Check and save destination', exact=True).click()
+                    await expect(page.locator('[id^="destination-message-"]')).to_contain_text('Could not reach')
+                    await expect(page.get_by_label('Destination IPv4 address', exact=True)).to_have_value(self.cfg['address'])
+                    await expect(page.get_by_label('Destination port', exact=True)).to_have_value(bad_port)
+                    await expect(page.get_by_label('Destination port', exact=True)).to_have_attribute('aria-invalid','true')
+                    await page.get_by_label('Destination port', exact=True).fill(self.cfg['port'])
+                    page.once('dialog', lambda dialog: dialog.accept())
+                    await page.get_by_text('Check and save destination', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('Destination saved')
+                    await expect(page.get_by_text('Paused · No traffic', exact=True)).to_be_visible()
+                    self.assertFalse(self.web.routes)
                     # Keep the configuration when the listener cannot be reopened.
                     conflict = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
                     async with conflict:

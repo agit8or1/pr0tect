@@ -11,6 +11,9 @@ from h2.settings import SettingCodes
 from .transport import HOP, MAX_HEADERS, MAX_REQUEST, IdleClose, Message, Refused, _outgoing, validate_request, values
 
 
+RESPONSE_BATCH = 65536
+
+
 def translate(headers, host, port):
     pseudo = {k: v for k, v in headers if k.startswith(b':')}
     fields = [(k, v) for k, v in headers if not k.startswith(b':')]
@@ -61,8 +64,10 @@ class Stream:
         return events
 
     async def flush(self):
-        self.writer.write(self.conn.data_to_send())
-        await self.writer.drain()
+        pending = self.conn.data_to_send()
+        if pending:
+            self.writer.write(pending)
+            await self.writer.drain()
 
     async def read(self, host, port):
         if not self.initialized:
@@ -100,17 +105,24 @@ class Stream:
         body = message.body
         self.conn.send_headers(self.stream, headers, end_stream=not body)
         self.started = True
-        offset = 0
+        offset = batched = 0
         while offset < len(body):
             count = min(self.conn.local_flow_control_window(self.stream),
-                        self.conn.max_outbound_frame_size, len(body) - offset)
+                        self.conn.max_outbound_frame_size, len(body) - offset,
+                        RESPONSE_BATCH - batched)
             if count <= 0:
                 await self.flush()
+                batched = 0
                 await self.receive()
                 continue
             self.conn.send_data(self.stream, body[offset:offset+count], end_stream=offset+count == len(body))
             offset += count
-            await self.flush()
+            batched += count
+            # Coalesce legal HTTP/2 frames into bounded TLS writes. Flush
+            # before waiting for flow-control credit and at the response end.
+            if batched == RESPONSE_BATCH and offset < len(body):
+                await self.flush()
+                batched = 0
         if not reuse:
             self.conn.close_connection()
         await self.flush()

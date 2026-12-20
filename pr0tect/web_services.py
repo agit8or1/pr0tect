@@ -535,8 +535,8 @@ class WebServices:
         if command == 'status' and not obj:
             return self.snapshot()
         async with self.lock:
-            if staged and command in ('test', 'apply', 'screen', 'add-rule', 'sources', 'pause', 'resume') and staged():
-                raise Invalid('A software change is staged. Verify the next running build before adding services, changing rules or pausing or resuming a listener.')
+            if staged and command in ('test', 'apply', 'screen', 'add-rule', 'sources', 'pause', 'resume', 'destination') and staged():
+                raise Invalid('A software change is staged. Verify the next running build before changing services or rules.')
             try:
                 return await self.change(command, obj)
             except sqlite3.Error:
@@ -586,6 +586,35 @@ class WebServices:
         key = obj.get('id')
         if command == 'replace':
             self.replace_certificate(key, obj)
+            return self.snapshot()
+        if command == 'destination':
+            if (type(key) is not str or key not in self.paused or
+                    set(obj) != {'id', 'address', 'port'} or
+                    any(type(obj[k]) is not str for k in ('address', 'port'))):
+                raise Invalid('Pause the service before changing its destination.')
+            row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
+            if not row:
+                raise Invalid('Refresh services and try again.')
+            try:
+                cfg = json.loads(row[0])
+                validate(cfg, self.address)
+                if cfg.get('paused') is not True:
+                    raise Invalid('Pause the service before changing its destination.')
+            except (ValueError, TypeError, RecursionError):
+                raise Invalid('Check the saved service settings before changing the destination.') from None
+            # Reuse the public name, protocol, private issuer, key and all
+            # policies. The explicit probe never opens the gateway listener.
+            cfg.update(address=obj['address'], port=obj['port'])
+            candidate = WebService(cfg, self.address)
+            await candidate.check()
+            view = self.paused_view(cfg)
+            with self.db:
+                changed = self.db.execute('UPDATE routes SET config=? WHERE id=? AND config=?',
+                                          (json.dumps(cfg), key, row[0]))
+                if changed.rowcount != 1:
+                    raise Invalid('Service changed. Refresh before saving the destination.')
+            view.update(destination_status=candidate.checked, destination_checked=candidate.checked_at)
+            self.paused[key] = view
             return self.snapshot()
         if command == 'screen':
             if (type(key) is not str or key not in self.routes or set(obj) != {'id', 'enabled'}

@@ -292,6 +292,72 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
                 await self.web.action('retry', dict(id=key))
             self.assertIn(b'403 Refused', await self.request('POST'))
 
+    async def test_move_paused_destination_keeps_policy_and_old_config_on_failure(self):
+        with self.isolated():
+            result = await self.web.action('test', dict(self.cfg, screen='basic-v1'))
+            state = await self.web.action('apply', dict(id=result['ticket']))
+            key = state['routes'][0]['id']
+            identity = dict(id=key)
+            original = self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0]
+            change = dict(id=key, address=self.cfg['address'], port=free_port())
+            with self.assertRaisesRegex(Invalid, 'Pause'):
+                await self.web.action('destination', change)
+            self.assertEqual(self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0], original)
+            await self.web.action('pause', identity)
+            original = self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0]
+            with self.assertRaisesRegex(Invalid, 'software change is staged'):
+                await self.web.action('destination', change, staged=lambda: True)
+            with self.assertRaisesRegex(Invalid, 'Could not reach'):
+                await self.web.action('destination', change)
+            with self.assertRaises(Invalid):
+                await self.web.action('destination', dict(change, address='127.0.0.1'))
+            self.assertEqual(self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0], original)
+
+            # A separate TLS origin with the same website identity.
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(self.root / 'server.pem')
+            calls = 0
+            async def replacement(reader, writer):
+                nonlocal calls
+                calls += 1
+                await echo(reader, writer)
+
+            second = await asyncio.start_server(replacement, '127.0.0.2', 0, ssl=context)
+            async with second:
+                change['port'] = str(second.sockets[0].getsockname()[1])
+                with self.web.db:
+                    self.web.db.execute("CREATE TRIGGER reject_update BEFORE UPDATE ON routes "
+                                        "BEGIN SELECT RAISE(ABORT, 'synthetic storage failure'); END")
+                with self.assertRaisesRegex(Invalid, 'Could not save'):
+                    await self.web.action('destination', change)
+                self.assertEqual(self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0], original)
+                self.assertEqual(self.web.snapshot()['paused'][key]['port'], self.cfg['port'])
+                with self.web.db:
+                    self.web.db.execute('DROP TRIGGER reject_update')
+                saved = await self.web.action('destination', change)
+                self.assertFalse(saved['routes'])
+                self.assertEqual(saved['paused'][key]['port'], change['port'])
+                self.assertEqual(saved['paused'][key]['destination_status'], 200)
+                self.assertNotIn('PRIVATE KEY', json.dumps(saved))
+                persisted = json.loads(self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0])
+                self.assertEqual(persisted, dict(json.loads(original), port=change['port']))
+                with self.assertRaises(OSError):
+                    await self.request()
+                await self.web.close()
+                self.web = WebServices(self.root / 'state', '127.0.0.1')
+                await self.web.restore()
+                self.assertEqual(self.web.snapshot()['paused'][key]['port'], change['port'])
+                await self.web.action('resume', identity)
+                route = self.web.routes[key]
+                self.assertEqual(route.cfg['mode'], 'block')
+                self.assertEqual(route.cfg['screen'], 'basic-v1')
+                old_calls = self.calls
+                before = calls
+                self.assertIn(b'200 OK', await self.request())
+                self.assertIn(b'403 Refused', await self.request('POST'))
+                self.assertEqual(self.calls, old_calls)
+                self.assertEqual(calls, before+1)
+
     async def test_pause_preserves_route_and_refuses_unsafe_resume(self):
         with self.isolated():
             for paused in (True, False, 'yes'):
