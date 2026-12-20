@@ -109,6 +109,16 @@ On a paused HTTPS listener, **Replace certificate** updates the saved identity w
 
 This control is an interruption, not transparent failover or emergency bypass. The operator must decide how clients reach the service during maintenance.
 
+### Change a paused destination
+
+When a website moves to a different private server address or port, pause its listener first (or choose **Keep paused** if the listener failed to restore). Open **Change destination** and enter the replacement address and port. For example, move HTTPS from a test server at `10.0.0.20:443` to a test server at `10.0.0.21:443`. The website's DNS name, gateway port, protocol, certificate/key, origin trust, request rules and selected protection mode stay unchanged.
+
+Choose **Check and save destination** and confirm. The check sends HEAD / directly without credentials, follows no redirects and uses the saved website identity and trust settings. A failed validation, connection or storage write preserves the old saved destination and leaves the listener paused. Correct the field and retry. An uncertain management connection requires refreshing to confirm which destination was saved. A response from the new server is not proof that the application works or that the route is ready for clients.
+
+After a successful save the service still has no listener. Review the checked HTTP status and destination address, then choose **Resume service** when ready. Resume checks the saved destination again and preserves the selected policy. Verify an actual client request through the gateway. The new destination and the paused state are durable across restart and encrypted route backups. To undo the move, pause and check and save the previous reachable server.
+
+Changing the public name, protocol or private issuer is outside this edit operation. If the gateway certificate is expired, replace it while paused before changing the destination. DNS and firewall settings are not modified.
+
 ## Replace a gateway certificate
 
 1. Obtain a renewed PEM certificate chain and matching unencrypted key through your issuer. Keep each file under 20 KB. Use a trusted management session.
@@ -210,3 +220,8 @@ The [full local regression](TEST_READINESS.md#december-18-verification) repeated
 The [local five-listener test](../scripts/test_web_services.py) held four background probes pending with a fifth queued. Two real loopback client exchanges returned the expected allowed and denied results in 5.970 ms, without errors. Pausing the fifth listener cancelled its queued check without waiting for the other probes. A separate TLS fixture recovered from a refused destination connection without resetting counters or changing blocking mode. The local tests are not a target capacity measurement; they demonstrate independent client and probe paths and safe cancellation.
 
 The full local suite repeated the five-listener smoke in 6.673 ms for the two client exchanges. The [hosted checks](https://github.com/agit8or1/pr0tect/actions/runs/50492433664/job/155797751809) repeated it in 6.551 ms, with four outstanding probes, the fifth cancelled, two correct responses and no errors in either run. The browser separately showed a failed automatic check, a manual retry while the destination was down, a responding destination after recovery and continued blocking. These are synthetic automated results; human usability review and dedicated capacity remain open.
+
+
+### December 20 destination move verification
+
+The [socket regression](../scripts/test_web_services.py) rejects an active-route edit, a staged software change, an unreachable port, an invalid address and a failed database write. It verifies the original saved settings are unchanged after each rejected operation, moves the paused route to a separate TLS origin, restarts with the route still paused, resumes with the same blocking mode and basic indicator pack, and forwards an allowed request to the replacement while blocking a policy violation. The explicit check contacts the replacement without opening the gateway listener. This is automated loopback evidence, not human usability or target environment approval.

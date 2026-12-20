@@ -175,3 +175,23 @@ The [v0.1.0-dev.5 candidate](https://github.com/agit8or1/pr0tect/commit/35092f63
 | HTTP/2 | 260.000 | 260.000 | +6.006 | +7.386 | +37.844 | +40.538 | Miss |
 
 All four runs returned 1,040 expected responses with an observation for each, zero errors and zero lost writes. Both inspected runs reported zero gaps; each disabled control had 1,040 intentional gaps. Maximum average CPU was 11.13% of four CPUs and maximum process RSS was 210.23 MiB. These four-second, same-host samples cannot explain the HTTP/2 latency miss or satisfy the dedicated 15-minute trials. Keep P6-05 open.
+
+
+## December 20 bounded HTTP/2 write comparison
+
+The [candidate v0.1.0-dev.6](https://github.com/agit8or1/pr0tect/commit/c61ef7d0c06aa9d1d3aaa987a9fbceea076018e5) batches outgoing HTTP/2 response frames in at most 64 KiB of body data per flush, respecting the peer's frame size and flow-control credit. This changes neither inspection nor audit writes. In the in-memory 256 KiB response fixture with a 256 KiB peer window, the prior implementation performed 16 nonempty writes and the candidate performed four. Both returned the exact bytes. The [new tests](../scripts/test_http2_batch.py) exercise the default window, repeated cookie fields and a reset while waiting for credit. The real TLS session tests exercise subsequent requests on the same connection.
+
+The same shared host ran two pairs per protocol before and after the change, with 200 TLS connections, four seconds of warmup, twelve seconds of measurement and 260 offered requests/s in each interval. These sequential tests use the same workload and assigned CPUs, not dedicated hardware or randomized cross-version runs. See [before](capacity-20261220-before.jsonl) and [after](capacity-20261220-after.jsonl).
+
+| Version | Protocol | Pair | Added read p95 ms | Added JSON p95 ms | Added read p99 ms | Added JSON p99 ms | Latency limits |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| dev.5 | HTTP/1.1 | 1 | +1.216 | +0.328 | +2.152 | −0.322 | Met |
+| dev.5 | HTTP/1.1 | 2 | −3.813 | −2.721 | −16.230 | +2.473 | Met |
+| dev.5 | HTTP/2 | 1 | −0.237 | −0.578 | −9.108 | −21.172 | Met |
+| dev.5 | HTTP/2 | 2 | −1.018 | −0.688 | −11.880 | −6.979 | Met |
+| dev.6 | HTTP/1.1 | 1 | +0.636 | +1.363 | +2.462 | +2.485 | Met |
+| dev.6 | HTTP/1.1 | 2 | +0.145 | +0.075 | +0.071 | +1.565 | Met |
+| dev.6 | HTTP/2 | 1 | +3.417 | +2.553 | +47.486 | +78.520 | Miss |
+| dev.6 | HTTP/2 | 2 | −31.718 | −36.128 | −115.449 | −86.555 | Met |
+
+Each of the 16 intervals delivered 3,120 expected responses (49,920 in total), 260 requests/s, zero errors and no lost audit writes. Inspection-on intervals had zero inspection gaps; inspection-off controls had the intentional gaps. The maximum observed average CPU was 10.64% before and 10.51% after, and the maximum RSS was 295.21 and 295.29 MiB respectively. In candidate HTTP/2 pair 1 the inspected run had 20.492 ms p99 client dispatch lag and missed the added-latency limits. The second pair had a slower uninspected run. These samples demonstrate fewer writes in the bounded fixture, not a verified end-to-end latency improvement. Candidate HTTP/2 p99 is still a blocker, and dedicated target trials remain required. Do not grant P6-05 credit.

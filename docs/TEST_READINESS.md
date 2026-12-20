@@ -2,7 +2,7 @@
 
 **Hold installation.** The target for December 21, 2026 is an isolated web rehearsal with a report of every unfinished roadmap item. Full functionality remains the installation criterion. A web rehearsal alone cannot meet that criterion.
 
-## Evidence as of December 19
+## Evidence as of December 20
 
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
@@ -86,6 +86,13 @@ The separate hosted origins matrix runs six synthetic workflows against IIS on W
 - Local socket tests (22), version (1), dashboard (7) and JavaScript rendering checks passed. A synthetic outage and recovery changed the destination status while the listener remained in blocking mode. A five-listener fixture stalled four probes, cancelled the queued fifth by pausing its route, and verified two expected client responses in 5.970 ms with zero errors. The local Chromium binary was missing, so hosted browser evidence is required. The local readiness exercise completed with exit 2 (HOLD): 411 Python tests, 403 passes, eight skips and zero failures. The signed trial, rollback under traffic, recovery, timed HTTPS outage, DNS, mail, identity, infrastructure and five-second synthetic RD Gateway transport exercises completed. All 113 pinned application files and both downloaded installer hashes match the public Git blobs.
 - [Hosted verification](https://github.com/agit8or1/pr0tect/actions/runs/50492433664) passed the authenticated browser fixture (first-run correction, service onboarding, blocking, pause/resume, destination outage and automatic recovery), 411 Python tests (405 passes, six skips), disposable systemd installation, private login, restart and API authentication, package upgrade/reversal and second-runner inactive restore. The origins matrix was skipped; December 16 evidence is unchanged. Human usability review is still required.
 - [Paired pilot capacity smoke](CAPACITY.md#december-19-regression-check) returned 4,160 expected responses, 260 requests/s in each of four intervals and no audit write losses. HTTP/1.1 met the added-latency limits in this short sample; HTTP/2 missed them. Dedicated target capacity remains open. No new acceptance credit or installation authorization.
+
+## December 20 verification
+
+- [Candidate v0.1.0-dev.6](https://github.com/agit8or1/pr0tect/commit/c61ef7d0c06aa9d1d3aaa987a9fbceea076018e5) adds [paused destination changes](WEB_SERVICES.md#change-a-paused-destination) with a connection check, durable save, explicit resume and rollback on errors. Public name, certificates, issuer, protocol, gateway port and protection settings stay unchanged. Local web socket tests (23) and dashboard JavaScript checks passed.
+- The pilot gateway coalesces HTTP/2 response frames into bounded 64 KiB body batches while respecting peer flow control. In a controlled 256 KiB fixture, nonempty writes fell from 16 to four; the payload matched exactly. Three framing tests, nine session tests and ten gateway tests passed locally.
+- [Paired capacity comparison](CAPACITY.md#december-20-bounded-http2-write-comparison) verified 49,920 responses across sixteen 12-second intervals at 260 requests/s and zero lost writes. All four baseline pairs and three of four candidate pairs met the short-run latency limits. The candidate's first HTTP/2 pair missed p99; fewer writes do not establish a latency improvement. Dedicated capacity remains open.
+- Full readiness, hosted browser, systemd and synthetic Apache/Nginx/IIS matrix verification are in progress. No acceptance credit, independent approval or installation authorization.
 
 ## Outstanding acceptance evidence
 
