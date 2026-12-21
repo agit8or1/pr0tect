@@ -170,3 +170,8 @@ Local [live listener smoke](WEB_SERVICES.md#december-16-listener-smoke) forwarde
 ### December 16 verification follow-up
 
 The [readiness record](TEST_READINESS.md#december-16-verification) links both hosted runs and records the local complete rehearsal. Installation remains on hold at 95/103. The native origin compatibility matrix passed 18 synthetic workflows. Rollback under traffic and the isolated restore passed. The prior eight acceptance criteria remain open. The local VM installation was not accessed, modified or deployed. Live service signature coverage remains limited to configured policies and custom rules; human usability review, externally issued certificates and installed service recovery still need separate evidence.
+
+
+## December 21 checkpoint
+
+[Readiness checkpoint](TEST_READINESS.md#december-21-checkpoint--testable-scope) completed on the starting branch head and the new v0.1.0-dev.7 application with exit 2 (HOLD). The authenticated recovery path now checks and saves a replacement gateway port while paused. [Hosted CI](https://github.com/agit8or1/pr0tect/actions/runs/50816671077) passed, including the corrected port browser path and inactive restore. Strict evidence count remains 95/103 (64/66 web pilot, 31/37 additional). A dedicated capacity environment, independent review, native target labs and a human usability review remain necessary; optional firewall evidence is separate. No user VM or production changes.
