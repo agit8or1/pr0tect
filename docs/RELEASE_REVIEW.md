@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/c61ef7d0c06aa9d1d3aaa987a9fbceea076018e5) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/d786879f369d9c3e6455969cec0d04b2e543ad9f) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `344c0c53e959ba5f8c00f3625a1baf737a0636291e2e1caa993cac92f0bb072f` |
-| Canonical review subject | `1a4beae1b14fb9c6ca5f08c182916b8a4fda098b9ac8b86912edc893a6e81cdb` |
+| Package file table | `bce38eff127c25b697feee6d307ecd0bb496fedb30cde5b517b8048347b0df54` |
+| Canonical review subject | `90a232e06e55f3f2a665b36352ef940ce41d98c9c442d3e1cbe32d0551b1784d` |
 
 ## Review scope
 
@@ -63,3 +63,5 @@ Review the [persistent route pause and resume](WEB_SERVICES.md#pause-and-resume-
 Review [live destination health](WEB_SERVICES.md#destination-health) for the fixed-address, credential-free HEAD check, cancellation at pause/removal, bounded concurrent probes, stale status and distinction between destination and client traffic. Confirm the probe is safe for the intended application and measure its cost during sustained traffic on target hardware. No release approval is implied.
 
 Review [moving a paused destination](WEB_SERVICES.md#change-a-paused-destination) for fixed-address validation, TLS identity preservation, transactional failure handling, explicit resumption and unchanged policies. Review the HTTP/2 response batching for bounded buffers, peer flow control, stream reset, sequential sessions, audit integrity and shared-runner timing limitations. These checks are not independent findings.
+
+Review [paused gateway port recovery](WEB_SERVICES.md#change-a-paused-gateway-port) for saved route reservations, the bind-only check, explicit resume, transactional failure and client routing changes. Confirm a port can become busy again between save and resume. No independent approval is implied.
