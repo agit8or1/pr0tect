@@ -278,6 +278,8 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             async with conflict:
                 await self.web.restore()
                 self.assertIn(self.cfg['host'], self.web.failed[key])
+                with self.assertRaisesRegex(Invalid, 'reserved by a saved service'):
+                    await self.web.action('test', self.cfg)
                 with self.assertRaisesRegex(Invalid, 'Listener unavailable'):
                     await self.web.action('retry', dict(id=key))
                 self.assertFalse(self.web.routes)
@@ -357,6 +359,80 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(b'403 Refused', await self.request('POST'))
                 self.assertEqual(self.calls, old_calls)
                 self.assertEqual(calls, before+1)
+
+    async def test_move_paused_listener_port_preserves_recovery_and_rejects_conflicts(self):
+        with self.isolated():
+            review = await self.web.action('test', dict(self.cfg, screen='basic-v1'))
+            state = await self.web.action('apply', dict(id=review['ticket']))
+            key = state['routes'][0]['id']
+            other_cfg = dict(self.cfg, mode='monitor', listen=free_port())
+            other = await self.web.action('test', other_cfg)
+            state = await self.web.action('apply', dict(id=other['ticket']))
+            other_id = next(r['id'] for r in state['routes'] if r['id'] != key)
+            new = dict(id=key, listen=free_port())
+            with self.assertRaisesRegex(Invalid, 'Pause'):
+                await self.web.action('listener-port', new)
+            await self.web.action('pause', dict(id=key))
+            original = self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0]
+            other_port = dict(new, listen=other_cfg['listen'])
+            with self.assertRaisesRegex(Invalid, 'reserved by a saved service'):
+                await self.web.action('listener-port', other_port)
+            self.assertIn(b'200 OK', await self.request(cfg=other_cfg))
+            await self.web.action('pause', dict(id=other_id))
+            with self.assertRaisesRegex(Invalid, 'reserved by a paused service'):
+                await self.web.action('listener-port', other_port)
+            await self.web.action('resume', dict(id=other_id))
+            with self.assertRaisesRegex(Invalid, 'software change is staged'):
+                await self.web.action('listener-port', new, staged=lambda: True)
+            with self.assertRaises(Invalid) as invalid:
+                await self.web.action('listener-port', dict(new, listen='8787'))
+            self.assertEqual(invalid.exception.field, 'listen')
+            # Keep the previous port occupied while recovering the saved route.
+            conflict = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
+            async with conflict:
+                with self.assertRaisesRegex(Invalid, 'Listener unavailable'):
+                    await self.web.action('resume', dict(id=key))
+                with self.assertRaisesRegex(Invalid, 'Gateway port unavailable') as busy:
+                    await self.web.action('listener-port', dict(new, listen=self.cfg['listen']))
+                self.assertEqual(busy.exception.field, 'listen')
+                with self.web.db:
+                    self.web.db.execute("CREATE TRIGGER reject_update BEFORE UPDATE ON routes "
+                                        "BEGIN SELECT RAISE(ABORT, 'synthetic storage failure'); END")
+                with self.assertRaisesRegex(Invalid, 'Could not save'):
+                    await self.web.action('listener-port', new)
+                self.assertEqual(self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0], original)
+                self.assertEqual(self.web.snapshot()['paused'][key]['listen'], self.cfg['listen'])
+                with self.web.db:
+                    self.web.db.execute('DROP TRIGGER reject_update')
+                pending = await self.web.action('test', dict(self.cfg, listen=new['listen']))
+                calls = self.calls
+                state = await self.web.action('listener-port', new)
+                self.assertEqual(self.calls, calls)
+                self.assertEqual(state['paused'][key]['listen'], new['listen'])
+                with self.assertRaisesRegex(Invalid, 'reserved by a paused service'):
+                    await self.web.action('apply', dict(id=pending['ticket']))
+                self.assertNotIn('PRIVATE KEY', json.dumps(state))
+                persisted = json.loads(self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0])
+                self.assertEqual(persisted, dict(json.loads(original), listen=new['listen']))
+                moved = dict(self.cfg, listen=new['listen'])
+                with self.assertRaises(OSError):
+                    await self.request(cfg=moved)
+                await self.web.close()
+                self.web = WebServices(self.root / 'state', '127.0.0.1')
+                await self.web.restore()
+                self.assertEqual(self.web.snapshot()['paused'][key]['listen'], new['listen'])
+                with self.assertRaises(OSError):
+                    await self.request(cfg=moved)
+                busy_again = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(new['listen']))
+                async with busy_again:
+                    with self.assertRaisesRegex(Invalid, 'Listener unavailable'):
+                        await self.web.action('resume', dict(id=key))
+                    self.assertIn(key, self.web.paused)
+                await self.web.action('resume', dict(id=key))
+                self.assertIn(b'200 OK', await self.request(cfg=moved))
+                self.assertIn(b'403 Refused', await self.request('POST', cfg=moved))
+                self.assertIn(b'200 OK', await self.request(cfg=other_cfg))
+                self.assertEqual(self.web.routes[key].cfg['screen'], 'basic-v1')
 
     async def test_pause_preserves_route_and_refuses_unsafe_resume(self):
         with self.isolated():

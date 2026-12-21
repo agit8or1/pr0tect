@@ -447,11 +447,17 @@ function webHome(){
  <label>Destination port<input id="dest-port-${esc(id)}" value="${esc(r.port)}" inputmode="numeric" autocomplete="off"></label></div>
  ${button('web:destination:'+esc(id),'Check and save destination','primary')}
  <p role="status" id="destination-message-${esc(id)}"></p></details>
+ <details class="customForm"><summary>Change gateway port</summary>
+ <p>Choose a free port on the gateway if the saved port is occupied. This only checks and saves the port, not client access. The service stays paused. Update test client routing before resuming.</p>
+ <label>New gateway port<input id="listen-port-${esc(id)}" value="${esc(r.listen)}" inputmode="numeric" autocomplete="off"></label>
+ <small>Use 1024–65535, excluding management port 8787. A free port can become busy before resume.</small>
+ ${button('web:listener-port:'+esc(id),'Check and save gateway port','primary')}
+ <p role="status" id="listen-message-${esc(id)}"></p></details>
  ${data.web.renewals?.[id]?'<p>'+esc(data.web.renewals[id])+'</p>':''}
  ${r.protocol==='http'?'':webReplacement(id)}
  <div class="wizActions">${button('web:resume:'+esc(id),'Resume service','primary')}${button('web:remove:'+esc(id),'Remove permanently')}</div></section>`).join('')}
  ${Object.entries(failed).map(([id,reason])=>`<section class="surface"><h2>Stopped · Blocking inactive</h2><p>${esc(reason)}</p>
- <p>Retry checks the server and reopens the saved port with the same settings. Remove deletes the settings and key.</p>
+ <p>Retry checks the server and reopens the saved port with the same settings. If the port is occupied, choose Keep paused to change it without deleting the service. Remove deletes the settings and key.</p>
  ${data.web.renewals?.[id]?'<p>'+esc(data.web.renewals[id])+'</p>':''}
  ${data.web.failed_http?.includes(id)?'HTTP · Unencrypted':webReplacement(id)}
  <div class="wizActions">${button('web:retry:'+esc(id),'Retry start','primary')}${button('web:pause:'+esc(id),'Keep paused')}${button('web:remove:'+esc(id),'Remove permanently')}</div></section>`).join('')}
@@ -516,7 +522,7 @@ async function webFile(id,optional=false){
 async function webAction(command,id){
  if(!data.web||webBusy)return;
  if(command==='new'||command==='home'){webTicket=null;visit(command==='new'?'webAdd':'web');return;}
- let notice=command==='destination'?$('destination-message-'+id):$('webMessage');
+ let notice=command==='destination'?$('destination-message-'+id):command==='listener-port'?$('listen-message-'+id):$('webMessage');
  if(!notice)return;
  if(command==='back'){$('webFields').hidden=false;$('webReview').hidden=true;notice.textContent='';webTicket=null;return;}
  let ruleId;
@@ -555,6 +561,15 @@ async function webAction(command,id){
     notice.textContent='';return;
    }
   }
+  if(command==='listener-port'){
+   if(!pausedRow)return;
+   const input=$('listen-port-'+id);
+   input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');
+   body={id,listen:input.value.trim()};
+   if(!confirm('Check and replace the saved gateway port for '+pausedRow.host+' with '+body.listen+'? The listener stays paused. Client routing and firewall changes are your responsibility.')){
+    notice.textContent='';return;
+   }
+  }
   if(command==='sources')body={id,sources:webSourceInput(id)};
   if(command==='remove-rule')body={id,rule:ruleId};
   if(command==='add-rule'){
@@ -579,6 +594,7 @@ async function webAction(command,id){
     visit('web');notice=$('webMessage');
    }
    const input=command==='replace'?'chain-'+id:command==='destination'?{address:'dest-address-'+id,port:'dest-port-'+id}[result.field]:
+    command==='listener-port'?(result.field==='listen'?'listen-port-'+id:null):
     {host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',cert:'wCert',ca:'wCA'}[result.field];
    throw Object.assign(Error(result.error),{input});
   }
@@ -606,6 +622,7 @@ async function webAction(command,id){
     command==='remove-rule'?'Rule removed.':command==='replace'?
     (result.paused?.[id]?'Certificate saved. Service remains paused.':result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):
     command==='destination'?'Destination saved. Service stays paused. Choose Resume service when ready.':
+    command==='listener-port'?'Gateway port saved. Service stays paused. Review client routing before resuming.':
     command==='pause'?'Service paused. Configuration remains saved.':command==='resume'?'Service resumed. Verify client traffic below.':
     command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Verify client traffic below.':'Services refreshed.';
   }
@@ -624,6 +641,7 @@ async function webAction(command,id){
    if(field)notice.textContent+=' Choose Check connection to retry.';
   }
   if(command==='destination'&&field)notice.textContent+=' Correct the setting and choose Check and save destination again.';
+  if(command==='listener-port'&&field)notice.textContent+=' Correct the port and choose Check and save gateway port again.';
   notice.scrollIntoView({block:'nearest'});
  }finally{webBusy=false;}
 }

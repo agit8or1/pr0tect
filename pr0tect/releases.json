@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.7",
+      "date": "2026-12-21",
+      "title": "Recover an occupied gateway port",
+      "changes": [
+        "Check and save a new gateway port on a paused service without deleting its certificate, destination or protection settings. The check binds but never opens a listener.",
+        "Keep the service paused across restart. A failed port check or storage write preserves its prior configuration; resume checks the destination and port again.",
+        "Reserve ports of failed, paused and active saved routes so a new service cannot take a recoverable route's port."
+      ]
+    },
+    {
       "version": "0.1.0-dev.6",
       "date": "2026-12-20",
       "title": "Destination recovery and bounded HTTP/2 writes",

@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import sqlite3
+import socket
 import ssl
 import tempfile
 import time
@@ -535,7 +536,7 @@ class WebServices:
         if command == 'status' and not obj:
             return self.snapshot()
         async with self.lock:
-            if staged and command in ('test', 'apply', 'screen', 'add-rule', 'sources', 'pause', 'resume', 'destination') and staged():
+            if staged and command in ('test', 'apply', 'screen', 'add-rule', 'sources', 'pause', 'resume', 'destination', 'listener-port') and staged():
                 raise Invalid('A software change is staged. Verify the next running build before changing services or rules.')
             try:
                 return await self.change(command, obj)
@@ -586,6 +587,38 @@ class WebServices:
         key = obj.get('id')
         if command == 'replace':
             self.replace_certificate(key, obj)
+            return self.snapshot()
+        if command == 'listener-port':
+            if (type(key) is not str or key not in self.paused or
+                    set(obj) != {'id', 'listen'} or type(obj['listen']) is not str):
+                raise Invalid('Pause the service before changing its gateway port.')
+            row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
+            if not row:
+                raise Invalid('Refresh services and try again.')
+            try:
+                cfg = json.loads(row[0])
+                validate(cfg, self.address)
+                if cfg.get('paused') is not True:
+                    raise Invalid('Pause the service before changing its gateway port.')
+            except (ValueError, TypeError, RecursionError):
+                raise Invalid('Check the saved service settings before changing the gateway port.') from None
+            cfg['listen'] = obj['listen']
+            view = self.paused_view(cfg)
+            self.check_saved_port(cfg, exclude=key)
+            # Match the Linux listener's bind behavior, but never listen or
+            # accept connections. This is a point-in-time availability check.
+            try:
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                    probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                    probe.bind((self.address, int(cfg['listen'])))
+            except OSError:
+                raise FieldError('listen', 'Gateway port unavailable. Choose a free port and retry.') from None
+            with self.db:
+                changed = self.db.execute('UPDATE routes SET config=? WHERE id=? AND config=?',
+                                          (json.dumps(cfg), key, row[0]))
+                if changed.rowcount != 1:
+                    raise Invalid('Service changed. Refresh before saving the gateway port.')
+            self.paused[key] = view
             return self.snapshot()
         if command == 'destination':
             if (type(key) is not str or key not in self.paused or
@@ -697,7 +730,7 @@ class WebServices:
             if len(self.pending) >= 8 or len(self.routes) + len(self.failed) + len(self.paused) >= 16:
                 raise Invalid('Service or review limit reached. Close a service or wait two minutes.')
             route = WebService(obj, self.address)
-            self.check_paused_port(route.cfg)
+            self.check_saved_port(route.cfg)
             await route.check()
             ticket = secrets.token_hex(24)
             self.pending[ticket] = route
@@ -709,7 +742,7 @@ class WebServices:
             route = self.pending.pop(key, None)
             if not route or len(self.routes) + len(self.failed) + len(self.paused) >= 16:
                 raise Invalid('Review expired or service limit reached. Check the connection again.')
-            self.check_paused_port(route.cfg)
+            self.check_saved_port(route.cfg)
             await route.check()
             await route.start()
             key = secrets.token_hex(12)
@@ -788,9 +821,19 @@ class WebServices:
             raise Invalid('Service unavailable. Refresh and try again.')
         return self.snapshot()
 
-    def check_paused_port(self, cfg):
-        if any(row['listen'] == cfg['listen'] for row in self.paused.values()):
-            raise FieldError('listen', 'This gateway port is reserved by a paused service. Choose another port.')
+    def check_saved_port(self, cfg, *, exclude=None):
+        # Failed and paused routes retain their reservations. Never let a
+        # new service silently take a recoverable route's saved port.
+        for key, raw in self.db.execute('SELECT id,config FROM routes'):
+            if key == exclude:
+                continue
+            try:
+                saved = json.loads(raw)
+            except (ValueError, TypeError, RecursionError):
+                continue
+            if isinstance(saved, dict) and saved.get('listen') == cfg['listen']:
+                state = 'paused' if key in self.paused else 'saved'
+                raise FieldError('listen', f'This gateway port is reserved by a {state} service. Choose another port.')
 
     async def close(self):
         if self.health_watcher:
