@@ -97,7 +97,7 @@ Both modes reject unsupported protocol upgrades, malformed requests, oversized h
 
 Configuration and unencrypted TLS keys persist in the service account's private directory at /var/lib/pr0tect/web-services. Restrict access to the VM and its backups. Restart restores active listeners and resets counters. Intentionally paused listeners stay inactive. Destination health starts unknown until a check completes. Choose **Check server** or wait for an automatic check. This tests the destination only. **Last client request** records a request reaching the listener even if it was blocked. Check the snapshot time and choose **Refresh** to see newer results.
 
-If a saved listener cannot restart because its port is occupied, resolve the conflict and choose **Retry start**. This checks the destination again and reopens the saved port with the original policy. A failed retry preserves the settings and key. **Keep paused** prevents a failed listener from restarting. **Remove permanently** deletes both. Rolling back to a build without the wizard stops these listeners.
+If a saved listener cannot restart because its port is occupied, resolve the conflict and choose **Retry start**. This checks the destination again and reopens the saved port with the original policy. A failed retry preserves the settings and key. **Keep paused** prevents a failed listener from restarting and lets you choose another gateway port without deleting the service. **Remove permanently** deletes both. Rolling back to a build without the wizard stops these listeners.
 
 ## Pause and resume a service
 
@@ -118,6 +118,14 @@ Choose **Check and save destination** and confirm. The check sends HEAD / direct
 After a successful save the service still has no listener. Review the checked HTTP status and destination address, then choose **Resume service** when ready. Resume checks the saved destination again and preserves the selected policy. Verify an actual client request through the gateway. The new destination and the paused state are durable across restart and encrypted route backups. To undo the move, pause and check and save the previous reachable server.
 
 Changing the public name, protocol or private issuer is outside this edit operation. If the gateway certificate is expired, replace it while paused before changing the destination. DNS and firewall settings are not modified.
+
+### Change a paused gateway port
+
+If another process occupies a saved port, choose **Keep paused** on the stopped service, or **Pause service** on an active one. Expand **Change gateway port**. Enter a free port between 1024 and 65535 (except 8787, the management port), such as 8444. Choose **Check and save gateway port** and confirm that the client address will change.
+
+The gateway briefly binds a socket to the selected private address and port without listening or contacting the destination. It refuses ports reserved by other saved services, including stopped and paused ones. If the field or storage is invalid, the service stays paused and retains the previous port. Correct the field and retry. A successful save reserves the new port within pr0tect and releases the old one. Another process can still occupy the new port before resume.
+
+The website name, destination, certificate, policy and rules are unchanged. A paused service stays paused across restart. Review isolated client routing and any firewall rules yourself, then choose **Resume service**. This checks the destination again and attempts to open the new saved port; a new conflict leaves the service paused. Send an allowed test request through the new port, then check that an expected policy violation is refused when blocking is selected. To reverse the change, pause and choose the prior port if it is free. No firewall or DNS changes occur automatically. Do not direct live client traffic to the preview.
 
 ## Replace a gateway certificate
 

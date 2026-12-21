@@ -1,8 +1,8 @@
 # December 21 testing checkpoint
 
-**Hold installation.** The target for December 21, 2026 is an isolated web rehearsal with a report of every unfinished roadmap item. Full functionality remains the installation criterion. A web rehearsal alone cannot meet that criterion.
+**Hold installation.** The December 21, 2026 checkpoint is an isolated web rehearsal with a report of every unfinished roadmap item. It is not an installation authorization. Full functionality remains the installation criterion. A web rehearsal alone cannot meet that criterion.
 
-## Evidence as of December 20
+## Evidence as of December 21
 
 | Scope | Complete implementation with automated and target lab evidence | Open |
 | --- | ---: | ---: |
@@ -94,6 +94,24 @@ The separate hosted origins matrix runs six synthetic workflows against IIS on W
 - [Paired capacity comparison](CAPACITY.md#december-20-bounded-http2-write-comparison) verified 49,920 responses across sixteen 12-second intervals at 260 requests/s and zero lost writes. All four baseline pairs and three of four candidate pairs met the short-run latency limits. The candidate's first HTTP/2 pair missed p99; fewer writes do not establish a latency improvement. Dedicated capacity remains open.
 - Full local readiness completed with exit 2 (HOLD): 415 Python tests, 407 passes, eight skips and zero failures. Signed trial, rollback under traffic, operations recovery, timed HTTPS outage, DNS, mail, identity, infrastructure and five-second synthetic RD Gateway transport exercises completed. All 113 package files and both downloaded installer hashes were verified against their Git blobs. The local Chromium binary was absent.
 - [Hosted verification](https://github.com/agit8or1/pr0tect/actions/runs/50635221302) passed the authenticated browser path (first-run correction, onboarding, blocking, pause, rejected destination edit, corrected save and explicit resume), 415 Python tests (409 passes, six skips), disposable systemd install/restart/authentication, private upgrade/reversal and second-runner inactive restore. The separate Apache, Nginx and IIS synthetic matrix passed all six workflows on each (18 of 18). That matrix excludes Windows integrated authentication, RD Gateway, WebSockets and HTTP/2. It does not verify native customer applications or the installed live web listener. Human usability review remains open. No acceptance credit, independent approval or installation authorization.
+
+## December 21 checkpoint · testable scope
+
+At the checkpoint the exact starting branch head was [8d6d0ef](https://github.com/agit8or1/pr0tect/commit/8d6d0efb76860bf463e3af7bb596f195d5a92fe4). The [previous CI](https://github.com/agit8or1/pr0tect/actions/runs/50636047325) passed. With pinned dependencies installed in a private test environment, `python scripts/readiness.py --exercise --json` completed with exit 2 (HOLD): 415 Python tests, 407 passed, eight skipped, zero failures; all listed standalone rehearsals completed. The shared-runner rollback fixture observed 2,602 records per protocol with zero losses or gaps, recovering HTTP/1.1 in 29.562 ms and HTTP/2 in 279.352 ms; this does not establish dedicated capacity. The latest native origins evidence remains December 20 (18 synthetic workflows).
+
+The [v0.1.0-dev.7 source](https://github.com/agit8or1/pr0tect/commit/d786879f369d9c3e6455969cec0d04b2e543ad9f) adds [paused gateway port recovery](WEB_SERVICES.md#change-a-paused-gateway-port). Targeted local socket tests (24), dashboard (7), software (19) and offline JavaScript tests passed. A free port check is not a client access check. The browser fixture now covers an occupied port, corrected save while paused and explicit resume with unchanged blocking. Local Chromium lacked its executable; hosted browser verification is required. Full candidate CI and readiness results will be recorded separately.
+
+The strict roadmap gate remains **HOLD** (95 of 103 criteria verified, eight open). Continue isolated development and testing only; defer installation and production traffic. The following scopes are distinct:
+
+| Scope | What the isolated tests can establish | What they cannot establish |
+| --- | --- | --- |
+| Installed web dashboard fixture | Private first-run setup, MFA, empty live counts, failed connection and correction, private HTTP/1.1 monitoring/blocking, rules, source controls, destination health, certificate replacement, pause/recovery and saved route state | Internet-facing operation, user usability, comprehensive signature/CVE coverage or actual application correctness |
+| Pilot HTTPS gateway | HTTP/1.1 and HTTP/2, synthetic route workflows, signed trial/rollback, audit, health and operations recovery | Production capacity; the installed Web services listener is a separate HTTP/1.1 implementation |
+| Hosted disposable package and origins matrix | Clean systemd fixture, authentication, restart, package upgrade/reversal, inactive second-runner restore; six synthetic workflows per IIS, Apache and Nginx when the matrix runs | Reboot, native hypervisor provisioning, native Exchange/RD Gateway, Windows integrated authentication or customer traffic |
+| Additional standalone labs | Synthetic DNS UDP/TCP, mail TLS/metadata, signed identity decisions, infrastructure and brief RD Gateway transport; other existing local protocol and application tests in Python discovery | Full native interoperability or inspection of opaque encrypted payloads |
+| Optional integration labs | Self-contained preview contracts and synthetic fixtures, not required for runtime or standard tests | Native OPNsense and pfSense rejection, expiry and rollback; other untested native integration behavior |
+
+Human review must still test the first-time administrator's understanding of public DNS name versus private destination, selection of the correct certificate files, gateway port and client routing, monitoring versus blocking and a normal client request through the listener. Automated browser results do not replace that review. No shell is needed for the ordinary first-run browser path after the private setup link is issued.
 
 ## Outstanding acceptance evidence
 
