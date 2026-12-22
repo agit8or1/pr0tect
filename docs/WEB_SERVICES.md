@@ -78,6 +78,14 @@ The destination result and last client request are independent. A responding des
 
 Totals cover each listener since its latest start. Paused and removed listeners do not contribute to the counters. Resuming starts new counters. Restart clears all counts. The separate demo lab cannot populate this view.
 
+### Verify client traffic
+
+On an active service choose **Verify client traffic**. Wait for the starting count, then use the displayed address and gateway IP with test-only name resolution on an isolated client. For HTTPS, use a trusted test certificate for the saved name; do not ignore certificate warnings. For HTTP, do not submit credentials. Do not change public DNS or send production traffic to this preview.
+
+The panel reads the authenticated status endpoint every three seconds while visible. It does not generate traffic, probe the destination, or modify policy. **Accepted HTTP requests** counts HTTP requests parsed for the configured host on that listener, after TLS identity checks where applicable. Responses relayed, policy denials and other errors are separate lifetime counters; the panel shows the change since the starting snapshot. Concurrent clients and requests already in flight can change these counts, so they cannot identify an individual request or guarantee application success. A malformed request, failed handshake or wrong hostname may not increase the accepted count.
+
+If the status cannot be read, the panel clears the displayed counts and shows unknown. Retry **Refresh now**. If the listener restarts, use **Start new observation**; counters from different instances cannot be combined. Close the panel and refresh the services list for a current overall snapshot. A responding destination with no client requests is not evidence of live protection. Test a normal workflow and an expected policy refusal in isolation before considering broader testing.
+
 ## Interpret a connection check
 
 | Result | Next check |
