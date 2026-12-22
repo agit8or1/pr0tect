@@ -337,12 +337,15 @@ class Wizard(fixtures.WebTests):
                     await expect(page.locator('#webMessage')).to_contain_text('Listener started')
                     self.assertIn(b'200 OK', await self.plain_request(plain))
                     self.assertIn(b'403 Refused', await self.plain_request(plain, 'POST'))
-                    await page.locator('section', has=page.get_by_role('heading',name=plain['host'],exact=True)).get_by_text('Verify client traffic',exact=True).click()
+                    # HTTP and HTTPS intentionally share the fixture hostname.
+                    # Select the exact plain listener, not a hostname alone.
+                    key = next(r['id'] for r in self.web.snapshot()['routes']
+                               if r['protocol']=='http' and int(r['listen'])==int(plain['listen']))
+                    await page.locator(f'button[data-action="web:watch:{key}"]').click()
                     await expect(page.locator('#watchMessage')).to_contain_text('Waiting for a client request')
                     self.assertIn(b'403 Refused', await self.plain_request(plain, 'POST'))
                     await page.get_by_text('Refresh now', exact=True).click()
                     await expect(page.locator('#watchDetails dt', has_text='Denied by policy').locator('..').locator('dd')).to_have_text('1')
-                    key = next(r['id'] for r in self.web.snapshot()['routes'] if r['host']==plain['host'])
                     await self.web.action('pause', dict(id=key))
                     await self.web.action('resume', dict(id=key))
                     await page.get_by_text('Refresh now', exact=True).click()
