@@ -341,8 +341,65 @@ function webHealth(r){
  else if(r.check_state==='responding'){label='Destination responding';tone='teal';result='Last check · HTTP '+esc(r.checked)+' · The root path answered.';}
  else if(r.check_state==='review'){label='Review destination response';result='Last check · HTTP '+esc(r.checked)+' · '+webProbeAdvice(r.checked);}
  const traffic=r.last?'Last client request · '+esc(timeLabel(r.last)):
-  r.running?'No client requests seen. Send a request through the gateway, then choose Refresh.':'Client traffic unknown. Restore the listener first.';
+  r.running?'No client requests seen. Choose Verify client traffic to check your test connection.':'Client traffic unknown. Restore the listener first.';
  return `<p><span class="badge ${tone}">${label}</span> · ${result}${checked}</p><p>${traffic}</p>`;
+}
+// This observation reads counters only. It never probes the website or
+// changes a policy. A paused/restarted listener cannot reuse a baseline.
+let webObservation=null;
+const watchCounters=['received','delivered','blocked','errors'];
+function watchDifference(row,baseline){
+ if(!row?.running)return {state:'inactive'};
+ if(typeof row.instance!=='string'||!row.instance||watchCounters.some(k=>!Number.isSafeInteger(row[k])||row[k]<0))return {state:'unknown'};
+ if(!baseline)return {state:'ready',delta:Object.fromEntries(watchCounters.map(k=>[k,0]))};
+ if(row.instance!==baseline.instance||watchCounters.some(k=>row[k]<baseline[k]))return {state:'changed'};
+ return {state:'ready',delta:Object.fromEntries(watchCounters.map(k=>[k,row[k]-baseline[k]]))};
+}
+function watchCurrent(w){return w&&webObservation===w&&page==='web'&&$('sheet').open&&$('watchDetails')===w.panel;}
+function openWebWatch(id){
+ const row=data.web.routes.find(r=>r.id===id);
+ if(!row?.running)return;
+ show('Verify client traffic',`<p>Watch one service while you open it from an isolated test client. pr0tect does not send any requests to the service itself.</p>
+ <p id="watchMessage" role="status">Getting a fresh starting count…</p><div id="watchDetails"></div>
+ <div class="wizActions">${button('web:watch-refresh','Refresh now')}${button('web:watch-reset','Start new observation')}</div>`);
+ webObservation={id,panel:$('watchDetails'),baseline:null,busy:false,ended:false};
+ refreshWebWatch();
+}
+async function refreshWebWatch(reset=false){
+ const w=webObservation;
+ if(!watchCurrent(w)||w.busy||(!reset&&w.ended)||document.hidden)return;
+ if(reset){w.baseline=null;w.ended=false;$('watchMessage').textContent='Getting a fresh starting count…';w.panel.innerHTML='';}
+ w.busy=true;
+ try{
+  const result=await customerRequest('web/status','{}');
+  if(!watchCurrent(w))return;
+  if(!Array.isArray(result.routes)||typeof result.address!=='string'||typeof result.as_of!=='string')throw Error();
+  const row=result.routes.find(r=>r.id===w.id), value=watchDifference(row,w.baseline);
+  if(value.state!=='ready'){
+   const message=value.state==='inactive'?'The listener is no longer active. Close this panel and refresh Web services.':
+    value.state==='changed'?'Listener restarted or its counters reset. Start a new observation.':'Current status unknown. Refresh now to retry.';
+   w.ended=value.state!=='unknown';
+   $('watchMessage').textContent=message;w.panel.innerHTML='';return;
+  }
+  if(!w.baseline)w.baseline={instance:row.instance,...Object.fromEntries(watchCounters.map(k=>[k,row[k]])),at:result.as_of};
+  const delta=value.delta, url=row.protocol+'://'+row.host+':'+row.listen+'/';
+  const message=delta.received?'Client requests reached this listener during the observation.':
+   delta.errors?'No accepted HTTP request yet; request errors increased. Check client routing, TLS, hostname and limits.':'Waiting for a client request. Open the test address after the starting count is ready.';
+  if($('watchMessage').textContent!==message)$('watchMessage').textContent=message;
+  w.panel.innerHTML=`<h3>${esc(row.host)}</h3>
+ <p>On your isolated test client, arrange test-only name resolution for <b>${esc(row.host)}</b> to <b>${esc(result.address)}</b> (not the destination). Then open this address in a browser:</p>
+ <p><code>${esc(url)}</code></p>
+ <p>${row.protocol==='http'?'HTTP is unencrypted. Do not send credentials.':'Verify the certificate and hostname in the browser. Do not bypass certificate warnings.'} Use a normal test page or request; this panel does not change DNS, firewall rules or routing.</p>
+ ${dl([['Current protection',row.mode==='block'?'Blocking':'Monitoring only'],['Starting count at',timeLabel(w.baseline.at)],['Last update',timeLabel(result.as_of)],['Accepted HTTP requests',delta.received],['Responses relayed',delta.delivered],['Denied by policy',delta.blocked],['Other errors',delta.errors]])}
+ <p>These are changes in independent counters, not a transaction trace. Other clients and in-flight requests can also change them. A positive count does not identify your test request or prove application correctness. Destination health checks and demo traffic are excluded.</p>
+ <p>Results refresh every three seconds while the panel is visible. Close this panel and choose Refresh to update the services list. If no request appears, verify the test client uses the name and port above, not the destination directly.</p>`;
+ }catch{
+  if(watchCurrent(w)){$('watchMessage').textContent='Current status unknown. Could not refresh. Refresh now to retry.';w.panel.innerHTML='';}
+ }finally{w.busy=false;}
+}
+if(live&&data.web){
+ window.setInterval(()=>refreshWebWatch(),3000);
+ $('sheet').addEventListener('close',()=>{if(webObservation&&!watchCurrent(webObservation))webObservation=null;});
 }
 const webNeedsAttention=r=>!r.running||r.check_state!=='responding'||Boolean(r.problem);
 function webTotals({routes,failed,paused={}}){
@@ -467,7 +524,7 @@ function webHome(){
  <p>${esc(webPolicy(r))}. ${!r.running?'Blocking inactive. Restore the service before directing clients here.':r.mode==='block'?'Requests outside this policy are refused.':'Requests that break this policy are counted and forwarded. Policy blocking is off.'}</p>
  ${r.problem?'<strong role="alert">'+(r.running?'Last traffic warning · ':'')+esc(r.problem)+'</strong>':''}
  ${webHealth(r)}
- ${dl([['Forwarded',r.delivered],['Policy matches',r.matches+' · Method '+r.reasons.method+' · Size '+r.reasons.size],['Blocked by policy',r.blocked],['Other errors',r.errors]])}
+ ${dl([['Accepted HTTP requests',r.received??'Unknown'],['Forwarded',r.delivered],['Policy matches',r.matches+' · Method '+r.reasons.method+' · Size '+r.reasons.size],['Blocked by policy',r.blocked],['Other errors',r.errors]])}
  ${webSourcePanel(r)}
  ${r.screen?`<p>Basic indicators · ${esc(r.screening.matches)} matches in ${esc(r.screening.requests)} screened requests.
  ${r.screening.unavailable_bodies?`<strong>${esc(r.screening.unavailable_bodies)} bodies unavailable for inspection.</strong> Review the request indicators below.`:'No unavailable bodies recorded.'}</p>`:''}
@@ -475,7 +532,7 @@ function webHome(){
  ${webRulePanel(r)}
  ${data.web.renewals?.[r.id]?'<p>'+esc(data.web.renewals[r.id])+'</p>':''}
  ${r.protocol==='http'?'':webReplacement(r.id)}
- <div class="wizActions">${button('web:check:'+r.id,'Check server')}${button('web:pause:'+r.id,'Pause service')}${button('web:remove:'+r.id,'Remove permanently')}${button('web:'+(r.mode==='block'?'monitor':'block')+':'+r.id,r.mode==='block'?'Switch to monitoring':'Enable blocking','primary')}</div></section>`).join('')}`;
+ <div class="wizActions">${r.running?button('web:watch:'+r.id,'Verify client traffic'):''}${button('web:check:'+r.id,'Check server')}${button('web:pause:'+r.id,'Pause service')}${button('web:remove:'+r.id,'Remove permanently')}${button('web:'+(r.mode==='block'?'monitor':'block')+':'+r.id,r.mode==='block'?'Switch to monitoring':'Enable blocking','primary')}</div></section>`).join('')}`;
 }
 document.addEventListener('change',event=>{
  if(event.target.id!=='wProtocol')return;
@@ -521,6 +578,8 @@ async function webFile(id,optional=false){
 }
 async function webAction(command,id){
  if(!data.web||webBusy)return;
+ if(command==='watch'){openWebWatch(id);return;}
+ if(command==='watch-refresh'||command==='watch-reset'){await refreshWebWatch(command==='watch-reset');return;}
  if(command==='new'||command==='home'){webTicket=null;visit(command==='new'?'webAdd':'web');return;}
  let notice=command==='destination'?$('destination-message-'+id):command==='listener-port'?$('listen-message-'+id):$('webMessage');
  if(!notice)return;
@@ -623,8 +682,8 @@ async function webAction(command,id){
     (result.paused?.[id]?'Certificate saved. Service remains paused.':result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):
     command==='destination'?'Destination saved. Service stays paused. Choose Resume service when ready.':
     command==='listener-port'?'Gateway port saved. Service stays paused. Review client routing before resuming.':
-    command==='pause'?'Service paused. Configuration remains saved.':command==='resume'?'Service resumed. Verify client traffic below.':
-    command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Verify client traffic below.':'Services refreshed.';
+    command==='pause'?'Service paused. Configuration remains saved.':command==='resume'?'Service resumed. Choose Verify client traffic to check your test connection.':
+    command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Choose Verify client traffic to check your test connection.':'Services refreshed.';
   }
  }catch(e){
   if(command==='apply'&&notice.isConnected){$('webFields').hidden=false;$('webReview').hidden=true;webTicket=null;}

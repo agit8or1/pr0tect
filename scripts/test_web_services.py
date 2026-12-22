@@ -94,6 +94,9 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             ticket = dict(id=result['ticket'])
             saved = await self.web.action('apply', ticket)
             self.assertNotIn('PRIVATE KEY', json.dumps([result, saved]))
+            started = saved['routes'][0]
+            self.assertEqual(started['received'], 0)
+            self.assertTrue(started['instance'])
             with self.assertRaises(Invalid):
                 await self.web.action('apply', ticket)
             key = dict(id=saved['routes'][0]['id'])
@@ -107,6 +110,8 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(b'200 OK', await self.request('POST'))
             status = self.web.snapshot()['routes'][0]
             self.assertEqual((status['matches'], status['blocked'], status['delivered']), (3, 2, 2))
+            self.assertEqual(status['received'], 4)  # wrong-host request is rejected before policy
+            self.assertEqual(status['instance'], started['instance'])
             await self.web.action('block', key)
             await self.web.close()
             self.web = WebServices(self.root / 'state', '127.0.0.1')
@@ -115,6 +120,8 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             for field in ('last', 'checked', 'checked_at'):
                 self.assertIsNone(restarted[field])
             self.assertEqual(restarted['delivered'], 0)
+            self.assertEqual(restarted['received'], 0)
+            self.assertNotEqual(restarted['instance'], started['instance'])
             self.assertIn(b'403 Refused', await self.request('POST'))
             await self.web.action('remove', key)
             await self.web.restore()
@@ -164,7 +171,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             recovered = route.status()
             self.assertEqual(recovered['checked'], 200)
             self.assertFalse(recovered['check_error'])
-            for field in ('matches', 'blocked', 'errors', 'delivered'):
+            for field in ('received', 'matches', 'blocked', 'errors', 'delivered'):
                 self.assertEqual(recovered[field], 0)
             self.assertIsNone(recovered['last'])
             self.assertIn(b'403 Refused', await self.request('POST'))
@@ -175,7 +182,10 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.calls, calls)
             self.assertIn(key['id'], self.web.snapshot()['paused'])
             await self.web.action('resume', key)
-            self.assertEqual(self.web.routes[key['id']].status()['check_state'], 'responding')
+            resumed = self.web.routes[key['id']].status()
+            self.assertEqual(resumed['check_state'], 'responding')
+            self.assertEqual(resumed['received'], 0)
+            self.assertNotEqual(resumed['instance'], recovered['instance'])
 
     async def test_health_check_cancelled_by_pause(self):
         with self.isolated():
@@ -609,7 +619,7 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             recovered = (await self.web.action('check', dict(id=key)))['routes'][0]
             self.assertEqual((recovered['checked'], recovered['check_error']), (200, ''))
             self.assertIsNone(recovered['last'])
-            self.assertFalse(any(recovered[k] for k in ('matches', 'delivered', 'blocked', 'errors')))
+            self.assertFalse(any(recovered[k] for k in ('received', 'matches', 'delivered', 'blocked', 'errors')))
 
     def replacement(self, key):
         host = self.cfg['host']

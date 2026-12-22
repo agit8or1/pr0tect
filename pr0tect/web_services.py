@@ -140,6 +140,10 @@ class WebService:
         self.server = None
         self.accepting = False
         self.tasks = set()
+        # Observations are per listener instance, not persisted. A new instance
+        # invalidates a browser's baseline even if its counters have caught up.
+        self.instance = secrets.token_hex(16)
+        self.received = 0
         self.matches = self.blocked = self.delivered = self.errors = 0
         self.last = self.checked = self.checked_at = None
         self.check_error = ''
@@ -276,6 +280,7 @@ class WebService:
         # Never discard buffered bytes and then interpret them as another request.
         persistent = (not conn.trailing_data[0] and
                       _tokens(request.head.headers, b'connection') == {b'keep-alive'})
+        self.received += 1
         self.last = datetime.now(timezone.utc).isoformat(timespec='seconds')
         cfg = self.cfg
         methods = (b'GET', b'HEAD', b'POST') if cfg['profile'] == 'forms' else (b'GET', b'HEAD')
@@ -363,6 +368,7 @@ class WebService:
                     screening=dict(requests=self.screened, matches=self.screen_matches,
                                    unavailable_bodies=self.screen_gaps, indicators=self.indicators.copy()),
                     protocol=self.protocol, expires=self.expiry.date().isoformat() if self.expiry else None,
+                    instance=self.instance, received=self.received,
                     delivered=self.delivered, matches=self.matches, blocked=self.blocked, errors=self.errors,
                     last=self.last, checked=self.checked, reasons=self.reasons.copy(),
                     checked_at=self.checked_at, check_error=self.check_error,

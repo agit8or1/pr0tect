@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.8",
+      "date": "2026-12-22",
+      "title": "Verify client traffic from the dashboard",
+      "changes": [
+        "Guide an administrator through a client connection to an active listener without changing DNS, firewall rules or protection.",
+        "Show accepted HTTP requests, responses relayed, policy denials and errors since a fresh observation; keep live destination checks and demo activity separate.",
+        "Report an unavailable status or restarted listener rather than displaying stale counts as current."
+      ]
+    },
+    {
       "version": "0.1.0-dev.7",
       "date": "2026-12-21",
       "title": "Recover an occupied gateway port",

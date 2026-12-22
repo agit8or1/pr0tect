@@ -80,7 +80,7 @@ class ListenerSmoke(fixtures.WebTests):
                     await run(10, reuse, samples)
                     elapsed = time.perf_counter() - start
                     after = route.status()
-                    for field, expected in dict(delivered=880, matches=80, blocked=80, errors=0).items():
+                    for field, expected in dict(received=960, delivered=880, matches=80, blocked=80, errors=0).items():
                         self.assertEqual(after[field] - before[field], expected)
                     self.assertEqual(self.origin_requests - requests, 880)
                     self.assertEqual(self.origin_connections - sockets, 80 if reuse else 880)

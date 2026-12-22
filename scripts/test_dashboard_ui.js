@@ -22,10 +22,20 @@ $('initial').textContent=JSON.stringify(initial);$('graph').clientWidth=658;$('g
 const context={document,window:{addEventListener(){},scrollTo(){}},console,setTimeout(){},clearTimeout(){},URL,Blob};
 // Expose the live service helpers only inside this test's VM.
 vm.runInNewContext(source.replace('function webHealth(r){',
- 'window.live={webCertificate,webProbeAdvice,webHealth,webTotals,webRulePanel,webScreenPanel};function webHealth(r){'),context);
+ 'window.live={webCertificate,webProbeAdvice,webHealth,webTotals,webRulePanel,webScreenPanel,watchDifference};function webHealth(r){'),context);
 
 // Gateway snapshots use UTC. A review result has a check time but no running listener.
 const live=context.window.live;
+const watchRow={running:true,instance:'first',received:3,delivered:2,blocked:1,errors:0};
+assert.equal(live.watchDifference(watchRow,null).state,'ready');
+assert.equal(live.watchDifference(null,watchRow).state,'inactive');
+assert.equal(live.watchDifference({...watchRow,running:false},watchRow).state,'inactive');
+assert.equal(live.watchDifference({...watchRow,instance:'second',received:20},watchRow).state,'changed');
+assert.equal(live.watchDifference({...watchRow,received:2},watchRow).state,'changed');
+assert.equal(live.watchDifference({...watchRow,received:undefined},watchRow).state,'unknown');
+assert.equal(live.watchDifference({...watchRow,received:4},watchRow).delta.received,1);
+assert.equal(live.watchDifference({...watchRow,blocked:2},watchRow).delta.blocked,1);
+
 const listenerCounts=(routes,failed={},paused={})=>Array.from(live.webTotals({routes,failed,paused}),pair=>pair[1]);
 assert.deepEqual(listenerCounts([]),[0,0,0,0,0,0,0,0,0]);
 const activeRoute={running:true,mode:'block',delivered:3,matches:2,blocked:1,errors:0,check_state:'responding'};
