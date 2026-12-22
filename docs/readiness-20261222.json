@@ -1,0 +1,109 @@
+{
+  "as_of": "2026-12-14",
+  "decision": "HOLD",
+  "scopes": {
+    "pilot": {
+      "total": 66,
+      "open": 2,
+      "unstarted": 0,
+      "awaiting_approval": 66
+    },
+    "future": {
+      "total": 37,
+      "open": 6,
+      "unstarted": 0,
+      "awaiting_approval": 37
+    }
+  },
+  "open_items": [
+    {
+      "id": "P6-05",
+      "scope": "pilot",
+      "name": "Capacity testing",
+      "missing": [
+        "target lab",
+        "open blocker"
+      ],
+      "acceptance": "Measure throughput, concurrency, CPU, memory and p50, p95 and p99 latency with inspection on and off. Publish the hardware, workload, recovery timings and results against the pilot budgets.",
+      "blocker": "[Five of six pairs exceeded a latency limit](docs/CAPACITY.md#paired-differences). Dedicated 15-minute trials and recovery under load remain open."
+    },
+    {
+      "id": "P6-08",
+      "scope": "pilot",
+      "name": "Release review",
+      "missing": [
+        "implementation",
+        "target lab",
+        "open blocker"
+      ],
+      "acceptance": "Publish a dependency inventory, signed build checks, independent review findings, support limits and unresolved release blockers.",
+      "blocker": "[Independent release review and durable release trust remain pending](docs/OPERATIONS.md#build-review)."
+    },
+    {
+      "id": "F1-03",
+      "scope": "future",
+      "name": "RD Gateway",
+      "missing": [
+        "implementation",
+        "target lab"
+      ],
+      "acceptance": "Validate HTTPS transport, long-lived sessions and optional UDP paths separately. Mark unverified paths as uncovered.",
+      "blocker": null
+    },
+    {
+      "id": "F4-06",
+      "scope": "future",
+      "name": "OPNManager",
+      "missing": [
+        "implementation",
+        "target lab"
+      ],
+      "acceptance": "Preview IP reputation and geographic restrictions plus approved, expiring firewall actions. Test rejection, expiry and rollback separately on OPNsense and pfSense where supported.",
+      "blocker": null
+    },
+    {
+      "id": "F5-01",
+      "scope": "future",
+      "name": "Virtual appliances",
+      "missing": [
+        "implementation",
+        "target lab"
+      ],
+      "acceptance": "Validate fresh provisioning and restore on Proxmox, Hyper-V and VMware independently.",
+      "blocker": null
+    },
+    {
+      "id": "F5-05",
+      "scope": "future",
+      "name": "Multi-process VM capacity",
+      "missing": [
+        "target lab"
+      ],
+      "acceptance": "Test traffic distribution across isolated gateway processes on a 40+ vCPU VM. Compare scaling, latency, memory, audit durability and policy consistency during worker loss and recovery.",
+      "blocker": null
+    },
+    {
+      "id": "F7-03",
+      "scope": "future",
+      "name": "Exchange",
+      "missing": [
+        "implementation",
+        "target lab"
+      ],
+      "acceptance": "Verify supported webmail, Autodiscover and synchronization workflows per version. Keep SMTP and opaque transports outside the web coverage claim.",
+      "blocker": null
+    },
+    {
+      "id": "F7-04",
+      "scope": "future",
+      "name": "RD Gateway",
+      "missing": [
+        "implementation",
+        "target lab"
+      ],
+      "acceptance": "After F1-03, verify supported clients, reconnection and long sessions. Report HTTPS and optional UDP separately. Explicitly mark desktop contents outside inspection scope.",
+      "blocker": null
+    }
+  ],
+  "exercise": "completed"
+}
