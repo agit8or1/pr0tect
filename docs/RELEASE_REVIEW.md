@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/d786879f369d9c3e6455969cec0d04b2e543ad9f) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/317dd08247c3ee777e217e039ea0a894ff64db1f) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `bce38eff127c25b697feee6d307ecd0bb496fedb30cde5b517b8048347b0df54` |
-| Canonical review subject | `90a232e06e55f3f2a665b36352ef940ce41d98c9c442d3e1cbe32d0551b1784d` |
+| Package file table | `c61a87a22b20b7983f2fdbb927a4c4911ab2a2652473feed03b2357c49fb558b` |
+| Canonical review subject | `f53cacf8667898573815625aa7a39c02b7bc02d7c4a7eb12052b6741a60e86d4` |
 
 ## Review scope
 
@@ -65,3 +65,5 @@ Review [live destination health](WEB_SERVICES.md#destination-health) for the fix
 Review [moving a paused destination](WEB_SERVICES.md#change-a-paused-destination) for fixed-address validation, TLS identity preservation, transactional failure handling, explicit resumption and unchanged policies. Review the HTTP/2 response batching for bounded buffers, peer flow control, stream reset, sequential sessions, audit integrity and shared-runner timing limitations. These checks are not independent findings.
 
 Review [paused gateway port recovery](WEB_SERVICES.md#change-a-paused-gateway-port) for saved route reservations, the bind-only check, explicit resume, transactional failure and client routing changes. Confirm a port can become busy again between save and resume. No independent approval is implied.
+
+Review [client traffic observations](WEB_SERVICES.md#verify-client-traffic) for authorization of status reads, instance lifetime, counter semantics, stale-status handling, traffic attribution and separation from health and demo activity. The instance marker is ephemeral, not an authentication credential. Independent review must confirm the observation cannot be mistaken for a per-client trace or actual application validation.
