@@ -178,6 +178,7 @@ class Wizard(fixtures.WebTests):
                         self.assertEqual(self.calls, calls)
                         self.assertFalse(self.web.pending)
                     await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webReview')).to_be_visible()
                     await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
                     await expect(page.locator('#webReview')).to_contain_text('bind-only check')
                     self.assertEqual(len(self.web.pending), 1)
@@ -187,6 +188,7 @@ class Wizard(fixtures.WebTests):
                     for name in ('Host','Address','Listen','Port'):
                         await expect(page.locator('#w'+name)).to_have_value(self.cfg[name.lower()])
                     await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webReview')).to_be_visible()
                     await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
                     abandoned = next(iter(self.web.pending))
                     await page.route('**/api/web/cancel', lambda route: route.abort())
@@ -198,6 +200,7 @@ class Wizard(fixtures.WebTests):
                     # Reclaim the deliberately disconnected fixture's review.
                     await self.web.action('cancel',dict(id=abandoned))
                     await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webReview')).to_be_visible()
                     await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
                     # A port can become unavailable between review and activation.
                     conflict = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
@@ -208,6 +211,7 @@ class Wizard(fixtures.WebTests):
                         await expect(page.locator('#wPort')).to_have_value(self.cfg['port'])
                         self.assertFalse(self.web.routes)
                     await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webReview')).to_be_visible()
                     await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
                     await page.set_viewport_size(dict(width=1280,height=800))
                     await page.get_by_text('Start monitoring', exact=True).click()
