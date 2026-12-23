@@ -87,3 +87,9 @@ Updated 2026-12-15 · [Method](docs/DEVELOPMENT_STATUS.md) · [Machine-readable 
 </details>
 
 [MSP Reboot](https://mspreboot.com) · [More projects](https://github.com/agit8or1?tab=repositories)
+
+## Security assurance
+
+[![Security checks](https://github.com/agit8or1/pr0tect/actions/workflows/assurance.yml/badge.svg?branch=main)](https://github.com/agit8or1/pr0tect/actions/workflows/assurance.yml) [![Source security evidence](https://github.com/agit8or1/pr0tect/actions/workflows/msz-source-evidence.yml/badge.svg?branch=main)](https://github.com/agit8or1/pr0tect/actions/workflows/msz-source-evidence.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/agit8or1/pr0tect/badge)](https://scorecard.dev/viewer/?uri=github.com/agit8or1/pr0tect)
+
+See the [secure development standard](SECURITY-ASSURANCE.md), [vulnerability disclosure policy](SECURITY.md), and [CI evidence](https://github.com/agit8or1/pr0tect/actions). Workflow badges report actual runs, not a guarantee of security or certification. Source SBOMs and attestations apply to their identified source snapshot, not separate release binaries.
