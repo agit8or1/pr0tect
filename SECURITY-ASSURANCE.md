@@ -40,3 +40,7 @@ Independent penetration testing and formal certification require separate qualif
 ## Canonical version and updates
 
 The central baseline is [MSZ-SDS v1.0](https://github.com/agit8or1/security-assurance/blob/f3d602f444b258a1f91a3ef575b634dcad6eb4a6/SECURITY-STANDARD.md) (immutable revision `f3d602f444b258a1f91a3ef575b634dcad6eb4a6`). Review updates against this revision, propose pinned changes via pull request, and require the project's own CI before adopting. Do not fetch executable policy from a floating branch during a build.
+
+### pr0tect workflow policy
+
+Existing engineering tests forbid all workflow write permissions. Source evidence and Scorecard remain read-only; source attestations, SARIF publishing and CodeQL uploads are deferred until an explicitly reviewed narrow trust-boundary design satisfies the project security policy. Do not weaken engineering tests to enable them. OpenSSF's independent public Scorecard data remains available; local results are retained as artifacts.
