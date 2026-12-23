@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/317dd08247c3ee777e217e039ea0a894ff64db1f) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/233c42515c07122386000d396f9a81a6687a1d70) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `c61a87a22b20b7983f2fdbb927a4c4911ab2a2652473feed03b2357c49fb558b` |
-| Canonical review subject | `f53cacf8667898573815625aa7a39c02b7bc02d7c4a7eb12052b6741a60e86d4` |
+| Package file table | `608e0c72dd14b07d310d7aff9d1357b2fe94be866323ad7cdbd9ea10efdfbed7` |
+| Canonical review subject | `84fcc58cd6d9ae3751bed5509ccc2b37aad428ce12cb684efbec14f3d2d1f259` |
 
 ## Review scope
 
@@ -67,3 +67,5 @@ Review [moving a paused destination](WEB_SERVICES.md#change-a-paused-destination
 Review [paused gateway port recovery](WEB_SERVICES.md#change-a-paused-gateway-port) for saved route reservations, the bind-only check, explicit resume, transactional failure and client routing changes. Confirm a port can become busy again between save and resume. No independent approval is implied.
 
 Review [client traffic observations](WEB_SERVICES.md#verify-client-traffic) for authorization of status reads, instance lifetime, counter semantics, stale-status handling, traffic attribution and separation from health and demo activity. The instance marker is ephemeral, not an authentication credential. Independent review must confirm the observation cannot be mistaken for a per-client trace or actual application validation.
+
+Review the [Add service connection review](WEB_SERVICES.md#add-an-https-service) for bind-only preflight, no traffic or port reservation before activation, the second destination check and bind at activation, authenticated idempotent cancellation, monotonic expiry, loss of acknowledgement and clearing private review material. A bind check is not a route reachability or application validation.
