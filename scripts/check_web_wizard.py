@@ -166,6 +166,37 @@ class Wizard(fixtures.WebTests):
                         await expect(page.locator('#w'+name)).to_have_value(self.cfg[name.lower()])
                     self.assertFalse(self.web.routes)
                     await page.locator('#wPort').fill(self.cfg['port'])
+                    # A busy listener port is detected during the check, before
+                    # probing the destination or creating a review.
+                    conflict = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
+                    async with conflict:
+                        calls = self.calls
+                        await page.get_by_text('Check connection', exact=True).click()
+                        await expect(page.locator('#webMessage')).to_contain_text('Gateway port unavailable')
+                        await expect(page.locator('#wListen')).to_have_attribute('aria-invalid','true')
+                        await expect(page.locator('#wPort')).to_have_value(self.cfg['port'])
+                        self.assertEqual(self.calls, calls)
+                        self.assertFalse(self.web.pending)
+                    await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
+                    await expect(page.locator('#webReview')).to_contain_text('bind-only check')
+                    self.assertEqual(len(self.web.pending), 1)
+                    await page.get_by_text('Edit settings', exact=True).click()
+                    await expect(page.locator('#webFields')).to_be_visible()
+                    self.assertFalse(self.web.pending)
+                    for name in ('Host','Address','Listen','Port'):
+                        await expect(page.locator('#w'+name)).to_have_value(self.cfg[name.lower()])
+                    await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
+                    abandoned = next(iter(self.web.pending))
+                    await page.route('**/api/web/cancel', lambda route: route.abort())
+                    await page.get_by_text('Edit settings', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('Could not confirm review cancellation')
+                    await expect(page.locator('#webFields')).to_be_visible()
+                    self.assertIn(abandoned,self.web.pending)
+                    await page.unroute('**/api/web/cancel')
+                    # Reclaim the deliberately disconnected fixture's review.
+                    await self.web.action('cancel',dict(id=abandoned))
                     await page.get_by_text('Check connection', exact=True).click()
                     await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
                     # A port can become unavailable between review and activation.

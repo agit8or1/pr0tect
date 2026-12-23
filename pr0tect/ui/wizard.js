@@ -566,6 +566,7 @@ function webForm(){
  <div class="customPair"><label>Server port<input id="wPort" value="443"></label><label>Gateway port<input id="wListen" value="8443"></label></div>
  <label id="wIssuer">Private CA for server verification (optional)<input type="file" id="wCA"></label></details>
  <p id="wProbe">Check connection verifies TLS and sends one HEAD request to / on the destination.</p>
+ <p>It also checks whether the selected gateway port can be bound, without listening or reserving it. The port may become busy before you start.</p>
  <p>Once started, pr0tect repeats the destination check about once a minute without credentials or client traffic. Failed checks report a warning; they do not change forwarding or blocking.</p>
  <div class="wizActions">${button('web:home','Cancel')}${button('web:test','Check connection','primary')}</div></div>
  <div id="webReview" hidden></div><p id="webMessage" role="status"></p></section>`;
@@ -576,14 +577,46 @@ async function webFile(id,optional=false){
  if(!f||!f.size||f.size>20000)throw Object.assign(Error('Choose a nonempty PEM file up to 20 KB for '+$(id).parentElement.textContent.trim()+'.'),{input:id});
  return f.text();
 }
+async function releaseWebReview(ticket){
+ const result=await customerRequest('web/cancel',JSON.stringify({id:ticket}));
+ if(result.cancelled!==true)throw Error();
+}
+const webCancelWarning='Could not confirm review cancellation. The unused review expires within two minutes.';
+function leaveWebReview(){
+ // The ordinary navigation path drops the review too. Never cancel a
+ // start already submitted to the gateway; its outcome may be uncertain.
+ if(!webTicket||webBusy)return;
+ const ticket=webTicket;webTicket=null;
+ releaseWebReview(ticket).catch(()=>toast(webCancelWarning));
+}
 async function webAction(command,id){
  if(!data.web||webBusy)return;
  if(command==='watch'){openWebWatch(id);return;}
  if(command==='watch-refresh'||command==='watch-reset'){await refreshWebWatch(command==='watch-reset');return;}
- if(command==='new'||command==='home'){webTicket=null;visit(command==='new'?'webAdd':'web');return;}
+ if(['new','home','back'].includes(command)){
+  const ticket=webTicket;webTicket=null;
+  const from=page, previousNotice=$('webMessage');
+  let warning='';
+  if(ticket){
+   webBusy=true;
+   if(previousNotice)previousNotice.textContent='Cancelling unused review…';
+   try{
+    await releaseWebReview(ticket);
+   }catch{warning=webCancelWarning;}
+   finally{webBusy=false;}
+  }
+  if(page!==from||(previousNotice&&!previousNotice.isConnected))return;
+  if(command==='back'){
+   if(page!=='webAdd'||!$('webFields'))return;
+   $('webFields').hidden=false;$('webReview').hidden=true;$('webMessage').textContent=warning;
+  }else{
+   visit(command==='new'?'webAdd':'web');
+   if(warning&&$('webMessage'))$('webMessage').textContent=warning;
+  }
+  return;
+ }
  let notice=command==='destination'?$('destination-message-'+id):command==='listener-port'?$('listen-message-'+id):$('webMessage');
  if(!notice)return;
- if(command==='back'){$('webFields').hidden=false;$('webReview').hidden=true;notice.textContent='';webTicket=null;return;}
  let ruleId;
  if(command==='remove-rule')[id,ruleId]=id.split('~');
  const r=data.web.routes.find(row=>row.id===id);
@@ -655,20 +688,25 @@ async function webAction(command,id){
    const input=command==='replace'?'chain-'+id:command==='destination'?{address:'dest-address-'+id,port:'dest-port-'+id}[result.field]:
     command==='listener-port'?(result.field==='listen'?'listen-port-'+id:null):
     {host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',cert:'wCert',ca:'wCA'}[result.field];
-   throw Object.assign(Error(result.error),{input});
+   throw Object.assign(Error(result.error),{input,rejected:true});
   }
   if(command==='test'){
-   if(!notice.isConnected)return;
+   if(!notice.isConnected){
+    // Navigation while a check runs may discard its form. Release the
+    // returned review, or let it expire if the request cannot be confirmed.
+    try{await releaseWebReview(result.ticket);}catch{}
+    return;
+   }
    webTicket=result.ticket;
    const row=result.review;
    $('webFields').hidden=true;
    $('webReview').hidden=false;
    $('webReview').innerHTML=`<h2>Review · Server reached · HTTP ${row.checked}</h2>
-    <p>${row.protocol==='http'?'<strong>HTTP is unencrypted on both connections. Do not send secrets.</strong>':'Server TLS verified.'} ${webProbeAdvice(row.checked)} Starting checks the server again, then opens a private listener and saves the route across restarts. DNS and firewall settings stay unchanged.</p>
+    <p>${row.protocol==='http'?'<strong>HTTP is unencrypted on both connections. Do not send secrets.</strong>':'Server TLS verified.'} ${webProbeAdvice(row.checked)} The gateway port passed a bind-only check, not a client access test. Starting checks the server again and must bind the port successfully, then saves the route and opens the listener. DNS and firewall settings stay unchanged.</p>
     ${dl([['Website',row.host],['Listen on',data.web.address+':'+row.listen],['Send to',row.address+':'+row.port],['Policy',webPolicy(row)],['Action',row.mode==='block'?'Block violations':'Record violations only']])}
     ${row.protocol==='http'?'':'<p>'+webCertificate(row,row.checked_at)+'</p>'}
     <p>Only traffic routed through this listener is checked. ${row.screen?'The basic pack checks three request indicators. Unsupported bodies are counted separately and are not denied solely for missing inspection. Test normal workflows before enforcing.':'Basic request indicator pack is off.'} No comprehensive CVE protection is included.</p>
-    <div class="wizActions">${button('web:back','Edit settings')}${button('web:apply',row.mode==='block'?'Start blocking':'Start monitoring','primary')}</div>`;
+    <div class="wizActions">${button('web:home','Cancel review')}${button('web:back','Edit settings')}${button('web:apply',row.mode==='block'?'Start blocking':'Start monitoring','primary')}</div>`;
    notice.textContent='Review expires in two minutes.';
    $('webReview').scrollIntoView({block:'start'});
   }else{
@@ -696,8 +734,8 @@ async function webAction(command,id){
   }
   notice.textContent=e.message==='Request refused'||e.name==='TimeoutError'||e.name==='TypeError'?'Could not confirm the result. Refresh services before retrying.':e.message;
   if(command==='test'||command==='apply'){
-   notice.textContent=(command==='test'?'Connection check failed. ':field?'Listener did not start. ':'Start unconfirmed. ')+notice.textContent;
-   if(field)notice.textContent+=' Choose Check connection to retry.';
+   notice.textContent=(command==='test'?'Connection check failed. ':e.rejected?'Listener did not start. ':'Start unconfirmed. ')+notice.textContent;
+   if(field||e.rejected)notice.textContent+=' Choose Check connection to retry.';
   }
   if(command==='destination'&&field)notice.textContent+=' Correct the setting and choose Check and save destination again.';
   if(command==='listener-port'&&field)notice.textContent+=' Correct the port and choose Check and save gateway port again.';

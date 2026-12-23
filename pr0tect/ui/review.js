@@ -11,6 +11,7 @@ const timeLabel=value=>value.replace('T',' ').replace('Z',' UTC');
 const monitorLabel=()=>'<span class="badge monitor"><span class="dot"></span>Monitor only</span>';
 const headerLink=(action,label)=>`<button class="link" data-action="${action}">${esc(label)}${icon('right')}</button>`;
 function visit(name){
+ if(page==='webAdd'&&name!=='webAdd')leaveWebReview();
  if($('sheet').open)$('sheet').close();
  page=name;render();window.scrollTo({top:0});
 }

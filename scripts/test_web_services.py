@@ -85,6 +85,83 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
                     await self.web.action('test', dict(self.cfg, **change))
         self.assertFalse(self.web.routes)
 
+    async def test_review_checks_port_without_listening_or_probing_on_conflict(self):
+        with self.isolated():
+            occupied = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
+            async with occupied:
+                calls = self.calls
+                with self.assertRaisesRegex(Invalid, 'Gateway port unavailable') as error:
+                    await self.web.action('test', self.cfg)
+                self.assertEqual(error.exception.field, 'listen')
+                self.assertEqual(self.calls, calls)
+                self.assertFalse(self.web.pending)
+            result = await self.web.action('test', self.cfg)
+            self.assertEqual(self.calls, calls + 1)
+            self.assertEqual(result['review']['checked'], 200)
+            self.assertFalse(result['review']['running'])
+            self.assertFalse(self.web.routes)
+            self.assertEqual(self.web.db.execute('SELECT COUNT(*) FROM routes').fetchone()[0], 0)
+            with self.assertRaises(OSError):
+                await self.request()
+            key = dict(id=result['ticket'])
+            # Another process can bind after a successful check.
+            occupied = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
+            async with occupied:
+                with self.assertRaisesRegex(Invalid, 'Listener unavailable'):
+                    await self.web.action('apply', key)
+                self.assertFalse(self.web.routes)
+                self.assertFalse(self.web.pending)
+            followup = await self.web.action('test', self.cfg)
+            await self.web.action('apply', dict(id=followup['ticket']))
+            self.assertIn(b'200 OK', await self.request())
+
+    async def test_cancel_review_releases_slots_and_expiry_is_enforced(self):
+        with self.isolated():
+            tickets = []
+            for _ in range(8):
+                review = await self.web.action('test', self.cfg)
+                tickets.append(review['ticket'])
+            self.assertEqual(len(self.web.pending), 8)
+            with self.assertRaisesRegex(Invalid, 'review limit'):
+                await self.web.action('test', self.cfg)
+            key = dict(id=tickets.pop())
+            calls = self.calls
+            # Cancellation is allowed even during a staged software switch.
+            self.assertEqual(await self.web.action('cancel', key, staged=lambda: True), dict(cancelled=True))
+            self.assertEqual(await self.web.action('cancel', key), dict(cancelled=True))
+            with self.assertRaisesRegex(Invalid, 'Review expired'):
+                await self.web.action('apply', key)
+            self.assertEqual(self.calls, calls)
+            self.assertEqual(len(self.web.pending), 7)
+            replenished = await self.web.action('test', self.cfg)
+            # Simulate a delayed timer: explicit expiry must still reject apply.
+            pending = replenished['ticket']
+            route, _ = self.web.pending[pending]
+            self.web.pending[pending] = (route, time.monotonic() - 1)
+            calls = self.calls
+            with self.assertRaisesRegex(Invalid, 'Review expired'):
+                await self.web.action('apply', dict(id=pending))
+            self.assertEqual(self.calls, calls)
+            # Expired entries also cannot hold all review slots.
+            refill = await self.web.action('test', self.cfg)
+            tickets.append(refill['ticket'])
+            self.assertEqual(len(self.web.pending), 8)
+            expired = tickets.pop(0)
+            route, _ = self.web.pending[expired]
+            self.web.pending[expired] = (route, time.monotonic() - 1)
+            next_review = await self.web.action('test', self.cfg)
+            self.assertNotIn(expired, self.web.pending)
+            for ticket in (*tickets, next_review['ticket']):
+                await self.web.action('cancel', dict(id=ticket))
+            self.assertFalse(self.web.pending)
+            self.assertFalse(self.web.routes)
+            self.assertEqual(self.web.db.execute('SELECT COUNT(*) FROM routes').fetchone()[0], 0)
+            active = await self.web.action('test', self.cfg)
+            saved = await self.web.action('apply', dict(id=active['ticket']))
+            with self.assertRaises(Invalid):
+                await self.web.action('cancel', dict(id=saved['routes'][0]['id']))
+            self.assertIn(b'403 Refused', await self.request('POST'))
+
     async def test_check_apply_enforce_restart_remove(self):
         with self.isolated():
             with self.assertRaisesRegex(Invalid, 'reach HTTPS'):

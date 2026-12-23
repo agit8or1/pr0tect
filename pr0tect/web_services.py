@@ -30,6 +30,7 @@ NEXT_REQUEST_TIMEOUT = 5
 HEALTH_INTERVAL = 60
 HEALTH_STALE = 180
 HEALTH_CONCURRENCY = 4
+REVIEW_TTL = 120
 
 LABEL = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
 FIELDS = {'host', 'address', 'port', 'listen', 'mode', 'profile', 'cert', 'key', 'ca'}
@@ -611,14 +612,7 @@ class WebServices:
             cfg['listen'] = obj['listen']
             view = self.paused_view(cfg)
             self.check_saved_port(cfg, exclude=key)
-            # Match the Linux listener's bind behavior, but never listen or
-            # accept connections. This is a point-in-time availability check.
-            try:
-                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-                    probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                    probe.bind((self.address, int(cfg['listen'])))
-            except OSError:
-                raise FieldError('listen', 'Gateway port unavailable. Choose a free port and retry.') from None
+            self.check_bind(cfg)
             with self.db:
                 changed = self.db.execute('UPDATE routes SET config=? WHERE id=? AND config=?',
                                           (json.dumps(cfg), key, row[0]))
@@ -733,21 +727,37 @@ class WebServices:
         if command == 'test':
             if 'rules' in obj or 'sources' in obj or 'paused' in obj:
                 raise Invalid('Add rules and source controls after saving the listener. Pause a saved service separately.')
+            # A delayed callback cannot extend a review's lifetime or occupy
+            # a slot indefinitely. Use monotonic time, not wall-clock time.
+            now = time.monotonic()
+            for ticket, (_, deadline) in tuple(self.pending.items()):
+                if deadline <= now:
+                    self.pending.pop(ticket, None)
             if len(self.pending) >= 8 or len(self.routes) + len(self.failed) + len(self.paused) >= 16:
-                raise Invalid('Service or review limit reached. Close a service or wait two minutes.')
+                raise Invalid('Service or review limit reached. Cancel an unused review or wait two minutes.')
             route = WebService(obj, self.address)
             self.check_saved_port(route.cfg)
+            self.check_bind(route.cfg)
             await route.check()
             ticket = secrets.token_hex(24)
-            self.pending[ticket] = route
-            asyncio.get_running_loop().call_later(120, self.pending.pop, ticket, None)
+            self.pending[ticket] = (route, time.monotonic() + REVIEW_TTL)
+            asyncio.get_running_loop().call_later(REVIEW_TTL, self.pending.pop, ticket, None)
             return dict(ticket=ticket, review=route.status())
         if type(key) is not str or set(obj) != {'id'}:
             raise Invalid('Refresh services and try again.')
+        if command == 'cancel':
+            if not re.fullmatch('[0-9a-f]{48}', key):
+                raise Invalid('Check the review and try again.')
+            # Safe to retry if the acknowledgement was lost or the review
+            # already expired. A cancellation must never change a saved route.
+            self.pending.pop(key, None)
+            return dict(cancelled=True)
         if command == 'apply':
-            route = self.pending.pop(key, None)
-            if not route or len(self.routes) + len(self.failed) + len(self.paused) >= 16:
+            review = self.pending.pop(key, None)
+            if (not review or review[1] <= time.monotonic() or
+                    len(self.routes) + len(self.failed) + len(self.paused) >= 16):
                 raise Invalid('Review expired or service limit reached. Check the connection again.')
+            route, _ = review
             self.check_saved_port(route.cfg)
             await route.check()
             await route.start()
@@ -826,6 +836,16 @@ class WebServices:
         else:
             raise Invalid('Service unavailable. Refresh and try again.')
         return self.snapshot()
+
+    def check_bind(self, cfg):
+        # Match the Linux listener's bind behavior, but never listen or
+        # accept connections. Another process can occupy the port later.
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                probe.bind((self.address, int(cfg['listen'])))
+        except OSError:
+            raise FieldError('listen', 'Gateway port unavailable. Choose a free port and retry.') from None
 
     def check_saved_port(self, cfg, *, exclude=None):
         # Failed and paused routes retain their reservations. Never let a
