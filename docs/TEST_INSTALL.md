@@ -20,7 +20,7 @@ Open that URL from a workstation with private network access. Verify the dashboa
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to update the service and enable browser setup. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/cfa0c8d4c2207a4b00b10b27fd6a16127af61a84/scripts/install-service.sh -o "$f"; echo "17e4669534c6ac65a59fb93f9c5a55a6fa66e4cc7aa5b9017ac059444ac2ba22  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/aea3efb0922a57b89ae6039acbc34dc8f752080e/scripts/install-service.sh -o "$f"; echo "48c3b5cf5bc6476071b76533987d82b3a6e2720542f81749ca2961c8f1812fc3  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -49,7 +49,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/cfa0c8d4c2207a4b00b10b27fd6a16127af61a84/scripts/install-service.sh -o "$f"; echo "17e4669534c6ac65a59fb93f9c5a55a6fa66e4cc7aa5b9017ac059444ac2ba22  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/aea3efb0922a57b89ae6039acbc34dc8f752080e/scripts/install-service.sh -o "$f"; echo "48c3b5cf5bc6476071b76533987d82b3a6e2720542f81749ca2961c8f1812fc3  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin → Security**.

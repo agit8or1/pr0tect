@@ -195,3 +195,14 @@ The same shared host ran two pairs per protocol before and after the change, wit
 | dev.6 | HTTP/2 | 2 | −31.718 | −36.128 | −115.449 | −86.555 | Met |
 
 Each of the 16 intervals delivered 3,120 expected responses (49,920 in total), 260 requests/s, zero errors and no lost audit writes. Inspection-on intervals had zero inspection gaps; inspection-off controls had the intentional gaps. The maximum observed average CPU was 10.64% before and 10.51% after, and the maximum RSS was 295.21 and 295.29 MiB respectively. In candidate HTTP/2 pair 1 the inspected run had 20.492 ms p99 client dispatch lag and missed the added-latency limits. The second pair had a slower uninspected run. These samples demonstrate fewer writes in the bounded fixture, not a verified end-to-end latency improvement. Candidate HTTP/2 p99 is still a blocker, and dedicated target trials remain required. Do not grant P6-05 credit.
+
+## December 23 regression check
+
+The [v0.1.0-dev.9 candidate](https://github.com/agit8or1/pr0tect/commit/233c42515c07122386000d396f9a81a6687a1d70) repeated the [200-connection smoke](capacity-smoke-20261223.jsonl) with two seconds warm-up and four seconds measured per configuration. Each interval relayed 1,040 exact synthetic responses at 260 requests/s, with zero errors, lost writes or unexpected matches. Both inspected intervals recorded zero inspection gaps. Baseline gaps were intentional.
+
+| Protocol | Added read p95 ms | Added JSON p95 ms | Added read p99 ms | Added JSON p99 ms | Short-run latency limits |
+| --- | ---: | ---: | ---: | ---: | --- |
+| HTTP/1.1 | +0.765 | +3.804 | +11.899 | +36.946 | Miss |
+| HTTP/2 | +1.476 | −1.436 | −3.950 | −27.779 | Met |
+
+No pilot gateway performance code changed today. The gateway, origin and client shared one runner; the short result neither establishes a regression from this candidate nor clears prior misses. The installed web listener is distinct. Repeat the dedicated target run and measure recovery under sustained load before granting P6-05 credit.
