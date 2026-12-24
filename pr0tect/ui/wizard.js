@@ -476,6 +476,19 @@ function webReplacement(id){
  <label>New private key<input type="file" id="key-${key}"></label></div>
  ${button('web:replace:'+key,'Save certificate','primary')}</details>`;
 }
+function originTrustLabel(state){
+ return state==='private'?'Saved private CA':state==='system'?'System trust store':'Unknown · Refresh before changing trust';
+}
+function destinationTrust(id,r){
+ if(r.protocol==='http')return '';
+ const key=esc(id);
+ return `<details><summary>Advanced · Destination TLS trust</summary>
+ <p>Current trust: ${originTrustLabel(r.origin_trust)}. This verifies the server certificate on the gateway-to-destination connection. It does not replace the certificate your clients see.</p>
+ <label>Destination certificate trust<select id="dest-trust-${key}">
+ <option value="keep">Keep current trust (recommended)</option><option value="replace">Use a new private CA</option><option value="system">Use the system trust store</option></select></label>
+ <label id="dest-ca-row-${key}" hidden>New private CA PEM file<input type="file" id="dest-ca-${key}"></label>
+ <p>Upload only public CA certificates, never a private key. The system trust store may trust more issuers. All choices verify the saved DNS name and certificate; a failed check saves nothing.</p></details>`;
+}
 function webHome(){
  const {routes,failed,paused={},address,as_of}=data.web;
  return `<div class="titlebar"><div><h1>Web services</h1>
@@ -499,9 +512,10 @@ function webHome(){
  ${r.problem?'<strong role="alert">Resume failed · '+esc(r.problem)+'</strong>':''}
  ${r.destination_status?'<p>Destination check before saving · HTTP '+esc(r.destination_status)+' · '+esc(timeLabel(r.destination_checked))+' '+webProbeAdvice(r.destination_status)+'</p>':''}
  <details class="customForm"><summary>Change destination</summary>
- <p>Move this website to another private server without changing its name, certificate, gateway port or protection rules. Check and save sends a credential-free HEAD request. The listener stays paused until you resume it.</p>
+ <p>Move this website to another private server or repair destination certificate trust. Its name, client-facing certificate, gateway port and protection rules stay unchanged. Check and save sends a credential-free HEAD request. The listener stays paused until you resume it.</p>
  <div class="customPair"><label>Destination IPv4 address<input id="dest-address-${esc(id)}" value="${esc(r.address)}" placeholder="10.0.0.20" autocomplete="off"></label>
  <label>Destination port<input id="dest-port-${esc(id)}" value="${esc(r.port)}" inputmode="numeric" autocomplete="off"></label></div>
+ ${destinationTrust(id,r)}
  ${button('web:destination:'+esc(id),'Check and save destination','primary')}
  <p role="status" id="destination-message-${esc(id)}"></p></details>
  <details class="customForm"><summary>Change gateway port</summary>
@@ -521,6 +535,7 @@ function webHome(){
  ${routes.map(r=>`<section class="surface onboard"><div class="heading"><h2>${esc(r.host)}</h2>
  <span class="badge ${r.running&&r.mode==='block'?'teal':'amber'}">${!r.running?'Stopped':r.mode==='block'?'Blocking':'Monitoring only'}</span></div>
  <p>${esc(address)}:${esc(r.listen)} → ${esc(r.address)}:${esc(r.port)} · ${r.protocol==='http'?'HTTP · Unencrypted on both connections':'HTTPS · '+webCertificate(r,as_of)}</p>
+ ${r.protocol==='http'?'':'<p>Destination TLS trust: '+originTrustLabel(r.origin_trust)+'</p>'}
  <p>${esc(webPolicy(r))}. ${!r.running?'Blocking inactive. Restore the service before directing clients here.':r.mode==='block'?'Requests outside this policy are refused.':'Requests that break this policy are counted and forwarded. Policy blocking is off.'}</p>
  ${r.problem?'<strong role="alert">'+(r.running?'Last traffic warning · ':'')+esc(r.problem)+'</strong>':''}
  ${webHealth(r)}
@@ -535,6 +550,16 @@ function webHome(){
  <div class="wizActions">${r.running?button('web:watch:'+r.id,'Verify client traffic'):''}${button('web:check:'+r.id,'Check server')}${button('web:pause:'+r.id,'Pause service')}${button('web:remove:'+r.id,'Remove permanently')}${button('web:'+(r.mode==='block'?'monitor':'block')+':'+r.id,r.mode==='block'?'Switch to monitoring':'Enable blocking','primary')}</div></section>`).join('')}`;
 }
 document.addEventListener('change',event=>{
+ if(event.target.id.startsWith('dest-trust-')){
+  const id=event.target.id.slice('dest-trust-'.length);
+  const replace=event.target.value==='replace';
+  $('dest-ca-row-'+id).hidden=!replace;
+  if(!replace)$('dest-ca-'+id).value='';
+  for(const field of [event.target,$('dest-ca-'+id)]){
+   field.removeAttribute('aria-invalid');field.removeAttribute('aria-describedby');
+  }
+  return;
+ }
  if(event.target.id!=='wProtocol')return;
  const plain=event.target.value==='http';
  $('wIdentity').hidden=plain;
@@ -645,11 +670,17 @@ async function webAction(command,id){
   if(command==='screen')body={id,enabled:!r.screen};
   if(command==='destination'){
    if(!pausedRow)return;
-   for(const input of [$('dest-address-'+id),$('dest-port-'+id)]){
+   for(const input of [$('dest-address-'+id),$('dest-port-'+id),$('dest-trust-'+id),$('dest-ca-'+id)].filter(Boolean)){
     input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');
    }
    body={id,address:$('dest-address-'+id).value.trim(),port:$('dest-port-'+id).value.trim()};
-   if(!confirm('Check and replace the saved destination for '+pausedRow.host+' with '+body.address+':'+body.port+'? The listener stays paused; all protection settings are kept.')){
+   const trust=$('dest-trust-'+id)?.value||'keep';
+   if(trust!=='keep'){
+    body.trust=trust;
+    body.ca=trust==='replace'?await webFile('dest-ca-'+id):'';
+   }
+   const trustMessage=trust==='replace'?' Replace the saved destination CA with the selected public CA bundle.':trust==='system'?' Replace the saved destination CA with the system trust store, which may trust more issuers.':' Keep current destination trust.';
+   if(!confirm('Check and save the destination for '+pausedRow.host+' at '+body.address+':'+body.port+'?'+(pausedRow.protocol==='http'?'':trustMessage)+' The listener stays paused; the gateway certificate and protection settings are kept.')){
     notice.textContent='';return;
    }
   }
@@ -685,7 +716,7 @@ async function webAction(command,id){
     data.web=result.status;
     visit('web');notice=$('webMessage');
    }
-   const input=command==='replace'?'chain-'+id:command==='destination'?{address:'dest-address-'+id,port:'dest-port-'+id}[result.field]:
+   const input=command==='replace'?'chain-'+id:command==='destination'?{address:'dest-address-'+id,port:'dest-port-'+id,ca:$('dest-trust-'+id)?.value==='replace'?'dest-ca-'+id:'dest-trust-'+id,cert:'chain-'+id}[result.field]:
     command==='listener-port'?(result.field==='listen'?'listen-port-'+id:null):
     {host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',cert:'wCert',ca:'wCA'}[result.field];
    throw Object.assign(Error(result.error),{input,rejected:true});
@@ -718,7 +749,7 @@ async function webAction(command,id){
     command==='add-rule'?'Rule saved. Test it in monitoring mode.':
     command==='remove-rule'?'Rule removed.':command==='replace'?
     (result.paused?.[id]?'Certificate saved. Service remains paused.':result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):
-    command==='destination'?'Destination saved. Service stays paused. Choose Resume service when ready.':
+    command==='destination'?'Destination saved. '+(body.trust?'TLS trust updated. ':'')+'Service stays paused. Choose Resume service when ready.':
     command==='listener-port'?'Gateway port saved. Service stays paused. Review client routing before resuming.':
     command==='pause'?'Service paused. Configuration remains saved.':command==='resume'?'Service resumed. Choose Verify client traffic to check your test connection.':
     command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Choose Verify client traffic to check your test connection.':'Services refreshed.';

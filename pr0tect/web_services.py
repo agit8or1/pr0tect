@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 import h11
 from cryptography import x509
+from cryptography.hazmat.primitives.serialization import Encoding
 
 from .custom import CustomRules, rule_id, validate as validate_custom
 from .policy import literal_path
@@ -98,6 +99,34 @@ def validate(cfg, local):
         raise FieldError('listen', 'Port 8787 is reserved for administration. Try 8443.')
     if cfg['mode'] not in ('monitor', 'block') or cfg['profile'] not in ('read', 'forms'):
         raise Invalid('Select a protection mode and a web policy.')
+
+
+def origin_trust(cfg):
+    if cfg.get('protocol', 'https') == 'http':
+        return None
+    return 'private' if cfg['ca'] else 'system'
+
+
+def replacement_issuer(text):
+    """Accept only a bounded bundle of public CA certificates, never keys."""
+    message = 'Choose a PEM bundle containing only public CA certificates (no private keys), up to 20 KB.'
+    if (type(text) is not str or not 0 < len(text) <= 20000 or
+            not re.fullmatch(r'\s*(?:-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+'
+                             r'-----END CERTIFICATE-----\s*)+', text, re.ASCII)):
+        raise FieldError('ca', message)
+    try:
+        certs = x509.load_pem_x509_certificates(text.encode('ascii'))
+        if not 1 <= len(certs) <= 16 or len(certs) != text.count('-----BEGIN CERTIFICATE-----'):
+            raise ValueError()
+        for cert in certs:
+            if not cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca:
+                raise ValueError()
+        bundle = b''.join(cert.public_bytes(Encoding.PEM) for cert in certs).decode('ascii')
+        if len(bundle) > 20000:
+            raise ValueError()
+        return bundle
+    except (ValueError, x509.ExtensionNotFound):
+        raise FieldError('ca', message) from None
 
 
 def contexts(cfg):
@@ -368,7 +397,8 @@ class WebService:
                     screen=self.cfg.get('screen'),
                     screening=dict(requests=self.screened, matches=self.screen_matches,
                                    unavailable_bodies=self.screen_gaps, indicators=self.indicators.copy()),
-                    protocol=self.protocol, expires=self.expiry.date().isoformat() if self.expiry else None,
+                    protocol=self.protocol, origin_trust=origin_trust(self.cfg),
+                    expires=self.expiry.date().isoformat() if self.expiry else None,
                     instance=self.instance, received=self.received,
                     delivered=self.delivered, matches=self.matches, blocked=self.blocked, errors=self.errors,
                     last=self.last, checked=self.checked, reasons=self.reasons.copy(),
@@ -403,7 +433,8 @@ class WebServices:
         validate(cfg, self.address)
         web_rules(cfg.get('rules', []))
         return dict({k: cfg[k] for k in ('host', 'address', 'port', 'listen', 'mode')},
-                    protocol=cfg.get('protocol', 'https'), screen=cfg.get('screen'), problem='')
+                    protocol=cfg.get('protocol', 'https'), origin_trust=origin_trust(cfg),
+                    screen=cfg.get('screen'), problem='')
 
     async def resume(self, key, raw, *, check=False, unpause=False):
         try:
@@ -621,9 +652,10 @@ class WebServices:
             self.paused[key] = view
             return self.snapshot()
         if command == 'destination':
+            base = {'id', 'address', 'port'}
             if (type(key) is not str or key not in self.paused or
-                    set(obj) != {'id', 'address', 'port'} or
-                    any(type(obj[k]) is not str for k in ('address', 'port'))):
+                    set(obj) not in (base, base | {'trust', 'ca'}) or
+                    any(type(obj[k]) is not str for k in obj)):
                 raise Invalid('Pause the service before changing its destination.')
             row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
             if not row:
@@ -635,8 +667,18 @@ class WebServices:
                     raise Invalid('Pause the service before changing its destination.')
             except (ValueError, TypeError, RecursionError):
                 raise Invalid('Check the saved service settings before changing the destination.') from None
-            # Reuse the public name, protocol, private issuer, key and all
-            # policies. The explicit probe never opens the gateway listener.
+            # Reuse the public name, protocol, gateway identity and policies.
+            # Changing origin trust is explicit, HTTPS-only, and checked
+            # before committing. There is no unverified or plaintext fallback.
+            if 'trust' in obj:
+                if cfg.get('protocol', 'https') != 'https':
+                    raise FieldError('ca', 'HTTP services do not use certificate authorities.')
+                if obj['trust'] == 'replace':
+                    cfg['ca'] = replacement_issuer(obj['ca'])
+                elif obj['trust'] == 'system' and not obj['ca']:
+                    cfg['ca'] = ''
+                elif obj['trust'] != 'keep' or obj['ca']:
+                    raise FieldError('ca', 'Choose how to verify the destination certificate.')
             cfg.update(address=obj['address'], port=obj['port'])
             candidate = WebService(cfg, self.address)
             await candidate.check()

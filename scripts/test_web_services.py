@@ -447,6 +447,119 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.calls, old_calls)
                 self.assertEqual(calls, before+1)
 
+    async def test_rotate_paused_destination_issuer_and_recover(self):
+        with self.isolated():
+            review = await self.web.action('test', dict(self.cfg, mode='monitor', screen='basic-v1'))
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            identity = dict(id=active['routes'][0]['id'])
+            key = identity['id']
+            await self.web.action('add-rule', dict(identity, method='GET', path='/maintenance',
+                                  kind='request', field=''))
+            await self.web.action('block', identity)
+            await self.web.action('pause', identity)
+            def raw():
+                return self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0]
+            original = raw()
+            now = datetime.now(timezone.utc)
+            issuer = _read(_issue(now, 'Replacement fixture CA'))
+            new_ca = issuer[0].public_bytes(PEM).decode()
+            host = self.cfg['host']
+            calls = 0
+
+            async def alternate(reader, writer):
+                nonlocal calls
+                calls += 1
+                await echo(reader, writer)
+
+            async def new_origin(name):
+                pem = _issue(now, name, issuer=issuer, hostname=name)
+                chain = self.root / (name + '.pem')
+                chain.write_bytes(pem)
+                context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                context.load_cert_chain(chain)
+                return await asyncio.start_server(alternate, '127.0.0.2', 0, ssl=context)
+
+            second = await new_origin(host)
+            wrong_name = await new_origin('wrong.example.test')
+            async with second, wrong_name:
+                change = dict(identity, address=self.cfg['address'],
+                              port=str(second.sockets[0].getsockname()[1]))
+                # Neither the old CA nor public system CA store trusts this private issuer.
+                for choice in ({}, dict(trust='system', ca=''),
+                               dict(trust='replace', ca=self.cfg['ca'])):
+                    with self.assertRaisesRegex(Invalid, 'Server identity failed'):
+                        await self.web.action('destination', dict(change, **choice))
+                    self.assertEqual(raw(), original)
+                for choice in (dict(trust='insecure', ca=''), dict(trust='replace', ca=''),
+                               dict(trust='replace', ca=self.cfg['cert']),
+                               dict(trust='replace', ca=new_ca+self.cfg['key']),
+                               dict(trust='replace', ca=new_ca+'extra'),
+                               dict(trust='system', ca=new_ca), dict(trust='keep', ca=new_ca)):
+                    with self.assertRaises(Invalid):
+                        await self.web.action('destination', dict(change, **choice))
+                    self.assertEqual(raw(), original)
+                rotated = dict(change, trust='replace', ca=new_ca)
+                with self.assertRaisesRegex(Invalid, 'Server identity failed'):
+                    await self.web.action('destination', dict(rotated,
+                        port=str(wrong_name.sockets[0].getsockname()[1])))
+                self.assertEqual(raw(), original)
+                with self.web.db:
+                    self.web.db.execute("CREATE TRIGGER reject_update BEFORE UPDATE ON routes "
+                                        "BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END")
+                with self.assertRaisesRegex(Invalid, 'Could not save'):
+                    await self.web.action('destination', rotated)
+                self.assertEqual(raw(), original)
+                with self.web.db:
+                    self.web.db.execute('DROP TRIGGER reject_update')
+                saved = await self.web.action('destination', rotated)
+                self.assertFalse(saved['routes'])
+                self.assertEqual(saved['paused'][key]['origin_trust'], 'private')
+                self.assertEqual(saved['paused'][key]['destination_status'], 200)
+                self.assertNotIn('BEGIN CERTIFICATE', json.dumps(saved))
+                self.assertNotIn('PRIVATE KEY', json.dumps(saved))
+                self.assertEqual(json.loads(raw()), dict(json.loads(original),
+                                 port=change['port'], ca=new_ca))
+                with self.assertRaises(OSError):
+                    await self.request()
+                archive, secret, target = self.root/'rotated.enc', self.root/'key', self.root/'offline'
+                web_backup.write_new(secret, b'x'*32)
+                self.assertEqual(web_backup.save(self.root/'state', secret, archive), 1)
+                self.assertEqual(web_backup.restore(archive, secret, target), 1)
+                await self.web.close()
+                self.web = WebServices(target, '127.0.0.1')
+                before = calls
+                await self.web.restore()
+                self.assertEqual(calls, before)
+                self.assertFalse(self.web.routes)
+                self.assertEqual(self.web.snapshot()['paused'][key]['origin_trust'], 'private')
+                self.assertEqual(json.loads(raw())['ca'], new_ca)
+                with self.assertRaises(OSError):
+                    await self.request()
+                await self.web.action('resume', identity)
+                self.assertEqual(self.web.routes[key].cfg['screen'], 'basic-v1')
+                self.assertEqual(self.web.snapshot()['routes'][0]['origin_trust'], 'private')
+                # Client-facing trust is still the old CA, irrespective of the new origin CA.
+                before = calls
+                self.assertIn(b'200 OK', await self.request())
+                self.assertIn(b'403 Refused', await self.request('POST'))
+                self.assertIn(b'403 Refused', await self.request(path='/maintenance'))
+                self.assertEqual(calls, before+1)
+                # A disposable system trust-store fixture: no real public CA or
+                # host trust store modifications, and hostname checks still apply.
+                await self.web.action('pause', identity)
+                store = self.root/'system-ca.pem'
+                store.write_text(new_ca)
+                empty = self.root/'empty-ca-dir'
+                empty.mkdir()
+                with patch.dict('os.environ', dict(SSL_CERT_FILE=str(store), SSL_CERT_DIR=str(empty))):
+                    saved = await self.web.action('destination', dict(change, trust='system', ca=''))
+                    self.assertEqual(saved['paused'][key]['origin_trust'], 'system')
+                    self.assertEqual(json.loads(raw())['ca'], '')
+                    await self.web.action('resume', identity)
+                    self.assertEqual(self.web.snapshot()['routes'][0]['origin_trust'], 'system')
+                    self.assertIn(b'200 OK', await self.request())
+                    self.assertIn(b'403 Refused', await self.request('POST'))
+
     async def test_move_paused_listener_port_preserves_recovery_and_rejects_conflicts(self):
         with self.isolated():
             review = await self.web.action('test', dict(self.cfg, screen='basic-v1'))
@@ -972,6 +1085,10 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             key = dict(id=row['id'])
             state = await self.web.action('pause', key)
             self.assertEqual(state['paused'][row['id']]['protocol'], 'http')
+            self.assertIsNone(state['paused'][row['id']]['origin_trust'])
+            with self.assertRaisesRegex(Invalid, 'HTTP services do not use'):
+                await self.web.action('destination', dict(key, address=cfg['address'],
+                                      port=cfg['port'], trust='system', ca=''))
             with self.assertRaises(OSError):
                 await self.plain_request(cfg)
             state = await self.web.action('resume', key)
