@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/233c42515c07122386000d396f9a81a6687a1d70) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/f97b6d57e3a40b5c56956db7060fa937808592f6) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `608e0c72dd14b07d310d7aff9d1357b2fe94be866323ad7cdbd9ea10efdfbed7` |
-| Canonical review subject | `84fcc58cd6d9ae3751bed5509ccc2b37aad428ce12cb684efbec14f3d2d1f259` |
+| Package file table | `fff7d9f4f27a73f9448527d38ae82e8950eec96ac8f088432f609f93d096bf0f` |
+| Canonical review subject | `c893f116ca3fb6c1bcadee3b27ac329121225960ee67bcbcc6dae23e63830dd8` |
 
 ## Review scope
 
@@ -69,3 +69,5 @@ Review [paused gateway port recovery](WEB_SERVICES.md#change-a-paused-gateway-po
 Review [client traffic observations](WEB_SERVICES.md#verify-client-traffic) for authorization of status reads, instance lifetime, counter semantics, stale-status handling, traffic attribution and separation from health and demo activity. The instance marker is ephemeral, not an authentication credential. Independent review must confirm the observation cannot be mistaken for a per-client trace or actual application validation.
 
 Review the [Add service connection review](WEB_SERVICES.md#add-an-https-service) for bind-only preflight, no traffic or port reservation before activation, the second destination check and bind at activation, authenticated idempotent cancellation, monotonic expiry, loss of acknowledgement and clearing private review material. A bind check is not a route reachability or application validation.
+
+Review [destination TLS trust recovery](WEB_SERVICES.md#change-a-paused-destination) for private CA bundle parsing, explicit system-store selection, verified saved hostname, no listener or trust downgrade during the check, atomic configuration updates and paused backup/recovery. Confirm the guidance is comprehensible to a new administrator and that issuer material is obtained securely. These are implementation and fixture scopes, not independent findings.
