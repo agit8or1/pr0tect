@@ -206,3 +206,17 @@ The [v0.1.0-dev.9 candidate](https://github.com/agit8or1/pr0tect/commit/233c4251
 | HTTP/2 | +1.476 | −1.436 | −3.950 | −27.779 | Met |
 
 No pilot gateway performance code changed today. The gateway, origin and client shared one runner; the short result neither establishes a regression from this candidate nor clears prior misses. The installed web listener is distinct. Repeat the dedicated target run and measure recovery under sustained load before granting P6-05 credit.
+
+
+## December 24 regression check
+
+The [v0.1.0-dev.10 candidate](https://github.com/agit8or1/pr0tect/commit/f97b6d57e3a40b5c56956db7060fa937808592f6) repeated the [200-connection smoke](capacity-smoke-20261224.jsonl) with two seconds warm-up and four seconds measured per configuration. All 4,160 expected synthetic responses were observed, zero errors, lost writes or unexpected matches; both inspected intervals recorded zero inspection gaps. The HTTP/2 baseline finished at 259.415 requests/s (six late completions), and the other three intervals achieved 260 requests/s.
+
+| Protocol | Added read p95 ms | Added JSON p95 ms | Added read p99 ms | Added JSON p99 ms | Short-run latency limits |
+| --- | ---: | ---: | ---: | ---: | --- |
+| HTTP/1.1 | −2.132 | −3.616 | −29.631 | −6.340 | Met |
+| HTTP/2 | −2.366 | −2.373 | −4.965 | −3.272 | Met |
+
+The separate local rollback fixture preserved 2,602 audit records for each protocol with zero losses or gaps, at 260.000 HTTP/1.1 and 256.515 HTTP/2 background requests/s. Recovery to HTTP 200 took 172.046 ms and 256.360 ms respectively. Both were within the short-run rate and recovery limits.
+
+No pilot data-plane performance code changed on this candidate. Both baseline and inspected traffic shared the same runner; negative differences reflect sampling and shared-runner variability, not demonstrated inspection acceleration. These short observations do not clear prior paired misses and do not substitute for dedicated 15-minute target trials and sustained rollback evidence. P6-05 remains open.
