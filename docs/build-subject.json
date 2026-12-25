@@ -63,7 +63,7 @@
     "pr0tect/recovery.py": "7ed987b78f2f44de8b1db9eab5cca439823ece2ff58d0db20f70ebc87419c1b3",
     "pr0tect/registry.py": "93fb46e3b37cb98e23d482c7e5c1197e182f9cd4fa6edf442d72ffc0d08dda9e",
     "pr0tect/relay.py": "46a174bf1bc0fe28fcbd5ea911ee10aca8149524f16e074fe31ac60f722c5ea8",
-    "pr0tect/releases.json": "bcbaa34a1334bce307a2429db1121e697f7ecc5e2c67b60ef1e6e51ba9f0e7cc",
+    "pr0tect/releases.json": "10df828b5572c2ef4c3aa7c16ee7a72b6cc31fc1d3acfcbc8f2223b090238dee",
     "pr0tect/rem0te.py": "43e0e1030409d271fc62b61a509a4d3e239ec47941d20204f18dc1011a42fcd4",
     "pr0tect/report.css": "e46e5ebd9953a6e1c1f7b59851c4cf134dfabf854d4cc3cfb03bc7e52fc26b8c",
     "pr0tect/report.py": "b8df1f0f7de08b9ba8d6e813a8d419f1ba8210acc8085a90fa198e2c05c9fa1b",
@@ -100,7 +100,7 @@
     "pr0tect/ui/sizing.css": "9ed60b7006bc583e4e265089e18cb7865e3a3f0537bbb9d226b9c04a54c94af6",
     "pr0tect/ui/sizing.js": "4cd794e07c4dd7b79c6f2947eabd218b42432b5a57b60e500342f3e9dddd1d15",
     "pr0tect/ui/views.css": "37734d9c3efc9374d1f110d35a86c6e5682e8ec0c49e535502cd0cfd669f9202",
-    "pr0tect/ui/wizard.js": "f9f1cafc4733a328c250ca6b7efc6638adc6719d328a14bc09514bf6134a9984",
+    "pr0tect/ui/wizard.js": "28564648eaba50dbcaec23b2f7ce0b6ced3443238eda9854bf17150a5c9effb4",
     "pr0tect/update_lab.py": "a024f69660468c4c96130375ef079abb1f48ae90745d75803119c5fc42669d28",
     "pr0tect/validation.py": "eee4c06a2f396f9a75e5ab4d704ac5b67093dd11d966e87919d02f11ee6e63d3",
     "pr0tect/verification.py": "66267537185b7b6d94bcc876d97eadc3da1992e6f6b7cbeb29bf9fecbe3a7776",
@@ -108,13 +108,13 @@
     "pr0tect/web-rules-v1.json": "ecf6609149a95f35f5b5038590d3559e71746f4b486cebc05e35330bb15dfc1c",
     "pr0tect/web-rules-v2.json": "9a9ddd5075fe5d7298a8e8e2d3fd9003bc10db499caaf1d9f7c308e8f51e3ccd",
     "pr0tect/web_backup.py": "53f04af307d0fdfbb8752cf2fd2d96990146d0afed7ab531bdc77f1f979b204a",
-    "pr0tect/web_renew.py": "4ecd0fcc261487c4b8d9dc49619b4a8e6d324b85c22abbb7b2d72bf9c2a255dd",
-    "pr0tect/web_services.py": "e4e11492d5ed75c9f2873f1a0266e9e1a6e3a6bd53895fe9ff49f0ff749dce6c",
+    "pr0tect/web_renew.py": "46d8b1a4a5dfedffcd3ea63061b0ed8932831618b2aa0f2924f99c33226427fa",
+    "pr0tect/web_services.py": "7c0c584030c0ddcd7ef20b61c6a0d47821eb035ee5bfe6e55208a7dfee194f27",
     "pr0tect/web_signatures.py": "68ce8bf2cf1ce5c453c429a71146fa146ecb79a950a578a728e78d3b9e812c78",
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "097bc2eeb1f820f1947a032560581af430d2b6519cb6792e3f989fbbdfeb2a82"
   },
-  "package_sha256": "fff7d9f4f27a73f9448527d38ae82e8950eec96ac8f088432f609f93d096bf0f",
+  "package_sha256": "8e59e922202d8f51993cc8ca0e47085e00f35c0b154cb067fc5db4d9fb9441f5",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -124,6 +124,6 @@
     "hyperframe": "6.1.0",
     "qrcode": "8.2"
   },
-  "revision": "f97b6d57e3a40b5c56956db7060fa937808592f6",
+  "revision": "d243494c3cc10a215c0e297b8d100026d33a3c70",
   "schema": "pr0tect-reviewed-build-v1"
 }
