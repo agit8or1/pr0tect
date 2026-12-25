@@ -154,6 +154,32 @@ class Wizard(fixtures.WebTests):
                     for name in ['Cert', 'Key', 'CA']:
                         await page.locator('#w'+name).set_input_files(dict(name=name+'.pem',
                             mimeType='text/plain', buffer=self.cfg[name.lower()].encode()))
+                    # A mismatched key and a mixed CA file are rejected before
+                    # probing the origin. A first-time admin can correct just the file.
+                    wrong = self.replacement('unused')['key']
+                    await page.locator('#wKey').set_input_files(dict(name='wrong.pem',
+                        mimeType='text/plain', buffer=wrong.encode()))
+                    calls = self.calls
+                    await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('private key does not match')
+                    await expect(page.locator('#wKey')).to_have_attribute('aria-invalid','true')
+                    self.assertEqual(self.calls, calls)
+                    await page.locator('#wKey').set_input_files(dict(name='key.pem',
+                        mimeType='text/plain', buffer=self.cfg['key'].encode()))
+                    await page.locator('#wCA').set_input_files(dict(name='mixed.pem',
+                        mimeType='text/plain', buffer=(self.cfg['ca']+self.cfg['key']).encode()))
+                    await page.locator('#webFields summary').click()
+                    await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('only public CA certificates')
+                    await expect(page.locator('#wCA')).to_have_attribute('aria-invalid','true')
+                    await expect(page.locator('#wCA')).to_be_visible()
+                    self.assertEqual(self.calls, calls)
+                    await page.locator('#wCA').set_input_files(dict(name='ca.pem',
+                        mimeType='text/plain', buffer=self.cfg['ca'].encode()))
+                    for name in ('Host','Address','Listen'):
+                        await expect(page.locator('#w'+name)).to_have_value(self.cfg[name.lower()])
+                    self.assertFalse(self.web.pending)
+                    self.assertFalse(self.web.routes)
                     await page.locator('#wPort').fill(fixtures.free_port())
                     await page.locator('#webFields summary').click()
                     self.assertFalse(await page.locator('#wPort').is_visible())
@@ -278,6 +304,17 @@ class Wizard(fixtures.WebTests):
                     for label, field in [('New certificate chain', 'cert'), ('New private key', 'key')]:
                         await page.get_by_label(label).set_input_files(dict(name=field+'.pem',
                             mimeType='text/plain', buffer=change[field].encode()))
+                    old = await self.presented()
+                    key_file = page.get_by_label('New private key')
+                    await key_file.set_input_files(dict(name='old-key.pem',mimeType='text/plain',
+                        buffer=self.cfg['key'].encode()))
+                    page.once('dialog', lambda dialog: dialog.accept())
+                    await page.get_by_text('Save certificate', exact=True).click()
+                    await expect(page.locator('#webMessage')).to_contain_text('private key does not match')
+                    await expect(key_file).to_have_attribute('aria-invalid','true')
+                    self.assertEqual(old, await self.presented())
+                    await key_file.set_input_files(dict(name='new-key.pem',mimeType='text/plain',
+                        buffer=change['key'].encode()))
                     page.once('dialog', lambda dialog: dialog.accept())
                     await page.get_by_text('Save certificate', exact=True).click()
                     await expect(page.locator('#webMessage')).to_contain_text('Certificate saved')

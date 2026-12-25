@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.serialization import (BestAvailableEncryption, NoEncryption, PrivateFormat, load_pem_private_key)
 
 from pr0tect import web_backup, web_renew
 from pr0tect.certificates import _issue, _read, PEM
@@ -84,6 +85,78 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(Invalid):
                     await self.web.action('test', dict(self.cfg, **change))
         self.assertFalse(self.web.routes)
+
+    async def test_new_identity_upload_fields_reject_mixed_files_before_connection(self):
+        with self.isolated():
+            other = self.replacement('unused')
+            private = load_pem_private_key(self.cfg['key'].encode(), password=None)
+            encrypted = private.private_bytes(PEM, PrivateFormat.PKCS8,
+                                              BestAvailableEncryption(b'isolated-fixture')).decode()
+            cases = [
+                ('cert', self.cfg['cert'] + self.cfg['key']),
+                ('cert', 'not a certificate'),
+                ('cert', self.cfg['cert'] * 17),
+                ('cert', self.cfg['ca'] + self.cfg['cert']),  # wrong first certificate
+                ('key', self.cfg['cert']),
+                ('key', self.cfg['key'] + self.cfg['cert']),
+                ('key', encrypted),
+                ('key', other['key']),
+                ('key', self.cfg['key'] + self.cfg['key']),
+                ('ca', self.cfg['cert']),
+                ('ca', self.cfg['ca'] + self.cfg['key']),
+                ('ca', self.cfg['ca'] * 17),
+            ]
+            for case, (name, value) in enumerate(cases):
+                # A chain with the wrong first cert is reported as a key mismatch.
+                expected = 'key' if value == self.cfg['ca'] + self.cfg['cert'] and name == 'cert' else name
+                before = self.calls
+                with self.subTest(field=name, case=case):
+                    with self.assertRaises(Invalid) as error:
+                        await self.web.action('test', dict(self.cfg, **{name: value}))
+                    self.assertEqual(error.exception.field, expected)
+                    self.assertNotIn('-----BEGIN', str(error.exception))
+                    self.assertEqual(self.calls, before)
+                    self.assertFalse(self.web.pending)
+                    self.assertFalse(self.web.routes)
+                    self.assertEqual(self.web.db.execute('SELECT COUNT(*) FROM routes').fetchone()[0], 0)
+            # Standard PEM encodings and a leaf-first chain work after correction.
+            standard = private.private_bytes(PEM, PrivateFormat.TraditionalOpenSSL,
+                                              NoEncryption()).decode()
+            result = await self.web.action('test', dict(self.cfg, cert=self.cfg['cert']+self.cfg['ca'], key=standard))
+            self.assertEqual(result['review']['checked'], 200)
+            self.assertNotIn('-----BEGIN', json.dumps(result))
+            active = await self.web.action('apply', dict(id=result['ticket']))
+            identity = active['routes'][0]['id']
+            self.assertIn(b'200 OK', await self.request())
+            self.assertIn(b'403 Refused', await self.request('POST'))
+            self.assertEqual(active['routes'][0]['mode'], 'block')
+            self.assertIn(identity, self.web.routes)
+
+    async def test_legacy_saved_identity_can_restore_and_replace_safely(self):
+        with self.isolated():
+            # A previous build accepted a combined chain/key file. Do not
+            # silently stop it during an update, but refuse new combined inputs.
+            legacy = dict(self.cfg, cert=self.cfg['cert']+self.cfg['key'],
+                          ca=self.cfg['ca']+self.cfg['key'])
+            identity = '1234567890abcdef12345678'
+            with self.web.db:
+                self.web.db.execute('INSERT INTO routes VALUES (?,?)', (identity, json.dumps(legacy)))
+            await self.web.restore()
+            self.assertIn(b'200 OK', await self.request())
+            self.assertIn(b'403 Refused', await self.request('POST'))
+            replacement = self.replacement(identity)
+            before = await self.presented()
+            for field, value in [('cert', replacement['cert']+replacement['key']),
+                                 ('key', self.cfg['key'])]:
+                with self.assertRaises(Invalid) as error:
+                    await self.web.action('replace', dict(replacement, **{field: value}))
+                self.assertEqual(error.exception.field, field)
+                self.assertEqual(before, await self.presented())
+                self.assertEqual(json.loads(self.web.db.execute('SELECT config FROM routes WHERE id=?',
+                                                                (identity,)).fetchone()[0]), legacy)
+            await self.web.action('replace', replacement)
+            self.assertEqual(await self.presented(), ssl.PEM_cert_to_DER_cert(replacement['cert']))
+            self.assertIn(b'403 Refused', await self.request('POST'))
 
     async def test_review_checks_port_without_listening_or_probing_on_conflict(self):
         with self.isolated():
@@ -1126,6 +1199,14 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
                 web_renew.stage(directory, identity, chain, key)
             self.assertEqual(initial, await self.presented())
             renewed = issue(15)
+            clean_chain = chain.read_bytes()
+            chain.write_bytes(clean_chain + key.read_bytes())
+            with self.assertRaises(Invalid) as error:
+                web_renew.stage(directory, identity, chain, key)
+            self.assertEqual(error.exception.field, 'cert')
+            self.assertFalse(self.web.db.execute('SELECT 1 FROM renewals').fetchone())
+            self.assertEqual(initial, await self.presented())
+            chain.write_bytes(clean_chain)
             subprocess.run([sys.executable, '-m', 'pr0tect.web_renew', directory, identity, chain, key],
                            capture_output=True, check=True)
             self.assertEqual(initial, await self.presented())

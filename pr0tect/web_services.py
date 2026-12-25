@@ -15,7 +15,8 @@ from urllib.parse import urlsplit
 
 import h11
 from cryptography import x509
-from cryptography.hazmat.primitives.serialization import Encoding
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat, load_pem_private_key
 
 from .custom import CustomRules, rule_id, validate as validate_custom
 from .policy import literal_path
@@ -107,17 +108,26 @@ def origin_trust(cfg):
     return 'private' if cfg['ca'] else 'system'
 
 
-def replacement_issuer(text):
-    """Accept only a bounded bundle of public CA certificates, never keys."""
-    message = 'Choose a PEM bundle containing only public CA certificates (no private keys), up to 20 KB.'
+def certificate_bundle(text, field, message):
+    """Require a bounded PEM certificate-only bundle, without other material."""
     if (type(text) is not str or not 0 < len(text) <= 20000 or
             not re.fullmatch(r'\s*(?:-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+'
                              r'-----END CERTIFICATE-----\s*)+', text, re.ASCII)):
-        raise FieldError('ca', message)
+        raise FieldError(field, message)
     try:
         certs = x509.load_pem_x509_certificates(text.encode('ascii'))
         if not 1 <= len(certs) <= 16 or len(certs) != text.count('-----BEGIN CERTIFICATE-----'):
             raise ValueError()
+        return certs
+    except (ValueError, UnsupportedAlgorithm):
+        raise FieldError(field, message) from None
+
+
+def replacement_issuer(text):
+    """Accept only public CA certificates, never private keys or leaf pins."""
+    message = 'Choose a PEM bundle containing only public CA certificates (no private keys), up to 20 KB.'
+    certs = certificate_bundle(text, 'ca', message)
+    try:
         for cert in certs:
             if not cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca:
                 raise ValueError()
@@ -125,8 +135,31 @@ def replacement_issuer(text):
         if len(bundle) > 20000:
             raise ValueError()
         return bundle
-    except (ValueError, x509.ExtensionNotFound):
+    except (ValueError, x509.ExtensionNotFound, x509.DuplicateExtension, UnsupportedAlgorithm):
         raise FieldError('ca', message) from None
+
+
+def validate_identity_upload(cert, key):
+    """Validate new material before creating TLS contexts or contacting a destination.
+
+    Keep contexts() compatible with existing saved routes; only new uploads
+    must meet this stricter file separation requirement.
+    """
+    chain = certificate_bundle(cert, 'cert',
+        'Choose a PEM certificate chain (certificates only, no private keys), up to 20 KB. Put the website certificate first.')
+    message = 'Choose one matching, unencrypted PEM private key, up to 20 KB. Do not upload a certificate or combined file here.'
+    if (type(key) is not str or not 0 < len(key) <= 20000 or
+            not re.fullmatch(r'\s*-----BEGIN (PRIVATE KEY|RSA PRIVATE KEY|EC PRIVATE KEY|DSA PRIVATE KEY)-----\r?\n'
+                             r'[A-Za-z0-9+/=\r\n]+-----END \1-----\s*', key, re.ASCII)):
+        raise FieldError('key', message)
+    try:
+        private = load_pem_private_key(key.encode('ascii'), password=None)
+        expected = chain[0].public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+        actual = private.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+    except (ValueError, TypeError, UnsupportedAlgorithm):
+        raise FieldError('key', message) from None
+    if expected != actual:
+        raise FieldError('key', 'This private key does not match the first certificate in the chain. Choose its matching key or correct the certificate chain.')
 
 
 def contexts(cfg):
@@ -146,7 +179,7 @@ def contexts(cfg):
                 f.write(cfg[field].encode())
                 f.flush()
             front.load_cert_chain(chain.name, key.name, password=b'')
-    except (ValueError, OSError, x509.ExtensionNotFound) as exc:
+    except (ValueError, OSError, x509.ExtensionNotFound, x509.DuplicateExtension, UnsupportedAlgorithm) as exc:
         if isinstance(exc, Invalid):
             raise
         raise FieldError('cert', 'Check the PEM certificate chain and matching unencrypted private key.') from None
@@ -582,8 +615,7 @@ class WebServices:
                 raise Invalid('Could not save the change. Check service storage, then refresh.') from None
 
     def replace_certificate(self, key, obj, *, renewal=False, startup=False):
-        if (type(key) is not str or set(obj) != {'id', 'cert', 'key'} or
-                any(type(obj[f]) is not str or not 0 < len(obj[f]) <= 20000 for f in ('cert', 'key'))):
+        if type(key) is not str or set(obj) != {'id', 'cert', 'key'}:
             raise Invalid('Choose a PEM chain and matching private key, each up to 20 KB.')
         route = self.routes.get(key)
         if not startup and not route and key not in self.failed and key not in self.paused:
@@ -598,6 +630,7 @@ class WebServices:
             raise Invalid('Check the saved service settings before replacing the certificate.') from None
         if cfg.get('protocol') == 'http':
             raise Invalid('HTTP services cannot use certificate files.')
+        validate_identity_upload(obj['cert'], obj['key'])
         if renewal:
             previous = x509.load_pem_x509_certificate(cfg['cert'].encode()).not_valid_after_utc
         cfg.update(cert=obj['cert'], key=obj['key'])
@@ -777,6 +810,11 @@ class WebServices:
                     self.pending.pop(ticket, None)
             if len(self.pending) >= 8 or len(self.routes) + len(self.failed) + len(self.paused) >= 16:
                 raise Invalid('Service or review limit reached. Cancel an unused review or wait two minutes.')
+            validate(obj, self.address)
+            if obj.get('protocol', 'https') == 'https':
+                validate_identity_upload(obj['cert'], obj['key'])
+                if obj['ca']:
+                    obj = dict(obj, ca=replacement_issuer(obj['ca']))
             route = WebService(obj, self.address)
             self.check_saved_port(route.cfg)
             self.check_bind(route.cfg)

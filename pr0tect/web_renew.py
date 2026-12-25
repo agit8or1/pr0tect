@@ -11,7 +11,7 @@ import stat
 from cryptography import x509
 
 from .web_backup import read_file
-from .web_services import contexts
+from .web_services import contexts, validate_identity_upload
 
 
 def stage(directory, identity, chain, key):
@@ -26,6 +26,7 @@ def stage(directory, identity, chain, key):
         raise ValueError
     cert = read_file(chain, 20000).decode('ascii')
     secret = read_file(key, 20000, private=True).decode('ascii')
+    validate_identity_upload(cert, secret)
     with closing(sqlite3.connect(database.resolve().as_uri() + '?mode=rw', uri=True)) as db, db:
         db.execute('PRAGMA secure_delete=ON')
         db.execute('PRAGMA trusted_schema=OFF')

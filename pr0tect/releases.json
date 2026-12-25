@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.11",
+      "date": "2026-12-25",
+      "title": "Correct TLS upload errors before connecting",
+      "changes": [
+        "Check new gateway certificate, key and destination CA files separately; reject combined, encrypted, malformed or mismatched files before contacting the server.",
+        "Highlight the file to correct in Add service and Replace certificate. Preserve nonsecret settings and the current active certificate on rejected replacement.",
+        "Use the same validation for issuer-delivered renewal and keep compatibility with previously saved routes. No change to hostname verification or traffic policy."
+      ]
+    },
+    {
       "version": "0.1.0-dev.10",
       "date": "2026-12-24",
       "title": "Repair destination certificate trust",

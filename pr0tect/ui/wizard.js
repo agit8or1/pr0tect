@@ -585,11 +585,11 @@ function webForm(){
  <p>Monitoring forwards requests and counts which ones blocking would refuse. Blocking refuses other methods and bodies over 64 KiB. Both modes reject invalid requests, upgrades and requests over 1 MiB. Responses are limited to 4 MiB.</p>
  <label class="customCheck"><input id="wScreen" type="checkbox" checked> Check basic request indicators (recommended with monitoring)</label>
  <p>Checks three patterns: parent-directory segments, script markup and a SQL phrase. This limited pack is not comprehensive exploit or CVE protection.</p>
- <div id="wIdentity"><h2>Gateway certificate</h2><p>Use PEM files. The gateway saves the unencrypted key in private service storage. Only upload it over a trusted management connection.</p>
+ <div id="wIdentity"><h2>Gateway certificate</h2><p>Use separate PEM files: the website certificate first, then intermediates in the chain file; the matching unencrypted private key in the key file. The gateway saves the key in private service storage. Only upload it over a trusted management connection.</p>
  <div class="customPair"><label>Certificate chain<input type="file" id="wCert"></label><label>Matching private key<input type="file" id="wKey"></label></div></div>
  <details><summary>Advanced · Ports and private certificate authority</summary>
  <div class="customPair"><label>Server port<input id="wPort" value="443"></label><label>Gateway port<input id="wListen" value="8443"></label></div>
- <label id="wIssuer">Private CA for server verification (optional)<input type="file" id="wCA"></label></details>
+ <label id="wIssuer">Private CA for server verification (optional, public CA certificates only)<input type="file" id="wCA"></label></details>
  <p id="wProbe">Check connection verifies TLS and sends one HEAD request to / on the destination.</p>
  <p>It also checks whether the selected gateway port can be bound, without listening or reserving it. The port may become busy before you start.</p>
  <p>Once started, pr0tect repeats the destination check about once a minute without credentials or client traffic. Failed checks report a warning; they do not change forwarding or blocking.</p>
@@ -716,9 +716,9 @@ async function webAction(command,id){
     data.web=result.status;
     visit('web');notice=$('webMessage');
    }
-   const input=command==='replace'?'chain-'+id:command==='destination'?{address:'dest-address-'+id,port:'dest-port-'+id,ca:$('dest-trust-'+id)?.value==='replace'?'dest-ca-'+id:'dest-trust-'+id,cert:'chain-'+id}[result.field]:
+   const input=command==='replace'?{cert:'chain-'+id,key:'key-'+id}[result.field]:command==='destination'?{address:'dest-address-'+id,port:'dest-port-'+id,ca:$('dest-trust-'+id)?.value==='replace'?'dest-ca-'+id:'dest-trust-'+id,cert:'chain-'+id}[result.field]:
     command==='listener-port'?(result.field==='listen'?'listen-port-'+id:null):
-    {host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',cert:'wCert',ca:'wCA'}[result.field];
+    {host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',cert:'wCert',key:'wKey',ca:'wCA'}[result.field];
    throw Object.assign(Error(result.error),{input,rejected:true});
   }
   if(command==='test'){
@@ -770,6 +770,7 @@ async function webAction(command,id){
   }
   if(command==='destination'&&field)notice.textContent+=' Correct the setting and choose Check and save destination again.';
   if(command==='listener-port'&&field)notice.textContent+=' Correct the port and choose Check and save gateway port again.';
+  if(command==='replace'&&field)notice.textContent+=' Correct the file and choose Save certificate again.';
   notice.scrollIntoView({block:'nearest'});
  }finally{webBusy=false;}
 }
