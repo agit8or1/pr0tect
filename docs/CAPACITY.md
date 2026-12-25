@@ -220,3 +220,17 @@ The [v0.1.0-dev.10 candidate](https://github.com/agit8or1/pr0tect/commit/f97b6d5
 The separate local rollback fixture preserved 2,602 audit records for each protocol with zero losses or gaps, at 260.000 HTTP/1.1 and 256.515 HTTP/2 background requests/s. Recovery to HTTP 200 took 172.046 ms and 256.360 ms respectively. Both were within the short-run rate and recovery limits.
 
 No pilot data-plane performance code changed on this candidate. Both baseline and inspected traffic shared the same runner; negative differences reflect sampling and shared-runner variability, not demonstrated inspection acceleration. These short observations do not clear prior paired misses and do not substitute for dedicated 15-minute target trials and sustained rollback evidence. P6-05 remains open.
+
+
+## December 25 regression check
+
+The [v0.1.0-dev.11 candidate](https://github.com/agit8or1/pr0tect/commit/d243494c3cc10a215c0e297b8d100026d33a3c70) repeated the [200-connection shared-runner smoke](capacity-smoke-20261225.jsonl) with two seconds warm-up and four seconds measured per configuration. All 4,160 expected responses were observed, 1,040 per interval; zero errors, lost writes or unexpected matches, and zero gaps in inspected runs. The HTTP/2 inspection interval finished at 259.813 requests/s (three late completions); the other three achieved 260 requests/s.
+
+| Protocol | Added read p95 ms | Added JSON p95 ms | Added read p99 ms | Added JSON p99 ms | Short-run latency limits |
+| --- | ---: | ---: | ---: | ---: | --- |
+| HTTP/1.1 | −2.485 | +0.253 | −11.996 | +1.103 | Met |
+| HTTP/2 | −17.793 | −21.061 | −85.120 | −90.621 | Met |
+
+The separate local rollback fixture preserved 2,602 audit records per protocol with zero losses or gaps, at 259.047 HTTP/1.1 and 218.601 HTTP/2 background requests/s. Recovery to HTTP 200 took 613.510 and 926.425 ms respectively. HTTP/2 missed the 250 requests/s target during rollback, even though the recovery time was within budget.
+
+No pilot data-plane performance code changed on this candidate. Both short pairs met the added-latency limits, but negative measurements and run-to-run rate variation reflect shared-runner sampling, not a demonstrated performance gain or loss attributable to the change. Dedicated 15-minute target trials and sustained rollback evidence remain required; P6-05 remains open.
