@@ -95,7 +95,8 @@ class RecoveryLoad(Canary,unittest.IsolatedAsyncioTestCase):
             self.assertGreater(counters['observed'],after)
             self.assertEqual(self.stage.state['mode'],'quarantined')
             print(json.dumps(dict(at=stamp(utcnow()),protocol=protocol,background=result['requests'],
-                connections=counters['connections'],rate=result['rate'],observed=counters['observed'],
+                connections=counters['connections'],rate=result['rate'],seconds=result['seconds'],
+                on_time=result['on_time'],window_completions=result['window_completions'],observed=counters['observed'],
                 lost=counters['lost'],gaps=counters['gaps'],before=before,after=after,
                 control=[403,200],rollback_ms=round(seconds*1000,3))),flush=True)
         finally:

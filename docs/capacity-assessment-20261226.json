@@ -1,0 +1,187 @@
+{
+  "profile": "smoke",
+  "scope": "local-loopback",
+  "verdict": "MEASURED BUDGETS MET",
+  "target_lab_verified": false,
+  "source_match": true,
+  "windows_recorded": true,
+  "measured_seconds": 4,
+  "warm_seconds": 2,
+  "offered_rate": 260,
+  "minimum_rate": 250,
+  "window_seconds": 10,
+  "gateway_cpus": 4,
+  "address_space_gib": 8,
+  "expected_connections": 200,
+  "source_sha256": "7961882088597b9d03cd5f5568df36b6d2575134e3dd7d1ec3de2bbd6ef0e6a9",
+  "rules": "9a9ddd5075fe5d7298a8e8e2d3fd9003bc10db499caaf1d9f7c308e8f51e3ccd",
+  "observed_at": "2026-12-26T13:45:02Z",
+  "pairs": [
+    {
+      "protocol": "http/1.1",
+      "trial": 1,
+      "added_ms": [
+        1.385,
+        0.311,
+        2.378,
+        1.904
+      ],
+      "misses": []
+    },
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "added_ms": [
+        -1.418,
+        -0.015,
+        -4.499,
+        0.136
+      ],
+      "misses": []
+    }
+  ],
+  "trials": [
+    {
+      "protocol": "http/1.1",
+      "trial": 1,
+      "inspection": false,
+      "drained_rate": 260.0,
+      "in_window_rate": 260.0,
+      "late": 0,
+      "worst_window_rate": 260.0,
+      "cpu_percent": 8.03,
+      "peak_mib": 211.4375,
+      "connections": 200,
+      "latency_ms": {
+        "read": [
+          1.589,
+          3.629,
+          8.404
+        ],
+        "json": [
+          1.739,
+          3.307,
+          4.684
+        ],
+        "upload": [
+          5.509,
+          8.319,
+          12.381
+        ]
+      },
+      "start_lag_ms": [
+        0.633,
+        1.111,
+        2.471
+      ],
+      "misses": []
+    },
+    {
+      "protocol": "http/1.1",
+      "trial": 1,
+      "inspection": true,
+      "drained_rate": 260.0,
+      "in_window_rate": 260.0,
+      "late": 0,
+      "worst_window_rate": 260.0,
+      "cpu_percent": 8.41,
+      "peak_mib": 211.78515625,
+      "connections": 200,
+      "latency_ms": {
+        "read": [
+          1.698,
+          5.014,
+          10.782
+        ],
+        "json": [
+          1.694,
+          3.618,
+          6.588
+        ],
+        "upload": [
+          6.57,
+          12.929,
+          23.353
+        ]
+      },
+      "start_lag_ms": [
+        0.671,
+        1.114,
+        2.916
+      ],
+      "misses": []
+    },
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "inspection": false,
+      "drained_rate": 260.0,
+      "in_window_rate": 260.0,
+      "late": 0,
+      "worst_window_rate": 260.0,
+      "cpu_percent": 9.78,
+      "peak_mib": 204.51953125,
+      "connections": 200,
+      "latency_ms": {
+        "read": [
+          2.077,
+          6.477,
+          11.801
+        ],
+        "json": [
+          2.055,
+          4.583,
+          5.951
+        ],
+        "upload": [
+          10.624,
+          19.488,
+          29.034
+        ]
+      },
+      "start_lag_ms": [
+        0.659,
+        1.236,
+        2.458
+      ],
+      "misses": []
+    },
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "inspection": true,
+      "drained_rate": 260.0,
+      "in_window_rate": 260.0,
+      "late": 0,
+      "worst_window_rate": 260.0,
+      "cpu_percent": 9.62,
+      "peak_mib": 204.6171875,
+      "connections": 200,
+      "latency_ms": {
+        "read": [
+          2.048,
+          5.059,
+          7.302
+        ],
+        "json": [
+          2.132,
+          4.568,
+          6.087
+        ],
+        "upload": [
+          10.064,
+          15.309,
+          15.517
+        ]
+      },
+      "start_lag_ms": [
+        0.648,
+        1.107,
+        2.037
+      ],
+      "misses": []
+    }
+  ],
+  "findings": [],
+  "limitation": "Dedicated gateway, separate client/origin, and recovery evidence remain unverified."
+}

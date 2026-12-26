@@ -1,6 +1,5 @@
 """Fixed, local-only capacity exercise. No target, credential or remote endpoint input."""
 import argparse
-import hashlib
 import asyncio
 from contextlib import contextmanager, suppress
 import json
@@ -19,6 +18,7 @@ from h2.connection import H2Connection
 from h2.settings import SettingCodes
 from h2.events import ConnectionTerminated, DataReceived, ResponseReceived, StreamEnded, StreamReset
 
+from capacity_evidence import PROFILES, completion_windows, source_identity
 from lab_support import Account, save
 from pr0tect.certificates import LabTLS
 from pr0tect.gateway import Gateway
@@ -271,6 +271,7 @@ async def traffic(clients, seconds, shape, *, trace=None):
     duration = max(seconds, max(completion)-first)
     return dict(seconds=seconds, requests=n, rate=round(n/duration, 3), elapsed=round(duration, 6),
                 on_time=sum(t <= first+seconds for t in completion),
+                window_completions=completion_windows(completion, first, seconds),
                 start_lag_ms=quantiles(late), ms={k: quantiles(v) for k,v in elapsed.items()})
 
 
@@ -319,18 +320,17 @@ async def trial(port, ca, channel, protocol, enabled, warm, seconds, shape):
         await asyncio.gather(*(c.writer.wait_closed() for c in clients), return_exceptions=True)
 
 
-def run(seconds, warm, repeats, shape=STANDARD):
+def run(seconds, warm, repeats, shape=STANDARD, *, profile_name=None):
     n = shape.cpus
     cpus = sorted(os.sched_getaffinity(0))
     require(len(cpus) >= n+2, 'Need separate CPUs for gateway, client and origin')
-    sources = [Path(__file__), *sorted((ROOT/'pr0tect').glob('*.py')), ROOT/'requirements.txt',
-               ROOT/'examples/portal-policy.json', ROOT/'examples/atlas.json', ROOT/'scripts/lab_support.py']
-    hashes = {str(path.resolve().relative_to(ROOT)):hashlib.sha256(path.read_bytes()).hexdigest()
-              for path in sources}
-    print(json.dumps(dict(at=stamp(utcnow()), python=platform.python_version(), tls=ssl.OPENSSL_VERSION,
-                          source_sha256=hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest(),
-                          gateway_cpus=cpus[:n], origin_cpu=cpus[n], client_cpus=cpus[n+1:],
-                          address_space_gib=shape.memory, journal='WAL', synchronous='FULL', rules=RULE_DIGEST, warm=warm, offered=shape.rate)), flush=True)
+    meta = dict(at=stamp(utcnow()), python=platform.python_version(), tls=ssl.OPENSSL_VERSION,
+                source_sha256=source_identity(), gateway_cpus=cpus[:n], origin_cpu=cpus[n],
+                client_cpus=cpus[n+1:], address_space_gib=shape.memory, journal='WAL',
+                synchronous='FULL', rules=RULE_DIGEST, warm=warm, offered=shape.rate)
+    if profile_name is not None:
+        meta.update(profile=profile_name, scope='local-loopback')
+    print(json.dumps(meta), flush=True)
     os.sched_setaffinity(0, cpus[n+1:])
     try:
         for protocol in ('http/1.1', 'h2'):
@@ -359,5 +359,7 @@ def run(seconds, warm, repeats, shape=STANDARD):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--profile', choices=('smoke','small','short','full'),default='smoke')
-    run(*{'smoke':(4,2,1),'small':(20,5,3,SMALL),'short':(30,10,3),'full':(900,300,3)}[parser.parse_args().profile])
+    parser.add_argument('--profile', choices=PROFILES, default='smoke')
+    name = parser.parse_args().profile
+    p = PROFILES[name]
+    run(p.seconds, p.warm, p.repeats, Shape(p.cpus,p.memory,p.connections,p.offered), profile_name=name)

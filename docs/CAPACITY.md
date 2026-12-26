@@ -234,3 +234,36 @@ The [v0.1.0-dev.11 candidate](https://github.com/agit8or1/pr0tect/commit/d243494
 The separate local rollback fixture preserved 2,602 audit records per protocol with zero losses or gaps, at 259.047 HTTP/1.1 and 218.601 HTTP/2 background requests/s. Recovery to HTTP 200 took 613.510 and 926.425 ms respectively. HTTP/2 missed the 250 requests/s target during rollback, even though the recovery time was within budget.
 
 No pilot data-plane performance code changed on this candidate. Both short pairs met the added-latency limits, but negative measurements and run-to-run rate variation reflect shared-runner sampling, not a demonstrated performance gain or loss attributable to the change. Dedicated 15-minute target trials and sustained rollback evidence remain required; P6-05 remains open.
+
+
+## Check a new measurement before interpreting it
+
+The read-only [capacity evidence verifier](../scripts/capacity_evidence.py) accepts the synthetic driver JSONL for all four profiles: `smoke` (one four-second pair per protocol), `small` (three 20-second pairs per protocol, 40 connections), `short` (three 30-second pairs), and `full` (three 15-minute pairs, five-minute warm-up per interval; about four hours in total). It uses only Python's standard library and does not start services, use external endpoints, alter rules, or edit evidence. Run the workload only in the isolated development lab, not on a user system:
+
+```sh
+PYTHONPATH=. python scripts/capacity_lab.py --profile smoke > capacity.jsonl
+python scripts/capacity_evidence.py capacity.jsonl --profile smoke --verify-current
+```
+
+Select the **same profile** for the driver and verifier. Keep every original row, including a missed trial; a partial or repeated trial is invalid. `--verify-current` checks the recorded source and rules hashes against the current checkout (older reports may be evaluated without this flag). A hash match is not a signature, a proof of physical resources or independent review. The new driver records the selected local profile, includes the verifier and rules bytes in the source identity, and counts completions in consecutive ten-second windows (or the shorter measured interval).
+
+The report distinguishes the **drained rate** (all expected responses divided by the elapsed time including final drain) from the **in-window rate** (responses finished before the measured interval ended, divided by the interval). It checks both against 250 req/s, or 50 req/s for the compact profile, records late completions and the worst completion window without creating a new acceptance budget for individual windows. It also checks pair completeness, 200/40 active connections, expected response and audit counts, intentional inspection-off gaps, unexpected matches/errors, ordered finite p50/p95/p99 timings, average CPU <=75%, RSS <=4 GiB and all four added-latency thresholds per pair. The compact run is a separate sizing diagnostic. Older complete measurements can be read, but missing window data is reported as unknown. No results are pooled across protocols or trials.
+
+| Exit | Meaning | Next action |
+| --- | --- | --- |
+| 0 | All measured numeric budgets met for the selected local profile. | Review every trial and retain the raw file and report. |
+| 1 | Incomplete, malformed or mismatched evidence. | Correct the indicated input or rerun the whole profile. Do not count missing data. |
+| 2 | One or more measured budgets missed. | Review the protocol, trial and specific failing metric in `findings`; retain the failure. |
+
+All three outcomes retain `target_lab_verified: false`. Even the full-length profile remains a **single-host loopback fixture**. This tool cannot replace the dedicated Linux VM with separate client and upstream, sustained rollback, native evidence or independent release review. The rollback rehearsal now additionally outputs its observed interval and in-window completion count. No deployment or installation approval follows from these checks.
+
+## December 26 regression check
+
+The test-only capacity driver and verifier update left the previously pinned v0.1.0-dev.11 application unchanged. The [raw smoke](capacity-smoke-20261226.jsonl) and [machine-readable assessment](capacity-assessment-20261226.json) record exact current driver/source hashes and a successful `--verify-current`. Four intervals (two seconds warm-up, four seconds measured each, 200 persistent connections) observed 4,160 expected responses, all within their intervals at 260 req/s. Zero audit losses, unexpected errors or matches occurred; inspected intervals had zero gaps.
+
+| Protocol | Added read p95 ms | Added JSON p95 ms | Added read p99 ms | Added JSON p99 ms | Short-run latency limits |
+| --- | ---: | ---: | ---: | ---: | --- |
+| HTTP/1.1 | +1.385 | +0.311 | +2.378 | +1.904 | Met |
+| HTTP/2 | −1.418 | −0.015 | −4.499 | +0.136 | Met |
+
+Both pairs met every measured budget in this short sample. No target credit is granted; the earlier misses and required dedicated target topology remain open. No runtime gateway code was changed.
