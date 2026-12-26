@@ -1,0 +1,2 @@
+{"at": "2026-12-26T13:50:17Z", "protocol": "http/1.1", "background": 2600, "connections": 199, "rate": 259.184, "seconds": 10, "on_time": 2587, "window_completions": [2587], "observed": 2602, "lost": 0, "gaps": 0, "before": 1313, "after": 1321, "control": [403, 200], "rollback_ms": 25.365}
+{"at": "2026-12-26T13:50:30Z", "protocol": "h2", "background": 2600, "connections": 199, "rate": 259.349, "seconds": 10, "on_time": 2586, "window_completions": [2586], "observed": 2602, "lost": 0, "gaps": 0, "before": 1454, "after": 1592, "control": [403, 200], "rollback_ms": 331.434}

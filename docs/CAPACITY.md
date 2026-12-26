@@ -267,3 +267,6 @@ The test-only capacity driver and verifier update left the previously pinned v0.
 | HTTP/2 | −1.418 | −0.015 | −4.499 | +0.136 | Met |
 
 Both pairs met every measured budget in this short sample. No target credit is granted; the earlier misses and required dedicated target topology remain open. No runtime gateway code was changed.
+
+
+The separate [rollback observations](rollback-load-20261226.jsonl) recorded all 2,602 audit records per protocol with no lost records or gaps. During rollback, HTTP/1.1 delivered 2,587 of 2,600 background responses within ten seconds (258.7 req/s; drained 259.184 req/s), and HTTP/2 delivered 2,586 (258.6 req/s; drained 259.349 req/s). The 13 and 14 late responses completed during drain. Recovery to HTTP 200 took 25.365 and 331.434 ms. Both short-run rates and rollback times met the numerical limits on this shared host; the December 25 throughput miss is not erased.
