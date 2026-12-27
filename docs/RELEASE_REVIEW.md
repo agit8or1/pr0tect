@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/d243494c3cc10a215c0e297b8d100026d33a3c70) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/6d289bfef08b1c570ce81b8de8e155026a2e430b) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `8e59e922202d8f51993cc8ca0e47085e00f35c0b154cb067fc5db4d9fb9441f5` |
-| Canonical review subject | `b1a4b28853904cc50c4bd9b2dde4f25788bd191c5501c9e4179c8ae77c392c7c` |
+| Package file table | `1e3f3e190a915251e64ea7bd2bd34babce4bd933ef12a00415086c91d3a08575` |
+| Canonical review subject | `56d7662aa5aef2785b93bd9c172dd4c80151c0bf9d73868146512590d6589c01` |
 
 ## Review scope
 
@@ -73,3 +73,5 @@ Review the [Add service connection review](WEB_SERVICES.md#add-an-https-service)
 Review [destination TLS trust recovery](WEB_SERVICES.md#change-a-paused-destination) for private CA bundle parsing, explicit system-store selection, verified saved hostname, no listener or trust downgrade during the check, atomic configuration updates and paused backup/recovery. Confirm the guidance is comprehensible to a new administrator and that issuer material is obtained securely. These are implementation and fixture scopes, not independent findings.
 
 Review [new TLS upload validation](WEB_SERVICES.md#add-an-https-service) for strict file roles, bounded PEM parsing and key matching before any destination connection, field-specific errors without disclosing material, renewal hook consistency, saved-route backward compatibility and the absence of any implicit change to the stored trust setting. Previously accepted combined material is not automatically rewritten. This scope is not independent review.
+
+Review [resuming a paused service in monitoring](WEB_SERVICES.md#pause-and-resume-a-service) for explicit confirmation of reduced enforcement, unchanged route identity and rules, failure atomicity, staged-update exclusion, protocol validation and durable recovery. Confirm the administrator understands that policy violations will be forwarded until blocking is explicitly enabled again. Automated fixture observations are not independent findings.
