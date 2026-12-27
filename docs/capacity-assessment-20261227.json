@@ -1,0 +1,213 @@
+{
+  "profile": "smoke",
+  "scope": "local-loopback",
+  "verdict": "MISSED",
+  "target_lab_verified": false,
+  "source_match": true,
+  "windows_recorded": true,
+  "measured_seconds": 4,
+  "warm_seconds": 2,
+  "offered_rate": 260,
+  "minimum_rate": 250,
+  "window_seconds": 10,
+  "gateway_cpus": 4,
+  "address_space_gib": 8,
+  "expected_connections": 200,
+  "source_sha256": "2206cd523dbb8687cbe4442c69d7a136c741aff48beef77a6d8450c806b4f8b2",
+  "rules": "9a9ddd5075fe5d7298a8e8e2d3fd9003bc10db499caaf1d9f7c308e8f51e3ccd",
+  "observed_at": "2026-12-27T13:21:55Z",
+  "pairs": [
+    {
+      "protocol": "http/1.1",
+      "trial": 1,
+      "added_ms": [
+        -152.329,
+        -140.476,
+        -96.317,
+        -90.928
+      ],
+      "misses": []
+    },
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "added_ms": [
+        62.354,
+        77.804,
+        102.203,
+        135.789
+      ],
+      "misses": [
+        "read p95",
+        "JSON p95",
+        "read p99",
+        "JSON p99"
+      ]
+    }
+  ],
+  "trials": [
+    {
+      "protocol": "http/1.1",
+      "trial": 1,
+      "inspection": false,
+      "drained_rate": 258.751,
+      "in_window_rate": 258.5,
+      "late": 6,
+      "worst_window_rate": 258.5,
+      "cpu_percent": 21.73,
+      "peak_mib": 212.44140625,
+      "connections": 200,
+      "latency_ms": {
+        "read": [
+          13.409,
+          186.059,
+          219.541
+        ],
+        "json": [
+          10.353,
+          190.578,
+          218.407
+        ],
+        "upload": [
+          39.769,
+          344.958,
+          348.55
+        ]
+      },
+      "start_lag_ms": [
+        0.925,
+        7.074,
+        19.648
+      ],
+      "misses": []
+    },
+    {
+      "protocol": "http/1.1",
+      "trial": 1,
+      "inspection": true,
+      "drained_rate": 260.0,
+      "in_window_rate": 260.0,
+      "late": 0,
+      "worst_window_rate": 260.0,
+      "cpu_percent": 16.48,
+      "peak_mib": 210.515625,
+      "connections": 200,
+      "latency_ms": {
+        "read": [
+          3.278,
+          33.73,
+          123.224
+        ],
+        "json": [
+          3.047,
+          50.102,
+          127.479
+        ],
+        "upload": [
+          13.103,
+          61.517,
+          153.515
+        ]
+      },
+      "start_lag_ms": [
+        0.785,
+        2.172,
+        28.558
+      ],
+      "misses": []
+    },
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "inspection": false,
+      "drained_rate": 259.556,
+      "in_window_rate": 259.0,
+      "late": 4,
+      "worst_window_rate": 259.0,
+      "cpu_percent": 19.06,
+      "peak_mib": 205.90625,
+      "connections": 200,
+      "latency_ms": {
+        "read": [
+          5.285,
+          31.682,
+          58.92
+        ],
+        "json": [
+          4.516,
+          26.112,
+          57.068
+        ],
+        "upload": [
+          21.139,
+          64.846,
+          91.75
+        ]
+      },
+      "start_lag_ms": [
+        0.787,
+        3.46,
+        8.771
+      ],
+      "misses": []
+    },
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "inspection": true,
+      "drained_rate": 260.0,
+      "in_window_rate": 260.0,
+      "late": 0,
+      "worst_window_rate": 260.0,
+      "cpu_percent": 21.6,
+      "peak_mib": 205.13671875,
+      "connections": 200,
+      "latency_ms": {
+        "read": [
+          10.483,
+          94.036,
+          161.123
+        ],
+        "json": [
+          8.346,
+          103.916,
+          192.857
+        ],
+        "upload": [
+          28.395,
+          195.939,
+          256.936
+        ]
+      },
+      "start_lag_ms": [
+        0.954,
+        8.386,
+        73.739
+      ],
+      "misses": []
+    }
+  ],
+  "findings": [
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "budget": "read p95"
+    },
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "budget": "JSON p95"
+    },
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "budget": "read p99"
+    },
+    {
+      "protocol": "h2",
+      "trial": 1,
+      "budget": "JSON p99"
+    }
+  ],
+  "limitation": "Dedicated gateway, separate client/origin, and recovery evidence remain unverified."
+}

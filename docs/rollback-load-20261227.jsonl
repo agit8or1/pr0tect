@@ -1,0 +1,2 @@
+{"at":"2026-12-27T13:18:56Z","protocol":"http/1.1","background":2600,"connections":199,"rate":187.552,"seconds":10,"on_time":1895,"window_completions":[1895],"observed":2602,"lost":0,"gaps":0,"before":1474,"after":1703,"control":[403,200],"rollback_ms":1205.52}
+{"at":"2026-12-27T13:19:19Z","protocol":"h2","background":2600,"connections":199,"rate":155.019,"seconds":10,"on_time":1446,"window_completions":[1446],"observed":2602,"lost":0,"gaps":0,"before":1503,"after":1722,"control":[403,200],"rollback_ms":1079.561}

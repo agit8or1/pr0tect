@@ -270,3 +270,16 @@ Both pairs met every measured budget in this short sample. No target credit is g
 
 
 The separate [rollback observations](rollback-load-20261226.jsonl) recorded all 2,602 audit records per protocol with no lost records or gaps. During rollback, HTTP/1.1 delivered 2,587 of 2,600 background responses within ten seconds (258.7 req/s; drained 259.184 req/s), and HTTP/2 delivered 2,586 (258.6 req/s; drained 259.349 req/s). The 13 and 14 late responses completed during drain. Recovery to HTTP 200 took 25.365 and 331.434 ms. Both short-run rates and rollback times met the numerical limits on this shared host; the December 25 throughput miss is not erased.
+
+## December 27 regression check
+
+The [raw smoke](capacity-smoke-20261227.jsonl) and [assessment](capacity-assessment-20261227.json) record the current v0.1.0-dev.12 source and rule hashes, with `--verify-current` matching. All 4,160 expected responses completed, including ten during drain, with zero lost audit records, unexpected errors or matches; inspected intervals had no gaps. In-window rates were 258.5–260 requests/s. The HTTP/1.1 pair met the measured budgets; HTTP/2 exceeded all four added-latency thresholds:
+
+| Protocol | Added read p95 ms | Added JSON p95 ms | Added read p99 ms | Added JSON p99 ms | Short-run latency limits |
+| --- | ---: | ---: | ---: | ---: | --- |
+| HTTP/1.1 | −152.329 | −140.476 | −96.317 | −90.928 | Met |
+| HTTP/2 | +62.354 | +77.804 | +102.203 | +135.789 | Missed |
+
+The extreme difference between baseline and inspection in the HTTP/1.1 sample illustrates variability on a shared runner. The verifier correctly returned `MISSED` for the complete sample (exit 2); no repeated trial replaces it.
+
+The separate [rollback observations](rollback-load-20261227.jsonl) record 2,602 audit records per protocol with zero lost records or gaps. HTTP/1.1 and HTTP/2 completed 1,895 and 1,446 of 2,600 background responses within their ten-second intervals (189.5 and 144.6 req/s), and drained at 187.552 and 155.019 req/s respectively. Both missed the 250 req/s rate target. Recovery to HTTP 200 took 1,205.520 ms and 1,079.561 ms, within the 30-second limit. These new misses are retained; the measurements are neither a dedicated target test nor proof of a regression caused by the new management recovery option.
