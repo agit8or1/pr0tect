@@ -508,7 +508,8 @@ function webHome(){
  <span class="badge amber">Paused · No traffic</span></div>
  <p>${esc(address)}:${esc(r.listen)} → ${esc(r.address)}:${esc(r.port)} · ${r.protocol==='http'?'HTTP · Unencrypted':'HTTPS'}</p>
  <p>Listener closed. No requests are forwarded or blocked. The destination, certificate and rules are saved. This service stays paused after a restart.</p>
- <p>Saved mode: ${r.mode==='block'?'Blocking':'Monitoring only'}. Resume checks the destination and opens the reserved gateway port in that mode.</p>
+ <p>Saved mode: ${r.mode==='block'?'Blocking':'Monitoring only'}. Resume service checks the destination and opens the reserved gateway port in that mode.</p>
+ ${r.mode==='block'?'<p>If legitimate traffic was blocked, choose Resume in monitoring to reopen with the same rules but no policy blocking. Invalid protocol traffic is still refused. Verify normal traffic before enabling blocking again.</p>':''}
  ${r.problem?'<strong role="alert">Resume failed · '+esc(r.problem)+'</strong>':''}
  ${r.destination_status?'<p>Destination check before saving · HTTP '+esc(r.destination_status)+' · '+esc(timeLabel(r.destination_checked))+' '+webProbeAdvice(r.destination_status)+'</p>':''}
  <details class="customForm"><summary>Change destination</summary>
@@ -526,7 +527,7 @@ function webHome(){
  <p role="status" id="listen-message-${esc(id)}"></p></details>
  ${data.web.renewals?.[id]?'<p>'+esc(data.web.renewals[id])+'</p>':''}
  ${r.protocol==='http'?'':webReplacement(id)}
- <div class="wizActions">${button('web:resume:'+esc(id),'Resume service','primary')}${button('web:remove:'+esc(id),'Remove permanently')}</div></section>`).join('')}
+ <div class="wizActions">${button('web:resume:'+esc(id),'Resume service','primary')}${r.mode==='block'?button('web:resume-monitor:'+esc(id),'Resume in monitoring'):''}${button('web:remove:'+esc(id),'Remove permanently')}</div></section>`).join('')}
  ${Object.entries(failed).map(([id,reason])=>`<section class="surface"><h2>Stopped · Blocking inactive</h2><p>${esc(reason)}</p>
  <p>Retry checks the server and reopens the saved port with the same settings. If the port is occupied, choose Keep paused to change it without deleting the service. Remove deletes the settings and key.</p>
  ${data.web.renewals?.[id]?'<p>'+esc(data.web.renewals[id])+'</p>':''}
@@ -648,6 +649,7 @@ async function webAction(command,id){
  const pausedRow=data.web.paused?.[id];
  if(command==='remove-rule'&&(!r||!confirm('Remove this rule from '+r.host+'?')))return;
  if(command==='pause'&&!confirm('Close the listener for '+(r?.host||data.web.failed[id]||id)+'? Clients using it will lose access. Settings and the key stay saved. Resume is required to reopen it.'))return;
+ if(command==='resume-monitor'&&(!pausedRow||pausedRow.mode!=='block'||!confirm('Check the destination and reopen '+pausedRow.host+' in monitoring mode? Policy violations will be recorded but not blocked. Invalid protocol traffic is still refused. This saves monitoring as the new mode. DNS and firewall settings stay unchanged.')))return;
  if(command==='resume'&&(!pausedRow||!confirm('Check the destination and reopen '+pausedRow.host+' in '+(pausedRow.mode==='block'?'blocking':'monitoring')+' mode? DNS and firewall settings stay unchanged.')))return;
  if(command==='remove'&&!confirm('Stop '+(r?.host||pausedRow?.host||id)+' and delete its configuration and key? Clients using this listener will lose access.'))return;
  if(command==='block'&&(!r||!confirm('Block requests outside this policy for '+r.host+'? '+webPolicy(r))))return;
@@ -710,7 +712,8 @@ async function webAction(command,id){
    notice.textContent='Saving certificate…';
   }
   if(command==='apply')body={id:webTicket};
-  const result=await customerRequest('web/'+command,JSON.stringify(body));
+  if(command==='resume-monitor')body={id,mode:'monitor'};
+  const result=await customerRequest('web/'+(command==='resume-monitor'?'resume':command),JSON.stringify(body));
   if(result.error){
    if(result.status&&notice.isConnected){
     data.web=result.status;
@@ -751,7 +754,7 @@ async function webAction(command,id){
     (result.paused?.[id]?'Certificate saved. Service remains paused.':result.failed[id]?'Certificate saved. Choose Retry start.':'Certificate saved. Verify the new certificate from a fresh client connection.'):
     command==='destination'?'Destination saved. '+(body.trust?'TLS trust updated. ':'')+'Service stays paused. Choose Resume service when ready.':
     command==='listener-port'?'Gateway port saved. Service stays paused. Review client routing before resuming.':
-    command==='pause'?'Service paused. Configuration remains saved.':command==='resume'?'Service resumed. Choose Verify client traffic to check your test connection.':
+    command==='pause'?'Service paused. Configuration remains saved.':command==='resume-monitor'?'Service resumed in monitoring. Policy violations are recorded, not blocked. Verify client traffic before enabling blocking.':command==='resume'?'Service resumed. Choose Verify client traffic to check your test connection.':
     command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Choose Verify client traffic to check your test connection.':'Services refreshed.';
   }
  }catch(e){

@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.12",
+      "date": "2026-12-27",
+      "title": "Recover paused websites in monitoring mode",
+      "changes": [
+        "Explicitly reopen a paused blocking listener in monitoring mode when diagnosing legitimate requests that were refused.",
+        "Keep the website, gateway identity, destination trust and all policies. Matches are recorded rather than blocked; protocol validation still applies.",
+        "A failed destination check, bind or storage write leaves the route paused with its original mode. Resume service still uses the saved mode. Verify test traffic before enabling blocking again."
+      ]
+    },
+    {
       "version": "0.1.0-dev.11",
       "date": "2026-12-25",
       "title": "Correct TLS upload errors before connecting",

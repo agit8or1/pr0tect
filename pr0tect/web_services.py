@@ -469,13 +469,15 @@ class WebServices:
                     protocol=cfg.get('protocol', 'https'), origin_trust=origin_trust(cfg),
                     screen=cfg.get('screen'), problem='')
 
-    async def resume(self, key, raw, *, check=False, unpause=False):
+    async def resume(self, key, raw, *, check=False, unpause=False, monitoring=False):
         try:
             cfg = json.loads(raw)
             if unpause:
                 if not isinstance(cfg, dict) or cfg.get('paused') is not True:
                     raise Invalid('Service is not paused.')
                 cfg.pop('paused')
+                if monitoring:
+                    cfg['mode'] = 'monitor'
             route = WebService(cfg, self.address)
         except Invalid:
             raise
@@ -823,7 +825,10 @@ class WebServices:
             self.pending[ticket] = (route, time.monotonic() + REVIEW_TTL)
             asyncio.get_running_loop().call_later(REVIEW_TTL, self.pending.pop, ticket, None)
             return dict(ticket=ticket, review=route.status())
-        if type(key) is not str or set(obj) != {'id'}:
+        # Only a paused route may be resumed with an explicit monitoring
+        # override. The existing id-only action keeps the saved policy mode.
+        monitoring = command == 'resume' and set(obj) == {'id', 'mode'} and obj['mode'] == 'monitor'
+        if type(key) is not str or (set(obj) != {'id'} and not monitoring):
             raise Invalid('Refresh services and try again.')
         if command == 'cancel':
             if not re.fullmatch('[0-9a-f]{48}', key):
@@ -879,7 +884,7 @@ class WebServices:
             if not row:
                 raise Invalid('Refresh services and try again.')
             try:
-                await self.resume(key, row[0], check=True, unpause=True)
+                await self.resume(key, row[0], check=True, unpause=True, monitoring=monitoring)
             except (Invalid, OSError) as exc:
                 problem = str(exc) if isinstance(exc, Invalid) else 'Check the gateway port and retry.'
                 self.paused[key]['problem'] = problem

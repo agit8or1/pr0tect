@@ -798,6 +798,94 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(state['paused'])
             self.assertFalse(self.web.requires_pause())
 
+    async def test_resume_in_monitoring_is_explicit_atomic_and_durable(self):
+        with self.isolated():
+            review = await self.web.action('test', dict(self.cfg, mode='monitor', screen='basic-v1'))
+            active = await self.web.action('apply', dict(id=review['ticket']))
+            key = dict(id=active['routes'][0]['id'])
+            choice = dict(key, mode='monitor')
+            await self.web.action('add-rule', dict(key, method='GET', path='/maintenance',
+                                  kind='request', field=''))
+            await self.web.action('sources', dict(key, sources=dict(allow=['127.0.0.1/32'],
+                                  reputation=[], countries={}, allow_countries=[])))
+            await self.web.action('block', key)
+            with self.assertRaises(Invalid):
+                await self.web.action('resume', choice)
+            self.assertIn(b'403 Refused', await self.request(path='/maintenance'))
+            await self.web.action('pause', key)
+
+            def saved():
+                return self.web.db.execute('SELECT config FROM routes WHERE id=?', (key['id'],)).fetchone()[0]
+
+            original = saved()
+
+            async def still_paused():
+                self.assertEqual(saved(), original)
+                self.assertEqual(self.web.snapshot()['paused'][key['id']]['mode'], 'block')
+                self.assertFalse(self.web.routes)
+                with self.assertRaises(OSError):
+                    await self.request()
+
+            calls = self.calls
+            for value in ('block', 'MONITOR', None, True, [], {}):
+                with self.assertRaises(Invalid):
+                    await self.web.action('resume', dict(key, mode=value))
+            with self.assertRaises(Invalid):
+                await self.web.action('resume', dict(choice, unexpected=True))
+            with self.assertRaisesRegex(Invalid, 'software change is staged'):
+                await self.web.action('resume', choice, staged=lambda: True)
+            self.assertEqual(self.calls, calls)
+            await still_paused()
+            with patch('pr0tect.web_services.WebService.probe', side_effect=Invalid('Fixture destination unavailable')):
+                with self.assertRaisesRegex(Invalid, 'Fixture destination unavailable'):
+                    await self.web.action('resume', choice)
+            await still_paused()
+            conflict = await asyncio.start_server(lambda _, w: w.close(), '127.0.0.1', int(self.cfg['listen']))
+            async with conflict:
+                with self.assertRaisesRegex(Invalid, 'Listener unavailable'):
+                    await self.web.action('resume', choice)
+            await still_paused()
+            with self.web.db:
+                self.web.db.execute("CREATE TRIGGER reject_update BEFORE UPDATE ON routes "
+                                    "BEGIN SELECT RAISE(ABORT, 'synthetic storage failure'); END")
+            with self.assertRaisesRegex(Invalid, 'Could not save'):
+                await self.web.action('resume', choice)
+            await still_paused()
+            with self.web.db:
+                self.web.db.execute('DROP TRIGGER reject_update')
+            state = await self.web.action('resume', choice)
+            self.assertFalse(state['paused'])
+            self.assertEqual(state['routes'][0]['mode'], 'monitor')
+            expected = json.loads(original)
+            expected.pop('paused')
+            expected['mode'] = 'monitor'
+            self.assertEqual(json.loads(saved()), expected)
+            self.assertEqual(state['routes'][0]['received'], 0)
+            self.assertIn(b'200 OK', await self.request(path='/maintenance'))
+            self.assertIn(b'200 OK', await self.request('POST'))
+            row = self.web.snapshot()['routes'][0]
+            self.assertEqual((row['matches'], row['blocked'], row['delivered']), (2, 0, 2))
+            self.assertEqual((row['reasons']['rule'], row['reasons']['method']), (1, 1))
+            self.assertEqual(ssl.PEM_cert_to_DER_cert(self.cfg['cert']), await self.presented())
+            before = self.calls
+            self.assertIn(b'Refused', await self.request(host='wrong.test'))
+            self.assertEqual(self.calls, before)
+            # The only durable change is the explicit mode and active state,
+            # including when settings are restored from an encrypted backup.
+            archive, secret, target = self.root / 'monitor.enc', self.root / 'key', self.root / 'offline'
+            web_backup.write_new(secret, b'x'*32)
+            self.assertEqual(web_backup.save(self.root / 'state', secret, archive), 1)
+            self.assertEqual(web_backup.restore(archive, secret, target), 1)
+            await self.web.close()
+            self.web = WebServices(target, '127.0.0.1')
+            await self.web.restore()
+            self.assertEqual(json.loads(saved()), expected)
+            self.assertIn(b'200 OK', await self.request(path='/maintenance'))
+            await self.web.action('block', key)
+            self.assertIn(b'403 Refused', await self.request(path='/maintenance'))
+            self.assertIn(b'403 Refused', await self.request('POST'))
+            self.assertIn(b'200 OK', await self.request())
+
     async def test_pause_and_resume_leave_other_listener_available(self):
         with self.isolated():
             first = await self.web.action('test', self.cfg)
