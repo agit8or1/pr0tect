@@ -283,3 +283,25 @@ The [raw smoke](capacity-smoke-20261227.jsonl) and [assessment](capacity-assessm
 The extreme difference between baseline and inspection in the HTTP/1.1 sample illustrates variability on a shared runner. The verifier correctly returned `MISSED` for the complete sample (exit 2); no repeated trial replaces it.
 
 The separate [rollback observations](rollback-load-20261227.jsonl) record 2,602 audit records per protocol with zero lost records or gaps. HTTP/1.1 and HTTP/2 completed 1,895 and 1,446 of 2,600 background responses within their ten-second intervals (189.5 and 144.6 req/s), and drained at 187.552 and 155.019 req/s respectively. Both missed the 250 req/s rate target. Recovery to HTTP 200 took 1,205.520 ms and 1,079.561 ms, within the 30-second limit. These new misses are retained; the measurements are neither a dedicated target test nor proof of a regression caused by the new management recovery option.
+
+## December 28 — separated rollback workload
+
+The original [single-event-loop regression](#rollback-during-traffic) remains part of the readiness exercise. Its client workload, gateway, and synthetic origin compete on one event loop; its measurements cannot isolate the gateway's recovery time. The new [isolated rollback driver](../scripts/recovery_isolated.py) uses three local processes, disjoint CPU affinities, an 8 GiB gateway address-space limit, the same nonpersistent synthetic HTTPS origin and 199 open background connections plus one control slot. It uses only disposable loopback identities and rules. A private command channel initiates the scoped rollback of the signed trial inside the gateway; the controller measures through receipt of a successful HTTP 200 and expected response body on a fresh TLS connection while background traffic continues. The controller performs IPC off its client event loop. The gateway checks signed promotion, exact denial, quarantine and authenticated approval history. No real service is contacted.
+
+Run these two commands only in an isolated development environment with at least six available CPUs:
+
+```sh
+PYTHONPATH=. python scripts/recovery_isolated.py > recovery.jsonl
+PYTHONPATH=. python scripts/recovery_evidence.py recovery.jsonl --verify-current
+```
+
+The [read-only verifier](../scripts/recovery_evidence.py) validates both protocol rows, topology claims, source/rules hashes, response and audit counts, overlap of rollback and background traffic, drained and in-window rates, recovery time and CPU/RSS ceilings. It distinguishes an invalid report (exit 1) from a complete report with missed budgets (exit 2); it never grants target-lab credit. The driver itself fails on missing or unexpected traffic, incomplete audit accounting or an invalid control path. Five automated verifier tests use deliberately fabricated rows only to test validation and budget checks; they are not measurements.
+
+The [actual local measurement](recovery-isolated-20261228.jsonl) and [assessment](recovery-isolated-assessment-20261228.json) from the shared Linux runner matched current driver and rule hashes. The gateway rolled back a signed trial in each protocol while the 199 background connections remained active. Every one of the 5,200 expected background responses and four measured control responses was verified, with 5,204 committed audit observations and no gaps or lost records. Each protocol included one expected 403 before recovery and one expected 200 afterward.
+
+| Protocol | In-window requests/s | Drained requests/s | CPU (four-CPU allocation) | Peak RSS MiB | Rollback to HTTP 200 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HTTP/1.1 | 260.0 | 260.000 | 21.66% | 119.37 | 107.573 |
+| HTTP/2 | 259.9 | 259.993 | 20.53% | 135.46 | 10.879 |
+
+One HTTP/2 background response completed during drain. Both short samples met the measured throughput and recovery budgets. The new topology reduces competition within the controller event loop; this result neither proves the cause of the December 27 misses nor replaces those records. CPU affinity and address-space limits do not make a shared host dedicated. P6-05 still requires three paired 15-minute trials per configuration with independent client/origin machines and recovery on the target, plus full-host recovery evidence.
