@@ -1,0 +1,1 @@
+{"at": "2026-12-29T14:01:34Z", "protocol": "http/1.1", "background": 2600, "connections": 199, "rate": 130.141, "seconds": 10, "on_time": 1119, "window_completions": [1119], "observed": 2602, "lost": 0, "gaps": 0, "before": 1482, "after": 1708, "control": [403, 200], "rollback_ms": 1625.164}
