@@ -68,7 +68,7 @@ assert.doesNotMatch(expiry('2027-01-15'),/manual/);
 assert.doesNotMatch(expiry('<unsafe>'),/<unsafe>/);
 assert.equal(live.webProbeAdvice(200),'');
 for(const [checked,expected] of [[302,/did not follow/],[401,/credentials/],[403,/sign-in/],
- [404,/application path/],[405,/HEAD/],[429,/Rate limited/],[400,/server logs/]]){
+ [404,/selected path was not found.*health endpoint/],[405,/HEAD/],[429,/Rate limited/],[400,/server logs/]]){
  assert.match(live.webHealth({checked,running:true,check_state:'review'}),expected);
 }
 assert.doesNotMatch(live.webHealth({check_error:'Unavailable',checked:302,running:true,check_state:'failed'}),/Redirect/);
