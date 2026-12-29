@@ -70,9 +70,11 @@ def source_policy(settings):
 
 
 def validate(cfg, local):
-    if (type(cfg) is not dict or set(cfg) - {'rules', 'protocol', 'sources', 'screen', 'paused'} != FIELDS or
+    if (type(cfg) is not dict or set(cfg) - {'rules', 'protocol', 'sources', 'screen', 'paused', 'probe_path'} != FIELDS or
             any(type(cfg[k]) is not str for k in FIELDS)):
         raise Invalid('Complete all service fields.')
+    if type(cfg.get('probe_path', '/')) is not str or not literal_path(cfg.get('probe_path', '/')):
+        raise FieldError('probe_path', 'Enter a literal health path such as /health, with no query, fragment, traversal or encoded characters.')
     if 'paused' in cfg and cfg['paused'] is not True:
         raise Invalid('Invalid saved pause state.')
     if 'screen' in cfg and cfg['screen'] != web_signatures.PACK:
@@ -271,11 +273,11 @@ class WebService:
                 self.stamp_check()
 
     async def probe(self):
-        head = h11.Request(method=b'HEAD', target=b'/', headers=[(b'host', self.cfg['host'].encode())])
+        head = h11.Request(method=b'HEAD', target=self.cfg.get('probe_path', '/').encode('ascii'), headers=[(b'host', self.cfg['host'].encode())])
         try:
             response = await asyncio.wait_for(self.upstream(Message(head, b'')), 4)
             if response.head.status_code >= 500:
-                raise Invalid(f'Server returned HTTP {response.head.status_code}. Check the application and retry.')
+                raise FieldError('probe_path', f'Server returned HTTP {response.head.status_code}. Check the application, or choose its known safe health path and retry.')
         except ssl.SSLCertVerificationError:
             raise FieldError('ca', 'Server identity failed. Check the DNS name, expiry and issuing CA.') from None
         except ConnectionRefusedError:
@@ -431,6 +433,7 @@ class WebService:
                     screening=dict(requests=self.screened, matches=self.screen_matches,
                                    unavailable_bodies=self.screen_gaps, indicators=self.indicators.copy()),
                     protocol=self.protocol, origin_trust=origin_trust(self.cfg),
+                    probe_path=self.cfg.get('probe_path', '/'),
                     expires=self.expiry.date().isoformat() if self.expiry else None,
                     instance=self.instance, received=self.received,
                     delivered=self.delivered, matches=self.matches, blocked=self.blocked, errors=self.errors,
@@ -467,6 +470,7 @@ class WebServices:
         web_rules(cfg.get('rules', []))
         return dict({k: cfg[k] for k in ('host', 'address', 'port', 'listen', 'mode')},
                     protocol=cfg.get('protocol', 'https'), origin_trust=origin_trust(cfg),
+                    probe_path=cfg.get('probe_path', '/'),
                     screen=cfg.get('screen'), problem='')
 
     async def resume(self, key, raw, *, check=False, unpause=False, monitoring=False):
@@ -592,6 +596,9 @@ class WebServices:
     def requires_pause(self):
         return self.requires_setting('paused')
 
+    def requires_probe_path(self):
+        return self.requires_setting('probe_path')
+
     def requires_setting(self, setting):
         # Include stopped routes and fail conservatively on damaged settings.
         try:
@@ -689,7 +696,8 @@ class WebServices:
         if command == 'destination':
             base = {'id', 'address', 'port'}
             if (type(key) is not str or key not in self.paused or
-                    set(obj) not in (base, base | {'trust', 'ca'}) or
+                    set(obj) not in (base, base | {'trust', 'ca'}, base | {'probe_path'},
+                                     base | {'trust', 'ca', 'probe_path'}) or
                     any(type(obj[k]) is not str for k in obj)):
                 raise Invalid('Pause the service before changing its destination.')
             row = self.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()
@@ -715,6 +723,11 @@ class WebServices:
                 elif obj['trust'] != 'keep' or obj['ca']:
                     raise FieldError('ca', 'Choose how to verify the destination certificate.')
             cfg.update(address=obj['address'], port=obj['port'])
+            if 'probe_path' in obj:
+                if obj['probe_path'] == '/':
+                    cfg.pop('probe_path', None)
+                else:
+                    cfg['probe_path'] = obj['probe_path']
             candidate = WebService(cfg, self.address)
             await candidate.check()
             view = self.paused_view(cfg)
@@ -813,6 +826,9 @@ class WebServices:
             if len(self.pending) >= 8 or len(self.routes) + len(self.failed) + len(self.paused) >= 16:
                 raise Invalid('Service or review limit reached. Cancel an unused review or wait two minutes.')
             validate(obj, self.address)
+            if obj.get('probe_path') == '/':
+                obj = dict(obj)
+                obj.pop('probe_path')
             if obj.get('protocol', 'https') == 'https':
                 validate_identity_upload(obj['cert'], obj['key'])
                 if obj['ca']:

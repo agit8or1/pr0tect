@@ -289,6 +289,105 @@ class WebTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(self.origin.wait_closed)
         self.addCleanup(self.origin.close)
 
+    async def test_literal_health_path_recovery_and_compatibility(self):
+        with self.isolated():
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.load_cert_chain(self.root/'server.pem')
+            requests = []
+            root_healthy = False
+
+            async def health_origin(reader, writer):
+                try:
+                    raw = await reader.readuntil(b'\r\n\r\n')
+                    line = raw.split(b'\r\n', 1)[0]
+                    requests.append((line, raw.lower()))
+                    method, path, _ = line.split()
+                    okay = method != b'HEAD' or path in (b'/ready', b'/status') or (
+                        path == b'/' and root_healthy)
+                    status = b'200 OK' if okay else b'503 Unavailable'
+                    writer.write(b'HTTP/1.1 '+status+b'\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+                    await writer.drain()
+                finally:
+                    writer.close()
+
+            server = await asyncio.start_server(health_origin, self.cfg['address'], 0, ssl=ctx)
+            async with server:
+                cfg = dict(self.cfg, port=str(server.sockets[0].getsockname()[1]))
+                for bad in ('', 'https://example.test/health', '//host/health', '/ready?token=fixture',
+                            '/ready#anchor', '/a/../ready', '/%2e%2e', '/a\r\nHost: other', '/é', 7):
+                    with self.subTest(path=bad), self.assertRaises(Invalid) as error:
+                        await self.web.action('test', dict(cfg, probe_path=bad))
+                    self.assertEqual(error.exception.field, 'probe_path')
+                self.assertEqual(requests, [])
+                with self.assertRaisesRegex(Invalid, 'HTTP 503') as error:
+                    await self.web.action('test', cfg)
+                self.assertEqual(error.exception.field, 'probe_path')
+                self.assertEqual(requests[-1][0], b'HEAD / HTTP/1.1')
+                self.assertFalse(self.web.pending)
+                review = await self.web.action('test', dict(cfg, probe_path='/ready'))
+                self.assertEqual(review['review']['probe_path'], '/ready')
+                state = await self.web.action('apply', dict(id=review['ticket']))
+                key = state['routes'][0]['id']
+                identity = dict(id=key)
+                self.assertEqual(state['routes'][0]['probe_path'], '/ready')
+                self.assertTrue(self.web.requires_probe_path())
+                self.assertEqual(state['routes'][0]['received'], 0)
+                self.assertIn(b'200 OK', await self.request(path='/client/test', cfg=cfg))
+                self.assertEqual(requests[-1][0], b'GET /client/test HTTP/1.1')
+                self.assertIn(b'403 Refused', await self.request('POST', cfg=cfg))
+                self.assertEqual(requests[-1][0], b'GET /client/test HTTP/1.1')
+                await self.web.check_health(due=0)
+                self.assertEqual(requests[-1][0], b'HEAD /ready HTTP/1.1')
+                self.assertEqual(self.web.snapshot()['routes'][0]['received'], 2)
+                self.assertEqual(self.web.snapshot()['routes'][0]['blocked'], 1)
+                await self.web.action('pause', identity)
+                original = self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0]
+                change = dict(identity, address=cfg['address'], port=cfg['port'])
+                with self.assertRaisesRegex(Invalid, 'HTTP 503'):
+                    await self.web.action('destination', dict(change, probe_path='/'))
+                with self.assertRaisesRegex(Invalid, 'software change is staged'):
+                    await self.web.action('destination', dict(change, probe_path='/status'), staged=lambda: True)
+                self.assertEqual(self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0], original)
+                self.assertEqual(self.web.snapshot()['paused'][key]['probe_path'], '/ready')
+                with self.web.db:
+                    self.web.db.execute("CREATE TRIGGER reject_update BEFORE UPDATE ON routes "
+                                        "BEGIN SELECT RAISE(ABORT, 'synthetic storage failure'); END")
+                with self.assertRaises(Invalid):
+                    await self.web.action('destination', dict(change, probe_path='/status'))
+                self.assertEqual(self.web.db.execute('SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0], original)
+                with self.web.db:
+                    self.web.db.execute('DROP TRIGGER reject_update')
+                saved = await self.web.action('destination', dict(change, probe_path='/status'))
+                self.assertEqual(saved['paused'][key]['probe_path'], '/status')
+                self.assertFalse(self.web.routes)
+                with self.assertRaises(OSError):
+                    await self.request(cfg=cfg)
+                archive, secret, target = self.root/'custom.enc', self.root/'key', self.root/'offline'
+                web_backup.write_new(secret, b'x'*32)
+                self.assertEqual(web_backup.save(self.root/'state', secret, archive), 1)
+                self.assertEqual(web_backup.restore(archive, secret, target), 1)
+                await self.web.close()
+                self.web = WebServices(target, '127.0.0.1')
+                await self.web.restore()
+                self.assertEqual(self.web.snapshot()['paused'][key]['probe_path'], '/status')
+                self.assertTrue(self.web.requires_probe_path())
+                await self.web.action('resume', identity)
+                self.assertEqual(requests[-1][0], b'HEAD /status HTTP/1.1')
+                self.assertIn(b'403 Refused', await self.request('POST', cfg=cfg))
+                await self.web.action('pause', identity)
+                root_healthy = True
+                await self.web.action('destination', dict(change, probe_path='/'))
+                self.assertFalse(self.web.requires_probe_path())
+                self.assertNotIn('probe_path', json.loads(self.web.db.execute(
+                    'SELECT config FROM routes WHERE id=?', (key,)).fetchone()[0]))
+                await self.web.action('resume', identity)
+                self.assertEqual(requests[-1][0], b'HEAD / HTTP/1.1')
+                for line, raw in requests:
+                    if line.startswith(b'HEAD '):
+                        self.assertNotIn(b'authorization:', raw)
+                        self.assertNotIn(b'cookie:', raw)
+                        self.assertIn(b'host: '+cfg['host'].encode(), raw)
+
     async def test_automatic_destination_check_and_recovery(self):
         with self.isolated():
             review = await self.web.action('test', self.cfg)

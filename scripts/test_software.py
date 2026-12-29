@@ -90,6 +90,23 @@ class Updates(unittest.TestCase):
             upgraded.select('rollback', upgraded.review[2].encode(), requires_pause=True)
         self.assertEqual(self.link.resolve(), selected)
 
+    def test_custom_health_path_downgrade_refused(self):
+        (self.app / 'pr0tect/releases.json').write_text(json.dumps({'capabilities': ['web-basic-v1', 'web-pause-v1']}))
+        self.doc['package_sha256'] = sw.table(self.app)
+        with self.assertRaisesRegex(ValueError, 'cannot preserve custom destination health paths'):
+            self.up.select('install', self.review(), requires_probe_path=True)
+        self.assertEqual(self.link.resolve(), self.base / 'run')
+        (self.app / 'pr0tect/releases.json').write_text(json.dumps({'capabilities': [
+            'web-basic-v1', 'web-pause-v1', 'web-probe-path-v1']}))
+        self.doc['package_sha256'] = sw.table(self.app)
+        self.up.select('install', self.review(), requires_probe_path=True)
+        selected = self.link.resolve()
+        upgraded = sw.Software(selected.parent)
+        upgraded.check('previous')
+        with self.assertRaisesRegex(ValueError, 'cannot preserve custom destination health paths'):
+            upgraded.select('rollback', upgraded.review[2].encode(), requires_probe_path=True)
+        self.assertEqual(self.link.resolve(), selected)
+
     def test_persistent_build_history_matches_actual_start(self):
         self.up.record_start()
         self.up.record_start()

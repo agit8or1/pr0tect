@@ -317,8 +317,8 @@ function webProbeAdvice(status){
  if(status<300)return '';
  if([301,302,303,307,308].includes(status))return 'Redirect received. The check did not follow it. Verify the destination in a browser.';
  if(status===401||status===403)return 'Access restricted. The check sent no credentials. Test an authorized sign-in.';
- if(status===404)return 'No page at /. Verify the site name and test the intended application path.';
- if(status===405)return 'The server may not support HEAD. Test GET / in a browser.';
+ if(status===404)return 'The selected path was not found. Verify the site name or use a known health endpoint.';
+ if(status===405)return 'The selected endpoint may not support HEAD. Choose a known health endpoint, or verify the application separately from a test client.';
  if(status===429)return 'Rate limited. Wait before checking again and review server limits.';
  return 'Check the site name and server logs before directing clients here.';
 }
@@ -508,14 +508,17 @@ function webHome(){
  <span class="badge amber">Paused · No traffic</span></div>
  <p>${esc(address)}:${esc(r.listen)} → ${esc(r.address)}:${esc(r.port)} · ${r.protocol==='http'?'HTTP · Unencrypted':'HTTPS'}</p>
  <p>Listener closed. No requests are forwarded or blocked. The destination, certificate and rules are saved. This service stays paused after a restart.</p>
+ <p>Saved health check: HEAD ${esc(r.probe_path||'/')}</p>
  <p>Saved mode: ${r.mode==='block'?'Blocking':'Monitoring only'}. Resume service checks the destination and opens the reserved gateway port in that mode.</p>
  ${r.mode==='block'?'<p>If legitimate traffic was blocked, choose Resume in monitoring to reopen with the same rules but no policy blocking. Invalid protocol traffic is still refused. Verify normal traffic before enabling blocking again.</p>':''}
  ${r.problem?'<strong role="alert">Resume failed · '+esc(r.problem)+'</strong>':''}
  ${r.destination_status?'<p>Destination check before saving · HTTP '+esc(r.destination_status)+' · '+esc(timeLabel(r.destination_checked))+' '+webProbeAdvice(r.destination_status)+'</p>':''}
  <details class="customForm"><summary>Change destination</summary>
- <p>Move this website to another private server or repair destination certificate trust. Its name, client-facing certificate, gateway port and protection rules stay unchanged. Check and save sends a credential-free HEAD request. The listener stays paused until you resume it.</p>
+ <p>Move this website to another private server or repair destination certificate trust. Its name, client-facing certificate, gateway port and protection rules stay unchanged. Check and save sends a credential-free HEAD request to the selected health path. The listener stays paused until you resume it.</p>
  <div class="customPair"><label>Destination IPv4 address<input id="dest-address-${esc(id)}" value="${esc(r.address)}" placeholder="10.0.0.20" autocomplete="off"></label>
  <label>Destination port<input id="dest-port-${esc(id)}" value="${esc(r.port)}" inputmode="numeric" autocomplete="off"></label></div>
+ <label>Destination health path<input id="dest-probe-path-${esc(id)}" value="${esc(r.probe_path||'/')}" autocomplete="off" placeholder="/health"></label>
+ <small>Use / or a known safe endpoint that supports HEAD. No query, fragment or secrets. Only health checks use this path.</small>
  ${destinationTrust(id,r)}
  ${button('web:destination:'+esc(id),'Check and save destination','primary')}
  <p role="status" id="destination-message-${esc(id)}"></p></details>
@@ -540,6 +543,7 @@ function webHome(){
  <p>${esc(webPolicy(r))}. ${!r.running?'Blocking inactive. Restore the service before directing clients here.':r.mode==='block'?'Requests outside this policy are refused.':'Requests that break this policy are counted and forwarded. Policy blocking is off.'}</p>
  ${r.problem?'<strong role="alert">'+(r.running?'Last traffic warning · ':'')+esc(r.problem)+'</strong>':''}
  ${webHealth(r)}
+ <small>Destination check: HEAD ${esc(r.probe_path||'/')} · No credentials; client traffic is separate.</small>
  ${dl([['Accepted HTTP requests',r.received??'Unknown'],['Forwarded',r.delivered],['Policy matches',r.matches+' · Method '+r.reasons.method+' · Size '+r.reasons.size],['Blocked by policy',r.blocked],['Other errors',r.errors]])}
  ${webSourcePanel(r)}
  ${r.screen?`<p>Basic indicators · ${esc(r.screening.matches)} matches in ${esc(r.screening.requests)} screened requests.
@@ -566,7 +570,7 @@ document.addEventListener('change',event=>{
  $('wIdentity').hidden=plain;
  $('wIssuer').hidden=plain;
  $('wWarning').hidden=!plain;
- $('wProbe').textContent=plain?'Check connection sends an unencrypted HEAD request to / on the private server.':'Check connection verifies TLS and sends one HEAD request to / on the destination.';
+ $('wProbe').textContent=plain?'Check connection sends an unencrypted HEAD request to the selected health path on the private server.':'Check connection verifies TLS and sends one HEAD request to the selected health path on the destination.';
  if(plain)for(const field of ['wCert','wKey','wCA'])$(field).value='';
  if($('wPort').value===(plain?'443':'80'))$('wPort').value=plain?'80':'443';
  if($('wListen').value===(plain?'8443':'8080'))$('wListen').value=plain?'8080':'8443';
@@ -588,10 +592,12 @@ function webForm(){
  <p>Checks three patterns: parent-directory segments, script markup and a SQL phrase. This limited pack is not comprehensive exploit or CVE protection.</p>
  <div id="wIdentity"><h2>Gateway certificate</h2><p>Use separate PEM files: the website certificate first, then intermediates in the chain file; the matching unencrypted private key in the key file. The gateway saves the key in private service storage. Only upload it over a trusted management connection.</p>
  <div class="customPair"><label>Certificate chain<input type="file" id="wCert"></label><label>Matching private key<input type="file" id="wKey"></label></div></div>
- <details><summary>Advanced · Ports and private certificate authority</summary>
+ <details><summary>Advanced · Ports, health path and private certificate authority</summary>
  <div class="customPair"><label>Server port<input id="wPort" value="443"></label><label>Gateway port<input id="wListen" value="8443"></label></div>
+ <label>Destination health path<input id="wProbePath" value="/" placeholder="/health" autocomplete="off"></label>
+ <small>Use a safe, credential-free endpoint that supports HEAD, such as /health. Leave / unless your site has a dedicated health page. Do not include queries or secrets.</small>
  <label id="wIssuer">Private CA for server verification (optional, public CA certificates only)<input type="file" id="wCA"></label></details>
- <p id="wProbe">Check connection verifies TLS and sends one HEAD request to / on the destination.</p>
+ <p id="wProbe">Check connection verifies TLS and sends one HEAD request to the selected health path on the destination.</p>
  <p>It also checks whether the selected gateway port can be bound, without listening or reserving it. The port may become busy before you start.</p>
  <p>Once started, pr0tect repeats the destination check about once a minute without credentials or client traffic. Failed checks report a warning; they do not change forwarding or blocking.</p>
  <div class="wizActions">${button('web:home','Cancel')}${button('web:test','Check connection','primary')}</div></div>
@@ -666,23 +672,23 @@ async function webAction(command,id){
   if(command==='test'){
    const plain=$('wProtocol').value==='http';
    body={...(plain?{protocol:'http'}:{}),host:$('wHost').value.trim().toLowerCase(),address:$('wAddress').value.trim(),
-    ...($('wScreen').checked?{screen:'basic-v1'}:{}),mode:$('wMode').value,profile:$('wProfile').value,listen:$('wListen').value.trim(),port:$('wPort').value.trim(),
+    ...($('wScreen').checked?{screen:'basic-v1'}:{}),mode:$('wMode').value,profile:$('wProfile').value,listen:$('wListen').value.trim(),port:$('wPort').value.trim(),probe_path:$('wProbePath').value.trim(),
     cert:plain?'':await webFile('wCert'),key:plain?'':await webFile('wKey'),ca:plain?'':await webFile('wCA',true)};
   }
   if(command==='screen')body={id,enabled:!r.screen};
   if(command==='destination'){
    if(!pausedRow)return;
-   for(const input of [$('dest-address-'+id),$('dest-port-'+id),$('dest-trust-'+id),$('dest-ca-'+id)].filter(Boolean)){
+   for(const input of [$('dest-address-'+id),$('dest-port-'+id),$('dest-probe-path-'+id),$('dest-trust-'+id),$('dest-ca-'+id)].filter(Boolean)){
     input.removeAttribute('aria-invalid');input.removeAttribute('aria-describedby');
    }
-   body={id,address:$('dest-address-'+id).value.trim(),port:$('dest-port-'+id).value.trim()};
+   body={id,address:$('dest-address-'+id).value.trim(),port:$('dest-port-'+id).value.trim(),probe_path:$('dest-probe-path-'+id).value.trim()};
    const trust=$('dest-trust-'+id)?.value||'keep';
    if(trust!=='keep'){
     body.trust=trust;
     body.ca=trust==='replace'?await webFile('dest-ca-'+id):'';
    }
    const trustMessage=trust==='replace'?' Replace the saved destination CA with the selected public CA bundle.':trust==='system'?' Replace the saved destination CA with the system trust store, which may trust more issuers.':' Keep current destination trust.';
-   if(!confirm('Check and save the destination for '+pausedRow.host+' at '+body.address+':'+body.port+'?'+(pausedRow.protocol==='http'?'':trustMessage)+' The listener stays paused; the gateway certificate and protection settings are kept.')){
+   if(!confirm('Check and save the destination for '+pausedRow.host+' at '+body.address+':'+body.port+' using HEAD '+body.probe_path+'?'+(pausedRow.protocol==='http'?'':trustMessage)+' The listener stays paused; the gateway certificate and protection settings are kept.')){
     notice.textContent='';return;
    }
   }
@@ -719,9 +725,9 @@ async function webAction(command,id){
     data.web=result.status;
     visit('web');notice=$('webMessage');
    }
-   const input=command==='replace'?{cert:'chain-'+id,key:'key-'+id}[result.field]:command==='destination'?{address:'dest-address-'+id,port:'dest-port-'+id,ca:$('dest-trust-'+id)?.value==='replace'?'dest-ca-'+id:'dest-trust-'+id,cert:'chain-'+id}[result.field]:
+   const input=command==='replace'?{cert:'chain-'+id,key:'key-'+id}[result.field]:command==='destination'?{address:'dest-address-'+id,port:'dest-port-'+id,probe_path:'dest-probe-path-'+id,ca:$('dest-trust-'+id)?.value==='replace'?'dest-ca-'+id:'dest-trust-'+id,cert:'chain-'+id}[result.field]:
     command==='listener-port'?(result.field==='listen'?'listen-port-'+id:null):
-    {host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',cert:'wCert',key:'wKey',ca:'wCA'}[result.field];
+    {host:'wHost',address:'wAddress',port:'wPort',listen:'wListen',probe_path:'wProbePath',cert:'wCert',key:'wKey',ca:'wCA'}[result.field];
    throw Object.assign(Error(result.error),{input,rejected:true});
   }
   if(command==='test'){
@@ -737,7 +743,7 @@ async function webAction(command,id){
    $('webReview').hidden=false;
    $('webReview').innerHTML=`<h2>Review · Server reached · HTTP ${row.checked}</h2>
     <p>${row.protocol==='http'?'<strong>HTTP is unencrypted on both connections. Do not send secrets.</strong>':'Server TLS verified.'} ${webProbeAdvice(row.checked)} The gateway port passed a bind-only check, not a client access test. Starting checks the server again and must bind the port successfully, then saves the route and opens the listener. DNS and firewall settings stay unchanged.</p>
-    ${dl([['Website',row.host],['Listen on',data.web.address+':'+row.listen],['Send to',row.address+':'+row.port],['Policy',webPolicy(row)],['Action',row.mode==='block'?'Block violations':'Record violations only']])}
+    ${dl([['Website',row.host],['Listen on',data.web.address+':'+row.listen],['Send to',row.address+':'+row.port],['Destination check','HEAD '+(row.probe_path||'/')],['Policy',webPolicy(row)],['Action',row.mode==='block'?'Block violations':'Record violations only']])}
     ${row.protocol==='http'?'':'<p>'+webCertificate(row,row.checked_at)+'</p>'}
     <p>Only traffic routed through this listener is checked. ${row.screen?'The basic pack checks three request indicators. Unsupported bodies are counted separately and are not denied solely for missing inspection. Test normal workflows before enforcing.':'Basic request indicator pack is off.'} No comprehensive CVE protection is included.</p>
     <div class="wizActions">${button('web:home','Cancel review')}${button('web:back','Edit settings')}${button('web:apply',row.mode==='block'?'Start blocking':'Start monitoring','primary')}</div>`;

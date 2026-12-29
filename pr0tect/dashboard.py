@@ -315,7 +315,8 @@ class Dashboard(LocalHTTP):
                 async with self.web.lock:
                     result = await self.software.request(operation, code[0] if code else b'',
                                                          requires_screen=self.web.requires_screen(),
-                                                         requires_pause=self.web.requires_pause())
+                                                         requires_pause=self.web.requires_pause(),
+                                                         requires_probe_path=self.web.requires_probe_path())
             else:
                 result = await self.software.request(operation, code[0] if code else b'')
             return 'application/json', json.dumps(result).encode()

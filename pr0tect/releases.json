@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.13",
+      "date": "2026-12-29",
+      "title": "Choose a destination health path",
+      "changes": [
+        "Use a known safe literal HEAD path such as /health when the website home page is not a meaningful health check. The default remains /.",
+        "Review the selected endpoint before starting; paused services may check and save a corrected path without reopening the listener. Destination TLS and client request routing are unchanged.",
+        "Reject incompatible software changes while a non-default health path is saved. Existing services retain the default check."
+      ]
+    },
+    {
       "version": "0.1.0-dev.12",
       "date": "2026-12-27",
       "title": "Recover paused websites in monitoring mode",
@@ -171,6 +181,7 @@
   ],
   "capabilities": [
     "web-basic-v1",
-    "web-pause-v1"
+    "web-pause-v1",
+    "web-probe-path-v1"
   ]
 }

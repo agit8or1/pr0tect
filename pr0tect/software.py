@@ -333,7 +333,7 @@ class Software:
         print(f"pr0tect {operation} {target['revision']} · one-time code {code}", flush=True)
         return dict(state='review', operation=operation, **target)
 
-    def select(self, operation, code, *, requires_screen=False, requires_pause=False):
+    def select(self, operation, code, *, requires_screen=False, requires_pause=False, requires_probe_path=False):
         import fcntl
         review, self.review = self.review, None
         if not (review and operation == review[0] and time.monotonic() < review[3]
@@ -363,7 +363,7 @@ class Software:
                     shutil.copy2(self.release / 'run', dest / 'run')
                     (dest / 'build.json').write_text(json.dumps(dict(target, previous=self.release.name)))
                 require(not app.is_symlink() and table(app) == target['package_sha256'])
-                if requires_screen or requires_pause:
+                if requires_screen or requires_pause or requires_probe_path:
                     try:
                         capabilities = json.loads((app / 'pr0tect/releases.json').read_bytes()).get('capabilities', [])
                     except (OSError, ValueError, TypeError, AttributeError, RecursionError):
@@ -374,6 +374,8 @@ class Software:
                         raise UpdateError('The selected build does not declare the saved basic indicator pack. Keep this build running. Review the saved services and their protection before selecting another build.')
                     if requires_pause and 'web-pause-v1' not in capabilities:
                         raise UpdateError('The selected build cannot preserve paused services. Keep this build running; do not reopen a service to force an update.')
+                    if requires_probe_path and 'web-probe-path-v1' not in capabilities:
+                        raise UpdateError('The selected build cannot preserve custom destination health paths. Keep this build running until the saved paths can be preserved.')
                 require(not (dest / 'run').is_symlink() and (dest / 'run').is_file())
                 subprocess.run([str(dest / 'env/bin/python'), '-EsB', '-m', 'pr0tect', 'gateway-demo'],
                                cwd=app, timeout=60, check=True, stdin=subprocess.DEVNULL,
@@ -397,7 +399,7 @@ class Software:
         return dict(state='restart', revision=target['revision'], history=self.history, history_error=self.history_error,
                     software=self.status())
 
-    async def request(self, action, code, *, requires_screen=False, requires_pause=False):
+    async def request(self, action, code, *, requires_screen=False, requires_pause=False, requires_probe_path=False):
         if self.lock.locked():
             return dict(state='error', message='Another update request is running. Try again shortly.')
         try:
@@ -411,7 +413,8 @@ class Software:
                 if action in ('check', 'previous'):
                     return await asyncio.to_thread(self.check, action)
                 require(action in ('install', 'rollback'))
-                return await asyncio.to_thread(self.select, action, code, requires_screen=requires_screen, requires_pause=requires_pause)
+                return await asyncio.to_thread(self.select, action, code, requires_screen=requires_screen, requires_pause=requires_pause,
+                                               requires_probe_path=requires_probe_path)
         except UpdateError as exc:
             message = str(exc)
         except subprocess.SubprocessError:
