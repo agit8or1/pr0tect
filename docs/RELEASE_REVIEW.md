@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/6d289bfef08b1c570ce81b8de8e155026a2e430b) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/0d0d2e54d908a329d4324d2272adfc09126bfc95) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `1e3f3e190a915251e64ea7bd2bd34babce4bd933ef12a00415086c91d3a08575` |
-| Canonical review subject | `56d7662aa5aef2785b93bd9c172dd4c80151c0bf9d73868146512590d6589c01` |
+| Package file table | `beb1bd98613066359a2cceaa031c783d3965db17c6e8a7add13b33bfc6cf2c31` |
+| Canonical review subject | `529817a0cde590a9196ae7e464b025c3a9218a3238d68d04e12d33717444216a` |
 
 ## Review scope
 
@@ -75,3 +75,5 @@ Review [destination TLS trust recovery](WEB_SERVICES.md#change-a-paused-destinat
 Review [new TLS upload validation](WEB_SERVICES.md#add-an-https-service) for strict file roles, bounded PEM parsing and key matching before any destination connection, field-specific errors without disclosing material, renewal hook consistency, saved-route backward compatibility and the absence of any implicit change to the stored trust setting. Previously accepted combined material is not automatically rewritten. This scope is not independent review.
 
 Review [resuming a paused service in monitoring](WEB_SERVICES.md#pause-and-resume-a-service) for explicit confirmation of reduced enforcement, unchanged route identity and rules, failure atomicity, staged-update exclusion, protocol validation and durable recovery. Confirm the administrator understands that policy violations will be forwarded until blocking is explicitly enabled again. Automated fixture observations are not independent findings.
+
+Review [custom destination health paths](WEB_SERVICES.md#health-path-compatibility) for literal-path restrictions, credential-free HEAD to the fixed private destination with hostname and TLS validation, default storage compatibility, atomic paused changes, unchanged forwarding/inspection, encrypted recovery and incompatible software selection. Confirm administrators can identify a safe HEAD endpoint and understand that successful health checks neither test client access nor prove application security. No independent findings are implied.
