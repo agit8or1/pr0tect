@@ -4,6 +4,7 @@ Only the named virtio port is accepted. No network socket, exec, filesystem,
 password, shutdown, clock-setting or freeze RPCs are implemented. This is not
 upstream qemu-ga; it exposes only the bounded discovery RPCs below.
 """
+import errno
 import ipaddress
 import json
 import os
@@ -20,6 +21,7 @@ import isolate
 PORT_NAME='org.qemu.guest_agent.0'
 UID=65528
 LIMIT=8192
+DISCONNECT_ERRORS={errno.EIO,errno.ENXIO,errno.ENODEV,errno.EPIPE}
 COMMANDS=('guest-sync','guest-sync-delimited','guest-ping','guest-info','guest-get-time',
           'guest-get-osinfo','guest-get-host-name','guest-network-get-interfaces')
 
@@ -139,6 +141,9 @@ def serve():
             if not select.select([fd],[],[],2)[0]: continue
             try: chunk=os.read(fd,4096)
             except BlockingIOError: continue
+            except OSError as error:
+                if error.errno not in DISCONNECT_ERRORS: raise
+                chunk=b''
             if not chunk:
                 # A disconnected host must not cause a busy loop or preserve a partial RPC.
                 stream=Stream();time.sleep(.25);continue
@@ -147,6 +152,9 @@ def serve():
                 while data and time.monotonic()<end and select.select([],[fd],[],.2)[1]:
                     try: data=data[os.write(fd,data):]
                     except BlockingIOError: continue
+                    except OSError as error:
+                        if error.errno not in DISCONNECT_ERRORS: raise
+                        stream=Stream();time.sleep(.25);break
     finally:
         os.close(fd)
 
