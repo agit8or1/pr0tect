@@ -13,7 +13,7 @@ from pathlib import Path
 LIMIT = 96 * 1024 * 1024
 
 
-def serve(ip, version, slot, password, channel):
+def serve(ip, version, slot, password, channel,role='admin'):
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_3
     tls.load_cert_chain('/run/cert', '/run/key')
@@ -23,7 +23,7 @@ def serve(ip, version, slot, password, channel):
     os.setgid(65534)
     os.setuid(65534)
     token = secrets.token_hex(24)
-    auth = b'Basic ' + base64.b64encode(('admin:' + password).encode())
+    auth = b'Basic ' + base64.b64encode((role+':' + password).encode())
     deadline = time.monotonic() + 1800
     page=Path('/dashboard.html').read_text().replace('NONCE_VALUE',token).replace('BUILD_VALUE',str(version)).replace('SLOT_VALUE',slot)
     def receive(count):
@@ -101,6 +101,8 @@ def serve(ip, version, slot, password, channel):
                 channel.sendall(size.to_bytes(4,'big')+data)
                 count=int.from_bytes(channel.recv(4,socket.MSG_WAITALL),'big')
                 return self.reply(200,receive(count))
+            if role!='admin':
+                return self.reply(403,'Read-only session')
             self.server.completed = True
             channel.sendall(bytes(4))
             channel.sendall(size.to_bytes(4, 'big') + data)
