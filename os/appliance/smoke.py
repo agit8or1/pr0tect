@@ -27,7 +27,7 @@ def boot(disk, install=False):
             '-drive', 'if=pflash,format=raw,readonly=on,file=' + FIRMWARE,
             '-drive', 'if=virtio,format=raw,file=' + str(disk)]
     if install:
-        opts += ['-cdrom', str(DIST / 'pr0tect-setup.iso'), '-boot', 'd']
+        opts += ['-cdrom', str(DIST / 'pr0tect-os-3.iso'), '-boot', 'd']
     if os.environ.get('QEMU_DATA'):
         opts += ['-L', os.environ['QEMU_DATA']]
     with pexpect.spawn('qemu-system-x86_64', opts, timeout=360) as vm:
@@ -83,17 +83,17 @@ def test(disk):
         vm.expect_exact('Installation verified')
         vm.sendline('')
     print('Offline installation verified', flush=True)
-    update = (DIST / 'pr0tect-2.p0u').read_bytes()
+    update = (DIST / 'pr0tect-4.p0u').read_bytes()
     with boot(disk) as vm:
-        vm.expect_exact('build 1 | slot A | stable A')
+        vm.expect_exact('build 3 | slot A | stable A')
         upload(vm, update[:56] + bytes(64) + update[120:], 400)
         upload(vm, update, 200)
     with boot(disk) as vm:
-        vm.expect_exact('build 2 | slot B | stable A')
+        vm.expect_exact('build 4 | slot B | stable A')
         vm.expect_exact('Decision:')
         vm.sendline('NO')
     with boot(disk) as vm:
-        vm.expect_exact('build 1 | slot A | stable A')
+        vm.expect_exact('build 3 | slot A | stable A')
         print('Rollback verified', flush=True)
         upload(vm, update, 200)
     with boot(disk) as vm:
@@ -102,7 +102,7 @@ def test(disk):
         vm.expect_exact('Boot committed')
         shutdown(vm)
     with boot(disk) as vm:
-        vm.expect_exact('build 2 | slot B | stable B')
+        vm.expect_exact('build 4 | slot B | stable B')
         upload(vm, update, 400)
         shutdown(vm)
     print('Commit and replay refusal verified')
