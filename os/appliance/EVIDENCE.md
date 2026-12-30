@@ -1,3 +1,76 @@
+# Build 13 | Zones, routing and passive inspection
+
+Application source snapshot b1000cee6d8e8f40a5a73770f611498e4dff0bb7 on feature/os-offline-preview. Verified the changed branch files against the local source. This is development evidence for an isolated lab. No public release or customer network deployment.
+
+## Artifacts
+
+    99f4afb1c3e64c95a35c68dbfcf9a13018351e3d066430fade11fed36a0e6cbe  pr0tect-13.p0u
+    0258f4abee9a03cf194b765144daf795ba2c289d323036263e456fcd4ea12379  pr0tect-os-13.iso
+
+## Verification
+
+- Passed 18 console, router and edge tests via python3 -m unittest test_console test_router test_edge. Passed three repository engineering checks, Python compilation and bash -n build.sh. The standalone Chromium test in test_dashboard.py forced a pending refresh during Keep changes, observed exactly one confirm request and checked each tab at 390 pixels.
+- Verified lab signature, version, payload digest and UEFI boot catalog. Installed from ISO on a blank, disposable VirtIO disk in QEMU q35 with OVMF. Installer readback succeeded. The installed kernel and initramfs matched the signed update byte for byte. Compared the application files and DNS executable extracted from disk against the build inputs. Public key SHA-256 (DER) e57700455236279b57d0e1ac65910f86c74549f39d5215d47461686844989c31.
+- Development VM trials used isolated QEMU wire peers. The kernel accepted VLAN 30, source and port groups, weekday and clock matches, logging, policy routes and weighted default paths. A separate peer completed a WireGuard handshake. An unauthorized VLAN client request timed out. Suricata running as the dedicated sensor account observed an inbound mapped connection to an approved TCP service and returned the corresponding EVE alert. The classifier and inventory tests asserted abstention without approval and exclusion of nonmatching products.
+- A restricted user-mode DHCP fixture omitted the router option. The appliance rejected it and rolled back. On a separate DHCP server fixture the primary acquired 192.168.44.13/24 and installed the default via 192.168.44.1. A tagged client obtained 172.20.30.132 through the VLAN relay from a server on untagged LAN. Rolled the configuration back. These trials preceded the last UI validation and policy-route changes.
+- Reproduced the original upstream.test issue with query logging in a disposable guest. The test server returned REFUSED for the AAAA request while DNS rebinding protection rejected 192.0.2.123. Fixed the test fixture by making test an authoritative local suffix and using an allowed synthetic A answer. Confirmed upstream.test resolved through the appliance without disabling rebinding checks.
+- A separate Build 11 disk enrolled a local administrator, rejected a bad password and verified an authenticated, certificate-pinned HTTPS upload of Build 13. Slot B booted, the existing account logged in and KEEP committed the trial. This exercised the dashboard upload endpoint via an HTTP client. The separate full 13 to 14 rejection and rollback suite was not run.
+- Final packaged guest loaded the signed bundle kernel and initramfs with an enrolled lab disk. The first LAN test peer stalled at a QEMU timer warning. Restarted with separate disposable disks and noapic on the peer VMs. Chromium configured and confirmed a combined trial, checked all 12 tabs at 390 pixels, reordered rules and rolled back. Verified an untagged DHCP reservation, the original mixed DNS query, a local DNS override, gateway DNS and failed DNS access from WAN.
+- Verified traffic to the off-link HTTP test destination selected by a LAN policy route, outbound masquerading, inbound TCP mapping and a denied TCP request. The API returned 21 logged packets and the kernel displayed both weighted next hops (3 and 1). No statistical traffic ratio is claimed. The service inventory contained one web host and no Linksys product. Only the web template matched despite both IDs being approved. Observed a 2/3 local classifier vote and a real Suricata alert on the mapped connection. The WireGuard handshake and relayed DHCP exchange were on earlier Build 13 candidates. The final browser test activated the tunnel interface but did not re-test the handshake or relay.
+
+## Remaining limits
+
+The ISO is unsigned. The signing authority is for lab use. No bare-metal validation, long-term lease renewal or change testing, distribution benchmark, sustained traffic, process crash recovery, exhaustive schedule-boundary testing, high availability or production claims. The UI's 32 KiB request limit may constrain combined configurations. ARP checks do not detect all ISP outages. No automatic IPS, CVE feed, LLM-generated rules, cloud telemetry or automatic peer provisioning. The classifier ranks service checks using operator examples. Alerts report connection attempts, not evidence of exploitation.
+
+Do not deploy to untrusted networks. Debian's [dnsmasq](https://security-tracker.debian.org/tracker/source-package/dnsmasq) and [Suricata](https://security-tracker.debian.org/tracker/source-package/suricata) trackers list unresolved issues in trixie. The maintainer must review feature reachability, obtain fixed packages and retest before considering production. No exceptions were approved. Full advisory coverage across dependencies, independent assessment, CI, SAST, secrets and binary provenance checks are incomplete.
+
+## Added build inputs
+
+The ISO includes package copyright files. See inputs.sha256 for the archive pins. Additional inputs compared with Build 11 are listed below.
+
+    gcc-14-base 14.2.0-19
+    libcap-ng0 0.8.5-4+b1
+    libevent-2.1-7t64 2.1.13-stable-1~deb13u1
+    libevent-core-2.1-7t64 2.1.13-stable-1~deb13u1
+    libevent-pthreads-2.1-7t64 2.1.13-stable-1~deb13u1
+    libgcc-s1 14.2.0-19
+    libhiredis1.1.0 1.2.0-6+b3
+    libhtp2 1:0.5.50-1+deb13u1
+    libhyperscan5 5.4.2-3
+    libluajit-5.1-2 2.1.0+openresty20250117-2
+    liblz4-1 1.10.0-4
+    libmagic1t64 1:5.46-5
+    libmaxminddb0 1.12.2-1
+    libnet1 1.3+dfsg-2
+    libnetfilter-log1 1.0.2-4+b1
+    libnetfilter-queue1 1.0.5-4+b1
+    libnuma1 2.0.19-1
+    libpcap0.8t64 1.10.5-2
+    librte-bus-pci25 24.11.8-0+deb13u1
+    librte-bus-vdev25 24.11.8-0+deb13u1
+    librte-eal25 24.11.8-0+deb13u1
+    librte-ethdev25 24.11.8-0+deb13u1
+    librte-hash25 24.11.8-0+deb13u1
+    librte-ip-frag25 24.11.8-0+deb13u1
+    librte-kvargs25 24.11.8-0+deb13u1
+    librte-log25 24.11.8-0+deb13u1
+    librte-mbuf25 24.11.8-0+deb13u1
+    librte-mempool25 24.11.8-0+deb13u1
+    librte-meter25 24.11.8-0+deb13u1
+    librte-net-bond25 24.11.8-0+deb13u1
+    librte-net25 24.11.8-0+deb13u1
+    librte-pci25 24.11.8-0+deb13u1
+    librte-rcu25 24.11.8-0+deb13u1
+    librte-ring25 24.11.8-0+deb13u1
+    librte-sched25 24.11.8-0+deb13u1
+    librte-telemetry25 24.11.8-0+deb13u1
+    libstdc++6 14.2.0-19
+    libxdp1 1.5.4-1
+    libxxhash0 0.8.3-2
+    libyaml-0-2 0.2.5-2
+    suricata 1:7.0.10-1+deb13u4
+    wireguard-tools 1.0.20210914-3
+
 # Build 11 | Optional LAN services and destination aliases
 
 ## Changes and checks
