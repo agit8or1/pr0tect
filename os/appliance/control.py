@@ -261,8 +261,10 @@ while True:
                 break
             if action=='1':
                 run('ip','addr')
+                input('Press Enter to return to the menu: ')
             elif action=='2':
                 run('/usr/bin/ip','route')
+                input('Press Enter to return to the menu: ')
             elif action=='10':
                 print('MFA enrolled' if console.factor(writable,True) else 'Code rejected')
                 break
@@ -279,6 +281,7 @@ while True:
                 sys.exit(0)
             elif action=='5':
                 run('nft','-n','list','table','inet','protect')
+                input('Press Enter to return to the menu: ')
             elif action=='6' and input('Type RESET to clear routing: ')=='RESET':
                 net.switch(None)
                 net.persist()
@@ -288,7 +291,12 @@ while True:
             elif action=='8' and input('Type REBOOT: ')=='REBOOT':
                 run('reboot','-f')
             elif action=='9':
-                console.setup(net,router)
+                try:
+                    console.setup(net,router)
+                except (ValueError,OSError,subprocess.SubprocessError) as exc:
+                    print('Network setup failed:',str(exc)[:240])
+                    print('Check adapter assignment, subnet, gateway and upstream DHCP, then retry.')
+                input('Press Enter to return to the menu: ')
     except (OSError, EOFError, ValueError, subprocess.SubprocessError, struct.error) as exc:
         print('Session ended:',exc)
     finally:
