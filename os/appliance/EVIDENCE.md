@@ -1,3 +1,15 @@
+# Build 21 candidate — development validation
+
+Status: pre-RC1 candidate, not a production release. The current supported public download remains Build 19 until the newer candidate passes the install, networking and download gates.
+
+- Candidate source: 47 unit tests passed, including console DHCP/static inputs, prefix and dotted-mask validation, cancellation and confirmation, guest RPC allowlist, and installer consent tests.
+- Real graphical QEMU/OVMF tests on the initial Build 21 candidate verified the local-console default, a VirtIO SCSI disk, Enter-to-cancel with zero disk writes, explicit Yes installation, installed-image digest comparison, and boot to local administrator enrollment. A lowercase passphrase was accepted and the installed-disk login succeeded. The initial agent handshake did not succeed.
+- The initial WAN DHCP test rejected an incomplete lease from restricted SLIRP networking; retest with a loopback-only synthetic ISP offering a subnet and default gateway, followed by static WAN, persistence, and private HTTPS. Do not weaken the lease validation to accommodate an incomplete test.
+- Source revisions after these tests add visible action/error output, disconnect handling, a four-stage ANSI installer and console, and a new live interface status row. Chromium tested navigation, draft retention, refresh, light/dark themes, mobile/desktop layouts, and interface navigation without issuing a write.
+- New dashboard captures use synthetic lab telemetry: [overview](../../docs/images/os/overview-21.png), [interfaces](../../docs/images/os/interfaces-21.png), [light theme](../../docs/images/os/light-21.png).
+- Guest RPC support is restricted read-only compatibility, not the upstream full QEMU guest agent. Shell, file, shutdown, filesystem freeze and credential mutation RPCs are excluded.
+- Full networking and latest-media qualification, production signing, secure boot, BIOS/physical hardware, and independent review remain open.
+
 # Build 19 development validation · 30 December 2026
 
 The [current browser download](../downloads/README.md) and optional Build 20 same-feature update use a new lab signing key. They are not compatible with the historical Build 17 signing trust. No production signing key or customer appliance was used. No production or RC1 qualification is claimed.
