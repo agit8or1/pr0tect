@@ -75,7 +75,7 @@ def receive(sock, size):
     return buf
 
 
-def session(parent):
+def session(parent,role):
     deadline=time.monotonic()+1800
     while time.monotonic()<deadline:
         if net.until and time.monotonic()>=net.until:
@@ -85,6 +85,8 @@ def session(parent):
         parent.settimeout(5)
         size=int.from_bytes(receive(parent,4),'big')
         if size==0:
+            if role!='admin':
+                raise ValueError('Read-only session')
             if net.until:
                 raise ValueError('Resolve trial first')
             size=int.from_bytes(receive(parent,4),'big')
@@ -99,7 +101,10 @@ def session(parent):
             request=json.loads(receive(parent,size))
             if net.until and time.monotonic()>=net.until:
                 net.rollback()
+            if role!='admin' and request['op']!='state':
+                raise ValueError('Read-only session')
             result=net.rpc(request)
+            result['role']=role
         except (ValueError,KeyError,TypeError,RecursionError,OSError,subprocess.SubprocessError) as e:
             result={'error':str(e)[:200]}
         data=json.dumps(result).encode()
@@ -107,7 +112,7 @@ def session(parent):
     return False
 
 
-def maintain():
+def maintain(role='admin'):
     names = router.ports()
     for name,mac in names.items():
         print(name,mac)
@@ -130,7 +135,7 @@ def maintain():
     run('openssl', 'x509', '-in', '/run/cert', '-noout', '-fingerprint', '-sha256')
     password = secrets.token_urlsafe(20)
     print('Verify fingerprint first. Maintenance expires in 30 minutes.')
-    print('https://' + ip + ':8443/ admin', password, flush=True)
+    print('https://' + ip + ':8443/',role,password, flush=True)
     parent, child = socket.socketpair()
     created=False
     ok = False
@@ -149,13 +154,13 @@ def maintain():
         if not pid:
             parent.close()
             try:
-                ui.serve(ip, VERSION, SLOT, password, child)
+                ui.serve(ip, VERSION, SLOT, password, child,role)
             except Exception as exc:
                 print(type(exc).__name__, str(exc)[:100], flush=True)
             os._exit(0)
         child.close()
         signal.alarm(0)
-        ok=session(parent)
+        ok=session(parent,role)
     finally:
         signal.alarm(0)
         if pid:
@@ -231,9 +236,15 @@ while True:
                 run('ip','addr')
             elif action=='2':
                 run('/usr/bin/ip','route')
-            elif action=='3':
+            elif action=='10':
+                print('MFA enrolled' if console.factor(writable,True) else 'Code rejected')
+                break
+            elif action=='12':
+                if input('Isolate the previous gateway first. Type FENCED: ')=='FENCED':
+                    net.promote()
+            elif action in ('3','11'):
                 try:
-                    maintain()
+                    maintain('viewer' if action=='11' else 'admin')
                 finally:
                     signal.alarm(0)
                 break
