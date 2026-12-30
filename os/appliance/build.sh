@@ -14,19 +14,22 @@ mkdir -p "$r"/{bin,modules,proc,sys,dev,lib64,boot,usr/bin,usr/lib/x86_64-linux-
 install -m755 init "$r/init"
 cp "$prefix/usr/bin/busybox" "$r/bin/"
 n=0
-for name in virtio_blk failover net_failover virtio_net fat vfat nls_cp437 nls_ascii nls_utf8; do
+for name in virtio_blk failover net_failover virtio_net fat vfat nls_cp437 nls_ascii nls_utf8 \
+  scsi_common scsi_mod libata libahci ahci nvme-auth nvme-core nvme sd_mod virtio_scsi \
+  e1000 e1000e i2c-algo-bit dca igb igc mdio libphy mdio_devres xfrm_algo ixgbe libie i40e \
+  realtek r8169 vmxnet3 hv_vmbus hv_netvsc usb-common usbcore xhci-hcd xhci-pci ehci-hcd ehci-pci hid usbhid hid-generic; do
   file=$(find "$prefix/usr/lib/modules/$k/kernel" -name "$name.ko.xz")
-  xz -dc "$file" >"$r/modules/$n-$name.ko"
+  xz -dc "$file" >"$r/modules/$(printf %02d "$n")-$name.ko"
   n=$((n+1))
 done
 cp -a "$r" "$work/installer"
-for name in crc32c_generic libcrc32c nfnetlink nf_defrag_ipv4 nf_defrag_ipv6 nf_conntrack nf_tables nft_ct; do
+for name in crc32c_generic libcrc32c nfnetlink nf_defrag_ipv4 nf_defrag_ipv6 nf_conntrack nf_tables nft_ct nf_nat nft_chain_nat nft_masq nft_nat; do
   file=$(find "$prefix/usr/lib/modules/$k/kernel" -name "$name.ko.xz")
   xz -dc "$file" >"$r/modules/z$(printf %02d "$n")-$name.ko"
   n=$((n+1))
 done
 cp "$prefix/usr/sbin/nft" "$r/usr/bin/"
-cp control.py ui.py "$r/"
+cp console.py control.py ui.py router.py dashboard.html "$r/"
 cp ../preview.py "$r/"
 cp "$prefix/usr/bin/"{openssl,python3.13} "$r/usr/bin/"
 for lib in libc.so.6 libm.so.6 libz.so.1 libexpat.so.1 ld-linux-x86-64.so.2 libssl.so.3 libcrypto.so.3 libzstd.so.1 libbz2.so.1.0 liblzma.so.5 libffi.so.8 libnftables.so.1 libedit.so.2 libmnl.so.0 libnftnl.so.11 libxtables.so.12 libjansson.so.4 libgmp.so.10 libtinfo.so.6 libbsd.so.0 libmd.so.0; do
@@ -59,7 +62,7 @@ PY
  cat "$work/header" "$work/sig" "$KERNEL" "$work/initrd" >"$out/pr0tect-$1.p0u"
 }
 if [ -n "${UPDATE_VERSION:-}" ]; then bundle "$UPDATE_VERSION"; exit 0; fi
-bundle 3
+bundle 7
 efi disk.cfg "$work/loader"
 truncate -s 385M "$work/disk"
 python3 - "$work/disk" "$work/env" <<'PY'
@@ -83,11 +86,11 @@ gzip -1nc "$work/disk" >"$work/installer/disk.gz"
 pack "$work/installer" "$iso/boot/install"
 cp "$KERNEL" "$iso/boot/linux"
 efi install.cfg "$iso/EFI/BOOT/BOOTX64.EFI"
-truncate -s 8M "$iso/boot/efi.img"
-mformat -i "$iso/boot/efi.img" ::
-mcopy -si "$iso/boot/efi.img" "$iso/EFI" ::
+truncate -s 8M "$work/efi.img"
+mformat -i "$work/efi.img" ::
+mcopy -si "$work/efi.img" "$iso/EFI" ::
 for p in linux-image-"$k" busybox-static grub-common grub-efi-amd64-bin libc6 libexpat1 zlib1g python3.13-minimal libpython3.13-minimal libpython3.13-stdlib openssl libssl3t64 libzstd1 libbz2-1.0 liblzma5 libffi8 nftables libnftables1 libedit2 libmnl0 libnftnl11 libxtables12 libjansson4 libgmp10 libtinfo6 libbsd0 libmd0; do
  cp -L "$prefix/usr/share/doc/$p/copyright" "$iso/licenses/$p.txt"
 done
-xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-3.iso" -e boot/efi.img -no-emul-boot "$iso"
-bundle 4
+xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-7.iso" -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
+bundle 8
