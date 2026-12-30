@@ -6,10 +6,11 @@ import os
 from pathlib import Path
 import re
 import subprocess
+
 import sys
 import time
 
-STATE=Path('/run/wan.json')
+STATE=Path('/wanstate/wan.json')
 
 
 def parse(env):
@@ -36,7 +37,6 @@ def event(action,env):
     if STATE.exists():
         old=json.loads(STATE.read_text())
         if old.get('lost') or any(new.get(k)!=old.get(k) for k in ('wanIP','gateway')):
-            subprocess.run(['/usr/bin/ip','link','set',nic,'down'],check=True,timeout=4)
             new={'lost':True}
     if new:
         tmp=STATE.with_suffix('.tmp')
@@ -45,4 +45,20 @@ def event(action,env):
 
 
 if __name__=='__main__':
-    event(sys.argv[1],os.environ)
+    if sys.argv[1]=='monitor':
+        sys.path.insert(0,'/')
+        import isolate
+        nic,addr,gw,pid=sys.argv[2:]
+        while True:
+            try:
+                d=json.loads(isolate.read(STATE,1024))
+                if (d.get('wanIP')!=addr or d.get('gateway')!=gw or
+                        d.get('expires',0)<=time.monotonic() or
+                        Path('/proc',pid,'stat').read_text().split()[2]=='Z'):
+                    break
+            except (OSError,ValueError,TypeError,AttributeError,RecursionError):
+                break
+            time.sleep(1)
+        subprocess.run(['/usr/bin/ip','link','set',nic,'down'],check=True,timeout=4)
+    else:
+        event(sys.argv[1],os.environ)
