@@ -17,6 +17,10 @@
 
 *Actual managed gateway in a private lab. Traffic comes from isolated tests. Vulnerability counts come from a synchronized advisory snapshot.* [Light theme](docs/gateway-evidence/beta32/gateway-light.png)
 
+## pr0tect OS — Build 17 lab
+
+The separate firewall OS is available in [os/](os/README.md). Start with the [verified Build 17 ISO and update bundle](os/media/README.md), then read the [isolated field pilot guide](os/appliance/README.md) before installing. The OS and managed gateway have separate upgrade paths. Build 17 is for isolated testing only, with unsigned boot media and a lab signing key.
+
 ## What does it check?
 
 pr0tect routes HTTPS by hostname, checks the request against the selected service policy and forwards permitted traffic to a verified origin. The dashboard separates four questions.

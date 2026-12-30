@@ -1,4 +1,14 @@
-# pr0tect OS | Offline engineering preview
+# pr0tect OS
+
+## Build 17 — isolated field pilot
+
+- [ISO, signed lab update bundle and management tools](media/README.md)
+- [Installation, configuration migration and test instructions](appliance/README.md)
+- [Roadmap](ROADMAP.md)
+
+The ISO uses unsigned UEFI boot media. The update bundle uses a development signing key and local state is unencrypted. Physical deployment, production signing and independent security review are outstanding. Keep testing isolated from real traffic and credentials.
+
+## Historical M01 offline engineering preview
 
 [Roadmap](ROADMAP.md) · [Build input checksums](inputs.sha256)
 

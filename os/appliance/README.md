@@ -1,5 +1,7 @@
 # pr0tect OS 17 · Isolated field pilot
 
+[Build 17 media and checksum instructions](../media/README.md)
+
 ## Build 17 field test
 
 Use an isolated test VLAN or a separate lab switch behind an existing firewall. Keep the previous gateway powered and physically separate. This image uses a development signing key, unsigned UEFI media and unencrypted local state. Do not use production secrets or hand it a public uplink. Treat the new DHCP builds as local fixes pending independent review. A physical deployment has not been validated.
