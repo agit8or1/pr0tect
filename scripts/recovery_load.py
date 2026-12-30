@@ -19,6 +19,27 @@ from pr0tect.store import stamp, utcnow
 LOAD = Shape(4,8,MAX_CONNECTIONS-1,260)
 
 
+async def wait_for_rollback_progress(gateway, protocol, threshold, *, timeout=15):
+    """Record a failed threshold without inventing a rollback measurement."""
+    start = time.perf_counter()
+    try:
+        async with asyncio.timeout(timeout):
+            while gateway.seen < threshold:
+                await asyncio.sleep(.01)
+    except TimeoutError:
+        # Fixed aggregate fields only. This is an incomplete workload, not a
+        # recovery result; no rollback or later audit integrity is inferred.
+        counters = gateway.report()
+        print(json.dumps(dict(at=stamp(utcnow()), protocol=protocol,
+                              phase='before-rollback', status='timeout',
+                              required=threshold,
+                              elapsed_ms=round((time.perf_counter()-start)*1000, 3),
+                              **{k: counters[k] for k in
+                                 ('observed', 'connections', 'errors', 'gaps', 'lost')})),
+              flush=True)
+        raise
+
+
 class RecoveryLoad(Canary,unittest.IsolatedAsyncioTestCase):
     async def start(self):
         save(self.inv,profile(ORIGIN,8443))
@@ -70,9 +91,7 @@ class RecoveryLoad(Canary,unittest.IsolatedAsyncioTestCase):
             self.gateway.reset()
             async with asyncio.TaskGroup() as group:
                 load = group.create_task(traffic(clients,10,LOAD))
-                async with asyncio.timeout(15):
-                    while self.gateway.seen < 5*LOAD.rate:
-                        await asyncio.sleep(.01)
+                await wait_for_rollback_progress(self.gateway, protocol, 5*LOAD.rate)
                 self.assertEqual((await self.call())[0],403)
                 async with asyncio.timeout(5):
                     while len(self.gateway.active)>LOAD.connections:

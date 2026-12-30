@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 from dev_status import ROOT, validate
 
@@ -40,25 +41,63 @@ def assess(plan):
                 scopes=counts,open_items=pending)
 
 
+# The first two steps establish that the input files and package are consistent.
+# The remaining exercises each use independent synthetic state; a failure in one
+# must not discard the outcomes of the others or turn a HOLD into a pass.
+PREFLIGHT = (
+    ('tracking', ('scripts/dev_status.py', '--check')),
+    ('build', ('scripts/review_build.py',)),
+)
+REHEARSALS = (
+    ('python-tests', ('-m', 'unittest', 'discover', '-s', 'scripts')),
+    ('signed-pilot', ('scripts/pilot_lab.py',)),
+    ('rollback-load', ('scripts/recovery_load.py',)),
+    ('operations-recovery', ('scripts/operations_lab.py',)),
+    ('https-outage', ('scripts/health_lab.py',)),
+    ('dns', ('-m', 'pr0tect', 'dns-demo')),
+    ('mail', ('-m', 'pr0tect', 'mail-demo')),
+    ('identity', ('-m', 'pr0tect', 'identity-demo')),
+    ('infrastructure', ('-m', 'pr0tect', 'infrastructure-demo')),
+    ('rd-gateway-transport', ('-m', 'pr0tect', 'rd-gateway-demo', '--seconds', '5', '--udp')),
+)
+
+
+def run_step(name, args):
+    row = dict(step=name, command=list(args))
+    print('Running', ' '.join(args), file=sys.stderr, flush=True)
+    started = time.monotonic()
+    try:
+        result = subprocess.run([sys.executable, *args], cwd=ROOT, check=False,
+                                timeout=900, env=dict(os.environ, PYTHONPATH=str(ROOT)),
+                                stdout=sys.stderr)
+        row.update(status='passed' if result.returncode == 0 else 'failed',
+                   exit_code=result.returncode)
+    except subprocess.TimeoutExpired:
+        row.update(status='timeout')
+    except OSError:
+        # No environment, command output or possibly sensitive exception details
+        # are copied to the structured report.
+        row.update(status='unavailable')
+    row['elapsed_seconds'] = round(time.monotonic()-started, 3)
+    if row['status'] != 'passed':
+        print('Rehearsal step', name, row['status'], file=sys.stderr, flush=True)
+    return row
+
+
 def exercise():
-    commands = [
-        ['scripts/dev_status.py','--check'],
-        ['scripts/review_build.py'],
-        ['-m','unittest','discover','-s','scripts'],
-        ['scripts/pilot_lab.py'],
-        ['scripts/recovery_load.py'],
-        ['scripts/operations_lab.py'],
-        ['scripts/health_lab.py'],
-        ['-m','pr0tect','dns-demo'],
-        ['-m','pr0tect','mail-demo'],
-        ['-m','pr0tect','identity-demo'],
-        ['-m','pr0tect','infrastructure-demo'],
-        ['-m','pr0tect','rd-gateway-demo','--seconds','5','--udp'],
-    ]
-    for args in commands:
-        print('Running',' '.join(args),file=sys.stderr,flush=True)
-        subprocess.run([sys.executable,*args],cwd=ROOT,check=True,timeout=900,
-                       env=dict(os.environ,PYTHONPATH=str(ROOT)),stdout=sys.stderr)
+    results = [run_step(*step) for step in PREFLIGHT]
+    reason = None if all(row['status'] == 'passed' for row in results) else 'preflight failed'
+    for name, args in REHEARSALS:
+        if reason:
+            results.append(dict(step=name, command=list(args), status='skipped', reason=reason))
+            continue
+        row = run_step(name, args)
+        results.append(row)
+        # A subprocess timeout may leave descendants on the runner. Do not
+        # start another fixture while its cleanup cannot be confirmed.
+        if row['status'] == 'timeout':
+            reason = 'previous subprocess timed out; cleanup unconfirmed'
+    return results
 
 
 def main():
@@ -67,13 +106,15 @@ def main():
     parser.add_argument('--exercise',action='store_true',help='run isolated tests and rehearsals first')
     args = parser.parse_args()
     report = assess(json.loads((ROOT/'docs/roadmap.json').read_text(encoding='utf-8')))
+    failed = False
     if args.exercise:
-        try:
-            exercise()
-        except (OSError,subprocess.SubprocessError) as error:
-            print('HOLD. Rehearsal failed.',error,file=sys.stderr)
-            return 1
-        report['exercise'] = 'completed'
+        steps = exercise()
+        failed = any(row['status'] != 'passed' for row in steps)
+        report['exercise'] = 'failed' if failed else 'completed'
+        report['exercise_steps'] = steps
+        if failed:
+            report['decision'] = 'HOLD'
+            print('HOLD. One or more rehearsal steps did not pass.', file=sys.stderr)
     if args.json:
         print(json.dumps(report,indent=2))
     else:
@@ -82,8 +123,12 @@ def main():
             print(scope,counts['open'],'open of',counts['total'],'·',counts['unstarted'],'unstarted')
         for row in report['open_items']:
             print(row['id'],row['name'],'·',', '.join(row['missing']))
+        if args.exercise:
+            for row in report['exercise_steps']:
+                print(row['step'], '·', row['status'],
+                      ('· '+row['reason']) if 'reason' in row else '')
         print('No installation or release is authorized by this report.')
-    return 2 if report['open_items'] else 0
+    return 1 if failed else 2 if report['open_items'] else 0
 
 
 if __name__ == '__main__':
