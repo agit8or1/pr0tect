@@ -1,12 +1,60 @@
-# pr0tect OS 13 · Routing and inspection lab
+# pr0tect OS 15 · Routing and inspection lab
 
 This x86-64 UEFI image installs an IPv4 router with an authenticated local console and temporary HTTPS management. It is for isolated evaluation. Do not replace a production firewall or connect a public WAN. This image does not contain the standalone Gateway application, automated AI enforcement, IPsec, IPv6 routing or high availability.
 
 ## Pick one installation path
 
-- Fresh VM or dedicated test machine — use pr0tect-os-13.iso. Verify the file against pr0tect-os-13-SHA256SUMS.txt from a trusted channel. The ISO is unsigned. The checksums detect corruption but do not authenticate the publisher.
-- Existing compatible lab installation — take a powered-off snapshot or disk backup. Upload pr0tect-13.p0u from the existing update page. Use the same test signing authority. Do not reinstall. A mismatched trust key requires a separately signed package or a clean installation. The package replaces the kernel and initramfs, leaving the installed EFI loader, boot menu and installer unchanged.
-- pr0tect-14.p0u is an optional same-feature test of the new update page. It increments the build number. It is not required to use build 13. Version checks reject same-version and older uploads.
+- Fresh VM or dedicated test machine — use pr0tect-os-15.iso. Verify the file against pr0tect-os-15-SHA256SUMS.txt from a trusted channel. The ISO is unsigned. The checksums detect corruption but do not authenticate the publisher.
+- Existing compatible lab installation — take a powered-off snapshot or disk backup. Upload pr0tect-15.p0u from the existing update page. Use the same test signing authority. Do not reinstall. A mismatched trust key requires a separately signed package or a clean installation. The package replaces the kernel and initramfs, leaving the installed EFI loader, boot menu and installer unchanged.
+- pr0tect-16.p0u is an optional same-feature test of the new update page. It increments the build number. It is not required to use build 15. Version checks reject same-version and older uploads.
+
+## Build 15 changes and operating limits
+
+Build 14 was reserved for update testing. Build 15 keeps the existing lab update key. Check both the package digest and the installed signing authority. Never install a lab trust key on a production firewall. Build 13 remains in the other slot after an upgrade. Booting that slot restores its old vulnerable software. Use an isolated lab for rollback and keep a separate powered-off backup.
+
+### Inspection and vulnerability data
+
+Suricata 8.0.9 replaces the 7.0.10 package. Unbound handles forwarding and local records. BusyBox udhcpd handles local leases. dhcp-helper relays requests for selected VLANs to one shared LAN server. Choose local DHCP or relay. Check older settings before upgrading because configurations with distinct relay destinations will fail validation. The installed Build 15 filesystem contains no dnsmasq executable.
+
+The database lives on a trusted management host so the gateway can run from RAM with restricted egress. Use Python 3.12 and a separately managed installation of cryptography for Ed25519 verification. From os/appliance run the following on that host.
+
+    umask 077
+    python3 feed.py catalog.db
+    python3 feed.py catalog.db --mirror /path/to/annual-feeds
+
+Choose the first command for NVD HTTPS or the second for a prepared mirror containing YYYY.meta and YYYY.json.gz for 2002 through the current year. Schedule the chosen command on the management host and monitor its exit code. Each run checks annual revisions and replaces changed years together. SQLite stores the full compressed JSON item, including rejected records. Meta SHA-256 and size checks detect corruption. HTTPS or the trusted mirror supplies authenticity. A failed refresh leaves the last committed catalog. Keep free space for the database and its transaction journal.
+For scheduled refreshes on a separate Debian management host, install feed.py as a root-owned read-only file in /opt/pr0tect. Place pr0tect-cve.service and pr0tect-cve.timer in /etc/systemd/system and enable the timer with systemctl enable --now pr0tect-cve.timer. The service runs with a dynamic user. It writes /var/lib/pr0tect-cve/catalog.db and checks for updates daily after 05:00 UTC. Monitor service failures and provide a consistent SQLite snapshot to the authorized projection process. Never copy a live database during a transaction. These units are optional and excluded from the appliance.
+
+Run the collector locally on each authorized Debian endpoint through existing management tooling with its correct LAN address. Merge the resulting arrays on the trusted host. No agent or active scanner is installed. Neighbors on the dashboard only show observed IP and MAC mappings. They cannot establish product identity.
+
+    python3 feed.py --collect 172.20.10.2 > inventory.json
+    python3 feed.py catalog.db --project inventory.json rules.json rules.sig authority.pem > projection.json
+
+For projection, pin a distinct trusted Ed25519 feed public key. Supply a detached binary signature over the exact rules file. The signed JSON contains issued and expires as Unix seconds, at most seven days apart, and a templates array. Each template requires id (CVE identifier), product, version, port (TCP), severity (0–10), exposed and exploited (booleans). Only use independently reviewed mappings from the appropriate vendor advisory. No upstream signature subscription is bundled. The tool checks the catalog ID and exact software inventory less than one day old. It cannot infer affected versions or exploitability from a CVE identifier. Software selectors in exported drafts are hashed labels. Keep the original reviewed mappings for comparison.
+
+Under Inspection load the projection as a draft. Inspect the generated policy, reapprove only intended matches, trial and confirm. The appliance trusts its authenticated administrator for the draft. It does not verify feed signatures a second time or expire existing approvals when software changes. Refresh and retire stale rules explicitly. The dashboard limits each list to 64 entries and the request to 32 KiB. Keep a separate inventory of assets that have no trustworthy version evidence.
+
+The local model proposes a two-minute WAN block only after a matching alert, a majority recommendation, approval of the underlying service template and an inbound TCP port mapping. The replay counts matching source, destination and port among the most recent 24 alerts. This is limited event replay. A connection attempt can be legitimate. Review the client, affected service and maintenance windows first. A confirmed block affects all WANs on that translated tuple. Kernel timeouts clear it even if the dashboard disconnects. Reapplying policy can clear it early. There is no packet replay, exploit-specific signature synthesis, full inline Suricata verdict path or automatic anomaly enforcement.
+
+### WAN monitoring
+
+Optionally supply one approved public off-link ICMP target per WAN in interface order. The monitor requires both first-hop ARP and a reply through the selected interface. Output and reply permissions are scoped to each probe. Verify the hosts answer reliably. One remote failure can make a working path appear down. Connection marks pin forwarded replies and existing connections to their original WAN. Explicit policies stay pinned even when a default route is withdrawn. Do not expect live sessions to migrate between public IPs. Test each WAN with real providers before relying on the policy.
+
+### Administration and standby
+
+Option 10 enrolls a time-based authenticator for console login. Verify the clock, secure console recording and back up the disk before enrollment. Keep the seed offline. Reuse within a time step is denied. No clock synchronization or self-service recovery is provided. The seed and appliance configuration reside on an unencrypted boot volume. Option 11 issues a temporary viewer credential. The supervisor denies configuration and update writes. Viewers can see policy, inventory and events. This is a session role, without individual user accounts or an audit service. The temporary web password remains a bearer credential.
+
+On Management use a unique passphrase of at least 16 characters to export a committed network configuration. Browser Web Crypto uses PBKDF2-SHA256 with 600,000 iterations and AES-256-GCM. Retain the passphrase separately. Restore into a draft on matching ports, then review and trial it. System credentials, MFA, VPN private keys, leases, active connections and update trust are outside the backup.
+
+For a cold standby, isolate its data ports, disable routing, and use a separate management NIC. Stage the encrypted export after checking named ports against physical labels. Only the exported file is encrypted. The staged copy is plaintext on the standby disk. Fence the old gateway by physically disconnecting or powering it down. Select option 12, confirm FENCED and type KEEP within 90 seconds after checking connectivity. Reconfigure VPN peers for the new public key. The operator is responsible for fencing. There is no quorum, configuration replication, state sync or automatic failover.
+
+### Physical and signing acceptance
+
+Use the dedicated hardware instructions below with a spare blank device. Record model, firmware, console, NIC PCI IDs, storage and boot media. Verify installation, offline slot comparison with acceptance.py, cold boot, management isolation, DHCP renewal, DNS, forwarding, packet loss under load, individual ISP disconnects, failed upgrade recovery and power loss. Keep this evidence separate from emulation.
+
+    python3 acceptance.py disk-copy.raw pr0tect-15.p0u lab15.pub e57700455236279b57d0e1ac65910f86c74549f39d5215d47461686844989c31
+
+The verifier requires mtools, OpenSSL and the trusted public key. PROFILE=production requires PRODUCTION_PIN matching the DER public key SHA-256 and rejects this lab key. This safeguard alone cannot authorize a production release. An approved isolated signer, signed boot chain, independently authenticated media and physical results are still required.
 
 ## Hardware and deployment
 
@@ -41,6 +89,9 @@ Control physical, serial and hypervisor console access. Anyone with console acce
 | 7 | Change the admin password |
 | 8 | Restart after confirmation |
 | 9 | Set WAN, LAN and gateway with a default-deny ruleset |
+| 10 | Enroll TOTP |
+| 11 | Open viewer HTTPS |
+| 12 | Promote a fenced standby |
 | 0 | Log out |
 
 Option 9 replaces all rules, mappings, aliases, LAN services and backup links. Prefer the dashboard to edit an existing configuration. Use option 6 on the isolated console if a bad configuration blocks management. Neither resets the password. A lost password needs a trusted disk backup or reinstallation. Protect backups as secrets.
@@ -57,7 +108,7 @@ The console controls management placement. The dashboard displays the current pa
 
 - Overview shows link state, addresses, traffic totals, forwarding, uptime, routes and recent changes.
 - Network sets separate static WAN and LAN addresses and an on-link WAN gateway. Enable routing here before reviewing any rules. A disabled draft clears the network configuration when committed.
-- Gateways & routes supports a preferred WAN and up to three ordered backups on distinct IPv4 networks. Set each interface, IP/prefix and directly connected next hop. Three consecutive failed gateway checks remove an active default. A standby needs two successes. Four successes restore a preferred link while another link is active. Probe rounds include three seconds of sleep plus probe time. Without an eligible WAN the default is withdrawn. Single-WAN mode does not run the monitor.
+- Gateways & routes supports a preferred WAN and up to three ordered backups on distinct IPv4 networks. Set each interface, IP/prefix and directly connected next hop. Three consecutive failed gateway checks remove an active default. A standby needs two successes. Four successes restore a preferred link while another link is active. Probe rounds include three seconds of sleep plus probe time. Without an eligible WAN the default is withdrawn. Single-WAN monitoring requires a probe target.
 - Configure up to 32 static routes through a WAN next hop. These stay pinned during failover. Avoid overlapping prefixes. Per-WAN firewall selection filters traffic after route selection. It does not steer traffic.
 - Firewall uses ordered first-match LAN-to-WAN rules. Set source and destination IPv4 CIDRs, protocol and optional single destination port. A blank port matches any port. Unmatched traffic is denied. There is no automatic outbound allow.
 - NAT supports outbound masquerading and source-restricted inbound TCP/UDP port mappings. Each mapping creates its matching inbound permission. Select the inbound WAN explicitly. Replies must already route through that WAN. Port 8443 stays reserved. The upstream needs a return route when masquerading is off. Existing tracked connections may persist after policy edits.
@@ -112,7 +163,7 @@ Use Inspection to inventory exact LAN addresses and product labels, then define 
 
 The offline three-nearest-neighbor classifier uses administrator-reviewed examples of severity, exposure and exploitation. With fewer than three examples it abstains. Recommendations do not activate signatures, change forwarding or block traffic. No cloud prompts, raw signature imports or model-generated commands are accepted. The packaged Suricata engine passively observes the LAN for TCP connection attempts to approved services. This does not identify exploits or provide full CVE coverage. Alert output is bounded to 4 MiB per activation and the dashboard reads a recent tail. Reapply to restart a stopped sensor. Disabling inspection and changing rules can clear the alert history.
 
-Check [Debian's Suricata tracker](https://security-tracker.debian.org/tracker/source-package/suricata) and the dnsmasq tracker before further testing. Unresolved issues block production readiness. Keep the lab isolated from untrusted inputs and avoid live secrets.
+Check [Debian's Suricata tracker](https://security-tracker.debian.org/tracker/source-package/suricata) and the replacement services before further testing. Unresolved issues block production readiness. Keep the lab isolated from untrusted inputs and avoid live secrets.
 
 ## LAN services introduced in Build 11
 
@@ -126,7 +177,7 @@ LAN services are optional and remain off when loading a Build 9 configuration. U
 4. Review the full draft and generated rules. Start the 120-second trial, renew a disposable client and check its gateway and DNS. Confirm or roll back. A client may retain a lease after rollback. Renew test clients manually. Reservations persist on confirmation. Dynamic lease records use RAM and are lost at reboot. Check for conflicts before reconnecting existing clients.
 5. Check the live status and lease table on Services. A stopped service requires administrator attention. Inspect settings and reapply. A startup failure aborts the trial. No automatic service restart or lease replication.
 
-The DNS and DHCP process drops to a dedicated service account. The generated policy limits local service requests to LAN. LAN clients can still contact external DNS servers if your outbound rules permit it. DNS use does not require an outbound web allow rule.
+Unbound drops privileges. The DHCP server and relay run as root in this lab. Isolate them before production. The generated policy limits local service requests to LAN. LAN clients can still contact external DNS servers if your outbound rules permit it. DNS use does not require an outbound web allow rule.
 
 ### Firewall aliases
 
@@ -134,20 +185,13 @@ On Aliases, create a named group such as PrivateRanges with 10.0.0.0/8, 172.16.0
 
 ### Security review required
 
-The [Debian dnsmasq tracker](https://security-tracker.debian.org/tracker/source-package/dnsmasq) lists unresolved issues for trixie. Treat this as a production blocker. Only use trusted upstreams and clients on isolated networks. DHCPv6, DNSSEC validation, TFTP and relay modes are not configured. This does not resolve all DNS risks. Disable both services when unused.
+Build 15 removes dnsmasq. Reassess the full dependency set before further distribution. Mixing sid inspection packages with trixie requires independent maintenance and compatibility testing. Use isolated test clients and upstreams only.
 
 ## Multi-WAN acceptance checklist
 
 Use test networks only. Identify each NIC by MAC. Configure the primary and a backup, set explicit allow rules for test traffic, and review the generated policy. Confirm the live routes and management access before keeping changes. Disconnect the preferred test gateway, open a new connection, verify the new default in Overview and reconnect the gateway. Verify the return path again. Existing sessions may reset. Repeat after reboot.
 
-Gateway ARP detects first-hop loss only. An ISP can lose transit while its gateway continues replying. No end-to-end probes, dynamic routing or guaranteed symmetric inbound NAT. The monitor requires a working process. If telemetry disappears, inspect the routing table locally. Traffic charts use samples during the open browser session and independent vertical scales.
-
-## Roadmap beyond this lab
-
-1. Add end-to-end gateway probes, symmetric NAT replies, link-state alarms, monitor supervision and configuration recovery across OS downgrades.
-2. Add IPv6, connection limits, shaping, state inspection and targeted state reset.
-3. Add site-to-site VPN, dynamic routing, redundant peers, encrypted backups, MFA, role-based administration and external audit logs. Test physical NICs and signed boot before production.
-4. Connect signed CVE and rule feeds, automated asset discovery and vetted baseline Suricata rules. Retain baseline coverage on unknown assets. Gate model suggestions behind validation, replay, shadow observation, operator approval, audit and rollback. Keep packet forwarding independent of AI.
+Verify probing during simultaneous upstream loss and recovery. Monitor supervision, dynamic routing, real ISP symmetry, redundant peers, IPv6, independent audit logging, packet-level replay and production release verification remain open.
 
 ## Update safety
 
@@ -155,7 +199,7 @@ The supervisor checks Ed25519 signatures, size, version and digest. It writes th
 
 ## Rebuild
 
-Use a disposable non-root Debian 13 amd64 builder with a readable Debian 13 kernel and matching xz-compressed modules, busybox-static, python3.13-minimal, libpython3.13-minimal, libpython3.13-stdlib, openssl, libssl3t64, libzstd1, libbz2-1.0, liblzma5, libffi8, libc6, libexpat1, zlib1g, grub-common, grub-efi-amd64-bin, nftables, libnftables1, libedit2, libmnl0, libnftnl11, libxtables12, libjansson4, libgmp10, libtinfo6, libbsd0, libmd0, iproute2, libbpf1, libelf1t64, libcap2, libselinux1, libpcre2-8-0, dnsmasq-base, libdbus-1-3, libhogweed6t64, libidn2-0, libnetfilter-conntrack3, libnettle8t64, libnfnetlink0, libunistring5, libsystemd0, suricata, wireguard-tools, their linked libraries listed in build.sh, xz-utils, cpio, mtools and xorriso. Review package security updates and licensing before each build. From the repository root use a protected directory outside the checkout for the key.
+Check inputs.sha256 against downloaded archives before extracting. See software for the runtime input versions. Use an isolated extraction tree for the pinned sid Suricata package and its newer libraries. Do not upgrade the host to sid. Use a disposable non-root Debian 13 amd64 builder with a readable Debian 13 kernel and matching xz-compressed modules, busybox-static, python3.13-minimal, libpython3.13-minimal, libpython3.13-stdlib, openssl, libssl3t64, libzstd1, libbz2-1.0, liblzma5, libffi8, libc6, libexpat1, zlib1g, grub-common, grub-efi-amd64-bin, nftables, libnftables1, libedit2, libmnl0, libnftnl11, libxtables12, libjansson4, libgmp10, libtinfo6, libbsd0, libmd0, iproute2, libbpf1, libelf1t64, libcap2, libselinux1, libpcre2-8-0, unbound, dhcp-helper, libpython3.13, libprotobuf-c1, libnghttp2-14, libdbus-1-3, libhogweed6t64, libidn2-0, libnetfilter-conntrack3, libnettle8t64, libnfnetlink0, libunistring5, libsystemd0, suricata, wireguard-tools, their linked libraries listed in build.sh, xz-utils, cpio, mtools and xorriso. Review package security updates and licensing before each build. From the repository root use a protected directory outside the checkout for the key.
 
     umask 077
     export SIGNING_KEY="$HOME/protect-lab-signing.pem"
@@ -167,6 +211,6 @@ Use a disposable non-root Debian 13 amd64 builder with a readable Debian 13 kern
 
 Replace KERNEL with your actual supported kernel path. PREFIX may point to a tree of extracted authenticated Debian packages. The build emits the installer, initial bundle and test update in os/dist. To sign the next independently reviewed image use the same key and an increasing version.
 
-    UPDATE_VERSION=15 bash os/appliance/build.sh
+    UPDATE_VERSION=17 bash os/appliance/build.sh
 
 Run python3 os/appliance/smoke.py with pexpect, QEMU x86, SeaBIOS and OVMF installed for a disposable software-emulated VM test. Set LAB_PORT for another loopback port, QEMU_DATA and OVMF for custom firmware paths. This test never targets a physical drive.
