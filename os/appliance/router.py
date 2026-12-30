@@ -1,4 +1,4 @@
-"""Build 9 IPv4 router. Only the supervisor applies generated commands."""
+"""Build 11 IPv4 router. Only the supervisor applies generated commands."""
 import ipaddress as ip
 import json
 import os
@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 import uplink
+import lan
 
 SYS = Path('/sys/class/net')
 FLAG = Path('/proc/sys/net/ipv4/ip_forward')
@@ -45,7 +46,7 @@ def links(c):
 
 
 def validate(c, nics, mgmt=None):
-    require(type(c) is dict and set(c)-{'backups','static'}=={'wan','lan','wanIP','lanIP','gateway','nat','rules','forwards','macs'},
+    require(type(c) is dict and set(c)-{'backups','static','dhcp','dns','aliases'}=={'wan','lan','wanIP','lanIP','gateway','nat','rules','forwards','macs'},
             'Unexpected configuration fields')
     w,l = c['wan'], c['lan']
     require(isinstance(w,str) and isinstance(l,str) and w!=l and w in nics and l in nics,
@@ -96,6 +97,17 @@ def validate(c, nics, mgmt=None):
         require(via in networks[idx] and via not in (networks[idx].network_address,networks[idx].broadcast_address,
                 address(links(c)[idx-1]['address']).ip),'Static next hop must be on link')
         seen.add(dst)
+    lan.validate(c,mgmt)
+    for row in c.get('dhcp',{}).get('reservations',[]):
+        require(row['mac'].lower() not in {mac.lower() for mac in nics.values()},'Do not reserve a router MAC')
+    aliases=c.get('aliases',{})
+    require(type(aliases) is dict and len(aliases)<=32,'Use at most 32 aliases')
+    for name,items in aliases.items():
+        require(type(name) is str and re.fullmatch('[A-Za-z][A-Za-z0-9_]{0,23}',name)
+                and type(items) is list and 1<=len(items)<=32,'Invalid destination alias')
+        for item in items:
+            require(type(item) is str,'Expected CIDR')
+            ip.IPv4Network(item)
     require(type(c['nat']) is bool, 'Invalid NAT setting')
     for key in ('rules','forwards'):
         require(type(c[key]) is list and len(c[key])<=64,'Maximum 64 entries per list')
@@ -107,7 +119,10 @@ def validate(c, nics, mgmt=None):
         if 'action' in r:
             require(r.get('via','all') in ['all']+devices[1:] and set(r)-{'via'}=={'proto','source','dest','port','action'} and r['action'] in ('accept','drop')
                     and type(r['dest']) is str and src.subnet_of(b.network), 'Check LAN source and action')
-            ip.IPv4Network(r['dest'])
+            if r['dest'].startswith('@'):
+                require(r['dest'][1:] in aliases,'Unknown destination alias')
+            else:
+                ip.IPv4Network(r['dest'])
             if r['port'] is not None:
                 require(r['proto'] in ('tcp','udp'), 'Only TCP/UDP have ports')
                 port(r['port'])
@@ -137,6 +152,10 @@ def policy(c, mgmt):
         rule('input',f'iifname "{n}" ip saddr {a.network} ip daddr {a.ip} tcp dport 8443 ct state new,established counter accept')
         rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {a.network} tcp sport 8443 ct state established counter accept')
     if c:
+        lan.policy(c,rule)
+        for name,items in c.get('aliases',{}).items():
+            values=', '.join(map(str,ip.collapse_addresses(ip.IPv4Network(x) for x in items)))
+            lines.append(f'add set inet protect dst_{name} {{ type ipv4_addr; flags interval; elements = {{ {values} }}; }}')
         lines.extend(['add chain inet protect pre { type nat hook prerouting priority dstnat; }',
                       'add chain inet protect post { type nat hook postrouting priority srcnat; }'])
         rule('forward','ct state invalid counter drop')
@@ -153,7 +172,9 @@ def policy(c, mgmt):
             for r in c['rules']:
                 if r.get('via','all') not in ('all',w):
                     continue
-                s=f'''{out} ip saddr {ip.IPv4Network(r['source'])} ip daddr {ip.IPv4Network(r['dest'])}'''
+                dst=r['dest']
+                target='@dst_'+dst[1:] if dst.startswith('@') else str(ip.IPv4Network(dst))
+                s=f'''{out} ip saddr {ip.IPv4Network(r['source'])} ip daddr {target}'''
                 if r['proto']!='any':
                     s+=' ip protocol '+r['proto']
                 if r['port'] is not None:
@@ -215,6 +236,7 @@ def health():
 class Router:
     def __init__(self,writable):
         self.writable=writable
+        self.service=None
         self.monitor=None
         self.live=self.saved=self.mgmt=None
         self.until=0
@@ -238,6 +260,8 @@ class Router:
 
     def switch(self,c):
         require(os.getpid()!=1 and Path('/version').is_file(),'Appliance runtime required')
+        lan.stop(self.service)
+        self.service=None
         if self.monitor:
             self.monitor.terminate()
             self.monitor.wait(timeout=6)
@@ -250,6 +274,7 @@ class Router:
         try:
             routes(c,True,self.mgmt)
             nft(c,self.mgmt)
+            self.service=lan.start(c)
             if c:
                 FLAG.write_text('1')
                 if c.get('backups'):
@@ -259,6 +284,8 @@ class Router:
             self.live=c
             self.revision+=1
         except Exception:
+            lan.stop(self.service)
+            self.service=None
             FLAG.write_text('0')
             nft(None,self.mgmt)
             routes(c,False,self.mgmt)
@@ -288,7 +315,7 @@ class Router:
             path=SYS/name
             devices.append(dict(name=name,mac=mac,state=(path/'operstate').read_text().strip(),
                                 **{k:int((path/'statistics'/k).read_text()) for k in ('rx_bytes','tx_bytes')}))
-        return dict(health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
+        return dict(services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
                     mgmt=self.mgmt[0],address=str(self.mgmt[1]),forward=FLAG.read_text().strip()=='1',
                     remaining=max(0,int(self.until-time.monotonic()+0.99)),
                     routes=read('ip','route'),policy=read('nft','-n','list','table','inet','protect'),
