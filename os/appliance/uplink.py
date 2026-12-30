@@ -26,7 +26,20 @@ def probe(nic,gw):
         return False
 
 
-def watch(links):
+def balance(links,weights,eligible):
+    cmd=['/usr/bin/ip','route']
+    if not eligible:
+        subprocess.run(cmd+['del','default'],timeout=5,check=False)
+        return
+    cmd+=['replace','default']
+    for i in eligible:
+        nic,gw=links[i]
+        cmd+=['nexthop','via',gw,'dev',nic,'weight',str(weights[nic])]
+    subprocess.run(cmd,timeout=5,check=True)
+
+
+def watch(links,weights):
+    eligible=list(range(len(links)))
     active=0
     samples=[0]*len(links)
     history=[]
@@ -35,7 +48,14 @@ def watch(links):
             up=probe(nic,gw)
             samples[i]=min(99,max(0,samples[i])+1) if up else max(-99,min(0,samples[i])-1)
         choice=select(active,samples)
-        if choice!=active:
+        if weights:
+            ready=[i for i,n in enumerate(samples) if n>=2 or i in eligible and n>-3]
+            if eligible!=ready:
+                balance(links,weights,ready)
+                eligible=ready
+                history=([time.strftime('%H:%M:%S UTC ',time.gmtime())+'Weighted routes '+str(ready)]+history)[:16]
+            active=ready[0] if ready else None
+        elif choice!=active:
             cmd=['/usr/bin/ip','route']
             cmd+=['del','default'] if choice is None else ['replace','default','via',links[choice][1],'dev',links[choice][0]]
             if subprocess.run(cmd,timeout=5).returncode==0:
@@ -43,10 +63,10 @@ def watch(links):
                 history=([time.strftime('%H:%M:%S UTC ',time.gmtime())+
                     ('No default route' if active is None else 'Default via '+links[active][0])]+history)[:16]
         tmp=REPORT.with_suffix('.new')
-        tmp.write_text(json.dumps(dict(at=time.monotonic(),active=active,samples=samples,history=history)))
+        tmp.write_text(json.dumps(dict(eligible=eligible if weights else None,at=time.monotonic(),active=active,samples=samples,history=history)))
         tmp.replace(REPORT)
         time.sleep(3)
 
 
 if __name__=='__main__':
-    watch(json.loads(sys.argv[1]))
+    watch(json.loads(sys.argv[1]),json.loads(sys.argv[2]))
