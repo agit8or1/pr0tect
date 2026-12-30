@@ -14,7 +14,7 @@ import time
 from contextlib import contextmanager
 
 sys.path.insert(0, '/')
-import ui
+import ui, router, json, select, console
 
 BOOT = Path('/boot')
 ENV = BOOT / 'protect.env'
@@ -75,22 +75,36 @@ def receive(sock, size):
     return buf
 
 
-def firewall(nic=None, iface=None):
-    # No untrusted free-form rule text. iface is an IPv4Interface.
-    rules = ['add table inet protect', 'flush table inet protect']
-    for chain in ('input', 'forward', 'output'):
-        rules.append(f'add chain inet protect {chain} {{ type filter hook {chain} priority 0; policy drop; }}')
-    if nic is not None:
-        if not re.fullmatch(r'eth[0-9]+', nic):
-            raise ValueError('Expected a VirtIO eth interface')
-        rules.extend([
-            f'add rule inet protect input iifname "{nic}" ip saddr {iface.network} '
-            f'ip daddr {iface.ip} tcp dport 8443 ct state new,established counter accept',
-            f'add rule inet protect output oifname "{nic}" ip saddr {iface.ip} '
-            f'ip daddr {iface.network} tcp sport 8443 ct state established counter accept',
-        ])
-    subprocess.run(['nft', '-f', '-'], input='\n'.join(rules)+'\n', text=True,
-                   check=True, timeout=10)
+def session(parent):
+    deadline=time.monotonic()+1800
+    while time.monotonic()<deadline:
+        if net.until and time.monotonic()>=net.until:
+            net.rollback()
+        if not select.select([parent], [], [], 1)[0]:
+            continue
+        parent.settimeout(5)
+        size=int.from_bytes(receive(parent,4),'big')
+        if size==0:
+            if net.until:
+                raise ValueError('Resolve trial first')
+            size=int.from_bytes(receive(parent,4),'big')
+            if not 120<size<=ui.LIMIT:
+                raise ValueError('Invalid update size')
+            parent.settimeout(90)
+            stage(receive(parent,size))
+            return True
+        if size>32768:
+            raise ValueError('Request too large')
+        try:
+            request=json.loads(receive(parent,size))
+            if net.until and time.monotonic()>=net.until:
+                net.rollback()
+            result=net.rpc(request)
+        except (ValueError,KeyError,TypeError,RecursionError,OSError,subprocess.SubprocessError) as e:
+            result={'error':str(e)[:200]}
+        data=json.dumps(result).encode()
+        parent.sendall(len(data).to_bytes(4,'big')+data)
+    return False
 
 
 def maintain():
@@ -104,20 +118,23 @@ def maintain():
     if not any(iface.network.subnet_of(ipaddress.ip_network(net))
                for net in ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']):
         raise ValueError('Private subnet required')
+    if net.live:
+        router.validate(net.live,router.ports(),(nic,iface))
     ip = str(iface.ip)
     run('openssl', 'req', '-new', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256',
         '-noenc', '-subj', '/CN=pr0tect', '-days', '1', '-addext', 'subjectAltName=IP:' + ip,
         '-keyout', '/run/key', '-out', '/run/cert')
     run('openssl', 'x509', '-in', '/run/cert', '-noout', '-fingerprint', '-sha256')
     password = secrets.token_urlsafe(20)
-    print('Verify fingerprint first. Maintenance expires in 10 minutes.')
+    print('Verify fingerprint first. Maintenance expires in 30 minutes.')
     print('https://' + ip + ':8443/ admin', password, flush=True)
     parent, child = socket.socketpair()
     run('ip', 'addr', 'add', str(iface), 'dev', nic)
     ok = False
     pid = None
     try:
-        firewall(nic, iface)
+        net.mgmt=(nic,iface)
+        router.nft(net.live,net.mgmt)
         run('ip', 'link', 'set', nic, 'up')
         pid = os.fork()
         if not pid:
@@ -128,15 +145,8 @@ def maintain():
                 print(type(exc).__name__, str(exc)[:100], flush=True)
             os._exit(0)
         child.close()
-        signal.alarm(620)
-        parent.settimeout(610)
-        size = int.from_bytes(receive(parent, 4), 'big')
-        if size <= 120 or size > ui.LIMIT:
-            raise ValueError('Oversize')
-        data = receive(parent, size)
         signal.alarm(0)
-        stage(data)
-        ok = True
+        ok=session(parent)
     finally:
         signal.alarm(0)
         if pid:
@@ -149,7 +159,10 @@ def maintain():
             os.waitpid(pid, 0)
         parent.close()
         run('ip', 'link', 'set', nic, 'down')
-        firewall()
+        net.mgmt=None
+        if net.until:
+            net.rollback()
+        router.nft(net.live,None)
         run('ip', 'addr', 'flush', 'dev', nic)
         Path('/run/key').unlink(missing_ok=True)
     if ok:
@@ -163,7 +176,7 @@ def expired(*args):
 
 signal.signal(signal.SIGALRM, expired)
 try:
-    firewall()
+    net=router.Router(writable)
 except (OSError, subprocess.SubprocessError):
     print('Firewall unavailable. Networking remains off.', flush=True)
     if b'stable=' + SLOT.encode() + b'\n' not in ENV.read_bytes():
@@ -171,32 +184,61 @@ except (OSError, subprocess.SubprocessError):
     sys.exit(1)
 stable = re.search(rb'\nstable=([AB])\n', ENV.read_bytes())[1].decode()
 print(f'pr0tect OS | lab build {VERSION} | slot {SLOT} | stable {stable}', flush=True)
-if SLOT != stable:
-    print('Trial boot. Confirm KEEP within 120 seconds or reboot to roll back.')
-    signal.alarm(120)
+while True:
+    if SLOT != stable:
+        signal.alarm(240)
     try:
-        if input('Decision: ') == 'KEEP':
+        console.login(writable)
+    except (TimeoutError,EOFError):
+        run('reboot','-f')
+        sys.exit(1)
+    signal.alarm(0)
+    if SLOT != stable:
+        print('Trial boot. Confirm KEEP within 120 seconds or reboot to roll back.')
+        signal.alarm(120)
+        try:
+            if input('Decision: ') != 'KEEP':
+                run('reboot','-f')
+                sys.exit(1)
             signal.alarm(0)
             with writable():
                 set_boot(SLOT)
+            stable=SLOT
             print('Boot committed')
-        else:
-            run('reboot', '-f')
-    except (TimeoutError, EOFError):
-        run('reboot', '-f')
-    signal.alarm(0)
-while True:
-    action = input('1 Hardware   2 Rule preview   3 HTTPS update   4 Power off   5 Firewall status\n')
+        except (TimeoutError,EOFError):
+            run('reboot','-f')
+            sys.exit(1)
     try:
-        if action == '5':
-            run('nft', '-n', 'list', 'table', 'inet', 'protect')
-        elif action == '1':
-            run('ip', 'link')
-        elif action == '2':
-            run('python3.13', '-IB', '/preview.py')
-        elif action == '3':
-            maintain()
-        elif action == '4':
-            break
+        while True:
+            signal.alarm(300)
+            action=console.menu(VERSION,SLOT,net)
+            if action=='0':
+                break
+            if action=='1':
+                run('ip','addr')
+            elif action=='2':
+                run('ip','route')
+            elif action=='3':
+                try:
+                    maintain()
+                finally:
+                    signal.alarm(0)
+                break
+            elif action=='4':
+                sys.exit(0)
+            elif action=='5':
+                run('nft','-n','list','table','inet','protect')
+            elif action=='6' and input('Type RESET to clear routing: ')=='RESET':
+                net.switch(None)
+                net.persist()
+            elif action=='7':
+                console.enroll(writable)
+                break
+            elif action=='8' and input('Type REBOOT: ')=='REBOOT':
+                run('reboot','-f')
+            elif action=='9':
+                console.setup(net,router)
     except (OSError, EOFError, ValueError, subprocess.SubprocessError, struct.error) as exc:
-        print('Maintenance ended:', exc)
+        print('Session ended:',exc)
+    finally:
+        signal.alarm(0)
