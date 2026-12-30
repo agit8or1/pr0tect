@@ -1,6 +1,31 @@
 # Changelog
 
+## Build 25 lab development — 2026-12-30
+
+- Dual BIOS/UEFI optical boot and installed disk boot with the same local-console default.
+- Faster read-only blank-disk scanner with progress, explicit default-No consent and full write verification.
+- Sequential console options and stable per-adapter IDs, exact MAC/name selection, existing policy retention on same-role address edits.
+- LAN-only fail-closed fallback for unavailable primary DHCP in basic configurations; retry WAN DHCP without reinstalling or changing the LAN setup.
+- Overview distinguishes missing DHCP lease from a real IPv4 address.
+
+## Build 21 lab development — 2026-12-30
+
+- Local console is the default for installer and installed-disk boot; serial is explicit.
+- Branded four-stage installer, default No disk confirmation and readback verification.
+- Grouped CLI, interface MAC selection, DHCP/static WAN and static LAN, optional LAN DHCP, prefix/dotted-mask validation, trial/rollback and persistent configuration.
+- Guest-agent read-only QEMU discovery through the named private VirtIO channel.
+- Revised first-run wizard, network overview, device/neighbor inventory, filterable packet log, interface action and dark/light management styling.
+- Retested final packaged DHCP WAN, static WAN, saved IPs, QGA ping/inventory, blocked guest-exec and private HTTPS. See appliance evidence and open RC1 gates.
+
+
 This log tracks changes to the project.
+
+## Pre-RC1 source development (not yet in Build 19 ISO)
+
+- Added a four-step initial setup guide and a live physical adapter cabling checklist; existing preview and timed trial still control configuration writes.
+- Added searchable DHCP lease and IPv4 neighbor observations, with source filtering and clear presence/identity limitations.
+- Added structured recent firewall log rows with rule index, action, ingress/egress, protocol and endpoints; filter and order by event and inspect raw text. No persistent firewall logging claim.
+- Corrected download links to the HTTPS GitHub Pages downloader and documented the UEFI-only boot requirement.
 
 ## pr0tect OS Build 19 · Development checkpoint
 

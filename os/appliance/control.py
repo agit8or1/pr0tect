@@ -14,7 +14,7 @@ import time
 from contextlib import contextmanager
 
 sys.path.insert(0, '/')
-import ui, router, json, select, console, operators, incidents
+import ui, router, json, select, console, operators, incidents, guest_agent
 
 alerts = incidents.Incidents()
 
@@ -117,17 +117,23 @@ def session(parent,role,actor,deadline):
 
 def maintain(actor,role,lan_only):
     names = router.ports()
-    for name,mac in names.items():
-        print(name,mac)
+    choices=sorted(names)
+    for i,name in enumerate(choices,1):
+        print(f'{i:>2}. {name}  {names[name]}')
     print('Choose LAN, an optional NIC or a tagged VLAN (eth2.30). Never connect management to WAN.')
     if lan_only and not net.live:
         raise ValueError('A configured LAN is required for viewer access')
     nic = net.live['lan'] if lan_only else input('Management NIC on isolated LAN: ').strip()
+    if not nic and net.live: nic=net.live['lan']
+    if nic.isascii() and nic.isdecimal() and len(nic)<4 and 1<=int(nic)<=len(choices): nic=choices[int(nic)-1]
     base,sep,tag=nic.partition('.')
     if base not in names or (sep and not (re.fullmatch('[1-9][0-9]{0,3}',tag) and int(tag)<=4094)):
         raise ValueError('Invalid NIC or VLAN')
     shared=net.live and net.live['lan']==nic
-    iface=router.address(net.live['lanIP'] if shared else input('Private IPv4/prefix: '))
+    address=net.live['lanIP'] if shared else console.ask_prefix('Private IPv4/prefix: ',private=True)
+    if address is None:
+        print('Management setup cancelled.');return
+    iface=router.address(address)
     if not any(iface.network.subnet_of(ipaddress.ip_network(net))
                for net in ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']):
         raise ValueError('Private subnet required')
@@ -153,7 +159,7 @@ def maintain(actor,role,lan_only):
         if not shared:
             run('ip','addr','add',str(iface),'dev',nic)
         net.mgmt=(nic,iface)
-        router.nft(net.live,net.mgmt)
+        router.nft(net.live,net.mgmt,offline=net.wan_pending)
         run('ip', 'link', 'set', nic, 'up')
         deadline=time.monotonic()+minutes*60
         alerts.event(actor+' opened '+role+' HTTPS')
@@ -183,7 +189,7 @@ def maintain(actor,role,lan_only):
         if net.until:
             net.rollback()
         net.mgmt=None
-        router.nft(net.live,None)
+        router.nft(net.live,None,offline=net.wan_pending)
         if created:
             run('/usr/bin/ip','link','del',nic)
         if (not sep or created) and (not net.live or net.live['lan']!=base):
@@ -207,6 +213,12 @@ except (OSError, subprocess.SubprocessError):
     if b'stable=' + SLOT.encode() + b'\n' not in ENV.read_bytes():
         run('reboot', '-f')
     sys.exit(1)
+# Only a named hypervisor agent channel enables the restricted helper.
+try:
+    net.guest=guest_agent.start()
+except OSError:
+    net.guest=None
+print('Virtualization:',guest_agent.dmi()['platform'],'| Guest agent:', 'starting (read-only)' if net.guest else 'not connected',flush=True)
 stable = re.search(rb'\nstable=([AB])\n', ENV.read_bytes())[1].decode()
 print(f'pr0tect OS | lab build {VERSION} | slot {SLOT} | stable {stable}', flush=True)
 while True:
@@ -248,9 +260,11 @@ while True:
             if action=='0':
                 break
             if action=='1':
-                run('ip','addr')
+                console.interface_status(router.interface_inventory(),net.live)
+                input('Press Enter to return to the menu: ')
             elif action=='2':
                 run('/usr/bin/ip','route')
+                input('Press Enter to return to the menu: ')
             elif action=='10':
                 print('MFA enrolled' if console.factor(writable,True) else 'Code rejected')
                 break
@@ -267,6 +281,7 @@ while True:
                 sys.exit(0)
             elif action=='5':
                 run('nft','-n','list','table','inet','protect')
+                input('Press Enter to return to the menu: ')
             elif action=='6' and input('Type RESET to clear routing: ')=='RESET':
                 net.switch(None)
                 net.persist()
@@ -275,8 +290,25 @@ while True:
                 break
             elif action=='8' and input('Type REBOOT: ')=='REBOOT':
                 run('reboot','-f')
+            elif action=='14':
+                if not net.live or not net.live.get('advanced',{}).get('dhcpWAN'):
+                    print('Select DHCP in option 9 first.')
+                elif console.yes('Retry the WAN DHCP lease now'):
+                    try:
+                        net.switch(net.live)
+                        net.persist()
+                        print('Private LAN remains available.' if net.wan_pending else 'WAN lease acquired.')
+                    except (ValueError,OSError,subprocess.SubprocessError) as exc:
+                        net.rollback()
+                        print('WAN retry failed:',str(exc)[:240])
+                input('Press Enter to return to the menu: ')
             elif action=='9':
-                console.setup(net,router)
+                try:
+                    console.setup(net,router)
+                except (ValueError,OSError,subprocess.SubprocessError) as exc:
+                    print('Network setup failed:',str(exc)[:240])
+                    print('Check adapter assignment, subnet, gateway and upstream DHCP, then retry.')
+                input('Press Enter to return to the menu: ')
     except (OSError, EOFError, ValueError, subprocess.SubprocessError, struct.error) as exc:
         print('Session ended:',exc)
     finally:

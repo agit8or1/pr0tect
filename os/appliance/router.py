@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 import uplink
-import lan, edge, sensor
+import lan, edge, sensor, guest_agent
 
 SYS = Path('/sys/class/net')
 FLAG = Path('/proc/sys/net/ipv4/ip_forward')
@@ -166,7 +166,7 @@ def validate(c, nics, mgmt=None):
             'Incorrect rule type')
 
 
-def policy(c, mgmt, bootstrap=None):
+def policy(c, mgmt, bootstrap=None, offline=False):
     lines=['add table inet protect','delete table inet protect','add table inet protect']
     def rule(chain, text):
         lines.append(f'add rule inet protect {chain} {text}')
@@ -181,6 +181,9 @@ def policy(c, mgmt, bootstrap=None):
         edge.dhcp_rules(bootstrap,rule)
     if c:
         lan.policy(c,rule)
+        if offline:
+            rule('forward','counter drop')
+            return '\n'.join(lines)+'\n'
         for nic,target in c.get('advanced',{}).get('probes',{}).items():
             rule('output',f'oifname "{nic}" ip daddr {target} icmp type echo-request counter accept')
             rule('input',f'iifname "{nic}" ip saddr {target} icmp type echo-reply ct state established counter accept')
@@ -228,8 +231,8 @@ def policy(c, mgmt, bootstrap=None):
     return '\n'.join(lines)+'\n'
 
 
-def nft(c,mgmt,check=False,bootstrap=None):
-    commands=policy(c,mgmt,bootstrap)
+def nft(c,mgmt,check=False,bootstrap=None,offline=False):
+    commands=policy(c,mgmt,bootstrap,offline)
     subprocess.run(['nft']+(['-c'] if check else [])+['-f','-'],input=commands,text=True,check=True,timeout=10)
     return commands
 
@@ -238,10 +241,12 @@ def ipcmd(*args):
     subprocess.run(['ip',*args],check=True,timeout=6)
 
 
-def routes(c,enable,mgmt):
+def routes(c,enable,mgmt,lan_only=False):
     if not c:
         return
-    for row in links(c)+[dict(nic=c['lan'],address=c['lanIP'])]:
+    rows=[dict(nic=c['lan'],address=c['lanIP'])]
+    if not lan_only: rows=links(c)+rows
+    for row in rows:
         n=row['nic']
         if mgmt and n==mgmt[0]:
             continue
@@ -252,7 +257,7 @@ def routes(c,enable,mgmt):
             if not mgmt or n!=mgmt[0].split('.')[0]:
                 ipcmd('link','set',n,'down')
             ipcmd('addr','flush','dev',n)
-    if enable:
+    if enable and not lan_only:
         ipcmd('route','add','default','via',c['gateway'],'dev',c['wan'])
         for r in c.get('static',[]):
             ipcmd('route','add',r['dest'],'via',r['via'],'dev',r['nic'])
@@ -276,6 +281,7 @@ class Router:
         self.monitor=None
         self.live=self.saved=self.mgmt=None
         self.until=0
+        self.wan_pending=False
         self.revision=0
         self.events=[]
         self.switch(None)
@@ -310,20 +316,33 @@ class Router:
         FLAG.write_text('0')
         nft(None,self.mgmt)
         old,self.live=self.live,None
+        self.wan_pending=False
         edge.cleanup(old)
         routes(old,False,self.mgmt)
         try:
             if c and c.get('advanced',{}).get('dhcpWAN'):
                 nft(None,self.mgmt,bootstrap=c)
-                self.client,c=edge.acquire(c)
-                validate(c,ports(),self.mgmt)
-            routes(c,True,self.mgmt)
-            if c:
+                try:
+                    self.client,c=edge.acquire(c)
+                    validate(c,ports(),self.mgmt)
+                except edge.WanLeaseUnavailable:
+                    # Basic deployments must retain a usable private LAN even
+                    # if WAN is unplugged or the ISP supplies no valid lease.
+                    # Do not activate advanced policy on an incomplete WAN.
+                    a=c.get('advanced',{})
+                    if c.get('backups') or c.get('static') or any(a.get(k) for k in
+                        ('vlans','vpn','paths','probes','weights','inspect')):
+                        raise
+                    self.wan_pending=True
+                    ipcmd('link','set',c['wan'],'down')
+                    self.note('WAN DHCP unavailable. Private LAN only; forwarding disabled. Retry WAN from console.')
+            routes(c,True,self.mgmt,lan_only=self.wan_pending)
+            if c and not self.wan_pending:
                 edge.configure(c,self.writable,links(c))
-            nft(c,self.mgmt)
+            nft(c,self.mgmt,offline=self.wan_pending)
             self.service=lan.start(c)
-            self.ids=sensor.start(c)
-            if c:
+            self.ids=sensor.start(c) if not self.wan_pending else None
+            if c and not self.wan_pending:
                 FLAG.write_text('1')
                 if c.get('backups') or c.get('advanced',{}).get('probes'):
                     pairs=[[r['nic'],r['gateway']] for r in links(c)]
@@ -335,6 +354,7 @@ class Router:
             lan.stop(self.client)
             lan.stop(self.ids)
             self.client=self.ids=None
+            self.wan_pending=False
             edge.cleanup(c)
             lan.stop(self.service)
             self.service=None
@@ -378,8 +398,11 @@ class Router:
         def read(*args):
             return subprocess.check_output(args,text=True,timeout=5)[:48000]
         devices=interface_inventory()
-        return dict(neighbors=sensor.inventory(self.live),software=Path('/software').read_text().splitlines(),edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
-                    mgmt=self.mgmt[0],address=str(self.mgmt[1]),forward=FLAG.read_text().strip()=='1',
+        agent=getattr(self,'guest',None)
+        platform=guest_agent.dmi()
+        platform['agent']='Read-only agent running' if agent is not None and agent.poll() is None else 'Channel detected; agent unavailable' if guest_agent.channel() else 'No guest agent channel'
+        return dict(platform=platform,neighbors=sensor.inventory(self.live),software=Path('/software').read_text().splitlines(),edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
+                    mgmt=self.mgmt[0],address=str(self.mgmt[1]),wanPending=self.wan_pending,forward=FLAG.read_text().strip()=='1',
                     remaining=max(0,int(self.until-time.monotonic()+0.99)),
                     routes=read('/usr/bin/ip','route'),policy=read('nft','-n','list','table','inet','protect'),
                     uptime=int(float(Path('/proc/uptime').read_text().split()[0])),

@@ -7,26 +7,28 @@
 
 # pr0tect OS
 
-**An x86-64 firewall and router operating system for UEFI appliances.**
+**An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-[Download Build 19 ISO](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+[Download Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
-[![Firewall overview with two WAN traffic charts, interface counters and active routes](docs/images/os/overview.png)](docs/images/os/overview.png)
+[![Development dashboard with WAN, LAN and management addressing, live interface status and traffic charts](docs/images/os/overview-25.png)](docs/images/os/overview-25.png)
 
-*Build 19 management dashboard, captured from the actual interface with simulated lab telemetry.*
+*Build 25 development dashboard, captured from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-25.png) · [Light theme](docs/images/os/light-21.png).*
 
 ## Install in a lab
 
-**[Download the Build 19 installer ISO](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html)** (80.1 MiB)
+**[Download the Build 25 installer ISO](https://agit8or1.github.io/pr0tect/)** (81.1 MiB)
 
-**Fresh install** — Save [get19.html](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html) locally, open it in Chrome or Edge, select **Installer ISO**, then **Save pr0tect-os-19.iso**. The browser retrieves and verifies the 84 MB image. No Python, Git checkout or build tools required. If you see HTML text, use **Save link as** on the link above.
+**Fresh install** — Open the [download page](https://agit8or1.github.io/pr0tect/), select **Download installer ISO**, then **Save pr0tect-os-25.iso** after SHA-256 verification. No Python, Git checkout or build tools required. The installer is reconstructed in the browser; a standalone GitHub release attachment is not published. For an isolated Proxmox VM, select SeaBIOS (legacy BIOS) or OVMF (UEFI), attach the ISO and put CD/DVD first. With OVMF use an EFI variables disk without pre-enrolled keys; this unsigned lab build does not support Secure Boot. After verified installation, detach the ISO and put the system disk first.
 
-**Update test** — The optional signed Build 20 package is for a fresh Build 19 lab installation only. The new lab signing trust is not compatible with earlier builds. Preserve a powered-off backup; do not replace installed trust keys.
+**Fresh lab installation** — Build 25 retains the Build 21 lab update key, but the new dual-firmware disk layout is only written by a fresh installer; an update bundle cannot retrofit BIOS boot. Create a new blank lab disk and preserve any existing disk backup. Earlier builds used different trust keys. Archived Build 21 and Build 19/20 downloads remain available.
+
+**Local setup** — Installer defaults to the local console and No for disk writes. After creating your admin passphrase, choose option **9**; select WAN and LAN by their stable NIC ID, exact interface name or MAC address. Option **1** shows the detected interfaces and current addresses. DHCP WAN without a usable lease leaves a basic configured private LAN usable, with forwarding off; option **14** retries the lease. Option **3** starts private HTTPS management.
 
 > [!WARNING]
-> Lab use only. Boot in an isolated x86-64 UEFI VM with two separate network adapters and a blank disk. Installation erases the selected disk. The ISO is unsigned and local state is unencrypted. Keep production credentials and public uplinks out of this lab.
+> Lab use only. Boot in an isolated x86-64 VM with two separate network adapters and a blank disk. Installation erases the selected disk. The ISO is unsigned and local state is unencrypted. Keep production credentials and public uplinks out of this lab.
 
 [Installation and recovery](os/appliance/README.md) · [Download details](os/downloads/README.md) · [Test evidence](os/appliance/EVIDENCE.md)
 
@@ -41,9 +43,9 @@
 | Migration | [Inspect pfSense or OPNsense XML offline](os/appliance/README.md#inspect-an-existing-firewall-before-installation). Check interface mapping, unsupported settings and rule order before applying a draft. |
 | Recovery | Review pending changes, use a timed rollback, export encrypted network settings and confirm a trial boot from the console. |
 
-### Management features in Build 19
+### Management features
 
-[Operator guide](os/appliance/README.md#operator-controls-on-the-development-branch) · [Appliance settings](docs/images/os/prefs.png)
+[Operator guide](os/appliance/README.md#operator-controls-on-the-development-branch) · [Appliance settings](docs/images/os/prefs-21.png)
 
 - Enroll named administrators and LAN viewers at the console with individual authenticator codes.
 - Set a site name, management time limits, refresh interval and alert thresholds.
@@ -51,24 +53,30 @@
 
 ### OS screenshots
 
-These captures use the actual management interface with synthetic interfaces, counters and an OPNsense test export. Select a view to open the full image.
+The installer, console and NIC selection were captured from the actual Build 25 SeaBIOS VM. Management screens use synthetic interfaces, counters and an OPNsense test export. Select a view to open the full image.
 
-[![Dedicated Interfaces page with live adapter inventory, WAN/LAN assignments, VLANs and related controls](docs/images/os/interfaces.png)](docs/images/os/interfaces.png)
+| Installer | Local console |
+| --- | --- |
+| [![Build 25 installer confirmation](docs/images/os/installer-25.png)](docs/images/os/installer-25.png) | [![Build 25 numbered local console](docs/images/os/console-25.png)](docs/images/os/console-25.png) |
+
+[![Actual WAN and LAN NIC picker, stable numbered devices and MAC addresses](docs/images/os/nic-selection-25.png)](docs/images/os/nic-selection-25.png)
+
+[![Dedicated Interfaces page with live adapter inventory, WAN/LAN assignments, VLANs and related controls](docs/images/os/interfaces-25.png)](docs/images/os/interfaces-25.png)
 
 | Firewall policy | Multi-WAN routing |
 | --- | --- |
-| [![Ordered zone rules with actions, schedules and logging](docs/images/os/firewall.png)](docs/images/os/firewall.png) | [![WAN priorities, reachability checks and static routes](docs/images/os/gateways.png)](docs/images/os/gateways.png) |
+| [![Ordered zone rules with actions, schedules and logging](docs/images/os/firewall-21.png)](docs/images/os/firewall-21.png) | [![WAN priorities, reachability checks and static routes](docs/images/os/gateways-21.png)](docs/images/os/gateways-21.png) |
 | **Migration review** | **Light theme** |
-| [![Offline XML import and interface mapping](docs/images/os/migrate.png)](docs/images/os/migrate.png) | [![Interface counters and uplink rates in light mode](docs/images/os/light.png)](docs/images/os/light.png) |
+| [![Offline XML import and interface mapping](docs/images/os/migrate-21.png)](docs/images/os/migrate-21.png) | [![Interface counters and uplink rates in light mode](docs/images/os/light-21.png)](docs/images/os/light-21.png) |
 
 | **Users and two-factor authentication** | **Alerts and acknowledgments** |
 | --- | --- |
-| [![Operator directory with roles and TOTP status](docs/images/os/people.png)](docs/images/os/people.png) | [![Local incidents and activity filters](docs/images/os/alerts.png)](docs/images/os/alerts.png) |
+| [![Operator directory with roles and TOTP status](docs/images/os/people-21.png)](docs/images/os/people-21.png) | [![Local incidents and activity filters](docs/images/os/alerts-21.png)](docs/images/os/alerts-21.png) |
 
 ### OS roadmap
 
-- **Validated in a VM** — UEFI installation, updates, rollback, routing, firewall and NAT. See [recorded tests and limitations](os/appliance/EVIDENCE.md).
-- **In development** — Primary WAN DHCP, preview validation, a responsive management console and live uplink history. [Build from source](os/appliance/README.md#rebuild).
+- **Validated in a VM** — BIOS and UEFI installation, updates, rollback, routing, firewall and NAT. See [recorded tests and limitations](os/appliance/EVIDENCE.md).
+- **In development** — Continued DHCP renewal and optional LAN DHCP qualification, preview validation, expanded interface management and live uplink history. [Build from source](os/appliance/README.md#rebuild).
 - **Field testing needed** — Hardware recovery, ISP failover, inspection coverage and feed freshness.
 - **Before production** — Independent security review, production signing, high availability and operational qualification.
 

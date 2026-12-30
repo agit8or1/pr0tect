@@ -16,6 +16,7 @@ host_mask=$(umask)
 umask 022
 mkdir -p "$r"/{bin,modules,proc,sys,dev,lib64,boot,usr/bin,usr/lib/x86_64-linux-gnu,run,tmp} "$iso"/{boot,EFI/BOOT,licenses}
 install -m755 init "$r/init"
+install -m644 install-confirm.sh "$r/install-confirm.sh"
 bb=${BUSYBOX_DIR:?run build-busybox.sh first}
 cp "$bb/busybox" "$r/bin/"
 mkdir -p "$iso/source"
@@ -24,12 +25,15 @@ n=0
 for name in virtio_blk failover net_failover virtio_net fat vfat nls_cp437 nls_ascii nls_utf8 \
   scsi_common scsi_mod libata libahci ahci nvme-auth nvme-core nvme sd_mod virtio_scsi \
   e1000 e1000e i2c-algo-bit dca igb igc mdio libphy mdio_devres xfrm_algo ixgbe libie i40e \
-  realtek r8169 vmxnet3 hv_vmbus hv_netvsc usb-common usbcore xhci-hcd xhci-pci ehci-hcd ehci-pci hid usbhid hid-generic; do
+  realtek r8169 vmxnet3 hv_vmbus hv_netvsc usb-common usbcore xhci-hcd xhci-pci ehci-hcd ehci-pci hid usbhid hid-generic virtio_input; do
   file=$(find "$prefix/usr/lib/modules/$k/kernel" -name "$name.ko.xz")
   xz -dc "$file" >"$r/modules/$(printf %02d "$n")-$name.ko"
   n=$((n+1))
 done
 cp -a "$r" "$work/installer"
+# A small read-only scanner keeps the safety scan responsive on emulated CPUs.
+${CC:-cc} -O2 -static -Wall -Wextra -Werror -o "$work/installer/bin/disk-blank" disk-blank.c
+cp disk-blank.c "$iso/source/"
 for name in crc32c_generic libcrc32c nfnetlink nf_defrag_ipv4 nf_defrag_ipv6 nf_conntrack nf_tables nft_ct nf_nat nft_chain_nat nft_masq nft_nat llc mrp stp garp 8021q nf_log_syslog nft_log nft_limit \
   udp_tunnel ip6_udp_tunnel libchacha libcurve25519-generic curve25519-x86_64 poly1305-x86_64 chacha-x86_64 libchacha20poly1305 wireguard; do
   file=$(find "$prefix/usr/lib/modules/$k/kernel" -name "$name.ko.xz")
@@ -50,7 +54,7 @@ echo 'ids:x:65532:' >> "$r/etc/group"
 install -m755 lease.py "$r/lease.py"
 install -m755 wan-hook "$r/wan-hook"
 install -m644 dashboard.html migration.js "$r/"
-cp software isolate.py edge.py sensor.py lan.py uplink.py incidents.py operators.py console.py control.py ui.py router.py "$r/"
+cp software guest_agent.py isolate.py edge.py sensor.py lan.py uplink.py incidents.py operators.py console.py control.py ui.py router.py "$r/"
 cp "$prefix/usr/bin/"{openssl,python3.13} "$r/usr/bin/"
 for lib in libcap-ng.so.0 libevent-2.1.so.7 libevent_core-2.1.so.7 libevent_pthreads-2.1.so.7 libfdt.so.1 libgcc_s.so.1 libhiredis.so.1.1.0 libhs.so.5 libpython3.13.so.1.0 libnghttp2.so.14 libprotobuf-c.so.1 libhwloc.so.15 libudev.so.1 libunwind.so.8 librte_argparse.so.26 liblz4.so.1 libmagic.so.1 libmaxminddb.so.0 libnet.so.9 libnetfilter_log.so.1 libnetfilter_queue.so.1 libnuma.so.1 libpcap.so.0.8 librte_bus_pci.so.26 librte_bus_vdev.so.26 librte_eal.so.26 librte_ethdev.so.26 librte_hash.so.26 librte_ip_frag.so.26 librte_kvargs.so.26 librte_log.so.26 librte_mbuf.so.26 librte_mempool.so.26 librte_meter.so.26 librte_net.so.26 librte_net_bond.so.26 librte_pci.so.26 librte_rcu.so.26 librte_ring.so.26 librte_sched.so.26 librte_telemetry.so.26 libstdc++.so.6 libxdp.so.1 libxxhash.so.0 libyaml-0.so.2 libdbus-1.so.3 libidn2.so.0 libnetfilter_conntrack.so.3 libnettle.so.8 libhogweed.so.6 libsystemd.so.0 libunistring.so.5 libnfnetlink.so.0 libc.so.6 libm.so.6 libz.so.1 libexpat.so.1 ld-linux-x86-64.so.2 libssl.so.3 libcrypto.so.3 libzstd.so.1 libbz2.so.1.0 liblzma.so.5 libffi.so.8 libnftables.so.1 libedit.so.2 libmnl.so.0 libnftnl.so.11 libxtables.so.12 libjansson.so.4 libgmp.so.10 libtinfo.so.6 libbsd.so.0 libmd.so.0 libselinux.so.1 libbpf.so.1 libelf.so.1 libcap.so.2 libpcre2-8.so.0; do
  cp -L "$prefix/usr/lib/x86_64-linux-gnu/$lib" "$r/usr/lib/x86_64-linux-gnu/"
@@ -75,6 +79,12 @@ efi() {
    --modules="fat part_msdos part_gpt iso9660 search search_fs_file linux normal serial loadenv test" \
    -o "$2" "boot/grub/grub.cfg=$1"
 }
+bios() {
+ local format=$1 config=$2 output=$3
+ local modules="biosdisk normal linux search search_fs_file iso9660 part_gpt part_msdos serial fat loadenv test"
+ grub-mkstandalone -d "$grub/i386-pc" -O "$format" --locales="" --fonts="" \
+   --install-modules="$modules" --modules="$modules" -o "$output" "boot/grub/grub.cfg=$config"
+}
 bundle() {
  echo "$1" > "$r/version"
  pack "$r" "$work/initrd"
@@ -88,7 +98,7 @@ PY
  cat "$work/header" "$work/sig" "$KERNEL" "$work/initrd" >"$out/pr0tect-$1.p0u"
 }
 if [ -n "${UPDATE_VERSION:-}" ]; then bundle "$UPDATE_VERSION"; exit 0; fi
-bundle 19
+bundle 25
 efi disk.cfg "$work/loader"
 truncate -s 385M "$work/disk"
 python3 - "$work/disk" "$work/env" <<'PY'
@@ -107,16 +117,22 @@ mcopy -i "$img" "$work/loader" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$img" "$KERNEL" ::/A/linux
 mcopy -i "$img" "$work/initrd" ::/A/initrd
 mcopy -i "$img" "$work/env" ::/protect.env
+bios i386-pc disk.cfg "$work/core.img"
+python3 embed-bios.py "$work/disk" "$grub/i386-pc/boot.img" "$work/core.img"
 sha256sum <"$work/disk" >"$work/installer/disk.sha"
 gzip -1nc "$work/disk" >"$work/installer/disk.gz"
 pack "$work/installer" "$iso/boot/install"
 cp "$KERNEL" "$iso/boot/linux"
 efi install.cfg "$iso/EFI/BOOT/BOOTX64.EFI"
+bios i386-pc-eltorito install.cfg "$iso/boot/bios.img"
 truncate -s 8M "$work/efi.img"
 mformat -i "$work/efi.img" ::
 mcopy -si "$work/efi.img" "$iso/EFI" ::
-for p in libcap-ng0 libevent-2.1-7t64 libevent-core-2.1-7t64 libevent-pthreads-2.1-7t64 libfdt1 libgcc-s1 libhiredis1.1.0 libhwloc15 libvectorscan5 libunwind8 libudev1 librte-argparse26 liblz4-1 libmagic1t64 libmaxminddb0 libnet9 libnetfilter-log1 libnetfilter-queue1 libnuma1 libpcap0.8t64 librte-bus-pci26 librte-bus-vdev26 librte-eal26 librte-ethdev26 librte-hash26 librte-ip-frag26 librte-kvargs26 librte-log26 librte-mbuf26 librte-mempool26 librte-meter26 librte-net-bond26 librte-net26 librte-pci26 librte-rcu26 librte-ring26 librte-sched26 librte-telemetry26 libstdc++6 libxdp1 libxxhash0 libyaml-0-2 suricata wireguard-tools unbound dhcp-helper libpython3.13 libnghttp2-14 libprotobuf-c1 libdbus-1-3 libhogweed6t64 libidn2-0 libnetfilter-conntrack3 libnettle8t64 libnfnetlink0 libunistring5 libsystemd0 linux-image-"$k" busybox-static grub-common grub-efi-amd64-bin libc6 libexpat1 zlib1g python3.13-minimal libpython3.13-minimal libpython3.13-stdlib openssl libssl3t64 libzstd1 libbz2-1.0 liblzma5 libffi8 nftables libnftables1 libedit2 libmnl0 libnftnl11 libxtables12 libjansson4 libgmp10 libtinfo6 libbsd0 libmd0 iproute2 libbpf1 libelf1t64 libcap2 libselinux1 libpcre2-8-0; do
+for p in libcap-ng0 libevent-2.1-7t64 libevent-core-2.1-7t64 libevent-pthreads-2.1-7t64 libfdt1 libgcc-s1 libhiredis1.1.0 libhwloc15 libvectorscan5 libunwind8 libudev1 librte-argparse26 liblz4-1 libmagic1t64 libmaxminddb0 libnet9 libnetfilter-log1 libnetfilter-queue1 libnuma1 libpcap0.8t64 librte-bus-pci26 librte-bus-vdev26 librte-eal26 librte-ethdev26 librte-hash26 librte-ip-frag26 librte-kvargs26 librte-log26 librte-mbuf26 librte-mempool26 librte-meter26 librte-net-bond26 librte-net26 librte-pci26 librte-rcu26 librte-ring26 librte-sched26 librte-telemetry26 libstdc++6 libxdp1 libxxhash0 libyaml-0-2 suricata wireguard-tools unbound dhcp-helper libpython3.13 libnghttp2-14 libprotobuf-c1 libdbus-1-3 libhogweed6t64 libidn2-0 libnetfilter-conntrack3 libnettle8t64 libnfnetlink0 libunistring5 libsystemd0 linux-image-"$k" busybox-static grub-common grub-pc-bin grub-efi-amd64-bin libc6 libexpat1 zlib1g python3.13-minimal libpython3.13-minimal libpython3.13-stdlib openssl libssl3t64 libzstd1 libbz2-1.0 liblzma5 libffi8 nftables libnftables1 libedit2 libmnl0 libnftnl11 libxtables12 libjansson4 libgmp10 libtinfo6 libbsd0 libmd0 iproute2 libbpf1 libelf1t64 libcap2 libselinux1 libpcre2-8-0; do
  cp -L "$prefix/usr/share/doc/$p/copyright" "$iso/licenses/$p.txt"
 done
-xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-19.iso" -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
-bundle 20
+xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-25.iso" \
+ -b boot/bios.img -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
+ -eltorito-alt-boot -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt \
+ -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
+bundle 26

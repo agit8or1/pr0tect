@@ -14,24 +14,34 @@ import secrets
 import pexpect
 
 DIST = Path(__file__).resolve().parents[1] / 'dist'
+BUILD = 25
+UPDATE = 26
 IP = '10.0.2.15'
 PORT = int(os.environ.get('LAB_PORT', '18443'))
 FIRMWARE = os.environ.get('OVMF', '/usr/share/OVMF/OVMF_CODE_4M.fd')
 
 
 @contextmanager
-def boot(disk, install=False):
+def boot(disk, install=False, firmware=None):
+    firmware = firmware or os.environ.get("LAB_FIRMWARE", "uefi")
+    if firmware not in ("uefi", "bios"):
+        raise ValueError("LAB_FIRMWARE must be uefi or bios")
     opts = ['-machine', 'q35,accel=tcg', '-m', '1536', '-display', 'none',
             '-serial', 'stdio', '-no-reboot', '-netdev',
             f'user,id=m,restrict=on,hostfwd=tcp:127.0.0.1:{PORT}-{IP}:8443',
             '-device', 'virtio-net-pci,romfile=,netdev=m',
-            '-drive', 'if=pflash,format=raw,readonly=on,file=' + FIRMWARE,
             '-drive', 'if=virtio,format=raw,file=' + str(disk)]
+    if firmware == 'uefi':
+        opts += ['-drive', 'if=pflash,format=raw,readonly=on,file=' + FIRMWARE]
     if install:
-        opts += ['-cdrom', str(DIST / 'pr0tect-os-19.iso'), '-boot', 'd']
+        opts += ['-cdrom', str(DIST / f'pr0tect-os-{BUILD}.iso'), '-boot', 'd']
     if os.environ.get('QEMU_DATA'):
         opts += ['-L', os.environ['QEMU_DATA']]
     with pexpect.spawn('qemu-system-x86_64', opts, timeout=360) as vm:
+        # The graphical console is the default. A headless serial test must
+        # explicitly select the serial entry in GRUB.
+        vm.expect_exact('serial 115200')
+        vm.send('\x1b[B\r')
         yield vm
         vm.expect(pexpect.EOF)
 
@@ -117,26 +127,26 @@ def test(disk):
     with disk.open('xb') as f:
         f.truncate(1024**3)
     with boot(disk, True) as vm:
-        vm.expect_exact('press Enter to cancel')
-        vm.sendline('ERASE vda')
+        vm.expect_exact('Proceed with installation? [y/N]: ')
+        vm.sendline('y')
         vm.expect_exact('Installation verified')
         vm.sendline('')
     print('Offline installation verified', flush=True)
-    update = (DIST / 'pr0tect-20.p0u').read_bytes()
+    update = (DIST / f'pr0tect-{UPDATE}.p0u').read_bytes()
     with boot(disk) as vm:
-        vm.expect_exact('build 19 | slot A | stable A')
+        vm.expect_exact(f'build {BUILD} | slot A | stable A')
         login(vm, password, first=True)
         upload(vm, update[:56] + bytes(64) + update[120:], 400, first=True)
         print('Dashboard and forged update rejection verified', flush=True)
         login(vm, password)
         upload(vm, update, 200)
     with boot(disk) as vm:
-        vm.expect_exact('build 20 | slot B | stable A')
+        vm.expect_exact(f'build {UPDATE} | slot B | stable A')
         login(vm, password)
         vm.expect_exact('Decision:')
         vm.sendline('NO')
     with boot(disk) as vm:
-        vm.expect_exact('build 19 | slot A | stable A')
+        vm.expect_exact(f'build {BUILD} | slot A | stable A')
         print('Rollback verified', flush=True)
         login(vm, password)
         upload(vm, update, 200)
@@ -147,7 +157,7 @@ def test(disk):
         vm.expect_exact('Boot committed')
         shutdown(vm)
     with boot(disk) as vm:
-        vm.expect_exact('build 20 | slot B | stable B')
+        vm.expect_exact(f'build {UPDATE} | slot B | stable B')
         login(vm, password)
         upload(vm, update, 400)
         login(vm, password)

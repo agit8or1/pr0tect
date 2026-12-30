@@ -1,26 +1,19 @@
-# Download pr0tect OS — Build 19 (lab development)
+# Download pr0tect OS — Build 25 (lab development)
 
-**[Download installer ISO / signed test update](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html)**
+**[Download the Build 25 installer ISO](https://agit8or1.github.io/pr0tect/)**
 
-Save the linked HTML page locally (right-click / long-press → **Save link as**), open it in Chrome or Edge, select **Installer ISO**, and save the file after the integrity check. No Python or build tools are needed. The ISO is 83,968,000 bytes (80.1 MiB). See [checksums](SHA256SUMS-19) and the [lab public key](lab19.pub).
+Click **Download installer ISO**, then **Save pr0tect-os-25.iso** after SHA-256 verification. The 85,037,056-byte image is delivered as a complete ISO, with no Python, Git checkout or build tools required. See [SHA-256 checksum](SHA256SUMS-25) and [lab public key](lab21.pub).
 
-Fresh install only: this build has a new lab signing key. The optional Build 20 update is a same-feature upgrade exercise from Build 19, not an upgrade for Build 17 or earlier. Back up existing systems and install on a separate lab disk. Never replace an installed trust key to force an upgrade.
+The public page reconstructs the ISO from [immutable Git media](https://github.com/agit8or1/pr0tect/tree/f3c4ece171ad2e28deabf594ffb14782f4613b1f/os/media), verifies its expected length and digest, and offers the complete file. A standalone GitHub Release attachment is not available through the publishing connection. The optional Build 26 update is not offered publicly.
 
-## Command line (optional)
+Use an isolated disposable x86-64 VM with one blank internal disk and two distinct network adapters. Proxmox: choose SeaBIOS (legacy BIOS) or OVMF (UEFI with a separate EFI variables disk without pre-enrolled keys). Put CD/DVD first for installation, detach ISO after verification, then boot from the installed disk. The unsigned media does not support Secure Boot. The installer defaults to the local console and requires explicit Yes; default No does not modify the disk.
 
-From a checkout of main:
+Fresh installation is necessary to gain BIOS boot support; a signed update does not replace the bootloader. Build 25 retains the same lab update trust as Build 21; Build 19/20 and earlier have separate trust chains.
 
-| Purpose | Command |
-| --- | --- |
-| Fresh UEFI ISO | `python3 os/downloads/download19.py iso` |
-| Same-key update from Build 19 | `python3 os/downloads/download19.py upgrade` |
+After enrollment, option 9 configures WAN/LAN by stable ID, device name or MAC. Choose DHCP or static WAN, configure the LAN address and optional LAN DHCP, then confirm. Option 1 displays actual adapter identities and IPs; option 14 retries primary WAN DHCP if it was unavailable. Option 3 opens private HTTPS management.
 
-The browser and Python paths retrieve the same [immutable Git media](https://github.com/agit8or1/pr0tect/tree/12191ef5617fd6dc0275157c81b413ae7d191c75/os/media), validate length and SHA-256, and produce a complete file. Media are retained in integration history, not the source tree, to keep the legacy Gateway archive within its limit. GitHub does not currently offer a release asset from this publishing connection; the download page is the supported public path.
+[Installation and recovery](../appliance/README.md) · [Test evidence](../appliance/EVIDENCE.md) · [RC1 gates](../RC1.md)
 
-## Requirements and restrictions
+## Archives
 
-Use a disposable isolated x86-64 UEFI VM with a blank disk, WAN and LAN NICs, and local console. The installer erases its selected disk, the ISO is unsigned and the runtime boot volume is not encrypted. A production release requires independent review and authorized signing. Read [installation and recovery](../appliance/README.md), [test evidence](../appliance/EVIDENCE.md) and the [RC1 checklist](../RC1.md).
-
-## Historical Build 17
-
-The [Build 17 downloader](get17.html), [checksums](SHA256SUMS), [lab public key](lab17.pub), [offline migration report](pr0tect-17-Migration-Review.html) and [management tools](pr0tect-17-management-tools.zip) remain available for earlier labs. They are not the Build 19 installation image. Do not mix trust chains.
+[Build 21 ISO (UEFI only)](https://agit8or1.github.io/pr0tect/build21.html) · [Build 19/20](https://agit8or1.github.io/pr0tect/build19.html)

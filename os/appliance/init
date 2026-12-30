@@ -4,7 +4,22 @@ export PATH=/bin:/usr/bin
 mount -t proc -o nosuid,nodev,noexec proc /proc
 mount -t sysfs -o nosuid,nodev,noexec sysfs /sys
 mount -t devtmpfs -o nosuid,noexec devtmpfs /dev
-exec </dev/console >/dev/console 2>&1
+# Use one input device for the chosen boot path. Do not mirror a graphical
+# prompt to serial while accepting input from the other terminal.
+case " $(cat /proc/cmdline) " in
+  *' pr0tect.console=local '*) terminal=/dev/tty0;;
+  *' pr0tect.console=serial '*) terminal=/dev/ttyS0;;
+  *) terminal=/dev/console;; # retain compatibility with older bootloaders
+esac
+[ -c "$terminal" ] || { echo 'Selected console unavailable'; poweroff -f; }
+exec <"$terminal" >"$terminal" 2>&1
+stty sane || true
+# Local VGA and serial both use the same high-contrast ANSI interface.
+banner() {
+  printf '\033[2J\033[H\033[1;36m  pr0tect OS\033[0m  /  %s\n' "$1"
+  printf '  ------------------------------------------------------------------\n'
+}
+step() { printf '\n\033[1;36m  %s\033[0m  %s\n' "$1" "$2"; }
 umask 077
 ulimit -c 0
 echo 0 >/proc/sys/net/ipv4/ip_forward
@@ -20,10 +35,29 @@ echo 0 >/proc/sys/net/ipv4/conf/default/send_redirects
 echo 0 >/proc/sys/net/ipv4/conf/all/send_redirects
 echo 1 >/proc/sys/net/ipv4/conf/all/rp_filter
 chmod 700 /run
-for m in /modules/*; do insmod "$m" || echo "Module unavailable: $m"; done
+banner 'Hardware initialization'
+step 'DETECT' 'Scanning network and storage controllers...'
+for m in /modules/*; do
+  case "$m" in
+    *-hv_vmbus.ko|*-hv_netvsc.ko) insmod "$m" 2>/dev/null || true;;
+    *) insmod "$m" || echo "Module unavailable: $m";;
+  esac
+done
 echo 1 >/proc/sys/kernel/modules_disabled
 sleep 5
 # Permit only one internal, non-removable whole disk. Never target USB media.
+if [ -f /disk.gz ]; then
+  banner 'Offline installer'
+  step '1 / 4' 'Identify hardware and installation target'
+  printf 'Console: %s | firmware: ' "$terminal"
+  if [ -d /sys/firmware/efi ]; then echo UEFI; else echo 'Legacy BIOS'; fi
+  for field in /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name; do
+    if [ -f "$field" ]; then tr -cd '[:alnum:]_.: -' <"$field"; echo; fi
+  done
+  for channel in /sys/class/virtio-ports/*/name; do
+    [ -f "$channel" ] && [ "$(cat "$channel")" = 'org.qemu.guest_agent.0' ] && echo 'QEMU Guest Agent channel detected (available after installation)'
+  done
+fi
 count=0
 for node in /sys/block/vd* /sys/block/sd* /sys/block/nvme*n*; do
   [ -e "$node" ] || continue
@@ -43,23 +77,38 @@ done
 if [ "$count" != 1 ]; then
   echo "Connect exactly one supported internal disk."
 elif [ -f /disk.gz ]; then
-  echo "pr0tect OS | Offline UEFI installation"
-  if [ -d /sys/firmware/efi ] && [ -b "$disk" ] &&
+  step '2 / 4' 'Check target eligibility'
+  echo 'Scanning first 385 MiB and last 64 KiB; no writes yet.' 
+  if [ -b "$disk" ] &&
      [ "$size" -ge 1048576 ] && [ "$(cat /sys/block/$name/queue/logical_block_size)" = 512 ] &&
      [ "$(cat /sys/block/$name/ro)" = 0 ] && [ ! -e "$part" ] &&
-     cmp -n 403701760 "$disk" /dev/zero &&
-     dd if="$disk" bs=512 skip=$((size-128)) count=128 of=/tail && cmp -n 65536 /tail /dev/zero; then
-    echo "Target $disk | $size sectors | existing data will be destroyed."
-    echo "Type ERASE $name to install or press Enter to cancel"
-    read -r reply
-    if [ "$reply" = "ERASE $name" ]; then
+     disk-blank "$disk"; then
+    . /install-confirm.sh
+    gib=$((size/2097152))
+    echo "Target $disk | $size sectors | approximately $gib GiB"
+    echo 'No partition detected. Overwrite range and disk tail checked.'
+    step '3 / 4' 'Review and authorize installation'
+    if confirm_install "$disk" "$gib"; then
+      # Recheck the target after consent; a changing device is never accepted.
+      if [ ! -b "$disk" ] || [ -e "$part" ] ||
+         [ "$(cat /sys/block/$name/size)" != "$size" ] ||
+         [ "$(cat /sys/block/$name/ro)" != 0 ]; then
+        echo 'INSTALL CANCELLED - target changed'; poweroff -f; sleep 10000
+      fi
+      step '4 / 4' 'Write boot image and verify integrity'
+      echo 'Writing verified boot image. Please wait...'
       set -o pipefail
       if gzip -dc /disk.gz | dd of="$disk" bs=1M && sync &&
         [ "$(dd if="$disk" bs=1M count=385 | sha256sum)" = "$(cat /disk.sha)" ]; then
-        echo "Installation verified. Remove ISO before booting."
+        printf '\n\033[1;32m  Installation verified.\033[0m\n'
+        printf '  Remove the ISO and boot from the installed disk.\n  Next: create a local administrator and assign WAN/LAN.\n'
       else echo "INSTALL FAILED - discard target"; fi
-    fi
-  else echo "Requires UEFI and a blank 512-byte sector disk >=512 MiB."; fi
+    else echo "Installation cancelled. No disk writes were made."; fi
+  else
+    echo "Target not eligible. Use an empty internal disk with 512-byte sectors, at least 512 MiB."
+    echo "Existing partitions/data are protected. To reinstall, attach a NEW blank disk in your VM."
+    echo "No installation writes were made."
+  fi
 else
   mount -t vfat -o ro,nodev,noexec,nosuid,umask=077 "$part" /boot &&
     [ -f /boot/protect.env ] && python3.13 -IB /control.py
