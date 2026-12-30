@@ -1,5 +1,7 @@
 # RC1 readiness and implementation backlog
 
+Build 27 expanded-media draft has passed BIOS/UEFI optical installation, disk integrity, administrator and static addressing persistence, WAN and LAN DHCP packet exchanges, authenticated HTTPS, offline NVD/KEV lookups, and DNS block TCP/UDP wire validation. Suricata starts/restores with QEMU TCG CPU max; default qemu64 fails SIGILL. Keep RC1 on hold for CPU compatibility and explicit diagnostics, full packet forwarding/deny and IPS validation, storage growth/retention, complete historical CVE coverage with authenticated refresh, active IPsec, hardware and Secure Boot, upgrade/recovery/rollback/stress tests, and signed production provenance. See [Build 27 lab evidence](appliance/EXPANDED-27.md).
+
 **Status: pre-RC1 development.** Build 27 is an expanded offline lab checkpoint under verification, not a release candidate. The scope below is the requested full feature plan, with an explicit gate for each workstream. Continue in dependency order. Do not claim a control as implemented until its tests and evidence pass.
 
 | Workstream | Existing implementation | Next work and acceptance gate |

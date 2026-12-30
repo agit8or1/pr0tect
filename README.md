@@ -9,13 +9,13 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-[Download Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+[Current public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 27 draft (maintainers)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-a59848ca0dddb2e077c0) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
-[![Development dashboard with WAN, LAN and management addressing, live interface status and traffic charts](docs/images/os/overview-25.png)](docs/images/os/overview-25.png)
+[![Development dashboard with WAN, LAN and management addressing, live interface status and traffic charts](docs/images/os/overview-27.png)](docs/images/os/overview-27.png)
 
-*Build 25 development dashboard, captured from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-25.png) · [Light theme](docs/images/os/light-21.png).*
+*Build 27 development dashboard from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-27.png) · [Inspection and offline CVE catalog](docs/images/os/security-27.png). Build 27 is a verified native ISO **draft**, not the default public download or RC1.*
 
 ## Install in a lab
 

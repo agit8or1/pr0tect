@@ -1,10 +1,16 @@
-# Download pr0tect OS — Build 25 (lab development)
+# Download pr0tect OS — lab development
+
+## Build 27 (maintainer-accessible draft)
+
+**[Actual Build 27 ISO attachment](https://github.com/agit8or1/pr0tect/releases/tag/untagged-a59848ca0dddb2e077c0)** — 450,215,936 bytes (429.36 MiB), with [SHA256SUMS-27](SHA256SUMS-27). The native release upload was re-downloaded and verified by [GitHub Actions](https://github.com/agit8or1/pr0tect/actions/runs/52864546130). This is a non-public draft, not RC1. Modern x86-64 CPU required for verified Suricata operation; QEMU default qemu64 fails IDS. Fresh installation on a new disposable blank disk only; select SeaBIOS or OVMF with Secure Boot disabled, modern CPU, two NICs, 3–4 GiB RAM and 8 GiB disk recommended. No earlier-key upgrade. [Actual validation evidence](../appliance/EXPANDED-27.md).
+
+## Build 25 (current public lab download)
 
 **[Download the Build 25 installer ISO](https://agit8or1.github.io/pr0tect/)**
 
 Click **Download installer ISO**, then **Save pr0tect-os-25.iso** after SHA-256 verification. The 85,037,056-byte image is delivered as a complete ISO, with no Python, Git checkout or build tools required. See [SHA-256 checksum](SHA256SUMS-25) and [lab public key](lab21.pub).
 
-The public page reconstructs the ISO from [immutable Git media](https://github.com/agit8or1/pr0tect/tree/f3c4ece171ad2e28deabf594ffb14782f4613b1f/os/media), verifies its expected length and digest, and offers the complete file. A standalone GitHub Release attachment is not available through the publishing connection. The optional Build 26 update is not offered publicly.
+The public page reconstructs the ISO from [immutable Git media](https://github.com/agit8or1/pr0tect/tree/f3c4ece171ad2e28deabf594ffb14782f4613b1f/os/media), verifies its expected length and digest, and offers the complete file. Build 25 does not have a standalone GitHub Release attachment. The optional Build 26 update is not offered publicly.
 
 Use an isolated disposable x86-64 VM with one blank internal disk and two distinct network adapters. Proxmox: choose SeaBIOS (legacy BIOS) or OVMF (UEFI with a separate EFI variables disk without pre-enrolled keys). Put CD/DVD first for installation, detach ISO after verification, then boot from the installed disk. The unsigned media does not support Secure Boot. The installer defaults to the local console and requires explicit Yes; default No does not modify the disk.
 

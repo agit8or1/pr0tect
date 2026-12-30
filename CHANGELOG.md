@@ -1,5 +1,12 @@
 # Changelog
 
+## Build 27 expanded offline development draft — 2026-12-30
+
+- 450,215,936-byte standalone installer; expanded dependency-closed driver and firmware inventory, 768 MiB boot and fixed 512 MiB persistent data partitions.
+- 121,396 NVD 2026 records and 1,882 CISA KEV entries, authenticated offline lookups, reviewed DNS suffix block policy, opt-in Suricata protocol event groups, persistent bounded incidents, more diagnostic tools and packaged IPsec binaries (IPsec management not yet enabled).
+- Actual BIOS and OVMF optical installation with on-disk readback; WAN DHCP unavailable/recovery, LAN DHCP complete lease exchange, static WAN/LAN, authenticated HTTPS, persistent configuration, TCP DNS and matching UDP NXDOMAIN wire responses verified. Default QEMU CPU fails Suricata; modern CPU tested.
+- Native GitHub draft ISO attachment uploaded and downloaded again with matching SHA-256. Updated dashboard screenshots use controlled lab telemetry. No public default change or RC1; new lab signing key and clean-install requirement. See os/appliance/EXPANDED-27.md for evidence and remaining gates.
+
 ## Build 25 lab development — 2026-12-30
 
 - Dual BIOS/UEFI optical boot and installed disk boot with the same local-console default.

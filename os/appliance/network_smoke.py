@@ -6,6 +6,7 @@ DIST=Path(__file__).resolve().parents[1]/'dist'
 iso=DIST/'pr0tect-os-27.iso'
 temp=tempfile.TemporaryDirectory()
 disk=Path(temp.name)/'test.raw'
+lan_capture=Path(temp.name)/'lan.pcap'
 seed=os.environ.get('LAB_VERIFIED_DISK')
 if seed:
     # Read-only input: clone the independently verified generated fixture.
@@ -27,7 +28,8 @@ opts=['-machine','pc,accel=tcg' if firmware=='bios' else 'q35,accel=tcg','-cpu',
       '-drive',f'if=virtio,format=raw,file={disk}','-netdev',f'socket,id=wan,udp=127.0.0.1:{port-5},localaddr=127.0.0.1:{port-4}',
       '-device','virtio-net-pci,netdev=wan,romfile=,mac=52:54:00:00:25:01',
       '-netdev',f'user,id=lan,restrict=on,net=192.168.10.0/24,host=192.168.10.2,hostfwd=tcp:127.0.0.1:{port+3}-192.168.10.1:8443,hostfwd=udp:127.0.0.1:{port+4}-192.168.10.1:53',
-      '-device','virtio-net-pci,netdev=lan,romfile=,mac=52:54:00:00:25:02','-device','virtio-serial-pci',
+      '-device','virtio-net-pci,netdev=lan,romfile=,mac=52:54:00:00:25:02',
+      '-object',f'filter-dump,id=lan_capture,netdev=lan,file={lan_capture}','-device','virtio-serial-pci',
       '-chardev',f'socket,id=qga,host=127.0.0.1,port={port+2},server=on,wait=off',
       '-device','virtserialport,chardev=qga,name=org.qemu.guest_agent.0','-no-reboot']
 if os.environ.get('QEMU_DATA'):opts+=['-L',os.environ['QEMU_DATA']]
@@ -45,6 +47,28 @@ def rpc(name):
   s.settimeout(10);f=s.makefile('rwb');f.write(b'\xff'+json.dumps({'execute':'guest-sync-delimited','arguments':{'id':25}}).encode()+b'\n');f.flush();assert json.loads(f.readline().lstrip(b'\xff'))['return']==25
   f.write(json.dumps({'execute':name}).encode()+b'\n');f.flush();return json.loads(f.readline())
 def say(t): print(t,flush=True)
+def lan_dns_response(payload):
+ # SLIRP UDP hostfwd may fail to relay a reply even when the guest emitted
+ # a valid wire packet. Verify both the request and the response on the
+ # isolated LAN Ethernet capture, rather than treating counters as proof.
+ raw=lan_capture.read_bytes()
+ assert raw[:4] in (b'\xd4\xc3\xb2\xa1',b'\xa1\xb2\xc3\xd4'), 'Unexpected pcap format'
+ endian='<' if raw[:4]==b'\xd4\xc3\xb2\xa1' else '>'
+ offset=24; requests=set();responses=set()
+ while offset+16<=len(raw):
+  _,_,n,_=struct.unpack_from(endian+'IIII',raw,offset);offset+=16
+  f=raw[offset:offset+n];offset+=n
+  if len(f)<42 or f[12:14]!=b'\x08\x00' or f[23]!=17:continue
+  p=14+(f[14]&15)*4
+  if len(f)<p+20:continue
+  source,dest,length,_=struct.unpack_from('!HHHH',f,p)
+  data=f[p+8:p+length]
+  if data[:2]!=payload[:2] or len(data)<12:continue
+  if dest==53 and data==payload and f[30:34]==socket.inet_aton('192.168.10.1'):
+   requests.add((f[26:30],source))
+  if source==53 and data[2]&128 and data[3]&15==3 and f[26:30]==socket.inet_aton('192.168.10.1'):
+   responses.add((f[30:34],dest))
+ return bool(requests & responses)
 word=secrets.token_urlsafe(24)
 def login(v,first=False):
  def ans(prompt,value):
@@ -148,11 +172,17 @@ if __name__=='__main__':
      stable=api('confirm',None,trial['revision'])
      say('Stock DNS/TLS Suricata groups and DNS blocking configuration applied and committed')
      # Query from the isolated LAN through the QEMU UDP forward. No external resolver is contacted.
-     payload=struct.pack('!HHHHHH',0x2711,0x0100,1,0,0,0)+b'\x07example\x07invalid\x00'+struct.pack('!HH',1,1)
-     with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as dns:
-      dns.settimeout(8);dns.sendto(payload,('127.0.0.1',port+4));answer=dns.recv(2048)
-     assert answer[:2]==payload[:2] and answer[3]&15==3,answer[:12]
-     say('Independent LAN DNS query received NXDOMAIN from committed suffix blocking policy')
+     for transaction,labels in [(0x2711,('example','invalid')),(0x2712,('sub','example','invalid'))]:
+      payload=struct.pack('!HHHHHH',transaction,0x0100,1,0,0,0)+b''.join(bytes([len(label)])+label.encode() for label in labels)+b'\x00'+struct.pack('!HH',1,1)
+      with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as dns:
+       dns.settimeout(8);dns.sendto(payload,('127.0.0.1',port+4))
+       try:
+        answer=dns.recv(2048)
+        assert answer[:2]==payload[:2] and answer[2]&128 and answer[3]&15==3,answer[:12]
+       except TimeoutError:
+        assert lan_dns_response(payload),'No matching NXDOMAIN reply in actual Ethernet capture'
+        say('SLIRP hostfwd timed out; matching NXDOMAIN response verified on the guest LAN wire')
+     say('Independent LAN DNS domain and subdomain queries verified NXDOMAIN')
      assert stable['incidents']['history']
      try: api('logout')
      except (OSError,http.client.HTTPException):pass
