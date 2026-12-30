@@ -19,7 +19,7 @@ The browser and Python paths retrieve the same [immutable Git media](https://git
 
 ## Requirements and restrictions
 
-Use a disposable isolated x86-64 UEFI VM with a blank disk, WAN and LAN NICs, and local console. In Proxmox choose OVMF (UEFI), q35, add an EFI disk and put the attached installer CD/DVD first in boot order. SeaBIOS / legacy BIOS cannot boot this ISO. After verified installation, remove the ISO or set the installed disk first. The installer erases its selected disk, the ISO is unsigned and the runtime boot volume is not encrypted. A production release requires independent review and authorized signing. Read [installation and recovery](../appliance/README.md), [test evidence](../appliance/EVIDENCE.md) and the [RC1 checklist](../RC1.md).
+Use a disposable isolated x86-64 UEFI VM with a blank disk, WAN and LAN NICs, and local console. In Proxmox choose OVMF (UEFI), q35, add an EFI disk and put the attached installer CD/DVD first in boot order. SeaBIOS / legacy BIOS cannot boot this ISO. A fresh disposable lab VM must be configured without pre-enrolled EFI keys; an Access Denied message from Secure Boot is expected for unsigned Build 19. Secure Boot is a production gate; leave all host and production guest protections unchanged. After verified installation, remove the ISO or set the installed disk first. The installer erases its selected disk, the ISO is unsigned and the runtime boot volume is not encrypted. A production release requires independent review and authorized signing. Read [installation and recovery](../appliance/README.md), [test evidence](../appliance/EVIDENCE.md) and the [RC1 checklist](../RC1.md).
 
 ## Historical Build 17
 
