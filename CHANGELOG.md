@@ -1,5 +1,15 @@
 # Changelog
 
+## Build 21 lab development — 2026-12-30
+
+- Local console is the default for installer and installed-disk boot; serial is explicit.
+- Branded four-stage installer, default No disk confirmation and readback verification.
+- Grouped CLI, interface MAC selection, DHCP/static WAN and static LAN, optional LAN DHCP, prefix/dotted-mask validation, trial/rollback and persistent configuration.
+- Guest-agent read-only QEMU discovery through the named private VirtIO channel.
+- Revised first-run wizard, network overview, device/neighbor inventory, filterable packet log, interface action and dark/light management styling.
+- Retested final packaged DHCP WAN, static WAN, saved IPs, QGA ping/inventory, blocked guest-exec and private HTTPS. See appliance evidence and open RC1 gates.
+
+
 This log tracks changes to the project.
 
 ## Pre-RC1 source development (not yet in Build 19 ISO)

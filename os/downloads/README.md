@@ -1,26 +1,18 @@
-# Download pr0tect OS — Build 19 (lab development)
+# Download pr0tect OS — Build 21 (lab development)
 
-**[Download installer ISO / signed test update](https://agit8or1.github.io/pr0tect/)**
+**[Download the Build 21 installer ISO](https://agit8or1.github.io/pr0tect/)**
 
-Open the HTTPS download page, select **Installer ISO**, and save the file after the integrity check. The raw HTML in the repository is source, not a direct download. No Python or build tools are needed. The ISO is 83,968,000 bytes (80.1 MiB). See [checksums](SHA256SUMS-19) and the [lab public key](lab19.pub).
+Click **Download installer ISO**, then **Save pr0tect-os-21.iso** after the SHA-256 check. The 84,008,960-byte image is delivered as a complete ISO, with no Python, build tools or checkout required. See [SHA-256 checksum](SHA256SUMS-21) and [lab public key](lab21.pub).
 
-Fresh install only: this build has a new lab signing key. The optional Build 20 update is a same-feature upgrade exercise from Build 19, not an upgrade for Build 17 or earlier. Back up existing systems and install on a separate lab disk. Never replace an installed trust key to force an upgrade.
+Fresh install only: use a new lab disk. Build 21 has a different lab signing key from Build 19/20, so the earlier systems cannot accept its updates. The final Build 21 ISO includes the refreshed installer/console/web UI, local-console default, DHCP/static WAN and private LAN setup, and restricted read-only QEMU guest discovery. See [actual test evidence](../appliance/EVIDENCE.md).
 
-## Command line (optional)
+The public page reconstructs the ISO from [immutable Git media](https://github.com/agit8or1/pr0tect/tree/0bde3412d7dafcdcb3fade94ddfaef7bae495c66/os/media), verifies its expected length and digest, and offers the complete file. A standalone GitHub Release attachment is not available through the publishing connection. The optional Build 22 update is not offered on this page.
 
-From a checkout of main:
+Use an isolated disposable x86-64 UEFI VM with a blank disk and two network adapters. Proxmox: OVMF (UEFI), q35, EFI disk, CD/DVD first for installation, then detach ISO and boot the installed disk. Legacy SeaBIOS and Secure Boot are not supported by the unsigned lab media. Do not change existing host or production protections. The install requires explicit Yes and an eligible blank disk; default No does not modify the disk.
 
-| Purpose | Command |
-| --- | --- |
-| Fresh UEFI ISO | `python3 os/downloads/download19.py iso` |
-| Same-key update from Build 19 | `python3 os/downloads/download19.py upgrade` |
+[Installation and recovery](../appliance/README.md) · [RC1 gates](../RC1.md)
 
-The browser and Python paths retrieve the same [immutable Git media](https://github.com/agit8or1/pr0tect/tree/12191ef5617fd6dc0275157c81b413ae7d191c75/os/media), validate length and SHA-256, and produce a complete file. Media are retained in integration history, not the source tree, to keep the legacy Gateway archive within its limit. GitHub does not currently offer a release asset from this publishing connection; the download page is the supported public path.
+## Archived Build 19/20
 
-## Requirements and restrictions
+[Historical download page](https://agit8or1.github.io/pr0tect/build19.html). The former [checksum](SHA256SUMS-19) and [lab key](lab19.pub) remain valid only for Build 19/20. Earlier trust chains cannot be mixed. [Historical Build 17 files](get17.html) remain available.
 
-Use a disposable isolated x86-64 UEFI VM with a blank disk, WAN and LAN NICs, and local console. In Proxmox choose OVMF (UEFI), q35, add an EFI disk and put the attached installer CD/DVD first in boot order. SeaBIOS / legacy BIOS cannot boot this ISO. A fresh disposable lab VM must be configured without pre-enrolled EFI keys; an Access Denied message from Secure Boot is expected for unsigned Build 19. Secure Boot is a production gate; leave all host and production guest protections unchanged. After verified installation, remove the ISO or set the installed disk first. The installer erases its selected disk, the ISO is unsigned and the runtime boot volume is not encrypted. A production release requires independent review and authorized signing. Read [installation and recovery](../appliance/README.md), [test evidence](../appliance/EVIDENCE.md) and the [RC1 checklist](../RC1.md).
-
-## Historical Build 17
-
-The [Build 17 downloader](get17.html), [checksums](SHA256SUMS), [lab public key](lab17.pub), [offline migration report](pr0tect-17-Migration-Review.html) and [management tools](pr0tect-17-management-tools.zip) remain available for earlier labs. They are not the Build 19 installation image. Do not mix trust chains.
