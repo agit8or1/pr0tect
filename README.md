@@ -21,7 +21,7 @@
 
 **[Download the Build 19 installer ISO](https://agit8or1.github.io/pr0tect/)** (80.1 MiB)
 
-**Fresh install** — Open the [download page](https://agit8or1.github.io/pr0tect/), select **Installer ISO**, then **Save pr0tect-os-19.iso** after SHA-256 verification. No Python, Git checkout or build tools required. The installer is reconstructed in the browser; a standalone GitHub release attachment is not yet published. On Proxmox use OVMF (UEFI), q35, an EFI disk and the attached ISO first in the boot order. SeaBIOS cannot boot this image.
+**Fresh install** — Open the [download page](https://agit8or1.github.io/pr0tect/), select **Installer ISO**, then **Save pr0tect-os-19.iso** after SHA-256 verification. No Python, Git checkout or build tools required. The installer is reconstructed in the browser; a standalone GitHub release attachment is not yet published. On Proxmox use OVMF (UEFI), q35, an EFI disk and the attached ISO first in the boot order. SeaBIOS cannot boot this image. Create a disposable lab VM without pre-enrolled EFI keys because this unsigned development build is not Secure Boot compatible. Do not change Secure Boot on the host or production guests.
 
 **Update test** — The optional signed Build 20 package is for a fresh Build 19 lab installation only. The new lab signing trust is not compatible with earlier builds. Preserve a powered-off backup; do not replace installed trust keys.
 
