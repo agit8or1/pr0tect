@@ -68,7 +68,15 @@ def arguments(c):
           '--no-poll','--user=lan','--group=lan','--bind-interfaces','--except-interface=lo',
           '--interface='+c['lan'],'--pid-file='+str(PID),'--log-facility=-','--cache-size=512',
           '--domain-needed','--stop-dns-rebind','--bogus-priv','--local=/home.arpa/','--host-record=gateway.home.arpa,'+str(a.ip)]
-    args+=['--server='+v for v in c['dns']]
+    for r in c.get('advanced',{}).get('records',[]):
+        args+=['--host-record='+r['name']+','+r['address'],'--local=/'+r['name']+'/']
+    for v in c.get('advanced',{}).get('vlans',[]):
+        if v['relay']:
+            args+=['--interface='+c['lan']+'.'+str(v['tag']),
+                   '--dhcp-relay='+str(ip.IPv4Interface(v['address']).ip)+','+v['relay']+','+c['lan']]
+    if not c.get('dns'):
+        args.append('--port=0')
+    args+=['--server='+v for v in c.get('dns',[])]
     if 'dhcp' in c:
         d=c['dhcp']
         args+=['--dhcp-leasefile='+str(LEASES),'--dhcp-lease-max=576','--dhcp-ignore-names',
@@ -89,7 +97,7 @@ def stop(proc):
 
 
 def start(c):
-    if not c or not c.get('dns'):
+    if not c or not (c.get('dns') or any(v['relay'] for v in c.get('advanced',{}).get('vlans',[]))):
         return None
     PID.unlink(missing_ok=True)
     proc=subprocess.Popen(arguments(c),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
@@ -110,7 +118,7 @@ def start(c):
 
 
 def status(proc,c):
-    if not c or not c.get('dns'):
+    if not c or not (c.get('dns') or any(v['relay'] for v in c.get('advanced',{}).get('vlans',[]))):
         return dict(state='Disabled',leases=[])
     rows=[]
     if c.get('dhcp') and LEASES.exists():
