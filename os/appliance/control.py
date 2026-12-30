@@ -75,6 +75,24 @@ def receive(sock, size):
     return buf
 
 
+def firewall(nic=None, iface=None):
+    # No untrusted free-form rule text. iface is an IPv4Interface.
+    rules = ['add table inet protect', 'flush table inet protect']
+    for chain in ('input', 'forward', 'output'):
+        rules.append(f'add chain inet protect {chain} {{ type filter hook {chain} priority 0; policy drop; }}')
+    if nic is not None:
+        if not re.fullmatch(r'eth[0-9]+', nic):
+            raise ValueError('Expected a VirtIO eth interface')
+        rules.extend([
+            f'add rule inet protect input iifname "{nic}" ip saddr {iface.network} '
+            f'ip daddr {iface.ip} tcp dport 8443 ct state new,established counter accept',
+            f'add rule inet protect output oifname "{nic}" ip saddr {iface.ip} '
+            f'ip daddr {iface.network} tcp sport 8443 ct state established counter accept',
+        ])
+    subprocess.run(['nft', '-f', '-'], input='\n'.join(rules)+'\n', text=True,
+                   check=True, timeout=10)
+
+
 def maintain():
     names = [p.name for p in Path('/sys/class/net').iterdir() if p.name != 'lo']
     for name in names:
@@ -99,6 +117,7 @@ def maintain():
     ok = False
     pid = None
     try:
+        firewall(nic, iface)
         run('ip', 'link', 'set', nic, 'up')
         pid = os.fork()
         if not pid:
@@ -130,6 +149,7 @@ def maintain():
             os.waitpid(pid, 0)
         parent.close()
         run('ip', 'link', 'set', nic, 'down')
+        firewall()
         run('ip', 'addr', 'flush', 'dev', nic)
         Path('/run/key').unlink(missing_ok=True)
     if ok:
@@ -142,6 +162,13 @@ def expired(*args):
 
 
 signal.signal(signal.SIGALRM, expired)
+try:
+    firewall()
+except (OSError, subprocess.SubprocessError):
+    print('Firewall unavailable. Networking remains off.', flush=True)
+    if b'stable=' + SLOT.encode() + b'\n' not in ENV.read_bytes():
+        run('reboot', '-f')
+    sys.exit(1)
 stable = re.search(rb'\nstable=([AB])\n', ENV.read_bytes())[1].decode()
 print(f'pr0tect OS | lab build {VERSION} | slot {SLOT} | stable {stable}', flush=True)
 if SLOT != stable:
@@ -159,9 +186,11 @@ if SLOT != stable:
         run('reboot', '-f')
     signal.alarm(0)
 while True:
-    action = input('1 Hardware   2 Rule preview   3 HTTPS update   4 Power off\n')
+    action = input('1 Hardware   2 Rule preview   3 HTTPS update   4 Power off   5 Firewall status\n')
     try:
-        if action == '1':
+        if action == '5':
+            run('nft', '-n', 'list', 'table', 'inet', 'protect')
+        elif action == '1':
             run('ip', 'link')
         elif action == '2':
             run('python3.13', '-IB', '/preview.py')
