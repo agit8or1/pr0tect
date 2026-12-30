@@ -89,10 +89,10 @@ def setup(net,router):
     nics=router.ports()
     for name,mac in nics.items():
         print(name,mac)
-    if len(nics)<3:
-        print('Provide a dedicated management NIC and two data interfaces.')
+    if len(nics)<2:
+        print('Provide WAN and LAN interfaces.')
         return
-    print('Reserve one unused NIC for management. This wizard replaces existing rules with default deny.')
+    print('Management can share LAN or use a separate NIC or VLAN. This wizard replaces existing rules with default deny.')
     wan=input('WAN device: ')
     lan=input('LAN device: ')
     c=dict(wan=wan,lan=lan,wanIP=input('WAN IPv4/prefix: '),gateway=input('WAN gateway: '),
