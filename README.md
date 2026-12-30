@@ -9,7 +9,7 @@
 
 **An x86-64 firewall and router operating system for UEFI appliances.**
 
-[Download Build 19 ISO](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+[Download Build 19 ISO](https://agit8or1.github.io/pr0tect/) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
@@ -19,9 +19,9 @@
 
 ## Install in a lab
 
-**[Download the Build 19 installer ISO](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html)** (80.1 MiB)
+**[Download the Build 19 installer ISO](https://agit8or1.github.io/pr0tect/)** (80.1 MiB)
 
-**Fresh install** — Save [get19.html](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html) locally, open it in Chrome or Edge, select **Installer ISO**, then **Save pr0tect-os-19.iso**. The browser retrieves and verifies the 84 MB image. No Python, Git checkout or build tools required. If you see HTML text, use **Save link as** on the link above.
+**Fresh install** — Open the [download page](https://agit8or1.github.io/pr0tect/), select **Installer ISO**, then **Save pr0tect-os-19.iso** after SHA-256 verification. No Python, Git checkout or build tools required. The installer is reconstructed in the browser; a standalone GitHub release attachment is not yet published. On Proxmox use OVMF (UEFI), q35, an EFI disk and the attached ISO first in the boot order. SeaBIOS cannot boot this image.
 
 **Update test** — The optional signed Build 20 package is for a fresh Build 19 lab installation only. The new lab signing trust is not compatible with earlier builds. Preserve a powered-off backup; do not replace installed trust keys.
 
