@@ -10,7 +10,8 @@ Pre-RC1 lab media; no production certification. [ISO download](../downloads/READ
 - Both signed lab bundles verified with the new public key, and payload digests and versions matched. Only the final installer is publicly offered. Build 19 and earlier have a different trust chain.
 - All 21 ISO fragments matched their computed local Git blob hash; Chromium assembled, saved and verified the complete ISO using the same downloader with loopback fixture fragments. Final ISO SHA-256: `ff0b5e694efbb7ce101f7e58ba4af9c79fdcd0c34f136ed9210def944f5b8093`.
 - Updated screenshot captures use synthetic telemetry: [overview](../../docs/images/os/overview-21.png), [interfaces](../../docs/images/os/interfaces-21.png), [light theme](../../docs/images/os/light-21.png).
-- Remaining gates include exact final-image local graphical boot/installer retest, live LAN DHCP clients and restart persistence, physical hardware, firmware/Secure Boot, real ISP failure/renewal, production signing and independent security review.
+- Final exact ISO booted to the local graphical installer; default No wrote zero blocks. The final installed disk then booted automatically to local graphical login and displayed the previously saved WAN/LAN/gateway after authentication, verifying restart persistence. [Installer capture](../../docs/images/os/installer-21.png) · [Console capture](../../docs/images/os/console-21.png).
+- Remaining gates include a complete final-image installation write retest, live LAN DHCP clients, physical hardware, firmware/Secure Boot, real ISP failure/renewal, production signing and independent security review.
 
 # Build 19 development validation · 30 December 2026
 

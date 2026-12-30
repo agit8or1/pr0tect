@@ -51,7 +51,11 @@
 
 ### OS screenshots
 
-These captures use the actual management interface with synthetic interfaces, counters and an OPNsense test export. Select a view to open the full image.
+The installer and console were captured from the actual final Build 21 QEMU/UEFI VM. Management screens use synthetic interfaces, counters and an OPNsense test export. Select a view to open the full image.
+
+| Installer | Local console |
+| --- | --- |
+| [![Final graphical installer confirmation](docs/images/os/installer-21.png)](docs/images/os/installer-21.png) | [![Final installed console showing persisted WAN and LAN after reboot](docs/images/os/console-21.png)](docs/images/os/console-21.png) |
 
 [![Dedicated Interfaces page with live adapter inventory, WAN/LAN assignments, VLANs and related controls](docs/images/os/interfaces-21.png)](docs/images/os/interfaces-21.png)
 
