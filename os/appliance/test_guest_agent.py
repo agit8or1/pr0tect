@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 import guest_agent as g
@@ -9,6 +11,12 @@ import guest_agent as g
 class GuestAgentTests(unittest.TestCase):
     def call(self,name,args=None):
         return json.loads(g.response(json.dumps({'execute':name,'arguments':args or {}}).encode(),21).lstrip(b'\xff'))
+
+    def test_isolated_entrypoint(self):
+        # Production launches this as python -IB rather than importing it.
+        # The host has no appliance channel, so it must exit cleanly.
+        subprocess.run([sys.executable,'-IB',str(Path(g.__file__).resolve())],
+                       check=True,timeout=5,capture_output=True)
 
     def test_discovery_and_deny(self):
         self.assertEqual(self.call('guest-ping'),{'return':{}})
