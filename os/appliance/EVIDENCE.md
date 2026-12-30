@@ -1,3 +1,29 @@
+# Build 9 | Management and multi-WAN lab
+
+## Build and installation
+
+- Debian 13 amd64, QEMU q35 with OVMF and software emulation. The installer booted as a UEFI optical image and wrote a disposable 1 GiB VirtIO Block disk. Installer readback passed. The installed kernel and initramfs matched the Build 9 package byte for byte. The six application files in the initramfs matched the local source.
+- Verified the package header, sizes, payload digest and Ed25519 signature. Public key fingerprint (SHA-256 of DER) e57700455236279b57d0e1ac65910f86c74549f39d5215d47461686844989c31. Lab key only. The ISO is unsigned.
+- Installed Build 7 in slot A on a separate disposable disk. Enrolled an administrator and checked rejection of an invalid password. Uploaded the signed Build 9 package to the authenticated HTTPS endpoint with a pinned certificate. Booted into trial slot B, signed in with the existing password and confirmed KEEP.
+- Ran python3 -m unittest test_router test_console with nine passing tests including management placement, invalid route and interface rejection, application of per-WAN rules, and gateway selection.
+
+## Network tests
+
+The VM ran the bundle kernel and initramfs with four VirtIO NICs. Tests used isolated QEMU connections. With management on shared LAN eth0, applied and confirmed the preferred and standby links, outbound policy and a static route. Three missed ARP probes to 192.168.44.1 led to a default route via 10.44.0.2. After bringing up a separate gateway peer the default returned to 192.168.44.1. The management API remained reachable and the route to 192.168.89.0/24 stayed on eth3 throughout.
+
+The upgraded guest opened management on eth2.30. A separate peer on VLAN 30 reached the listener at 10.30.0.1:8443 over TLS 1.3. This handshake used the automatically generated self-signed certificate. The test did not authenticate on the VLAN or test a physical switch.
+
+On a copy of the fresh installation, launched the packaged kernel and initramfs directly and used Chromium to configure a primary and backup WAN, LAN, static route, firewall rules and port mapping over a dedicated management interface. Verified the committed state via API and checked all eight tabs at 390 px width. Reordered the rules and verified manual rollback. A separate LAN peer fetched the WAN test site through outbound masquerade. The WAN peer fetched the LAN site over TCP 8080 mapped to port 80. A LAN request to the test listener on denied TCP port 8888 timed out as expected.
+
+## Limits
+
+No physical hardware test, upstream transit failure detection, weighted load balancing, session continuity, production signing or performance validation. Two WANs were exercised in a VM. The four-WAN limit was not exercised end to end. The Build 9 to 10 smoke suite was updated but not run. No production network or live customer traffic was used.
+
+## Build 9 artifacts
+
+    a153773b0ff716c2305732571a1614c1332bf712ff079a06a1857e496703549a  pr0tect-os-9.iso
+    c8a3bd27991c44e3765040e9befe3e3f0cc7a060211519c6320bed71e0b49082  pr0tect-9.p0u
+
 # Build 7 | IPv4 routing, console and multi-platform installer
 
 The installer and signed package both use the build 7 kernel and initramfs. The kernel and userland are derived from the same Debian trixie package inputs as build 3. No production signing or physical-hardware approval.
