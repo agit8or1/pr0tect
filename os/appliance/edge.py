@@ -67,7 +67,7 @@ def sources(c,value,zone):
 
 def validate(c,networks,mgmt):
     a=c.get('advanced',{})
-    check(type(a) is dict and not set(a)-set('vlans vpn ports schedules paths weights dhcpWAN inspect records'.split()),'Unknown advanced setting')
+    check(type(a) is dict and not set(a)-set('vlans vpn ports schedules paths weights dhcpWAN inspect records probes'.split()),'Unknown advanced setting')
     check(type(a.get('dhcpWAN',False)) is bool,'Invalid WAN mode')
     domains=set()
     for r in rows(a,'records'):
@@ -141,6 +141,15 @@ def validate(c,networks,mgmt):
         check(r['zone'] in zones(c) and r['wan'] in wans,'Unknown policy route interface')
         check(net(r['source']).subnet_of(ip.IPv4Interface(zones(c)[r['zone']][1]).network),'Policy source outside zone')
         net(r['dest'])
+    if len({v['relay'] for v in a.get('vlans',[]) if v['relay']})>1:
+        raise ValueError('Use one DHCP relay destination')
+    targets=a.get('probes',{})
+    devices={c['wan'],*(r['nic'] for r in c.get('backups',[]))}
+    check(type(targets) is dict and (not targets or set(targets)==devices),'Set one probe address per WAN')
+    for value in targets.values():
+        target=lan.host(value)
+        check(target.is_global and not target.is_multicast and not any(target in n for n in networks)
+              and not (mgmt and target in mgmt[1].network),'Use a public off-link IPv4 probe')
     if 'inspect' in a:
         sensor.validate(a['inspect'],ip.IPv4Interface(c['lanIP']).network)
 
@@ -253,12 +262,20 @@ def configure(c,writable,links):
         subprocess.run(args,check=True,timeout=5)
         cmd('addr','add',v['address'],'dev','wg0')
         cmd('link','set','wg0','up')
-    if a.get('paths'):
+    if c.get('backups') or a.get('probes'):
+        for i,link in enumerate(links):
+            table=str(800+i)
+            nic=link['nic']
+            cmd('route','add','table',table,'default','via',link['gateway'],'dev',nic,'onlink')
+            cmd('route','add','table',table,'unreachable','default','metric','30000')
+            cmd('rule','add','pref',table,'fwmark',table,'lookup',table)
+            cmd('rule','add','pref',str(810+i),'oif',nic,'lookup',table)
+    if a.get('paths') or c.get('backups'):
         # Return traffic may arrive through a policy WAN other than the main default.
         for link in links:
             Path('/proc/sys/net/ipv4/conf',link['nic'],'rp_filter').write_text('2')
         cmd('rule','add','pref','900','lookup','main','suppress_prefixlength','0')
-        for i,r in enumerate(a['paths']):
+        for i,r in enumerate(a.get('paths',[])):
             table=str(1000+i)
             link=next(w for w in links if w['nic']==r['wan'])
             cmd('route','add','table',table,'default','via',link['gateway'],'dev',r['wan'],'onlink')
@@ -274,13 +291,18 @@ def cleanup(c):
     if not c:
         return
     a=c.get('advanced',{})
-    if a.get('paths'):
+    if c.get('backups') or a.get('probes'):
+        for i in range(1+len(c.get('backups',[]))):
+            cmd('rule','del','pref',str(800+i),strict=False)
+            cmd('rule','del','pref',str(810+i),strict=False)
+            cmd('route','flush','table',str(800+i),strict=False)
+    if a.get('paths') or c.get('backups'):
         for nic in [c['wan']]+[x['nic'] for x in c.get('backups',[])]:
             path=Path('/proc/sys/net/ipv4/conf',nic,'rp_filter')
             if path.exists():
                 path.write_text('1')
         cmd('rule','del','pref','900',strict=False)
-        for i,_ in enumerate(a['paths']):
+        for i,_ in enumerate(a.get('paths',[])):
             cmd('rule','del','pref',str(1000+i),strict=False)
             cmd('route','flush','table',str(1000+i),strict=False)
     if a.get('weights'):
