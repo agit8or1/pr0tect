@@ -13,6 +13,13 @@ from pathlib import Path
 LIMIT = 96 * 1024 * 1024
 
 
+def bind_management(sock, address):
+    # Permit a new console session while the previous connection is in
+    # TIME_WAIT. Keep one listener per address, without SO_REUSEPORT.
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(address)
+
+
 def serve(ip, version, slot, password, channel,role='admin'):
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_3
@@ -41,7 +48,7 @@ def serve(ip, version, slot, password, channel,role='admin'):
         completed = False
 
         def server_bind(self):
-            socket.socket.bind(self.socket, self.server_address)
+            bind_management(self.socket, self.server_address)
 
         def get_request(self):
             sock, addr = self.socket.accept()
@@ -111,6 +118,8 @@ def serve(ip, version, slot, password, channel,role='admin'):
                        if result == b'1' else 'Rejected. Reopen maintenance at the console.')
 
     with Server((ip, 8443), Handler) as server:
+        # Announce credentials only when the restricted listener is ready.
+        print('https://' + ip + ':8443/', role, password, flush=True)
         server.timeout = 1
         while time.monotonic() < deadline and server.failures < 8 and not server.completed:
             server.handle_request()

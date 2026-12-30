@@ -1,5 +1,4 @@
 """Offline applicability preview. No execution or policy-writing capability."""
-import json
 
 
 def _name(value):
@@ -67,19 +66,3 @@ def preview(rules, snapshots, now):
                 results[dep] = 'keep: dependency'
                 pending.append(dep)
     return results
-
-
-def demo():
-    rule = dict(id='vendor-in', direction='inbound', product='linksys', exclusive=True)
-    rules = [rule, dict(rule, id='vendor-out', direction='outbound'),
-             dict(id='generic', universal=True)]
-    base = dict(complete=True, conflict=False, products=['other'], observed=100)
-    present = dict(base, products=['linksys'])
-    for name, scopes, now in [('Absent', [base], 120), ('New device', [present], 130),
-                              ('Stale', [base], 1100), ('Shared', [base, present], 140),
-                              ('Removal confirmed', [dict(base, observed=1200)], 1210)]:
-        print(name, json.dumps(preview(rules, scopes, now)))
-
-
-if __name__ == '__main__':
-    demo()

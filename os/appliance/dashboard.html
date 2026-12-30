@@ -1,38 +1,98 @@
 <!doctype html><html lang="en"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>pr0tect OS · Network management</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui;color:#e3ecf3;background:#0a111a;--muted:#9eb1c3;--line:#2a3b4b;--green:#66e5c6}
-header,footer,.bar,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between;padding:17px 4%;background:#101c29;border-bottom:1px solid var(--line)}header b{font-size:22px;letter-spacing:-1px}
-em{color:var(--green);font-style:normal}small,label,p,footer,summary{color:var(--muted)}small{font-size:13px}button,input,select{background:#0c1621;border:1px solid #3b5064;color:inherit;font:inherit;border-radius:7px;padding:8px 12px;min-width:0}button,summary{cursor:pointer}button:hover,button:focus,select:focus,input:focus{border-color:var(--green)}button.primary{background:var(--green);color:#08251f;font-weight:700}button:disabled{opacity:.45;cursor:default}
-nav{gap:4px;padding:10px 4%;border-bottom:1px solid var(--line)}nav button{background:none;border-color:transparent;color:var(--muted)}nav .active{background:#143535;color:var(--green)}
-main{max-width:1400px;margin:auto;padding:22px 4% 5vh}h1,h2,p{margin:0 0 12px}h1{font-size:27px;letter-spacing:-.7px}h2{font-size:17px}article,.card{background:#111e2c;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;min-width:0}
-.grid,.fields,.tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}.fields{margin-bottom:12px}.tiles{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}.card b{font-size:22px;display:block;overflow-wrap:anywhere}input:not([type=checkbox]),select{width:100%;display:block;margin-top:5px}input[type=checkbox]{accent-color:var(--green)}.bar{justify-content:space-between;margin-bottom:12px}
-pre,.mono{font:13px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}pre{background:#08121d;padding:13px;border-radius:8px;max-height:430px;overflow:auto}table{width:100%;text-align:left;border-collapse:collapse;white-space:nowrap}td,th{padding:12px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}.scroll{overflow:auto}
-.rule{display:grid;grid-template-columns:repeat(2,minmax(102px,1fr)) repeat(2,minmax(142px,1.6fr)) minmax(85px,1fr) auto;align-items:end;gap:8px;padding:13px 0;border-top:1px solid var(--line)}.rule button{padding:8px}.rule .row{gap:4px}
-#notice,#trial{padding:13px 16px;border:1px solid #7c6536;background:#362d20;border-radius:9px;margin:0 0 14px;color:#ffdc92;overflow-wrap:anywhere}#trial{position:sticky;top:8px;z-index:2}#notice:empty,[hidden]{display:none!important}a{color:var(--green)}.ok{color:var(--green)}.warn{color:#ffca73}#review{border-color:#49ab98}#file{margin:14px 0}
-@media(max-width:940px){.rule{grid-template-columns:1fr 1fr}nav{flex-wrap:nowrap;overflow:auto}nav button{white-space:nowrap}article{padding:13px}.card b{font-size:18px}.card{padding:12px;margin-bottom:4px}.tiles{margin-bottom:14px}}
-
-body{font-family:Arial,sans-serif;background:#08111c}header b{letter-spacing:-.5px}header b:before{content:'◈';color:#66e5c6;margin-right:9px}
-h2{letter-spacing:-.2px}.card small,th{font-size:12px;letter-spacing:.7px;text-transform:uppercase}.card b{margin-top:6px;font-size:24px}.card:first-child b{color:var(--green)}
-#healthGrid article{background:linear-gradient(115deg,#12283a,#101d2d);border-top:2px solid #5d92ea}
-#healthGrid canvas{width:100%;height:76px;display:block;margin:10px 0}
-.pill{padding:3px 11px;border-radius:16px;background:#081824;font-size:13px}.rule{grid-template-columns:repeat(2,minmax(86px,1fr)) repeat(2,minmax(120px,1.6fr)) minmax(70px,1fr) minmax(85px,1fr) auto}
-#backups .rule,#static .rule{grid-template-columns:1fr 1fr 1fr auto}
-@media(max-width:1050px){.rule,#backups .rule,#static .rule{grid-template-columns:1fr 1fr}.rule .row{grid-column:1/-1}nav{flex-wrap:nowrap;overflow:auto}nav button{white-space:nowrap}}
-#groups .rule,#records .rule,#reservations .rule{grid-template-columns:1fr 2fr auto}
-@media(max-width:740px){#groups .rule,#records .rule,#reservations .rule{grid-template-columns:1fr}}
-nav{flex-wrap:nowrap;overflow:auto}nav button{white-space:nowrap}
-#rules .rule,#vlans .rule,#paths .rule,#schedules .rule,#training .rule,#catalog .rule,#weights .rule,#peers .rule,#assets .rule,#portGroups .rule{grid-template-columns:repeat(auto-fit,minmax(min(152px,100%),1fr))}
-#rules .rule{background:#0c1926;margin:10px 0;padding:12px;border-radius:8px}
-#rules .row{grid-column:1/-1}#wgPublic{overflow-wrap:anywhere}
+:root{color-scheme:dark;--base:#080f1c;--panel:#111d2f;--rail:#0c1626;--field:#0b1524;--line:#25364d;--ink:#edf4ff;--muted:#a0b2cb;--green:#53dfc1;--blue:#84b5ff;--tint:#103636;--amber:#ffd08a;--border:1px solid var(--line)}
+:root.light{color-scheme:light;--base:#eef3f9;--panel:#fff;--rail:#f9fbfe;--field:#f5f8fc;--line:#d2deec;--ink:#102640;--muted:#506683;--green:#007366;--blue:#235fbc;--tint:#dcf5ef;--amber:#975300}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--ink);font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,footer,.bar,.row,nav button,.brand,.titlebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer,.bar,.titlebar{justify-content:space-between}
+header,footer{padding:14px 26px;background:var(--rail);border-bottom:var(--border)}
+footer{border-top:var(--border)}
+.brand{font-size:22px;letter-spacing:-1px;font-weight:750}
+.brand svg{color:var(--green);width:29px;height:32px}
+.brand em{font-style:normal;color:var(--green)}
+.brand small,.pill{font-size:12px;letter-spacing:.3px;font-weight:600;padding:3px 10px;border:var(--border);border-radius:20px;background:var(--field)}
+nav{background:var(--rail);padding:10px 12px 28px}
+nav small,.card small,th{font-size:11px;font-weight:650;letter-spacing:1.1px;text-transform:uppercase}
+nav small{display:block;padding:20px 13px 8px}
+nav button{width:100%;padding:10px 12px;margin:2px 0;color:var(--muted);font-weight:550;border-color:transparent;background:none;white-space:nowrap}
+nav button:hover{background:var(--panel);color:var(--ink)}
+nav .active{color:var(--green);background:var(--tint);box-shadow:inset 3px 0 var(--green)}
+svg{display:inline-block;flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+main{max-width:1580px;width:100%;min-width:0;margin:0 auto;padding:23px 26px 40px}
+h1,h2,p{margin:0 0 12px}h1{font-size:28px;letter-spacing:-.9px;margin:0}h2{font-size:17px;letter-spacing:-.25px}
+.titlebar{margin-bottom:18px}.bar{margin-bottom:12px}.bar h2{margin:0}
+small,label,p,footer,summary,th{color:var(--muted)}small{font-size:13px}
+button,input,select{background:var(--field);border:var(--border);color:var(--ink);font:inherit;border-radius:8px;padding:9px 12px;min-width:0;max-width:100%}
+button,summary{cursor:pointer}button:hover{border-color:var(--green)}:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.primary{background:var(--green);color:var(--base);font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+article,.card{background:var(--panel);border:var(--border);border-radius:14px;padding:19px;margin-bottom:16px;min-width:0;overflow-wrap:anywhere}
+.grid,.fields,.tiles{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+.fields{margin-bottom:14px}.tiles{grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}
+.card{padding:16px;position:relative}.card b{font-size:23px;letter-spacing:-.6px;display:block;margin-top:6px}
+.card svg{color:var(--blue);float:right}
+#metrics .card:first-child svg,#metrics .card:first-child b.ok,.ok,a{color:var(--green)}.warn{color:var(--amber)}
+input:not([type=checkbox]),select{width:100%;display:block;margin-top:5px}
+input[type=checkbox]{accent-color:var(--green)}
+pre,.mono{font:13px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+pre{background:var(--field);padding:13px;border-radius:8px;max-height:430px;overflow:auto}
+#overview pre{margin:0;background:none;padding:0;color:var(--muted)}
+table{width:100%;text-align:left;border-collapse:collapse;white-space:nowrap}
+td,th{padding:10px 12px;border-bottom:var(--border)}th{background:var(--field)}
+tbody tr:last-child td{border:0}td:first-child{font-weight:600}
+td.ok:before,#fresh.ok:before{content:'●';font-size:10px;margin-right:7px}
+.scroll{overflow:auto}
+#healthGrid{grid-template-columns:repeat(auto-fit,minmax(min(370px,100%),1fr))}
+#healthGrid article{background:linear-gradient(140deg,var(--panel),var(--rail))}
+#healthGrid b{font-size:16px}
+#healthGrid canvas{width:100%;height:110px;display:block;margin:10px 0}
+#healthGrid .bar:last-child{margin:0;font-weight:600;font-size:13px}
+#healthGrid .bar:last-child span:first-child{color:var(--green)}
+#healthGrid .bar:last-child span:last-child{color:var(--blue)}
+.rule{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));align-items:end;gap:10px;padding:14px 0;border-top:var(--border)}
+.rule button{padding:7px 12px}.rule .row{gap:6px}
+#rules{counter-reset:rule}
+#rules .rule{background:var(--rail);border:var(--border);margin:12px 0;padding:16px;border-radius:10px;counter-increment:rule;grid-template-columns:repeat(5,minmax(0,1fr))}
+#rules .rule:before{content:'Rule ' counter(rule);font-weight:650;color:var(--blue);grid-column:1/-1}
+#rules .row{grid-column:1/-1;justify-content:flex-end}
+#rules:empty:before,#forwards:empty:before{display:block;padding:20px;border:1px dashed var(--line);color:var(--muted);border-radius:10px;text-align:center;content:'No rules configured'}
+#forwards:empty:before{content:'No port forwards configured'}
+#wgPublic{overflow-wrap:anywhere}
+#notice,#trial{padding:13px 16px;border:1px solid #7c6536;background:#362d20;border-radius:9px;margin:0 0 14px;color:#ffdc92;overflow-wrap:anywhere}
+#trial{position:sticky;top:8px;z-index:2}#trial .bar{margin:0}
+#notice:empty,[hidden],#wanLease:empty{display:none!important}
+#review{border-color:var(--green)}#file{margin:14px 0}
+@media(min-width:1001px){
+ body{display:grid;grid-template-columns:220px minmax(0,1fr);grid-template-rows:auto 1fr auto;min-height:100vh}
+ header{grid-column:1/-1}nav{grid-row:2/4;align-self:start;position:sticky;top:0;max-height:100vh;overflow:auto;border-right:var(--border);min-height:min(100vh,100%)}
+ footer{grid-column:2}
+ #metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(max-width:1150px){.card svg{display:none}.card b{font-size:19px}.card{padding:12px}#rules .rule{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1000px){
+ nav{display:flex;overflow:auto;padding:6px 12px;gap:4px;border-bottom:var(--border)}
+ nav button{width:auto;flex:none}nav small{display:none}
+ header,main,footer{padding:14px}.grid,.fields,.tiles{gap:10px}
+}
+@media(max-width:650px){
+ #rules .rule,.rule,.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rule .row,#metrics .card:last-child{grid-column:1/-1}
+ .tiles{margin-bottom:12px}.card{margin:0}.card small{font-size:10px}
+ article{padding:13px}h1{font-size:23px}.brand{font-size:20px}
+ header .row{gap:6px}header button{padding:7px 10px}
+ .titlebar{margin-bottom:12px}#healthGrid canvas{height:84px}
+}
 </style>
-<header><b>pr<em>0</em>tect OS <small> / LAB</small></b><div class=row><small>Build BUILD_VALUE · Slot SLOT_VALUE</small><button id=refresh>Refresh</button></div></header>
-<nav id=nav></nav>
+<header><div class=brand><span>pr<em>0</em>tect OS</span><small>LAB</small></div>
+<div class=row><small>Build BUILD_VALUE · Slot SLOT_VALUE</small><button id=theme>Light mode</button><button id=refresh>Refresh</button></div></header>
+<nav id=nav aria-label="Firewall management"></nav>
 <main><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Roll back</button><button class=primary id=keep>Keep changes</button></div></div></div>
-<div id=notice role=status></div><h1 id=heading>Overview</h1>
+<div id=notice role=status></div><div class=titlebar><h1 id=heading>Overview</h1><div class=row><small id=sample></small><span id=fresh class=pill>Awaiting data</span></div></div>
 <section id=overview>
 <p id=wanLease></p><div class=tiles id=metrics></div>
-<div class=grid id=healthGrid></div><article><div class=bar><h2>Interfaces</h2><small id=sample></small></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article>
+<div class=grid id=healthGrid></div><article><div class=bar><h2>Interfaces</h2><small id=linkCount></small></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article>
 <div class=grid><article><h2>Active routes</h2><pre id=routes></pre></article><article><h2>Recent changes</h2><pre id=recent></pre></article></div>
 </section>
 <section id=migrate hidden>
@@ -54,7 +114,7 @@ nav{flex-wrap:nowrap;overflow:auto}nav button{white-space:nowrap}
 <label><input type=checkbox id=migrationDHCP> Include LAN DHCP pool and reservations. Verify there is no other DHCP server.</label>
 <label><input type=checkbox id=migrationAck> I reviewed omissions and will verify this replacement on an isolated network.</label>
 <button id=migrationLoad>Validate and load draft</button></article></div></section>
-<section id=network hidden><article><h2>Static IPv4 routing</h2><p id=management></p>
+<section id=network hidden><article><h2>IPv4 routing</h2><p id=management></p>
 <label><input type=checkbox id=enabled> Enable routing between WAN and LAN</label><p>Disabling clears saved network and rule settings on confirmation. Management remains available.</p>
 <div class=fields><label>WAN interface<select id=wan></select></label><label>WAN IPv4 / prefix<input id=wanIP placeholder="192.168.44.2/24"></label><label>Default gateway<input id=gateway placeholder="192.168.44.1"></label></div>
 <div class=fields><label>LAN interface<select id=lan></select></label><label>LAN IPv4 / prefix<input id=lanIP placeholder="172.20.10.1/24"></label></div>
@@ -125,11 +185,69 @@ nav{flex-wrap:nowrap;overflow:auto}nav button{white-space:nowrap}
 const $=s=>document.getElementById(s), el=t=>document.createElement(t), txt=(k,v)=>$(k).textContent=v;
 const tabs={overview:'Overview',network:'Network',gateways:'Gateways & routes',zones:'Zones & VPN',security:'Inspection',access:'Management',services:'Services',firewall:'Firewall',aliases:'Aliases',nat:'NAT',diagnostics:'Diagnostics',migrate:'Import',updates:'Updates'};
 let state,revision,draft,until=0,started=Date.now(),busy=false,dirty=false;
-function show(id){for(const [key,label] of Object.entries(tabs)){ $(key).hidden=key!==id; $('go'+key).classList.toggle('active',key===id) }
- txt('heading',tabs[id]);$('editor').hidden=!['network','gateways','zones','security','services','aliases','firewall','nat'].includes(id)}
-for(const [key,label] of Object.entries(tabs)){let b=el('button');b.id='go'+key;b.textContent=label;b.onclick=()=>show(key);$('nav').append(b)}
+const paths={
+ overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+ network:'M8 3h8v6H8z M12 9v4 M5 17v-4h14v4 M2 17h6v4H2z M16 17h6v4h-6z',
+ gateways:'M3 7h18l-4-4 M21 17H3l4 4 M17 11l4-4 M7 13l-4 4',
+ zones:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M3 12h18 M12 3q-8 9 0 18q8-9 0-18',
+ security:'M2 12Q12-3 22 12Q12 27 2 12 M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+ access:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
+ services:'M3 4h18v6H3z M3 14h18v6H3z M6 7h1 M6 17h1',
+ firewall:'M12 2l9 4v5q0 7-9 11q-9-4-9-11V6z M8 12l3 3 5-6',
+ aliases:'M3 3h9l10 10-9 9L3 12z M7 7h1v1H7z',
+ nat:'M3 6h3c7 0 5 12 12 12h3l-3-3 M3 18h3q2 0 4-3 M14 9q2-3 4-3h3l-3-3 M18 9l3-3 M18 21l3-3',
+ diagnostics:'M2 12h5l3-9 4 18 3-9h5',
+ migrate:'M12 2v13l-5-5 M17 10l-5 5 M3 15v6h18v-6',
+ updates:'M3 9a9 9 0 0 1 16-3l2 3 M21 4v5h-5 M21 15a9 9 0 0 1-16 3l-2-3 M3 20v-5h5',
+ clock:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 7v5l4 2'
+};
+function icon(key){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+ const path=document.createElementNS(svg.namespaceURI,'path');
+ path.setAttribute('d',paths[key]);svg.append(path);return svg
+}
+document.querySelector('.brand').prepend(icon('firewall'));
+function show(id){
+ for(const key of Object.keys(tabs)){
+  $(key).hidden=key!==id;
+  const b=$('go'+key);
+  b.classList.toggle('active',key===id);
+  if(key===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+ }
+ txt('heading',tabs[id]);
+ $('editor').hidden=!['network','gateways','zones','security','services','aliases','firewall','nat'].includes(id)
+}
+const groups={
+ Monitor:['overview','diagnostics'],
+ Connectivity:['network','gateways','zones','services'],
+ Protection:['firewall','aliases','nat','security'],
+ System:['access','migrate','updates']
+};
+for(const [group,keys] of Object.entries(groups)){
+ const title=el('small');title.textContent=group;$('nav').append(title);
+ for(const key of keys){
+  const b=el('button');b.id='go'+key;b.append(icon(key),tabs[key]);
+  b.onclick=()=>{show(key);window.scrollTo(0,0)};$('nav').append(b)
+ }
+}
+$('theme').onclick=()=>{
+ const light=document.documentElement.classList.toggle('light');
+ txt('theme',light?'Dark mode':'Light mode');
+ if(state)paint(state)
+};
 show('overview');
-const bytes=n=>n>1048576?(n/1048576).toFixed(1)+' MiB':n>1024?(n/1024).toFixed(1)+' KiB':n+' B';
+function bytes(n){
+ if(!Number.isFinite(n)||n<0)return '—';
+ const i=Math.min(4,Math.floor(Math.log2(Math.max(1,n))/10));
+ return (n/1024**i).toFixed(i?1:0)+' '+['B','KiB','MiB','GiB','TiB'][i]
+}
+let lastSample=null;
+function freshness(){
+ const stale=lastSample===null||Date.now()-lastSample>20000;
+ txt('fresh',lastSample===null?'Awaiting data':stale?'Stale data':'Live');
+ $('fresh').className='pill '+(stale?'warn':'ok')
+}
 async function call(op,config){
  const r=await fetch('/api',{method:'POST',headers:{'X-Token':'NONCE_VALUE'},body:JSON.stringify({op,config,revision})});
  if(!r.ok)throw Error('Session unavailable. Reopen the dashboard from the console.');
@@ -203,10 +321,21 @@ function paint(s){
  for(const [label,value] of [['Interface',s.mgmt],['Local address',s.address],['HTTPS port','8443'],['WAN access','Denied']]){
  const a=el('div'),t=el('small'),v=el('b');a.className='card';t.textContent=label;v.textContent=value;a.append(t,v);$('accessInfo').append(a)}
  $('healthGrid').replaceChildren();
- if(!c)return;
+ if(!c){
+  series.clear();
+  const panel=el('article'),heading=el('h2'),start=el('button');
+  heading.textContent='Configure your first WAN and LAN';
+  start.textContent='Open network settings';start.onclick=()=>$('gonetwork').click();
+  panel.append(heading,start);$('healthGrid').append(panel);return
+ }
+ const current=new Set([c.wan,...(c.backups||[]).map(b=>b.nic)]);
+ for(const nic of series.keys())if(!current.has(nic))series.delete(nic);
  [{nic:c.wan,gateway:c.gateway},...c.backups||[]].forEach(({nic,gateway},i)=>{
  const n=s.nics.find(n=>n.name===nic);if(!n)return;
  let list=series.get(nic)||[],last=list.at(-1);
+ if(last&&(s.uptime-last.time>20||last.mac!==n.mac||s.uptime<last.time||n.rx_bytes<last.rx_bytes||n.tx_bytes<last.tx_bytes)){
+  list=[];last=undefined
+ }
  if(!last||s.uptime>last.time){
  const rate=k=>last?Math.max(0,n[k]-last[k])*8/(s.uptime-last.time)/1e6:0;
  list.push({...n,time:s.uptime,rx:rate('rx_bytes'),tx:rate('tx_bytes')});if(list.length>60)list.shift();series.set(nic,list)}
@@ -216,13 +345,20 @@ function paint(s){
  badge.textContent=n.state!=='up'?'Link down':!h&&c.backups?.length?'No telemetry':h&&h.samples[i]<=-3?'Unreachable':active?(h?.eligible?'Weighted':'Default route'):good?'Ready':'Checking';
  badge.className='pill '+(n.state==='up'&&(good||!h&&active)?'ok':'warn');
  bar.append(label,badge);info.textContent='Gateway  '+gateway+(h?'   ·   '+Math.abs(h.samples[i])+(h.samples[i]>0?' consecutive replies':' missed probes'):'');
- chart.width=940;chart.height=152;const g=chart.getContext('2d'),peak=Math.max(.001,...list.flatMap(r=>[r.rx,r.tx]));
- for(let y=12;y<=150;y+=34){g.fillStyle='#263b50';g.fillRect(0,y,940,1)}
- for(const [k,color,title] of [['rx','#66e5c6','↓ Receive'],['tx','#87afff','↑ Send']]){
- const t=el('span');t.style.color=color;t.textContent=title+'  '+(list.length>1?list.at(-1)[k].toFixed(2)+' Mbps':'Sampling…');legend.append(t);
- g.beginPath();list.forEach((r,j)=>g.lineTo(j*940/Math.max(1,list.length-1),145-r[k]*130/peak));g.lineWidth=3;g.strokeStyle=color;g.stroke();
- g.lineTo(940,152);g.lineTo(0,152);g.closePath();g.fillStyle=color+'16';if(list.length>1)g.fill()}
- a.append(bar,info,chart,legend);$('healthGrid').append(a)})
+ const palette=getComputedStyle(document.documentElement);
+ chart.setAttribute('aria-hidden','true');
+ chart.width=940;chart.height=180;const g=chart.getContext('2d'),peak=Math.max(.001,...list.flatMap(r=>[r.rx,r.tx]));
+ for(let y=12;y<=150;y+=34){g.fillStyle=palette.getPropertyValue('--line').trim();g.fillRect(0,y,940,1)}
+ for(const [k,color,title] of [['rx','--green','↓ Receive'],['tx','--blue','↑ Send']]){
+ const t=el('span'),ink=palette.getPropertyValue(color).trim();t.textContent=title+'  '+(list.length>1?list.at(-1)[k].toFixed(2)+' Mbps':'Sampling…');legend.append(t);
+ g.beginPath();list.forEach((r,j)=>g.lineTo((r.time-list[0].time)*940/Math.max(1,list.at(-1).time-list[0].time),145-r[k]*130/peak));g.lineWidth=3;g.strokeStyle=ink;g.stroke();
+ g.lineTo(940,154);g.lineTo(0,154);g.closePath();g.fillStyle=ink+'19';if(list.length>1)g.fill()}
+ const scale=el('div');scale.className='bar';
+ const elapsed=el('small'),top=el('small');
+ const span=list.at(-1).time-list[0].time;
+ elapsed.textContent=span?'Last '+(span>=60?Math.floor(span/60)+'m ':'')+span%60+'s':'Waiting for second sample';
+ top.textContent=list.length>1?'Peak '+peak.toFixed(2)+' Mbps':'';
+ scale.append(elapsed,top);a.append(bar,info,chart,scale,legend);$('healthGrid').append(a)})
 }
 
 function render(s,reset=false){
@@ -248,14 +384,17 @@ function render(s,reset=false){
  $('leases').replaceChildren();for(const r of s.services.leases){
  const tr=el('tr');for(const v of [r.mac,r.address,new Date(r.expires*1000).toLocaleString()]){const td=el('td');td.textContent=v;tr.append(td)}$('leases').append(tr)}
  paint(s);
+ lastSample=Date.now();txt('linkCount',s.nics.filter(n=>n.state==='up').length+' of '+s.nics.length+' links up');
  txt('sample','Updated '+new Date().toLocaleTimeString());txt('routes',s.routes||'No routes');txt('policy',s.policy);txt('mem',s.mem.join('\n'));
  txt('events',s.events.join('\n')||'No configuration changes');txt('recent',s.events.slice(0,4).join('\n')||'No configuration changes');
- $('metrics').replaceChildren();for(const [label,value] of [['Forwarding',s.forward?'Enabled':'Off'],['Masquerade',c?.nat?'On':'Off'],['LAN rules',c?.rules.length||0],['Port forwards',c?.forwards.length||0],['Uptime',Math.floor(s.uptime/3600)+'h '+Math.floor(s.uptime%3600/60)+'m']]){
- let a=el('div');a.className='card';let t=el('small'),b=el('b');t.textContent=label;b.textContent=value;a.append(t,b);$('metrics').append(a)}
+ $('metrics').replaceChildren();for(const [label,value] of [['Forwarding',s.forward?'Enabled':'Off'],['Masquerade',c?.nat?'On':'Off'],['Zone rules',c?.rules.length||0],['Port forwards',c?.forwards.length||0],['Uptime',Math.floor(s.uptime/3600)+'h '+Math.floor(s.uptime%3600/60)+'m']]){
+ let a=el('div');a.className='card';let t=el('small'),b=el('b');t.textContent=label;b.textContent=value;if(label==='Forwarding')b.className=s.forward?'ok':'warn';
+ const glyph={'Forwarding':'gateways','Masquerade':'nat','Zone rules':'firewall','Port forwards':'network','Uptime':'clock'};
+ a.append(icon(glyph[label]),t,b);$('metrics').append(a)}
  $('ports').replaceChildren();for(const n of s.nics){
  const backup=c?.backups?.find(r=>r.nic===n.name);
  const role=n.name===c?.lan?(n.name===s.mgmt?'LAN + admin':'LAN'):n.name===s.mgmt?'Management':n.name===c?.wan?'WAN':backup?'Backup WAN':s.mgmt.startsWith(n.name+'.')?'VLAN parent':'Unused';
- const tr=el('tr');for(const val of [role,n.name,role==='Management'?s.address:role==='WAN'?c.wanIP:n.name===c?.lan?c.lanIP:backup?.address||'—',n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';tr.append(td)}$('ports').append(tr)}
+ const tr=el('tr');for(const val of [role,n.name,role==='Management'?s.address:role==='WAN'?c.wanIP:n.name===c?.lan?c.lanIP:backup?.address||'—',n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
  tick()}
 $('importProjection').onclick=()=>task(async()=>{
  const f=$('projection').files[0];if(!f||f.size>24000)throw Error('Select a projection up to 24 KB.');
@@ -302,7 +441,7 @@ async function restore(standby){
 }
 $('restoreBackup').onclick=()=>task(()=>restore(false));
 $('stageBackup').onclick=()=>task(()=>restore(true));
-function tick(){txt('session','Console session · up to '+Math.max(0,30-Math.floor((Date.now()-started)/60000))+' min remaining');if(until)txt('clock','Trial · '+Math.max(0,Math.ceil((until-Date.now())/1000))+'s to confirm')}
+function tick(){freshness();txt('session','Console session · up to '+Math.max(0,30-Math.floor((Date.now()-started)/60000))+' min remaining');if(until)txt('clock','Trial · '+Math.max(0,Math.ceil((until-Date.now())/1000))+'s to confirm')}
 /* MIGRATION */
 let pending=null,manualBusy=false;
 async function task(fn,manual=true){

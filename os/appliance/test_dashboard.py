@@ -31,10 +31,65 @@ def test_refresh():
         for tab in page.evaluate('Object.keys(tabs)'):
             page.click('#go'+tab)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),tab
+        page.click("#gooverview")
+        assert page.inner_text("#fresh")=="Live"
+        page.evaluate("lastSample=Date.now()-30000;tick()")
+        assert page.inner_text("#fresh")=="Stale data"
+        page.click("#healthGrid button")
+        assert page.get_attribute("#gonetwork","aria-current")=="page"
+        page.click("#theme")
+        assert page.inner_text("#theme")=="Dark mode"
+        assert page.evaluate("ops")==["state","state","confirm"]
+        assert not errors,errors
+        browser.close()
+
+
+def test_overview():
+    """Exercise both WAN cards without contacting the network or mutating a draft."""
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=os.environ.get('LAB_CHROMIUM'))
+        page=browser.new_page(viewport={'width':1440,'height':960})
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.evaluate("""()=>{
+          window.calls=0;
+          window.fixture={revision:1,uptime:60,mgmt:'eth0',address:'10.0.2.15/24',
+            nics:['eth1','eth2'].map(name=>({name,state:'up',rx_bytes:0,tx_bytes:0})),
+            config:{wan:'eth1',gateway:'192.168.44.1',rules:[],forwards:[],
+              backups:[{nic:'eth2',gateway:'10.44.0.2'}]},
+            health:{samples:[4,4],active:0,history:[]},edge:{traffic:[]},
+            inspection:{state:'Disabled'},services:{state:'Disabled',leases:[]},
+            events:['<b>untrusted</b>'],mem:[]};
+          window.fetch=async()=>{calls++;return {ok:true,json:async()=>fixture}};
+        }""")
+        page.set_content(Path(__file__).with_name('dashboard.html').read_text())
+        page.evaluate("clearInterval(timer)")
+        assert page.locator('#healthGrid canvas').count()==2
+        assert page.inner_text('#recent')=='<b>untrusted</b>'
+        assert page.evaluate("bytes(2**30)")=='1.0 GiB'
+        page.evaluate("fixture.uptime+=8;fixture.nics[0].rx_bytes=8000000;render(fixture)")
+        assert '8.00 Mbps' in page.inner_text('#healthGrid')
+        page.click('#gonetwork')
+        page.fill('#gateway','192.168.44.33')
+        page.click('#theme')
+        assert page.input_value('#gateway')=='192.168.44.33'
+        assert page.evaluate("dirty && calls===1 && series.get('eth1').length===2")
+        page.evaluate("fixture.uptime+=8;fixture.nics[0].rx_bytes=0;render(fixture)")
+        assert page.evaluate("series.get('eth1').length===1")
+        page.evaluate("fixture.uptime+=32;render(fixture)")
+        assert page.evaluate("series.get('eth2').length===1")
+        page.evaluate("fixture.config.backups=[];render(fixture)")
+        assert page.evaluate("!series.has('eth2')")
+        for width in (360,768,1024,1440):
+            page.set_viewport_size({'width':width,'height':900})
+            for tab in ('overview','network','gateways','firewall','services'):
+                page.click('#go'+tab)
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(tab,width)
         assert not errors,errors
         browser.close()
 
 
 if __name__=='__main__':
     test_refresh()
-    print('Refresh collision and mobile checks passed')
+    test_overview()
+    print('Dashboard refresh, layout and traffic checks passed')

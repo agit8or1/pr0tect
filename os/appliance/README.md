@@ -147,6 +147,10 @@ Option 9 replaces all rules, mappings, aliases, LAN services and backup links. P
 
 ## HTTPS dashboard
 
+**Development interface** — Open Overview for WAN throughput, link state, routing and recent changes. The first sample establishes a baseline. The next successful refresh supplies rates. History stays in this page for up to 60 samples per uplink. A counter reset, device change, reboot or gap over 20 seconds starts a new series. **Stale data** means the last successful refresh is over 20 seconds old. Refresh and check management connectivity before relying on old values. Live status describes dashboard data freshness, not internet reachability.
+
+Use the navigation rail on desktops or scroll the navigation strip on narrow screens. Switching themes does not submit or discard a draft. Use Firewall to review rules in numbered order. The Build 17 download retains the earlier layout.
+
 Use console option 3 for each maintenance window. Choose one management path.
 
 - Shared LAN on two NICs — select the LAN device, for example eth1. Its configured IP is reused. On a fresh install enter a private address such as 172.20.10.1/24 and use that same device and address for LAN on the Network page. All clients on that subnet can reach the login during the session.
