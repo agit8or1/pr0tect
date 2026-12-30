@@ -1,10 +1,13 @@
+Warning: truncated output (original token count: 11953)
+Total output lines: 320
+
 # pr0tect OS · Isolated lab development
 
 ## Build 27 expanded offline media (under verification)
 
 This development ISO contains a 768 MiB A/B boot volume and a 512 MiB ext4 data volume, broad wired Ethernet/storage/virtualization driver support, firmware, diagnostics, opt-in Suricata protocol event rules, DNS suffix blocking, the existing WireGuard engine, and packaged but inactive IPsec tooling. It includes the 2026 NVD annual database and historical CISA KEV catalog; the web Security page supports exact CVE lookup without internet access. Threat data is reference-only; existing service alerts and temporary approved block logic remain limited and no autonomous exploit verdict is enabled.
 
-Use an isolated x86-64 VM with 3 GiB RAM, at least 2 GiB blank disk (8 GiB recommended), two NICs, and SeaBIOS or OVMF without Secure Boot. The fixed-size data volume does not yet expand into the remaining disk. Build 27 has a new lab key and requires a fresh installation. Do not apply Build 27 as an update to older media. Production signing, full historical CVE coverage, signed independent feed updates, active IPsec, inline IPS, IPv6, physical hardware compatibility, full traffic logging, growth and rollback coverage are not complete.
+Use an isolated modern x86-64 VM with 3 GiB RAM (the tested TCG CPU model is `max`; default qemu64 fails Suricata with an illegal instruction. In Proxmox, test CPU type host on compatible hardware; other CPU models are not qualified), at least 2 GiB blank disk (8 GiB recommended), two NICs, and SeaBIOS or OVMF without Secure Boot. The fixed-size data volume does not yet expand into the remaining disk. Build 27 has a new lab key and requires a fresh installation. Do not apply Build 27 as an update to older media. Production signing, full historical CVE coverage, signed independent feed updates, active IPsec, inline IPS, IPv6, physical hardware compatibility, full traffic logging, growth and rollback coverage are not complete.
 
 The prepare-expanded.py helper retrieves exact reviewed package pins and the NVD/KEV snapshot. If an upstream feed changes, it stops rather than silently building a different snapshot. The additional packages are listed in expanded-packages.lock.json; snapshot counts and digests are in threat-snapshot-27.json. Run the helper with a new nonexistent destination, supply it to build.sh via EXPANDED_INPUTS, and retain the pinned base packages, compiler and local patched DHCP binaries. Use a distinct lab signing key; never commit private keys.
 
@@ -118,65 +121,7 @@ The historical Build 17 downloads predate these features. The current Build 19 I
 3. Give viewers a configured private LAN before using option 11. Named viewers cannot choose a management path or write policy. Administrators are trusted with routing, power controls, appliance settings and signed updates. Named administrators cannot change owner credentials.
 4. Open **Users & 2FA** as the owner to disable or enable an operator. To change role or replace credentials, disable the account, remove it and repeat console enrollment. Always close management before leaving the console. Sign out ends the temporary listener and rolls back an unconfirmed network trial.
 5. Use **Settings** for the appliance display name, site, maximum HTTPS lifetime, console menu timeout, refresh period, memory threshold and failed sign-in threshold. These settings persist separately from network backups. The menu timeout covers console input, not browser inactivity. The HTTPS time limit applies even while active.
-6. Open **Alerts** to filter local events or export a JSON snapshot. Acknowledging an active condition records the operator without clearing the fault. Resolution requires a later healthy sample. The overview highlights unacknowledged events. Enable browser sound per tab for new incidents.
-
-Health alerts sample on refresh, including links, first-hop probes, WAN DHCP, stopped services, memory pressure and the latest Suricata match. A short incident between samples can be missed. Console login alerts count consecutive failures within a login attempt sequence. Only the latest 64 events and current conditions are held in RAM. This is not a durable audit log. No remote notifications are sent.
-
-### Backup and standby
-
-On Management use a unique passphrase of at least 16 characters to export a committed network configuration. Browser Web Crypto uses PBKDF2-SHA256 with 600,000 iterations and AES-256-GCM. Retain the passphrase separately. Restore into a draft on matching ports, then review and trial it. System credentials, MFA, VPN private keys, leases, active connections and update trust are outside the backup.
-
-For a cold standby, isolate its data ports, disable routing, and use a separate management NIC. Stage the encrypted export after checking named ports against physical labels. Only the exported file is encrypted. The staged copy is plaintext on the standby disk. Fence the old gateway by physically disconnecting or powering it down. Select option 12, confirm FENCED and type KEEP within 90 seconds after checking connectivity. Reconfigure VPN peers for the new public key. The operator is responsible for fencing. There is no quorum, configuration replication, state sync or automatic failover.
-
-### Physical and signing acceptance
-
-Use the dedicated hardware instructions below with a spare blank device. Record model, firmware, console, NIC PCI IDs, storage and boot media. Verify installation, offline slot comparison with acceptance.py, cold boot, management isolation, DHCP renewal, DNS, forwarding, packet loss under load, individual ISP disconnects, failed upgrade recovery and power loss. Keep this evidence separate from emulation.
-
-    python3 acceptance.py disk-copy.raw pr0tect-17.p0u lab17.pub e57700455236279b57d0e1ac65910f86c74549f39d5215d47461686844989c31
-
-The verifier requires mtools, OpenSSL and the trusted public key. PROFILE=production requires PRODUCTION_PIN matching the DER public key SHA-256 and rejects this lab key. This safeguard alone cannot authorize a production release. An approved isolated signer, signed boot chain, independently authenticated media and physical results are still required.
-
-## Hardware and deployment
-
-Use 2 or more x86-64 cores, 2 GiB or more RAM (4 GiB suggested for inspection) and one dedicated empty internal disk (1 GiB or larger recommended). Use either legacy BIOS or UEFI in an isolated lab; the development media is unsigned and does not support Secure Boot. No 4Kn support. Use two separate wired NICs for LAN and WAN. Add one NIC per additional WAN and optionally one for dedicated management. Record MAC addresses. Keep WAN physically separate from management. No software can identify a miswired cable during first setup. Leave WAN cables disconnected until roles are configured.
-
-**Proxmox and similar VMs**
-
-Use SeaBIOS or q35 with OVMF and an EFI variables disk without pre-enrolled keys. Attach an optional serial port 0 as a socket and a blank VirtIO Block or VirtIO SCSI drive. Attach separate VirtIO ports for simulated WAN and LAN on isolated bridges. For a management VLAN, pass the tag through to the guest. If the hypervisor strips the tag, use the guest interface without a VLAN suffix. Attach the ISO as a CD and explicitly put the CD first for setup. After installation remove it and select the data disk as the first boot device. Do not boot into the firmware shell.
-
-**Dedicated hardware**
-
-Use a spare test machine. Disconnect all unrelated disks. Write the ISO as a raw disk image to a spare USB drive using a trusted imaging utility. This erases the USB drive. Select its UEFI entry from the firmware boot menu. Choose the local-console GRUB entry for a keyboard and display, or use serial 115200 8N1. The first entry defaults to the local graphical console; select serial explicitly if using it. The installed disk uses an MBR type EF boot partition and embedded legacy GRUB core; both firmware modes use the same slot selection. Firmware compatibility varies. Legacy BIOS USB boot has not been validated. Raw UEFI USB boot is intended for installation only. The installer deliberately omits USB mass-storage drivers.
-
-Driver families included are AHCI/SATA, NVMe, VirtIO Block and SCSI, Intel e1000/e1000e, igb, igc, ixgbe and i40e, Realtek r8169 and VMware vmxnet3, plus xHCI/EHCI and standard HID keyboards. The image does not bundle additional vendor firmware. Driver inclusion is not evidence of device compatibility. Check NIC discovery at the console before connecting any uplink. An optional Hyper-V module can report unavailable on other platforms.
-
-**Install**
-
-The installer looks for one supported nonremovable disk and checks its logical sector size, initial 385 MiB and last 64 KiB. This cannot prove the disk is empty. Never use a disk containing wanted data. Verify model, identifier, sector count and target name, then answer Yes only after checking that the listed device is the intended blank disk. Press Enter or answer No to cancel without disk writes. The installer writes a partition table and 385 MiB image. Wait for readback verification and shut down. Remove setup media. Select the installed disk at next boot.
-
-## First boot: configure networking
-
-1. Create the local administrator passphrase, then log in as admin.
-2. Option **1** lists actual detected adapters with device name, stable number, MAC, link and current IPv4. Match the MAC to the VM settings or physical port.
-3. Option **9** shows the same numbered NIC list when choosing WAN and LAN. Enter the ID, device name or exact MAC. A NIC assigned to WAN cannot also be LAN.
-4. Choose DHCP or static WAN. Static WAN requires the address/prefix and an on-link gateway. Enter the fixed private LAN address as CIDR or an address plus a dotted netmask. Enable LAN DHCP only on an isolated segment with no other server.
-5. Review and confirm the timed trial. If the ISP sends no valid DHCP lease, a basic configuration keeps private LAN available and disables forwarding. Option **14** retries primary WAN DHCP; no fictional WAN address is assigned. Advanced WAN configurations still fail closed rather than partially applying.
-6. Option **3** opens private HTTPS on the configured LAN for the bounded management session. Follow the console's fingerprint and temporary sign-in instructions. Confirm that management is never on WAN. Forwarding policy is default deny until rules are created.
-7. Reboot and verify both adapter identities and addresses, routes and web access.
-
-## Console and recovery
-
-Control physical, serial and hypervisor console access. Anyone with console access before enrollment could claim the administrator account. Set a unique 15–128 character passphrase and repeat it. Spaces are accepted and there is no uppercase, digit or symbol composition rule. Sign in as admin with that password. No default password or SSH service. The boot volume stores a salted PBKDF2 verifier. The local menu locks after five minutes waiting for input. Failed logins incur escalating delays. Do not record credentials or console output containing temporary web passwords.
-
-| Option | Function |
-| --- | --- |
-| 1 | List interface addresses and MACs |
-| 2 | Show routes |
-| 3 | Open the HTTPS dashboard |
-| 4 | Shut down |
-| 5 | Inspect nftables policies and counters |
-| 6 | Clear routing and rule configuration after RESET confirmation |
-| 7 | Change the admin password |
+6. Open **Alerts** to filter local events or …1953 tokens truncated…dmin password |
 | 8 | Restart after confirmation |
 | 9 | Set WAN, LAN and gateway with a default-deny ruleset |
 | 10 | Enroll TOTP |

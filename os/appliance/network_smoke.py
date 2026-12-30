@@ -23,7 +23,7 @@ Q=os.environ.get('QEMU','qemu-system-x86_64')
 port=int(os.environ.get('LAB_PORT_BASE','19450'))
 firmware=os.environ.get('LAB_FIRMWARE','bios')
 if firmware not in ('bios','uefi'):raise ValueError('LAB_FIRMWARE must be bios or uefi')
-opts=['-machine','pc,accel=tcg' if firmware=='bios' else 'q35,accel=tcg','-m','2048','-smp','2','-display','none','-serial','stdio','-monitor','none',
+opts=['-machine','pc,accel=tcg' if firmware=='bios' else 'q35,accel=tcg','-cpu',os.environ.get('LAB_CPU','max'),'-m','2048','-smp','2','-display','none','-serial','stdio','-monitor','none',
       '-drive',f'if=virtio,format=raw,file={disk}','-netdev',f'socket,id=wan,udp=127.0.0.1:{port-5},localaddr=127.0.0.1:{port-4}',
       '-device','virtio-net-pci,netdev=wan,romfile=,mac=52:54:00:00:25:01',
       '-netdev',f'user,id=lan,restrict=on,net=192.168.10.0/24,host=192.168.10.2,hostfwd=tcp:127.0.0.1:{port+3}-192.168.10.1:8443,hostfwd=udp:127.0.0.1:{port+4}-192.168.10.1:53',
