@@ -54,3 +54,38 @@ class RouterChecks(unittest.TestCase):
             r.rpc(dict(op='apply',revision=2,config=None))
         with patch('router.time.monotonic',return_value=51), self.assertRaises(ValueError):
             r.rpc(dict(op='confirm',revision=3))
+
+    def test_admin_placement(self):
+        shared=('eth2',router.address(self.c['lanIP']))
+        router.validate(self.c,self.nic,shared)
+        router.validate(self.c,self.nic,('eth2.30',self.mgmt[1]))
+        for invalid in [('eth1',self.mgmt[1]),('eth1.30',self.mgmt[1]),
+                        ('eth2',self.mgmt[1]),('eth2.30',shared[1])]:
+            with self.assertRaises(ValueError):
+                router.validate(self.c,self.nic,invalid)
+        p=router.policy(self.c,('eth2.30',self.mgmt[1]))
+        self.assertIn('iifname "eth2.30" ip saddr 10.0.2.0/24',p)
+        self.assertFalse(any('"eth1"' in line and '8443' in line for line in p.splitlines()))
+
+    def test_standby(self):
+        self.nic['eth3']='00:10:20:30:40:53'
+        self.c['macs']['eth3']=self.nic['eth3']
+        self.c.update(backups=[dict(nic='eth3',address='10.44.0.15/24',gateway='10.44.0.2')],
+                      static=[dict(nic='eth3',dest='10.90.0.0/16',via='10.44.0.2')])
+        self.c['rules'][0]['via']='eth3'
+        self.c['forwards'][0]['via']='eth3'
+        router.validate(self.c,self.nic,self.mgmt)
+        p=router.policy(self.c,self.mgmt)
+        self.assertEqual(p.count('counter masquerade'),2)
+        self.assertEqual(p.count('8888 counter drop'),1)
+        self.assertIn('iifname "eth3" ip daddr 10.44.0.15',p)
+        for key,new in [('static',[dict(nic='eth3',dest='10.0.2.0/24',via='10.44.0.2')]),
+                        ('static',[dict(nic='eth3',dest='10.90.0.0/16',via='10.45.0.2')]),
+                        ('backups',self.c['backups']*2),('macs',{})]:
+            with self.assertRaises(ValueError):
+                router.validate(dict(self.c,**{key:new}),self.nic,self.mgmt)
+
+    def test_failover(self):
+        for active,streaks,result in [(0,[-2,9],0),(0,[-3,2],1),(1,[3,5],1),(1,[4,5],0),
+                                      (0,[-3,-5],None),(None,[1,2],1),(2,[4,4,6,3],0)]:
+            self.assertEqual(router.uplink.select(active,streaks),result)
