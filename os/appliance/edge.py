@@ -1,4 +1,4 @@
-"""Build 13 optional routing and isolation. Accept structured data only."""
+"""Build 17 optional routing and isolation. Accept structured data only."""
 import base64
 import ipaddress as ip
 import json
@@ -9,11 +9,13 @@ import subprocess
 import time
 
 import lan
+import isolate
+import sys
 import sensor
 
 IP='/usr/bin/ip'
 KEY=Path('/boot/wg.key')
-LEASE=Path('/run/wan.json')
+LEASE=Path('/wanstate/wan.json')
 PRIVATE=[ip.IPv4Network(s) for s in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')]
 check=lan.check
 
@@ -318,24 +320,31 @@ def report(c):
     if c and 'vpn' in c.get('advanced',{}):
         data['vpn']=subprocess.check_output(['wg','show','wg0','public-key'],text=True,timeout=4).strip()
     if c and c.get('advanced',{}).get('dhcpWAN') and LEASE.exists():
-        state=json.loads(LEASE.read_text())
+        state=json.loads(isolate.read(LEASE,1024))
         data['lease']=max(0,int(state.get('expires',0)-time.monotonic()))
     return data
 
 
 def acquire(c):
+    isolate.directory(LEASE.parent,isolate.CLIENT)
     LEASE.unlink(missing_ok=True)
     cmd('link','set',c['wan'],'up')
-    p=subprocess.Popen(['udhcpc','-f','-n','-B','-t','4','-T','2','-i',c['wan'],'-O','router','-s','/wan-hook'],
-                       stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+    p=subprocess.Popen(['udhcpc','-f','-n','-B','-p','/wanstate/pid','-t','4','-T','2','-i',c['wan'],'-O','router','-s','/wan-hook'],
+                       stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,preexec_fn=lambda:isolate.restrict(isolate.CLIENT))
     try:
         for _ in range(480):
             if p.poll() is not None:
                 break
             if LEASE.exists():
-                d=json.loads(LEASE.read_text())
+                d=json.loads(isolate.read(LEASE,1024))
                 if 'wanIP' in d:
-                    return p,dict(c,wanIP=d['wanIP'],gateway=d['gateway'])
+                    check(isolate.check(p.pid,isolate.CLIENT),'Client privilege check failed')
+                    addr=str(ip.IPv4Interface(d['wanIP']))
+                    gw=str(ip.IPv4Address(d['gateway']))
+                    check(type(d.get('expires')) is int and d['expires']>time.monotonic(),'Expired WAN lease')
+                    guard=subprocess.Popen([sys.executable,'-IBS','/lease.py','monitor',c['wan'],addr,gw,str(p.pid)],
+                                           stdin=subprocess.DEVNULL,start_new_session=True)
+                    return {'guard':guard,'client':p},dict(c,wanIP=addr,gateway=gw)
             time.sleep(.1)
         raise ValueError('No valid WAN DHCP lease with subnet, router and lease time')
     except Exception:
