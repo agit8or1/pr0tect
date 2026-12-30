@@ -2,6 +2,13 @@
 
 This log tracks changes to the project.
 
+## Pre-RC1 source development (not yet in Build 19 ISO)
+
+- Added a four-step initial setup guide and a live physical adapter cabling checklist; existing preview and timed trial still control configuration writes.
+- Added searchable DHCP lease and IPv4 neighbor observations, with source filtering and clear presence/identity limitations.
+- Added structured recent firewall log rows with rule index, action, ingress/egress, protocol and endpoints; filter and order by event and inspect raw text. No persistent firewall logging claim.
+- Corrected download links to the HTTPS GitHub Pages downloader and documented the UEFI-only boot requirement.
+
 ## pr0tect OS Build 19 · Development checkpoint
 
 - Added dedicated Interfaces navigation, live physical NIC addresses, speed, duplex, MTU and error/drop counters; moved VLAN configuration to the Interfaces page.
