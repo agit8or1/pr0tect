@@ -1,12 +1,12 @@
-# pr0tect OS 9 · Multi-WAN routing lab
+# pr0tect OS 11 · LAN services and multi-WAN lab
 
-This x86-64 UEFI image installs a static IPv4 router with an authenticated local console and temporary HTTPS management. It is for isolated evaluation. Do not replace a production firewall or connect a public WAN. This image does not contain the standalone Gateway application, Suricata, AI enforcement, a DHCP server, VPN, IPv6 routing or high availability.
+This x86-64 UEFI image installs a static IPv4 router with an authenticated local console and temporary HTTPS management. It is for isolated evaluation. Do not replace a production firewall or connect a public WAN. This image does not contain the standalone Gateway application, Suricata, AI enforcement, VPN, IPv6 routing or high availability.
 
 ## Pick one installation path
 
-- Fresh VM or dedicated test machine — use pr0tect-os-9.iso. Verify the file against pr0tect-os-9-SHA256SUMS.txt from a trusted channel. The ISO is unsigned. The checksums detect corruption but do not authenticate the publisher.
-- Existing compatible lab installation — take a powered-off snapshot or disk backup. Upload pr0tect-9.p0u from the existing update page. Use the same test signing authority. Do not reinstall. A mismatched trust key requires a separately signed package or a clean installation. The package replaces the kernel and initramfs, leaving the installed EFI loader, boot menu and installer unchanged.
-- pr0tect-10.p0u is an optional same-feature test of the new update page. It increments the build number. It is not required to use build 9. Version checks reject same-version and older uploads.
+- Fresh VM or dedicated test machine — use pr0tect-os-11.iso. Verify the file against pr0tect-os-11-SHA256SUMS.txt from a trusted channel. The ISO is unsigned. The checksums detect corruption but do not authenticate the publisher.
+- Existing compatible lab installation — take a powered-off snapshot or disk backup. Upload pr0tect-11.p0u from the existing update page. Use the same test signing authority. Do not reinstall. A mismatched trust key requires a separately signed package or a clean installation. The package replaces the kernel and initramfs, leaving the installed EFI loader, boot menu and installer unchanged.
+- pr0tect-12.p0u is an optional same-feature test of the new update page. It increments the build number. It is not required to use build 11. Version checks reject same-version and older uploads.
 
 ## Hardware and deployment
 
@@ -43,7 +43,7 @@ Control physical, serial and hypervisor console access. Anyone with console acce
 | 9 | Set WAN, LAN and gateway with a default-deny ruleset |
 | 0 | Log out |
 
-Option 9 replaces all rules and mappings. Prefer the dashboard to edit an existing configuration. Use option 6 on the isolated console if a bad configuration blocks management. Neither resets the password. A lost password needs a trusted disk backup or reinstallation. Protect backups as secrets.
+Option 9 replaces all rules, mappings, aliases, LAN services and backup links. Prefer the dashboard to edit an existing configuration. Use option 6 on the isolated console if a bad configuration blocks management. Neither resets the password. A lost password needs a trusted disk backup or reinstallation. Protect backups as secrets.
 
 ## HTTPS dashboard
 
@@ -75,7 +75,29 @@ Review changes checks the generated policy using nftables. Apply starts a 120-se
 | LAN | 172.20.10.1/24 |
 | LAN test host | 172.20.10.2/24, gateway 172.20.10.1 |
 
-Use LAN source 172.20.10.0/24 and destination 192.168.44.1/32 with TCP port 80 and accept. Test a separate mapping from WAN source 192.168.44.1/32 on TCP 8080 to 172.20.10.2 port 80. Check the counters, then remove the test mapping. Assign client addresses and DNS independently.
+Use LAN source 172.20.10.0/24 and destination 192.168.44.1/32 with TCP port 80 and accept. Test a separate mapping from WAN source 192.168.44.1/32 on TCP 8080 to 172.20.10.2 port 80. Check the counters, then remove the test mapping. Assign static client addresses and DNS independently or configure the optional services below.
+
+## Build 11 changes
+
+Build 10 was set aside for upgrade testing. The new settings are optional and remain off when loading a Build 9 configuration. Use an isolated lab with trusted peers only. The signed development bundle replaces the OS in the inactive slot. Back up the VM or disk first. A return to Build 9 after saving Build 11 settings can leave routing disabled because older versions reject unknown fields.
+
+### Services
+
+1. Configure the LAN on Network first. Keep a static IP on the administration workstation outside the lease pool. Use an isolated switch or virtual bridge with no other DHCP server.
+2. Enable DNS on Services. Supply one to three trusted upstream IPv4 addresses reachable through WAN, separated by commas. The LAN router serves TCP and UDP DNS on port 53 and answers gateway.home.arpa locally. Upstream queries are unencrypted. No DNSSEC validation or encrypted upstream transport. Rebinding protection can prevent private split-DNS answers.
+3. Optionally enable DHCP. Choose a contiguous pool of at most 512 addresses, excluding the router and port forward targets. A lease lasts 5 to 10080 minutes. Add up to 64 unique unicast MAC reservations outside the dynamic pool. A reservation does not authenticate a device.
+4. Review the full draft and generated rules. Start the 120-second trial, renew a disposable client and check its gateway and DNS. Confirm or roll back. A client may retain a lease after rollback. Renew test clients manually. Reservations persist on confirmation. Dynamic lease records use RAM and are lost at reboot. Check for conflicts before reconnecting existing clients.
+5. Check the live status and lease table on Services. A stopped service requires administrator attention. Inspect settings and reapply. A startup failure aborts the trial. No automatic service restart or lease replication.
+
+The DNS and DHCP process drops to a dedicated service account. The generated policy limits local service requests to LAN. LAN clients can still contact external DNS servers if your outbound rules permit it. DNS use does not require an outbound web allow rule.
+
+### Firewall aliases
+
+On Aliases, create a named group such as PrivateRanges with 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16. Enter @PrivateRanges as a LAN rule destination. Use explicit exceptions above broader denies. Aliases support up to 32 groups of 32 IPv4 networks each. Names start with a letter and use up to 24 letters, digits or underscores. Matching is case sensitive. The 32 KiB request cap may limit combined configurations. The policy compiler merges overlapping entries. Undefined references are rejected.
+
+### Security review required
+
+The [Debian dnsmasq tracker](https://security-tracker.debian.org/tracker/source-package/dnsmasq) lists unresolved issues for trixie. Treat this as a production blocker. Only use trusted upstreams and clients on isolated networks. DHCPv6, DNSSEC validation, TFTP and relay modes are not configured. This does not resolve all DNS risks. Disable both services when unused.
 
 ## Multi-WAN acceptance checklist
 
@@ -86,7 +108,7 @@ Gateway ARP detects first-hop loss only. An ISP can lose transit while its gatew
 ## Roadmap beyond this lab
 
 1. Add end-to-end gateway probes, policy routing, weighted WAN selection, symmetric NAT replies, link-state alarms, monitor supervision and configuration recovery across OS downgrades.
-2. Add VLAN data interfaces, zones, DHCP client/server/relay, DNS forwarding, IPv6, aliases, schedules, connection limits, shaping, state inspection and targeted state reset.
+2. Add VLAN data interfaces, zones, WAN DHCP client, DHCP relay, IPv6, port and source aliases, schedules, connection limits, shaping, state inspection and targeted state reset.
 3. Add VPN, dynamic routing, redundant peers, encrypted backups, MFA, role-based administration and external audit logs. Test physical NICs and signed boot before production.
 4. Connect signed CVE and rule feeds, asset inventory and Suricata. Retain baseline coverage on unknown assets. Gate model suggestions behind validation, replay, shadow observation, operator approval, audit and rollback. Keep packet forwarding independent of AI.
 
@@ -96,7 +118,7 @@ The supervisor checks Ed25519 signatures, size, version and digest. It writes th
 
 ## Rebuild
 
-Use a disposable non-root Debian 13 amd64 builder with a readable Debian 13 kernel and matching xz-compressed modules, busybox-static, python3.13-minimal, libpython3.13-minimal, libpython3.13-stdlib, openssl, libssl3t64, libzstd1, libbz2-1.0, liblzma5, libffi8, libc6, libexpat1, zlib1g, grub-common, grub-efi-amd64-bin, nftables, libnftables1, libedit2, libmnl0, libnftnl11, libxtables12, libjansson4, libgmp10, libtinfo6, libbsd0, libmd0, iproute2, libbpf1, libelf1t64, libcap2, libselinux1, libpcre2-8-0, xz-utils, cpio, mtools and xorriso. Review package security updates and licensing before each build. From the repository root use a protected directory outside the checkout for the key.
+Use a disposable non-root Debian 13 amd64 builder with a readable Debian 13 kernel and matching xz-compressed modules, busybox-static, python3.13-minimal, libpython3.13-minimal, libpython3.13-stdlib, openssl, libssl3t64, libzstd1, libbz2-1.0, liblzma5, libffi8, libc6, libexpat1, zlib1g, grub-common, grub-efi-amd64-bin, nftables, libnftables1, libedit2, libmnl0, libnftnl11, libxtables12, libjansson4, libgmp10, libtinfo6, libbsd0, libmd0, iproute2, libbpf1, libelf1t64, libcap2, libselinux1, libpcre2-8-0, dnsmasq-base, libdbus-1-3, libhogweed6t64, libidn2-0, libnetfilter-conntrack3, libnettle8t64, libnfnetlink0, libunistring5, libsystemd0, xz-utils, cpio, mtools and xorriso. Review package security updates and licensing before each build. From the repository root use a protected directory outside the checkout for the key.
 
     umask 077
     export SIGNING_KEY="$HOME/protect-lab-signing.pem"
@@ -108,6 +130,6 @@ Use a disposable non-root Debian 13 amd64 builder with a readable Debian 13 kern
 
 Replace KERNEL with your actual supported kernel path. PREFIX may point to a tree of extracted authenticated Debian packages. The build emits the installer, initial bundle and test update in os/dist. To sign the next independently reviewed image use the same key and an increasing version.
 
-    UPDATE_VERSION=11 bash os/appliance/build.sh
+    UPDATE_VERSION=13 bash os/appliance/build.sh
 
 Run python3 os/appliance/smoke.py with pexpect, QEMU x86, SeaBIOS and OVMF installed for a disposable software-emulated VM test. Set LAB_PORT for another loopback port, QEMU_DATA and OVMF for custom firmware paths. This test never targets a physical drive.
