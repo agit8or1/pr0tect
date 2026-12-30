@@ -61,7 +61,7 @@ def login(writable):
     while True:
         name=input('pr0tect login: ')
         key=derive(password('Password: '),record[:16])
-        if hmac.compare_digest(key,record[16:]) and name=='admin':
+        if hmac.compare_digest(key,record[16:]) and name=='admin' and factor(writable):
             return
         failures+=1
         print('Login failed.')
@@ -81,6 +81,8 @@ def menu(version,slot,net):
    3  Open HTTPS management             8  Restart appliance
    4  Power off                         9  Configure WAN and LAN
    5  Firewall rules and counters       0  Log out
+  10  Enroll admin TOTP               11  Open read-only HTTPS
+  12  Promote staged standby
 ''')
     return input('Select option: ').strip()
 
@@ -113,3 +115,38 @@ def setup(net,router):
     except Exception:
         net.rollback()
         raise
+
+
+def otp(seed,step):
+    digest=hmac.digest(seed,step.to_bytes(8,'big'),'sha1')
+    offset=digest[-1]&15
+    return f'{(int.from_bytes(digest[offset:offset+4],"big")&0x7fffffff)%1000000:06d}'
+
+
+def factor(writable,enroll=False):
+    import base64
+    path=DB.with_suffix('.otp')
+    if enroll:
+        if path.exists():
+            raise ValueError('MFA already enrolled')
+        seed=secrets.token_bytes(20)
+        print('Store this TOTP seed securely. SHA1, six digits, 30 seconds.')
+        print(base64.b32encode(seed).decode())
+        last=0
+    elif path.exists():
+        data=path.read_bytes()
+        if len(data)!=28:
+            raise ValueError('Invalid MFA record')
+        seed,last=data[:20],int.from_bytes(data[20:],'big')
+    else:
+        return True
+    code=password('Authenticator code: ')
+    step=int(time.time())//30
+    if step<=last or not hmac.compare_digest(otp(seed,step).encode(),code.encode()):
+        return False
+    with writable():
+        tmp=path.with_suffix('.next')
+        tmp.write_bytes(seed+step.to_bytes(8,'big'))
+        os.sync()
+        tmp.replace(path)
+    return True
