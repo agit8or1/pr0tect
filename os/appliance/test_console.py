@@ -50,3 +50,50 @@ class ManagementListener(TestCase):
         with socket.socket() as second:
             ui.bind_management(second, address)
             second.listen(1)
+
+
+class NetworkWizard(TestCase):
+    def setUp(self):
+        self.nics={'eth0':'52:54:00:00:00:01','eth1':'52:54:00:00:00:02','eth2':'52:54:00:00:00:03'}
+
+    def test_passphrase_rules(self):
+        self.assertTrue(console.strong('simple long phrase'))
+        self.assertTrue(console.strong('  a phrase with spaces  '))
+        for value in ('short',' '*18,'aaaaaaaaaaaaaaaa','abcabcabcabcabcabc'):
+            self.assertFalse(console.strong(value))
+
+    def test_dhcp_and_static_wizard_routes(self):
+        import router
+        for answers,mode in [(['1','1','1','192.168.10.1/24','n'],True),
+                             (['eth0','eth1','2','192.0.2.2/30','192.0.2.1','192.168.10.1/24','y','192.168.10.100','192.168.10.150','1.1.1.1'],False)]:
+            with self.subTest(mode=mode),patch('builtins.input',side_effect=answers),contextlib.redirect_stdout(io.StringIO()):
+                c=console.collect_network(self.nics)
+                self.assertEqual(c['advanced']['dhcpWAN'],mode)
+                self.assertEqual(c['lan'],'eth1')
+                self.assertEqual(c['rules'],[])
+                router.validate(c,self.nics)
+
+    def test_cancel_no_mutation(self):
+        from unittest.mock import Mock
+        net=Mock();net.live=None
+        router=Mock();router.ports.return_value=self.nics
+        with patch('builtins.input',side_effect=['']),contextlib.redirect_stdout(io.StringIO()):
+            console.setup(net,router)
+        net.switch.assert_not_called();net.persist.assert_not_called()
+
+    def test_confirm_and_decline_trial(self):
+        from unittest.mock import Mock
+        for keep in ('y','n'):
+            net=Mock();net.live=None
+            router=Mock();router.ports.return_value=self.nics
+            with patch('builtins.input',side_effect=['1','1','1','192.168.10.1/24','n','y',keep]),patch.object(console.signal,'alarm'),contextlib.redirect_stdout(io.StringIO()):
+                console.setup(net,router)
+            self.assertEqual(net.switch.call_count,1)
+            self.assertEqual(net.persist.call_count,1 if keep=='y' else 0)
+            self.assertEqual(net.rollback.call_count,0 if keep=='y' else 1)
+
+    def test_prefix_retry_and_dotted_netmask(self):
+        with patch('builtins.input',side_effect=['999.1.1.1','192.168.10.1','255.255.255.0']),contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(console.ask_prefix('LAN: ',private=True),'192.168.10.1/24')
+        with patch('builtins.input',side_effect=['192.168.10.0/24','192.168.11.1/24']),contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(console.ask_prefix('LAN: ',private=True),'192.168.11.1/24')
