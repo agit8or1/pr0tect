@@ -1,4 +1,4 @@
-"""Build 11 IPv4 router. Only the supervisor applies generated commands."""
+"""Build 13 IPv4 router. Only the supervisor applies generated commands."""
 import ipaddress as ip
 import json
 import os
@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 import uplink
-import lan
+import lan, edge, sensor
 
 SYS = Path('/sys/class/net')
 FLAG = Path('/proc/sys/net/ipv4/ip_forward')
@@ -46,7 +46,7 @@ def links(c):
 
 
 def validate(c, nics, mgmt=None):
-    require(type(c) is dict and set(c)-{'backups','static','dhcp','dns','aliases'}=={'wan','lan','wanIP','lanIP','gateway','nat','rules','forwards','macs'},
+    require(type(c) is dict and set(c)-{'backups','static','dhcp','dns','aliases','advanced'}=={'wan','lan','wanIP','lanIP','gateway','nat','rules','forwards','macs'},
             'Unexpected configuration fields')
     w,l = c['wan'], c['lan']
     require(isinstance(w,str) and isinstance(l,str) and w!=l and w in nics and l in nics,
@@ -82,6 +82,7 @@ def validate(c, nics, mgmt=None):
             require(addr==b,'Keep the active LAN management address or use a separate console interface')
         else:
             require(all(not x.overlaps(addr.network) for x in networks),'Management subnet overlaps data interface')
+    edge.validate(c,networks,mgmt)
     routes=c.get('static',[])
     require(type(routes) is list and len(routes)<=32,'At most 32 static routes')
     seen=set()
@@ -115,18 +116,12 @@ def validate(c, nics, mgmt=None):
     for r in c['rules']+c['forwards']:
         require(type(r) is dict and r.get('proto') in ('tcp','udp','icmp','any'), 'Unknown protocol')
         require(type(r.get('source')) is str, 'Source CIDR required')
-        src=ip.IPv4Network(r['source'])
         if 'action' in r:
-            require(r.get('via','all') in ['all']+devices[1:] and set(r)-{'via'}=={'proto','source','dest','port','action'} and r['action'] in ('accept','drop')
-                    and type(r['dest']) is str and src.subnet_of(b.network), 'Check LAN source and action')
-            if r['dest'].startswith('@'):
-                require(r['dest'][1:] in aliases,'Unknown destination alias')
-            else:
-                ip.IPv4Network(r['dest'])
-            if r['port'] is not None:
-                require(r['proto'] in ('tcp','udp'), 'Only TCP/UDP have ports')
-                port(r['port'])
+            require(r.get('via','all') in ['all']+devices[1:] and set(r)-{'via','zone','to','schedule','log'}=={'proto','source','dest','port','action'}
+                    and r['action'] in ('accept','drop') and type(r['dest']) is str,'Check rule fields')
+            edge.match(c,r)
         else:
+            ip.IPv4Network(r['source'])
             require(r.get('via',w) in devices[1:] and set(r)-{'via'}=={'proto','source','external','host','internal'} and r['proto'] in ('tcp','udp')
                     and isinstance(r['host'],str), 'Invalid port mapping')
             host=ip.IPv4Address(r['host'])
@@ -140,7 +135,7 @@ def validate(c, nics, mgmt=None):
             'Incorrect rule type')
 
 
-def policy(c, mgmt):
+def policy(c, mgmt, bootstrap=None):
     lines=['add table inet protect','delete table inet protect','add table inet protect']
     def rule(chain, text):
         lines.append(f'add rule inet protect {chain} {text}')
@@ -151,6 +146,8 @@ def policy(c, mgmt):
         require(re.fullmatch(r'eth[0-9]+(?:[.][0-9]{1,4})?',n),'Invalid NIC')
         rule('input',f'iifname "{n}" ip saddr {a.network} ip daddr {a.ip} tcp dport 8443 ct state new,established counter accept')
         rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {a.network} tcp sport 8443 ct state established counter accept')
+    if bootstrap:
+        edge.dhcp_rules(bootstrap,rule)
     if c:
         lan.policy(c,rule)
         for name,items in c.get('aliases',{}).items():
@@ -161,6 +158,7 @@ def policy(c, mgmt):
         rule('forward','ct state invalid counter drop')
         l=c['lan']
         b=address(c['lanIP'])
+        edge.firewall(c,rule,links(c))
         for link in links(c):
             w=link['nic']
             a=address(link['address'])
@@ -169,17 +167,6 @@ def policy(c, mgmt):
             rule('forward',f'iifname "{w}" ip saddr {b.network} counter drop')
             rule('forward',inc+' ct direction reply ct state established,related counter accept')
             rule('forward',out+' ct direction reply ct state established,related counter accept')
-            for r in c['rules']:
-                if r.get('via','all') not in ('all',w):
-                    continue
-                dst=r['dest']
-                target='@dst_'+dst[1:] if dst.startswith('@') else str(ip.IPv4Network(dst))
-                s=f'''{out} ip saddr {ip.IPv4Network(r['source'])} ip daddr {target}'''
-                if r['proto']!='any':
-                    s+=' ip protocol '+r['proto']
-                if r['port'] is not None:
-                    s+=f" {r['proto']} dport {r['port']}"
-                rule('forward',s+' counter '+r['action'])
             for r in c['forwards']:
                 if r.get('via',c['wan'])!=w:
                     continue
@@ -193,8 +180,8 @@ def policy(c, mgmt):
     return '\n'.join(lines)+'\n'
 
 
-def nft(c,mgmt,check=False):
-    commands=policy(c,mgmt)
+def nft(c,mgmt,check=False,bootstrap=None):
+    commands=policy(c,mgmt,bootstrap)
     subprocess.run(['nft']+(['-c'] if check else [])+['-f','-'],input=commands,text=True,check=True,timeout=10)
     return commands
 
@@ -236,6 +223,7 @@ def health():
 class Router:
     def __init__(self,writable):
         self.writable=writable
+        self.ids=self.client=None
         self.service=None
         self.monitor=None
         self.live=self.saved=self.mgmt=None
@@ -249,7 +237,7 @@ class Router:
                 if c:
                     validate(c,ports())
                     self.switch(c)
-                    self.saved=c
+                    self.saved=self.live
             except Exception as e:
                 self.note('Restore failed. Check saved NIC assignments: '+str(e))
                 self.switch(None)
@@ -260,6 +248,10 @@ class Router:
 
     def switch(self,c):
         require(os.getpid()!=1 and Path('/version').is_file(),'Appliance runtime required')
+        FLAG.write_text('0')
+        lan.stop(self.client)
+        lan.stop(self.ids)
+        self.client=self.ids=None
         lan.stop(self.service)
         self.service=None
         if self.monitor:
@@ -270,20 +262,32 @@ class Router:
         FLAG.write_text('0')
         nft(None,self.mgmt)
         old,self.live=self.live,None
+        edge.cleanup(old)
         routes(old,False,self.mgmt)
         try:
+            if c and c.get('advanced',{}).get('dhcpWAN'):
+                nft(None,self.mgmt,bootstrap=c)
+                self.client,c=edge.acquire(c)
+                validate(c,ports(),self.mgmt)
             routes(c,True,self.mgmt)
+            if c:
+                edge.configure(c,self.writable,links(c))
             nft(c,self.mgmt)
             self.service=lan.start(c)
+            self.ids=sensor.start(c)
             if c:
                 FLAG.write_text('1')
                 if c.get('backups'):
                     pairs=[[r['nic'],r['gateway']] for r in links(c)]
-                    self.monitor=subprocess.Popen([sys.executable,'-IB','/uplink.py',json.dumps(pairs)],
+                    self.monitor=subprocess.Popen([sys.executable,'-IB','/uplink.py',json.dumps(pairs),json.dumps(c.get('advanced',{}).get('weights'))],
                         stdin=subprocess.DEVNULL,start_new_session=True)
             self.live=c
             self.revision+=1
         except Exception:
+            lan.stop(self.client)
+            lan.stop(self.ids)
+            self.client=self.ids=None
+            edge.cleanup(c)
             lan.stop(self.service)
             self.service=None
             FLAG.write_text('0')
@@ -315,10 +319,10 @@ class Router:
             path=SYS/name
             devices.append(dict(name=name,mac=mac,state=(path/'operstate').read_text().strip(),
                                 **{k:int((path/'statistics'/k).read_text()) for k in ('rx_bytes','tx_bytes')}))
-        return dict(services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
+        return dict(edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
                     mgmt=self.mgmt[0],address=str(self.mgmt[1]),forward=FLAG.read_text().strip()=='1',
                     remaining=max(0,int(self.until-time.monotonic()+0.99)),
-                    routes=read('ip','route'),policy=read('nft','-n','list','table','inet','protect'),
+                    routes=read('/usr/bin/ip','route'),policy=read('nft','-n','list','table','inet','protect'),
                     uptime=int(float(Path('/proc/uptime').read_text().split()[0])),
                     mem=Path('/proc/meminfo').read_text().splitlines()[:3])
 
@@ -330,11 +334,13 @@ class Router:
         if op in ('preview','apply'):
             require(not self.until,'Resolve the pending change first')
             c=q['config']
+            if type(c) is dict and type(c.get('advanced')) is dict and c['advanced'].get('dhcpWAN') and not c.get('wanIP'):
+                c=dict(c,wanIP='192.0.2.2/30',gateway='192.0.2.1')
             if c is not None:
                 validate(c,ports(),self.mgmt)
             compiled=nft(c,self.mgmt,True)
             if op=='preview':
-                return dict(policy=compiled)
+                return dict(policy=compiled,inspection=sensor.compile_alerts(c['advanced']['inspect']) if c and 'inspect' in c.get('advanced',{}) else None)
             try:
                 self.switch(c)
             except Exception:
