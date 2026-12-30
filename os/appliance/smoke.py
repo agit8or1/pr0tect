@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import ssl
 import tempfile
+import secrets
 import time
 
 import pexpect
@@ -27,7 +28,7 @@ def boot(disk, install=False):
             '-drive', 'if=pflash,format=raw,readonly=on,file=' + FIRMWARE,
             '-drive', 'if=virtio,format=raw,file=' + str(disk)]
     if install:
-        opts += ['-cdrom', str(DIST / 'pr0tect-os-3.iso'), '-boot', 'd']
+        opts += ['-cdrom', str(DIST / 'pr0tect-os-7.iso'), '-boot', 'd']
     if os.environ.get('QEMU_DATA'):
         opts += ['-L', os.environ['QEMU_DATA']]
     with pexpect.spawn('qemu-system-x86_64', opts, timeout=360) as vm:
@@ -36,7 +37,7 @@ def boot(disk, install=False):
 
 
 def upload(vm, bundle, expected):
-    vm.expect_exact('4 Power off')
+    vm.expect_exact('Select option: ')
     vm.sendline('3')
     vm.expect_exact('isolated LAN: ')
     vm.sendline('eth0')
@@ -74,7 +75,26 @@ def upload(vm, bundle, expected):
          **{'X-Token': token, 'Origin': 'https://' + IP + ':8443'})
 
 
+def login(vm, password, first=False):
+    if first:
+        vm.expect_exact('New password: ')
+        vm.sendline(password)
+        vm.expect_exact('Confirm password: ')
+        vm.sendline(password)
+        vm.expect_exact('Password saved.')
+        vm.expect_exact('pr0tect login: ')
+        vm.sendline('admin')
+        vm.expect_exact('Password: ')
+        vm.sendline('invalid')
+        vm.expect_exact('Login failed.')
+    vm.expect_exact('pr0tect login: ')
+    vm.sendline('admin')
+    vm.expect_exact('Password: ')
+    vm.sendline(password)
+
+
 def test(disk):
+    password = secrets.token_urlsafe(24)
     with disk.open('xb') as f:
         f.truncate(1024**3)
     with boot(disk, True) as vm:
@@ -83,33 +103,40 @@ def test(disk):
         vm.expect_exact('Installation verified')
         vm.sendline('')
     print('Offline installation verified', flush=True)
-    update = (DIST / 'pr0tect-4.p0u').read_bytes()
+    update = (DIST / 'pr0tect-8.p0u').read_bytes()
     with boot(disk) as vm:
-        vm.expect_exact('build 3 | slot A | stable A')
+        vm.expect_exact('build 7 | slot A | stable A')
+        login(vm, password, first=True)
         upload(vm, update[:56] + bytes(64) + update[120:], 400)
+        login(vm, password)
         upload(vm, update, 200)
     with boot(disk) as vm:
-        vm.expect_exact('build 4 | slot B | stable A')
+        vm.expect_exact('build 8 | slot B | stable A')
+        login(vm, password)
         vm.expect_exact('Decision:')
         vm.sendline('NO')
     with boot(disk) as vm:
-        vm.expect_exact('build 3 | slot A | stable A')
+        vm.expect_exact('build 7 | slot A | stable A')
         print('Rollback verified', flush=True)
+        login(vm, password)
         upload(vm, update, 200)
     with boot(disk) as vm:
+        login(vm, password)
         vm.expect_exact('Decision:')
         vm.sendline('KEEP')
         vm.expect_exact('Boot committed')
         shutdown(vm)
     with boot(disk) as vm:
-        vm.expect_exact('build 4 | slot B | stable B')
+        vm.expect_exact('build 8 | slot B | stable B')
+        login(vm, password)
         upload(vm, update, 400)
+        login(vm, password)
         shutdown(vm)
     print('Commit and replay refusal verified')
 
 
 def shutdown(vm):
-    vm.expect_exact('4 Power off')
+    vm.expect_exact('Select option: ')
     vm.sendline('4')
     vm.expect_exact('Press Enter')
     vm.sendline('')
