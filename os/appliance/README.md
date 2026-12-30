@@ -1,32 +1,77 @@
-# pr0tect OS | Installation and signed update lab
+# pr0tect OS 7 · Routing lab
 
-**Isolated VM only.** This replaces the RAM demonstration for installation testing. It boots a Debian 13 kernel and a minimal custom initramfs. It does not run the Gateway UI, route traffic, inspect packets or implement the production appliance roadmap. Do not replace a firewall, connect a WAN or use any existing disk. Treat access to the VM console and hypervisor as root access.
+This x86-64 UEFI image installs a static IPv4 router with an authenticated local console and temporary HTTPS management. It is for isolated evaluation. Do not replace a production firewall or connect a public WAN. This image does not contain the standalone Gateway application, Suricata, AI enforcement, a DHCP server, VPN, IPv6 routing or high availability.
 
-Build 3 adds an nftables host policy. Console option 5 shows the rules. With maintenance closed, input, output and forwarding default to drop. Opening maintenance permits TCP 8443 from the selected private subnet and established replies on the chosen NIC. Use an isolated VLAN. Forwarding stays disabled. The appliance is still a lab system.
+## Pick one installation path
 
-If you already installed the previous lab ISO and kept the same test trust key, use its temporary HTTPS update page to upload pr0tect-3.p0u instead of reinstalling. Snapshot the VM first. For a new installation use the ISO directly.
+- Fresh VM or dedicated test machine — use pr0tect-os-7.iso. Verify the file against pr0tect-os-7-SHA256SUMS.txt from a trusted channel. The ISO is unsigned. The checksums detect corruption but do not authenticate the publisher.
+- Existing compatible lab installation — take a powered-off snapshot or disk backup. Upload pr0tect-7.p0u from the existing update page. Use the same test signing authority. Do not reinstall. A mismatched trust key requires a separately signed package or a clean installation. The package replaces the kernel and initramfs, leaving the installed EFI loader, boot menu and installer unchanged.
+- pr0tect-8.p0u is an optional same-feature test of the new update page. It increments the build number. It is not required to use build 7. Version checks reject same-version and older uploads.
 
-## Install on a disposable Proxmox VM
+## Hardware and deployment
 
-1. Verify the ISO and update file against the checksums from your trusted build. Store a copy of the ISO outside the VM.
-2. Create a new x86-64 VM using q35, OVMF UEFI, a fresh EFI variables disk without pre-enrolled keys, 2 vCPUs, 2 GiB RAM, a serial port (socket), one new empty VirtIO Block disk (1 GiB or larger, 512-byte sectors) and one VirtIO NIC on an isolated management segment. No other data disks. VirtIO SCSI, SATA disks, BIOS and Secure Boot are unsupported by this installer. Do not change the firmware settings of an existing machine.
-3. Attach pr0tect-os-3.iso as a virtual CD. Use serial terminal 0 at 115200 or choose local console at GRUB on each boot. Only serial was exercised in QEMU. The read-only preflight may take a while in software emulation. The installer checks /dev/vda, rejects /dev/vdb and checks that the first 385 MiB are zero. It cannot establish ownership or exclude all other storage types.
-4. Check the target size. Typing ERASE vda writes a new partition table and disk image to the first 385 MiB. All other input cancels. Wait for the verification result, then press Enter to shut down. Eject the ISO, put the VirtIO disk first and start the VM. Expect build 3, slot A. No network listener should be active.
-5. Use console option 1 to identify the NIC and verify its MAC against the VM configuration. Option 2 runs synthetic policy examples. Option 3 opens a temporary OS maintenance site. Option 4 powers down.
+Use 2 or more x86-64 cores, 2 GiB or more RAM and one dedicated empty internal disk (1 GiB or larger recommended). Use UEFI with Secure Boot off in the isolated lab. No BIOS or 4Kn support. Use three independent wired NICs on separate networks. First map management, then WAN and LAN. Keep management completely separate from WAN. Record each MAC address. All three networks must be distinct.
 
-## Update from the appliance UI
+**Proxmox and similar VMs**
 
-Select 3 and type the management NIC name, then an unused private address with prefix on the isolated LAN, for example 192.168.50.10/24. Use another system on that same subnet. No DNS, gateway or Internet access is required. Verify the displayed SHA-256 certificate fingerprint in your browser before entering any credentials. Stop on mismatch. Sign in as admin with the random password printed on the console. Use a private browser session, close it afterwards and protect console recordings. The certificate and password are ephemeral. Reopen from the console if the window expires.
+Use q35, OVMF, an EFI variables disk without pre-enrolled keys, serial port 0 as a socket and a blank VirtIO Block drive. Attach three VirtIO NICs on isolated bridges. Map them to management, simulated WAN and LAN respectively. Attach the ISO as a CD and explicitly put the CD first for setup. After installation remove it and select the data disk as the first boot device. Do not boot into the firmware shell.
 
-Choose pr0tect-4.p0u in System update. Select Verify, install and restart. Confirm only when ready for VM downtime. The UI accepts one upload per maintenance window. Build 4 is a signed upgrade exercise of the same application with a new version number. These files do not update the independent Gateway, EFI loader or firmware. There is no live public release feed.
+**Dedicated hardware**
 
-GRUB consumes the trial flag before starting the candidate. At the console check the slot and version, then type KEEP within 120 seconds to commit. Anything else requests reboot to the stable slot. If startup hangs before reaching this prompt, reset the disposable VM to boot the stable slot. If the boot record or disk is damaged, restore a known-good snapshot. No hardware watchdog, state migration, verified boot or transactional filesystem recovery is claimed. Take a snapshot before each change. A single FAT boot volume remains a common failure point.
+Use a spare test machine. Disconnect all unrelated disks. Write the ISO as a raw disk image to a spare USB drive using a trusted imaging utility. This erases the USB drive. Select its UEFI entry from the firmware boot menu. Choose the local-console GRUB entry for a keyboard and display, or use serial 115200 8N1. The first entry defaults to serial. Choose local on subsequent boots if needed. The installed disk uses an MBR type EF boot partition. Firmware compatibility varies. Raw USB boot is intended for installation only. The installer deliberately omits USB mass-storage drivers.
 
-## Security boundaries
+Driver families included are AHCI/SATA, NVMe, VirtIO Block and SCSI, Intel e1000/e1000e, igb, igc, ixgbe and i40e, Realtek r8169 and VMware vmxnet3, plus xHCI/EHCI and standard HID keyboards. The image does not bundle additional vendor firmware. Driver inclusion is not evidence of device compatibility. Check NIC discovery at the console before connecting any uplink. An optional Hyper-V module can report unavailable on other platforms.
 
-The boot partition normally mounts read-only, nodev, nosuid and noexec. The network stays unconfigured until console selection. No SSH, default login, DHCP server, remote shell, forwarding or external AI. IPv6 is disabled for this lab. The init script restricts redirects, kernel pointers, logs, module insertion after boot, unprivileged BPF and kexec. The TLS 1.3 handler drops privileges, sets no_new_privs and checks host, origin, per-session token, credentials, upload size and timeout. The supervisor verifies Ed25519 signatures over the format identifier, monotonic version, lengths and SHA-256 digest before writing the inactive kernel and initramfs. On failure check the console. Never trust an image solely on its filename.
+**Install**
 
-The initial ISO is unsigned. The included test update is tied to this ISO's laboratory public key. The private key is excluded. For your own continuing channel build a fresh ISO with your offline signing key. Do not reuse a demo key or distribute secrets. The signing key authorizes arbitrary kernel and userspace changes. Protect it independently. Disk or console access can subvert this lab image. This is not a secure-boot chain, a network isolation boundary, or a production hardening certification.
+The installer looks for one supported nonremovable disk and checks its logical sector size, initial 385 MiB and last 64 KiB. This cannot prove the disk is empty. Never use a disk containing wanted data. Verify model, identifier, sector count and target name, then type the exact ERASE phrase shown. Press Enter otherwise to cancel. The installer writes a partition table and 385 MiB image. Wait for readback verification and shut down. Remove setup media. Select the installed disk at next boot.
+
+## Console and recovery
+
+Control physical, serial and hypervisor console access. Anyone with console access before enrollment could claim the administrator account. Set a unique 15–128 character passphrase and repeat it. Sign in as admin with that password. No default password or SSH service. The boot volume stores a salted PBKDF2 verifier. The local menu locks after five minutes waiting for input. Failed logins incur escalating delays. Do not record credentials or console output containing temporary web passwords.
+
+| Option | Function |
+| --- | --- |
+| 1 | List interface addresses and MACs |
+| 2 | Show routes |
+| 3 | Open the HTTPS dashboard |
+| 4 | Shut down |
+| 5 | Inspect nftables policies and counters |
+| 6 | Clear routing and rule configuration after RESET confirmation |
+| 7 | Change the admin password |
+| 8 | Restart after confirmation |
+| 9 | Set WAN, LAN and gateway with a default-deny ruleset |
+| 0 | Log out |
+
+Option 9 replaces all rules and mappings. Prefer the dashboard to edit an existing configuration. Use option 6 on the isolated console if a bad configuration blocks management. Neither resets the password. A lost password needs a trusted disk backup or reinstallation. Protect backups as secrets.
+
+## HTTPS dashboard
+
+Choose option 3 and enter a dedicated management NIC and unused private IPv4/prefix. From a workstation on that subnet open the printed HTTPS URL on port 8443. Verify the SHA-256 fingerprint at the console before entering credentials. Use admin and the new random web password printed for that session. The certificate and web password expire with that session. Use a private browser window. Close it after use. The console is occupied during the management window. The dashboard closes after approximately 30 minutes, a completed upload or repeated authentication failures. Configured routing continues. Return to the console for a fresh session.
+
+- Overview shows link state, addresses, traffic totals, forwarding, uptime, routes and recent changes.
+- Network sets separate static WAN and LAN addresses and an on-link WAN gateway. Enable routing here before reviewing any rules. A disabled draft clears the network configuration when committed.
+- Firewall uses ordered first-match LAN-to-WAN rules. Set source and destination IPv4 CIDRs, protocol and optional single destination port. A blank port matches any port. Unmatched traffic is denied. There is no automatic outbound allow.
+- NAT supports outbound masquerading and source-restricted inbound TCP/UDP port mappings. Each mapping creates its matching inbound permission. Port 8443 stays reserved. The upstream needs a return route when masquerading is off. Existing tracked connections may persist after policy edits.
+- Diagnostics displays active rules, packet counters, memory and current-boot configuration events. Counters reset on policy replacement.
+- Updates accepts a newer signed .p0u file. Confirm downtime, wait for verification and use the console to finish.
+
+Review changes checks the generated policy using nftables. Apply starts a 120-second trial. Test connectivity and choose Keep changes, or roll back. Changes apply as one configuration and can temporarily interrupt traffic. If confirmation expires the previous policy is restored. Saved WAN/LAN assignments require matching device names and MACs on reboot. Reassign in the console if the hardware changes. The boot partition normally stays read-only.
+
+### Isolated example
+
+| Role | Address |
+| --- | --- |
+| Management | 10.0.2.15/24 |
+| WAN | 192.168.44.2/24, gateway 192.168.44.1 |
+| LAN | 172.20.10.1/24 |
+| LAN test host | 172.20.10.2/24, gateway 172.20.10.1 |
+
+Use LAN source 172.20.10.0/24 and destination 192.168.44.1/32 with TCP port 80 and accept. Test a separate mapping from WAN source 192.168.44.1/32 on TCP 8080 to 172.20.10.2 port 80. Check the counters, then remove the test mapping. Assign client addresses and DNS independently.
+
+## Update safety
+
+The supervisor checks Ed25519 signatures, size, version and digest. It writes the inactive kernel and initramfs and verifies readback before a trial restart. On first upgrade from an older lab image, enroll the local password. Complete login within four minutes of trial start, then enter KEEP within 120 seconds. Declining reboots to the stable slot. If boot hangs, reset the VM or machine. There is no hardware watchdog. Both slots share a FAT volume and one loader. Boot files and the password database can be modified by someone with raw disk access. Earlier builds lack the new login gate. Preserve a trusted offline backup. Secure Boot, encrypted state, independent audit and production signing are outstanding.
 
 ## Rebuild
 
@@ -42,6 +87,6 @@ Use a disposable non-root Debian 13 amd64 builder with a readable Debian 13 kern
 
 Replace KERNEL with your actual supported kernel path. PREFIX may point to a tree of extracted authenticated Debian packages. The build emits the installer, initial bundle and test update in os/dist. To sign the next independently reviewed image use the same key and an increasing version.
 
-    UPDATE_VERSION=5 bash os/appliance/build.sh
+    UPDATE_VERSION=9 bash os/appliance/build.sh
 
 Run python3 os/appliance/smoke.py with pexpect, QEMU x86, SeaBIOS and OVMF installed for a disposable software-emulated VM test. Set LAB_PORT for another loopback port, QEMU_DATA and OVMF for custom firmware paths. This test never targets a physical drive.
