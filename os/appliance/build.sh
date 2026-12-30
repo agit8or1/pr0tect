@@ -12,7 +12,10 @@ iso=$work/iso
 k=$(basename "${KERNEL:?}" | sed 's/^vmlinuz-//')
 mkdir -p "$r"/{bin,modules,proc,sys,dev,lib64,boot,usr/bin,usr/lib/x86_64-linux-gnu,run,tmp} "$iso"/{boot,EFI/BOOT,licenses}
 install -m755 init "$r/init"
-cp "$prefix/usr/bin/busybox" "$r/bin/"
+bb=${BUSYBOX_DIR:?run build-busybox.sh first}
+cp "$bb/busybox" "$r/bin/"
+mkdir -p "$iso/source"
+cp "$bb"/busybox_*.tar.* "$bb/busybox.config" build-busybox.sh build-relay.sh "$bb"/dhcp-helper_*.tar.* "$iso/source/"
 n=0
 for name in virtio_blk failover net_failover virtio_net fat vfat nls_cp437 nls_ascii nls_utf8 \
   scsi_common scsi_mod libata libahci ahci nvme-auth nvme-core nvme sd_mod virtio_scsi \
@@ -31,7 +34,7 @@ for name in crc32c_generic libcrc32c nfnetlink nf_defrag_ipv4 nf_defrag_ipv6 nf_
 done
 cp "$prefix/usr/sbin/nft" "$r/usr/bin/"
 cp "$prefix/usr/bin/ip" "$r/usr/bin/"
-cp "$prefix/usr/sbin/"{unbound,dhcp-helper} "$r/usr/bin/"
+cp "$prefix/usr/sbin/unbound" "$bb/dhcp-helper" "$r/usr/bin/"
 mkdir -p "$r/etc"
 echo 'lan:x:65533:65533:LAN services:/:/bin/false' > "$r/etc/passwd"
 echo 'lan:x:65533:' > "$r/etc/group"
@@ -42,7 +45,7 @@ echo 'ids:x:65532:65532:Passive IDS:/:/bin/false' >> "$r/etc/passwd"
 echo 'ids:x:65532:' >> "$r/etc/group"
 install -m755 lease.py "$r/lease.py"
 install -m755 wan-hook "$r/wan-hook"
-cp software edge.py sensor.py lan.py uplink.py console.py control.py ui.py router.py dashboard.html "$r/"
+cp migration.js software isolate.py edge.py sensor.py lan.py uplink.py console.py control.py ui.py router.py dashboard.html "$r/"
 cp ../preview.py "$r/"
 cp "$prefix/usr/bin/"{openssl,python3.13} "$r/usr/bin/"
 for lib in libcap-ng.so.0 libevent-2.1.so.7 libevent_core-2.1.so.7 libevent_pthreads-2.1.so.7 libfdt.so.1 libgcc_s.so.1 libhiredis.so.1.1.0 libhs.so.5 libpython3.13.so.1.0 libnghttp2.so.14 libprotobuf-c.so.1 libhwloc.so.15 libudev.so.1 libunwind.so.8 librte_argparse.so.26 liblz4.so.1 libmagic.so.1 libmaxminddb.so.0 libnet.so.9 libnetfilter_log.so.1 libnetfilter_queue.so.1 libnuma.so.1 libpcap.so.0.8 librte_bus_pci.so.26 librte_bus_vdev.so.26 librte_eal.so.26 librte_ethdev.so.26 librte_hash.so.26 librte_ip_frag.so.26 librte_kvargs.so.26 librte_log.so.26 librte_mbuf.so.26 librte_mempool.so.26 librte_meter.so.26 librte_net.so.26 librte_net_bond.so.26 librte_pci.so.26 librte_rcu.so.26 librte_ring.so.26 librte_sched.so.26 librte_telemetry.so.26 libstdc++.so.6 libxdp.so.1 libxxhash.so.0 libyaml-0.so.2 libdbus-1.so.3 libidn2.so.0 libnetfilter_conntrack.so.3 libnettle.so.8 libhogweed.so.6 libsystemd.so.0 libunistring.so.5 libnfnetlink.so.0 libc.so.6 libm.so.6 libz.so.1 libexpat.so.1 ld-linux-x86-64.so.2 libssl.so.3 libcrypto.so.3 libzstd.so.1 libbz2.so.1.0 liblzma.so.5 libffi.so.8 libnftables.so.1 libedit.so.2 libmnl.so.0 libnftnl.so.11 libxtables.so.12 libjansson.so.4 libgmp.so.10 libtinfo.so.6 libbsd.so.0 libmd.so.0 libselinux.so.1 libbpf.so.1 libelf.so.1 libcap.so.2 libpcre2-8.so.0; do
@@ -80,7 +83,7 @@ PY
  cat "$work/header" "$work/sig" "$KERNEL" "$work/initrd" >"$out/pr0tect-$1.p0u"
 }
 if [ -n "${UPDATE_VERSION:-}" ]; then bundle "$UPDATE_VERSION"; exit 0; fi
-bundle 15
+bundle 17
 efi disk.cfg "$work/loader"
 truncate -s 385M "$work/disk"
 python3 - "$work/disk" "$work/env" <<'PY'
@@ -110,5 +113,5 @@ mcopy -si "$work/efi.img" "$iso/EFI" ::
 for p in libcap-ng0 libevent-2.1-7t64 libevent-core-2.1-7t64 libevent-pthreads-2.1-7t64 libfdt1 libgcc-s1 libhiredis1.1.0 libhwloc15 libvectorscan5 libunwind8 libudev1 librte-argparse26 liblz4-1 libmagic1t64 libmaxminddb0 libnet9 libnetfilter-log1 libnetfilter-queue1 libnuma1 libpcap0.8t64 librte-bus-pci26 librte-bus-vdev26 librte-eal26 librte-ethdev26 librte-hash26 librte-ip-frag26 librte-kvargs26 librte-log26 librte-mbuf26 librte-mempool26 librte-meter26 librte-net-bond26 librte-net26 librte-pci26 librte-rcu26 librte-ring26 librte-sched26 librte-telemetry26 libstdc++6 libxdp1 libxxhash0 libyaml-0-2 suricata wireguard-tools unbound dhcp-helper libpython3.13 libnghttp2-14 libprotobuf-c1 libdbus-1-3 libhogweed6t64 libidn2-0 libnetfilter-conntrack3 libnettle8t64 libnfnetlink0 libunistring5 libsystemd0 linux-image-"$k" busybox-static grub-common grub-efi-amd64-bin libc6 libexpat1 zlib1g python3.13-minimal libpython3.13-minimal libpython3.13-stdlib openssl libssl3t64 libzstd1 libbz2-1.0 liblzma5 libffi8 nftables libnftables1 libedit2 libmnl0 libnftnl11 libxtables12 libjansson4 libgmp10 libtinfo6 libbsd0 libmd0 iproute2 libbpf1 libelf1t64 libcap2 libselinux1 libpcre2-8-0; do
  cp -L "$prefix/usr/share/doc/$p/copyright" "$iso/licenses/$p.txt"
 done
-xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-15.iso" -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
-bundle 16
+xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-17.iso" -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
+bundle 18
