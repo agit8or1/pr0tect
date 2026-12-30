@@ -1,11 +1,13 @@
-"""Build 5 IPv4 router. Only the supervisor applies generated commands."""
+"""Build 9 IPv4 router. Only the supervisor applies generated commands."""
 import ipaddress as ip
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import time
+import uplink
 
 SYS = Path('/sys/class/net')
 FLAG = Path('/proc/sys/net/ipv4/ip_forward')
@@ -38,23 +40,62 @@ def address(s):
     return a
 
 
+def links(c):
+    return [dict(nic=c['wan'],address=c['wanIP'],gateway=c['gateway'])]+c.get('backups',[])
+
+
 def validate(c, nics, mgmt=None):
-    require(type(c) is dict and set(c)=={'wan','lan','wanIP','lanIP','gateway','nat','rules','forwards','macs'},
+    require(type(c) is dict and set(c)-{'backups','static'}=={'wan','lan','wanIP','lanIP','gateway','nat','rules','forwards','macs'},
             'Unexpected configuration fields')
     w,l = c['wan'], c['lan']
     require(isinstance(w,str) and isinstance(l,str) and w!=l and w in nics and l in nics,
             'Choose separate WAN and LAN interfaces')
-    require(c['macs']=={i:nics[i] for i in (w,l)} and nics[w]!=nics[l], 'Interface identity changed')
+
     a,b = address(c['wanIP']),address(c['lanIP'])
     require(any(b.network.subnet_of(n) for n in PRIVATE), 'Use a private LAN')
     require(not a.network.overlaps(b.network), 'WAN and LAN overlap')
+    backups=c.get('backups',[])
+    require(type(backups) is list and len(backups)<=3,'At most three standby WANs')
+    devices=[l]
+    networks=[b.network]
+    for row in backups:
+        require(type(row) is dict and set(row)=={'nic','address','gateway'},'Invalid backup WAN')
+    for link in links(c):
+        nic=link['nic']
+        require(type(nic) is str and nic in nics and nic not in devices,'Each interface must be distinct')
+        iface=address(link['address'])
+        require(not any(n.overlaps(iface.network) for n in networks),'Connected networks must not overlap')
+        require(type(link['gateway']) is str,'Invalid gateway')
+        gw=ip.IPv4Address(link['gateway'])
+        require(gw in iface.network and gw not in (iface.ip,iface.network.network_address,iface.network.broadcast_address),
+                'Gateway must be a different on-link host')
+        devices.append(nic)
+        networks.append(iface.network)
+    require(c['macs']=={i:nics[i] for i in devices} and len({nics[i] for i in devices})==len(devices),
+            'Interface identity changed')
     if mgmt:
-        require(mgmt[0] not in (w,l) and all(not x.network.overlaps(mgmt[1].network) for x in (a,b)),
-                'Management requires a dedicated NIC and subnet')
-    require(isinstance(c['gateway'],str), 'Gateway must be IPv4')
-    gw = ip.IPv4Address(c['gateway'])
-    require(gw in a.network and gw not in (a.ip,a.network.network_address,a.network.broadcast_address),
-            'Use another host on the WAN as gateway')
+        m,addr=mgmt
+        parent=m.split('.')[0]
+        require(parent not in devices[1:], 'Management cannot use a WAN or a WAN trunk')
+        if m==l:
+            require(addr==b,'Keep the active LAN management address or use a separate console interface')
+        else:
+            require(all(not x.overlaps(addr.network) for x in networks),'Management subnet overlaps data interface')
+    routes=c.get('static',[])
+    require(type(routes) is list and len(routes)<=32,'At most 32 static routes')
+    seen=set()
+    for row in routes:
+        require(type(row) is dict and set(row)=={'dest','via','nic'} and all(type(x) is str for x in row.values()),
+                'Invalid route fields')
+        require(row['nic'] in devices[1:],'Select a WAN for each static route')
+        idx=devices.index(row['nic'])
+        dst=ip.IPv4Network(row['dest'])
+        via=ip.IPv4Address(row['via'])
+        require(dst not in seen and dst.prefixlen and all(not dst.overlaps(n) for n in networks)
+                and (not mgmt or not dst.overlaps(mgmt[1].network)), 'Overlapping or duplicate route')
+        require(via in networks[idx] and via not in (networks[idx].network_address,networks[idx].broadcast_address,
+                address(links(c)[idx-1]['address']).ip),'Static next hop must be on link')
+        seen.add(dst)
     require(type(c['nat']) is bool, 'Invalid NAT setting')
     for key in ('rules','forwards'):
         require(type(c[key]) is list and len(c[key])<=64,'Maximum 64 entries per list')
@@ -64,19 +105,19 @@ def validate(c, nics, mgmt=None):
         require(type(r.get('source')) is str, 'Source CIDR required')
         src=ip.IPv4Network(r['source'])
         if 'action' in r:
-            require(set(r)=={'proto','source','dest','port','action'} and r['action'] in ('accept','drop')
+            require(r.get('via','all') in ['all']+devices[1:] and set(r)-{'via'}=={'proto','source','dest','port','action'} and r['action'] in ('accept','drop')
                     and type(r['dest']) is str and src.subnet_of(b.network), 'Check LAN source and action')
             ip.IPv4Network(r['dest'])
             if r['port'] is not None:
                 require(r['proto'] in ('tcp','udp'), 'Only TCP/UDP have ports')
                 port(r['port'])
         else:
-            require(set(r)=={'proto','source','external','host','internal'} and r['proto'] in ('tcp','udp')
+            require(r.get('via',w) in devices[1:] and set(r)-{'via'}=={'proto','source','external','host','internal'} and r['proto'] in ('tcp','udp')
                     and isinstance(r['host'],str), 'Invalid port mapping')
             host=ip.IPv4Address(r['host'])
             require(host in b.network and host not in (b.ip,b.network.network_address,b.network.broadcast_address),
                     'Choose a LAN host')
-            k=r['proto'],port(r['external'])
+            k=r['proto'],port(r['external']),r.get('via',w)
             require(k not in seen and k[1]!=8443, 'Duplicate mapping or reserved maintenance port')
             seen.add(k)
             port(r['internal'])
@@ -92,34 +133,41 @@ def policy(c, mgmt):
         lines.append(f'add chain inet protect {chain} {{ type filter hook {chain} priority 0; policy drop; }}')
     if mgmt:
         n,a=mgmt
-        require(re.fullmatch('eth[0-9]+',n),'Invalid NIC')
+        require(re.fullmatch(r'eth[0-9]+(?:[.][0-9]{1,4})?',n),'Invalid NIC')
         rule('input',f'iifname "{n}" ip saddr {a.network} ip daddr {a.ip} tcp dport 8443 ct state new,established counter accept')
         rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {a.network} tcp sport 8443 ct state established counter accept')
     if c:
-        w,l=c['wan'],c['lan']
-        a,b=address(c['wanIP']),address(c['lanIP'])
-        out=f'iifname "{l}" oifname "{w}" ip saddr {b.network}'
-        inc=f'iifname "{w}" oifname "{l}" ip daddr {b.network}'
         lines.extend(['add chain inet protect pre { type nat hook prerouting priority dstnat; }',
                       'add chain inet protect post { type nat hook postrouting priority srcnat; }'])
         rule('forward','ct state invalid counter drop')
-        rule('forward',f'iifname "{w}" ip saddr {b.network} counter drop')
-        rule('forward',inc+' ct direction reply ct state established,related counter accept')
-        rule('forward',out+' ct direction reply ct state established,related counter accept')
-        for r in c['rules']:
-            s=f'''{out} ip saddr {ip.IPv4Network(r['source'])} ip daddr {ip.IPv4Network(r['dest'])}'''
-            if r['proto']!='any':
-                s+=' ip protocol '+r['proto']
-            if r['port'] is not None:
-                s+=f" {r['proto']} dport {r['port']}"
-            rule('forward',s+' counter '+r['action'])
-        for r in c['forwards']:
-            p=r['proto']
-            client=ip.IPv4Network(r['source'])
-            rule('pre',f'''iifname "{w}" ip daddr {a.ip} ip saddr {client} {p} dport {r['external']} counter dnat ip to {r['host']}:{r['internal']}''')
-            rule('forward',f'''iifname "{w}" oifname "{l}" ct status dnat ip saddr {client} ip daddr {r['host']} {p} dport {r['internal']} ct original proto-dst {r['external']} counter accept''')
-        if c['nat']:
-            rule('post',out.split(' ',2)[2]+' counter masquerade')
+        l=c['lan']
+        b=address(c['lanIP'])
+        for link in links(c):
+            w=link['nic']
+            a=address(link['address'])
+            out=f'iifname "{l}" oifname "{w}" ip saddr {b.network}'
+            inc=f'iifname "{w}" oifname "{l}" ip daddr {b.network}'
+            rule('forward',f'iifname "{w}" ip saddr {b.network} counter drop')
+            rule('forward',inc+' ct direction reply ct state established,related counter accept')
+            rule('forward',out+' ct direction reply ct state established,related counter accept')
+            for r in c['rules']:
+                if r.get('via','all') not in ('all',w):
+                    continue
+                s=f'''{out} ip saddr {ip.IPv4Network(r['source'])} ip daddr {ip.IPv4Network(r['dest'])}'''
+                if r['proto']!='any':
+                    s+=' ip protocol '+r['proto']
+                if r['port'] is not None:
+                    s+=f" {r['proto']} dport {r['port']}"
+                rule('forward',s+' counter '+r['action'])
+            for r in c['forwards']:
+                if r.get('via',c['wan'])!=w:
+                    continue
+                p=r['proto']
+                client=ip.IPv4Network(r['source'])
+                rule('pre',f'''iifname "{w}" ip daddr {a.ip} ip saddr {client} {p} dport {r['external']} counter dnat ip to {r['host']}:{r['internal']}''')
+                rule('forward',f'''iifname "{w}" oifname "{l}" ct status dnat ip saddr {client} ip daddr {r['host']} {p} dport {r['internal']} ct original proto-dst {r['external']} counter accept''')
+            if c['nat']:
+                rule('post',out.split(' ',2)[2]+' counter masquerade')
     rule('forward','counter drop')
     return '\n'.join(lines)+'\n'
 
@@ -134,24 +182,40 @@ def ipcmd(*args):
     subprocess.run(['ip',*args],check=True,timeout=6)
 
 
-def routes(c,enable):
+def routes(c,enable,mgmt):
     if not c:
         return
-    for role in ('wan','lan'):
-        n=c[role]
+    for row in links(c)+[dict(nic=c['lan'],address=c['lanIP'])]:
+        n=row['nic']
+        if mgmt and n==mgmt[0]:
+            continue
         if enable:
-            ipcmd('addr','add',c[role+'IP'],'dev',n)
+            ipcmd('addr','add',row['address'],'dev',n)
             ipcmd('link','set',n,'up')
         else:
-            ipcmd('link','set',n,'down')
+            if not mgmt or n!=mgmt[0].split('.')[0]:
+                ipcmd('link','set',n,'down')
             ipcmd('addr','flush','dev',n)
     if enable:
         ipcmd('route','add','default','via',c['gateway'],'dev',c['wan'])
+        for r in c.get('static',[]):
+            ipcmd('route','add',r['dest'],'via',r['via'],'dev',r['nic'])
+
+
+def health():
+    try:
+        data=json.loads(uplink.REPORT.read_text())
+        if time.monotonic()-data['at']<20:
+            return data
+    except (OSError,ValueError,KeyError):
+        pass
+    return None
 
 
 class Router:
     def __init__(self,writable):
         self.writable=writable
+        self.monitor=None
         self.live=self.saved=self.mgmt=None
         self.until=0
         self.revision=0
@@ -174,21 +238,30 @@ class Router:
 
     def switch(self,c):
         require(os.getpid()!=1 and Path('/version').is_file(),'Appliance runtime required')
+        if self.monitor:
+            self.monitor.terminate()
+            self.monitor.wait(timeout=6)
+            self.monitor=None
+        uplink.REPORT.unlink(missing_ok=True)
         FLAG.write_text('0')
         nft(None,self.mgmt)
         old,self.live=self.live,None
-        routes(old,False)
+        routes(old,False,self.mgmt)
         try:
-            routes(c,True)
+            routes(c,True,self.mgmt)
             nft(c,self.mgmt)
             if c:
                 FLAG.write_text('1')
+                if c.get('backups'):
+                    pairs=[[r['nic'],r['gateway']] for r in links(c)]
+                    self.monitor=subprocess.Popen([sys.executable,'-IB','/uplink.py',json.dumps(pairs)],
+                        stdin=subprocess.DEVNULL,start_new_session=True)
             self.live=c
             self.revision+=1
         except Exception:
             FLAG.write_text('0')
             nft(None,self.mgmt)
-            routes(c,False)
+            routes(c,False,self.mgmt)
             raise
 
     def rollback(self):
@@ -215,7 +288,7 @@ class Router:
             path=SYS/name
             devices.append(dict(name=name,mac=mac,state=(path/'operstate').read_text().strip(),
                                 **{k:int((path/'statistics'/k).read_text()) for k in ('rx_bytes','tx_bytes')}))
-        return dict(config=self.live,revision=self.revision,events=self.events,nics=devices,
+        return dict(health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
                     mgmt=self.mgmt[0],address=str(self.mgmt[1]),forward=FLAG.read_text().strip()=='1',
                     remaining=max(0,int(self.until-time.monotonic()+0.99)),
                     routes=read('ip','route'),policy=read('nft','-n','list','table','inet','protect'),
