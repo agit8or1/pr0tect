@@ -19,17 +19,18 @@ static int scan(int fd, uint64_t offset, uint64_t bytes, int progress)
     if (lseek(fd, (off_t)offset, SEEK_SET) < 0) return -1;
     uint64_t done = 0;
     while (done < bytes) {
-        size_t want = bytes - done > sizeof buffer ? sizeof buffer : (size_t)(bytes - done);
-        size_t got = 0;
-        while (got < want) {
-            if (got >= sizeof buffer || want > sizeof buffer) return -1;
-            size_t remaining = want - got;
-            if (remaining > sizeof buffer - got) return -1;
-            ssize_t n = read(fd, (char *)buffer + got, remaining);
-            if (n < 0 && errno == EINTR) continue;
-            if (n <= 0 || (size_t)n > remaining) return -1;
-            got += (size_t)n;
-        }
+        /* The only ranges scanned are whole MiB blocks and one 64 KiB
+         * tail. A short read is a failed safety scan, never an empty disk.
+         * Use fixed object-size reads so fortify can prove the buffer bound.
+         */
+        size_t want = bytes - done >= sizeof buffer ? sizeof buffer : 65536;
+        if (bytes - done < want) return -1;
+        ssize_t n;
+        do {
+            n = want == sizeof buffer ? read(fd, buffer, sizeof buffer)
+                                      : read(fd, buffer, 65536);
+        } while (n < 0 && errno == EINTR);
+        if (n != (ssize_t)want) return -1;
         uint64_t nonzero = 0;
         for (size_t i = 0; i < want / sizeof(uint64_t); ++i) nonzero |= buffer[i];
         if (nonzero) return 1;
