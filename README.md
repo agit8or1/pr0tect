@@ -13,9 +13,9 @@
 
 </div>
 
-[![Firewall overview with two WAN traffic charts, interface counters and active routes](docs/images/os/overview.png)](docs/images/os/overview.png)
+[![Development dashboard with WAN, LAN and management addressing, live interface status and traffic charts](docs/images/os/overview-21.png)](docs/images/os/overview-21.png)
 
-*Build 19 management dashboard, captured from the actual interface with simulated lab telemetry.*
+*Build 21 development dashboard, captured from the implemented interface with simulated lab telemetry. The public Build 19 installer is unchanged until the Build 21 network tests pass. [Interface view](docs/images/os/interfaces-21.png) · [Light theme](docs/images/os/light-21.png).*
 
 ## Install in a lab
 
