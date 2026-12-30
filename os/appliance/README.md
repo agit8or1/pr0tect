@@ -1,4 +1,12 @@
-# pr0tect OS 17 · Isolated field pilot
+# pr0tect OS · Isolated lab development
+
+## Build 19 installation and interface management
+
+Start with the [Build 19 ISO download](../downloads/README.md). Use a new blank lab disk; earlier builds do not share its update signing key. Keep a powered-off backup of any existing installation. Build 20 is an optional same-feature signed update exercise for this Build 19 image only. The image is unsigned, local state is plaintext, and independent release qualification remains outstanding.
+
+Open **Interfaces** from the navigation rail or **Manage interfaces** on Overview. Each physical Ethernet adapter reports its actual IPv4 address(es), link state, driver-reported speed and duplex, MTU, RX/TX errors and drops when available. Unsupported metrics remain blank. Assign WAN and LAN, configure primary static or DHCP WAN, and configure tagged networks on the LAN trunk here. Backup WANs and static routes remain in **Gateways & routes**, WireGuard in **VPN**, and management-port setup still requires the console. Do not confuse inventory with uncommitted draft values. All changes go through preview, the same supervisor validation and timed confirmation/rollback. Arbitrary optional routed physical networks, bonding, PPPoE and IPv6 are not implemented yet.
+
+See [RC1 readiness](../RC1.md). The following Build 17 field-test notes remain relevant to earlier images and the shared networking functionality.
 
 ## Build 17 field test
 
@@ -95,7 +103,7 @@ Option 10 enrolls a time-based authenticator for console login. Verify the clock
 
 ### Operator controls on the development branch
 
-The pinned Build 17 downloads predate these features. Use an isolated lab with a private console and a reliable real-time clock. Never record enrollment screens. TOTP keys are stored on the same unencrypted boot volume as the owner key.
+The historical Build 17 downloads predate these features. The current Build 19 ISO includes them. Use an isolated lab with a private console and a reliable real-time clock. Never record enrollment screens. TOTP keys are stored on the same unencrypted boot volume as the owner key.
 
 1. Sign in as the original admin. Use option 10 to enable owner TOTP. Only this account can commit trial boots, enroll users or manage the directory.
 2. Choose option 13 to create up to 32 named accounts. Use a lowercase name starting with a letter, followed by letters, digits, underscores or hyphens. Confirm the role and username. Enter a unique 15–128 character passphrase twice and pair the printed key with an authenticator. Enter a current code, then wait for the next 30-second period before signing in. A failed enrollment saves nothing.
@@ -165,7 +173,7 @@ Option 9 replaces all rules, mappings, aliases, LAN services and backup links. P
 
 **Development interface** — Open Overview for WAN throughput, link state, routing and recent changes. The first sample establishes a baseline. The next successful refresh supplies rates. History stays in this page for up to 60 samples per uplink. A counter reset, device change, reboot or gap over 20 seconds starts a new series. **Stale data** means the last successful refresh is over 20 seconds old. Refresh and check management connectivity before relying on old values. Live status describes dashboard data freshness, not internet reachability.
 
-Use the navigation rail on desktops or scroll the navigation strip on narrow screens. Switching themes does not submit or discard a draft. Use Firewall to review rules in numbered order. The Build 17 download retains the earlier layout.
+Use the navigation rail on desktops or scroll the navigation strip on narrow screens. Switching themes does not submit or discard a draft. Use Firewall to review rules in numbered order. The historical Build 17 download retains the earlier layout; Build 19 includes the current layout.
 
 Use console option 3 for each maintenance window. Choose one management path.
 

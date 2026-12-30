@@ -1,11 +1,11 @@
 # pr0tect OS
 
-[Download ISO and UI upgrade](downloads/README.md) · [Operator guide](appliance/README.md) · [Validation](appliance/EVIDENCE.md) · [Roadmap](ROADMAP.md)
+[Download ISO and UI upgrade](downloads/README.md) · [Operator guide](appliance/README.md) · [Validation](appliance/EVIDENCE.md) · [Roadmap](ROADMAP.md) · [RC1 checklist](RC1.md)
 
-This is the standalone x86-64 firewall and router. The [current dashboard](../README.md#os-screenshots) and WAN DHCP changes are newer than the Build 17 media.
+This is the standalone x86-64 firewall and router. Build 19 includes the [current dashboard](../README.md#os-screenshots), named operators, alerts and dedicated interface management. It is a lab development build, not RC1.
 
 1. On an isolated lab network, prepare a disposable UEFI VM with a blank disk and separate WAN and LAN adapters. Check the [hardware and deployment notes](appliance/README.md#hardware-and-deployment) first. Installation erases the target disk.
-2. Boot **pr0tect-os-17.iso** for a fresh install. For a compatible lab appliance with the same signing key, use **pr0tect-17.p0u** through the management UI. Keep local console access for recovery.
+2. Boot **pr0tect-os-19.iso** for a fresh install. For testing signed upgrades of a fresh Build 19 install, use **pr0tect-20.p0u**. Prior releases have a different trust key; do not change trust to force the update. Keep local console access for recovery.
 3. For migration, review a copy of the XML offline, then use the dashboard Migration tab. Verify interface roles, unsupported items and rule order before confirming any trial.
 
 The tested target is QEMU with OVMF. The installer uses unsigned UEFI media. The update key is for lab use and local state is unencrypted. Keep this build off public uplinks and production networks.

@@ -69,6 +69,13 @@ def test_overview():
         assert page.evaluate("bytes(2**30)")=='1.0 GiB'
         page.evaluate("fixture.uptime+=8;fixture.nics[0].rx_bytes=8000000;render(fixture)")
         assert '8.00 Mbps' in page.inner_text('#healthGrid')
+        page.click('#managePorts')
+        assert page.inner_text('#heading')=='Interfaces'
+        assert page.locator('#adapterInventory tr').count()==2
+        assert 'Backup WAN' in page.inner_text('#adapterInventory')
+        assert page.is_visible('#newVlan')
+        page.click('#moreGateways')
+        assert page.inner_text('#heading')=='Gateways & routes'
         page.click('#gonetwork')
         page.fill('#gateway','192.168.44.33')
         page.click('#theme')
