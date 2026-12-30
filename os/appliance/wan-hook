@@ -1,4 +1,4 @@
 #!/bin/sh
 # udhcpc also sends deconfig before the first discovery, when there is no lease.
-if [ "$1" = deconfig ] && [ ! -f /run/wan.json ]; then exit 0; fi
+if [ "$1" = deconfig ] && [ ! -f /wanstate/wan.json ]; then exit 0; fi
 exec /usr/bin/python3.13 -IBS /lease.py "$1"
