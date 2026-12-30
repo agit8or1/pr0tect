@@ -1,4 +1,5 @@
-"""Build 17 IPv4 router. Only the supervisor applies generated commands."""
+"""IPv4 router. Only the supervisor applies generated commands."""
+import storage, threat
 import ipaddress as ip
 import json
 import os
@@ -401,7 +402,7 @@ class Router:
         agent=getattr(self,'guest',None)
         platform=guest_agent.dmi()
         platform['agent']='Read-only agent running' if agent is not None and agent.poll() is None else 'Channel detected; agent unavailable' if guest_agent.channel() else 'No guest agent channel'
-        return dict(platform=platform,neighbors=sensor.inventory(self.live),software=Path('/software').read_text().splitlines(),edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
+        return dict(storage=storage.status(),threat=threat.status(),platform=platform,neighbors=sensor.inventory(self.live),software=Path('/software').read_text().splitlines(),edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
                     mgmt=self.mgmt[0],address=str(self.mgmt[1]),wanPending=self.wan_pending,forward=FLAG.read_text().strip()=='1',
                     remaining=max(0,int(self.until-time.monotonic()+0.99)),
                     routes=read('/usr/bin/ip','route'),policy=read('nft','-n','list','table','inet','protect'),

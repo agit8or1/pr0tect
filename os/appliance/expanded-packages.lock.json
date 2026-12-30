@@ -1,0 +1,152 @@
+[
+  {
+    "name": "firmware-bnx2",
+    "version": "20250410-2",
+    "sha256": "58a34a89a3eebeecf5dbf284865ef450b5ea505ec09fa7cad3719a97af908a7c",
+    "url": "https://deb.debian.org/debian/pool/non-free-firmware/f/firmware-nonfree/firmware-bnx2_20250410-2_all.deb"
+  },
+  {
+    "name": "firmware-bnx2x",
+    "version": "20250410-2",
+    "sha256": "eb094dafeda978b80e082a78c4ed083a92032c153959a1c050a0ec15c269225c",
+    "url": "https://deb.debian.org/debian/pool/non-free-firmware/f/firmware-nonfree/firmware-bnx2x_20250410-2_all.deb"
+  },
+  {
+    "name": "firmware-cavium",
+    "version": "20250410-2",
+    "sha256": "6686dc8a98283c4b854f8a021da0184cd1d032f2f4726720edd2506652d38df2",
+    "url": "https://deb.debian.org/debian/pool/non-free-firmware/f/firmware-nonfree/firmware-cavium_20250410-2_all.deb"
+  },
+  {
+    "name": "firmware-intel-misc",
+    "version": "20250410-2",
+    "sha256": "90c04a9fc6443f834290b8c3e51d12a95ece465e83aabe4cd32343be7aee768f",
+    "url": "https://deb.debian.org/debian/pool/non-free-firmware/f/firmware-nonfree/firmware-intel-misc_20250410-2_all.deb"
+  },
+  {
+    "name": "firmware-misc-nonfree",
+    "version": "20250410-2",
+    "sha256": "351924ccf5fe3ec5c3e68ae1b283baf6b1674cedca07b0ebf0014c74faba43df",
+    "url": "https://deb.debian.org/debian/pool/non-free-firmware/f/firmware-nonfree/firmware-misc-nonfree_20250410-2_all.deb"
+  },
+  {
+    "name": "firmware-myricom",
+    "version": "20250410-2",
+    "sha256": "8b08186ac53c178af526153af532247f253007bdcf7ed9d9bff9e7ba93f3affc",
+    "url": "https://deb.debian.org/debian/pool/non-free-firmware/f/firmware-nonfree/firmware-myricom_20250410-2_all.deb"
+  },
+  {
+    "name": "firmware-netronome",
+    "version": "20250410-2",
+    "sha256": "56e5e205651ab66437aa312c307d512f57886809ea497cd07727b03ab4e46b37",
+    "url": "https://deb.debian.org/debian/pool/non-free-firmware/f/firmware-nonfree/firmware-netronome_20250410-2_all.deb"
+  },
+  {
+    "name": "firmware-netxen",
+    "version": "20250410-2",
+    "sha256": "c63a4d435c25f9906da5a40e2bb9ca5116ef1c1fa22266242eab982409e05497",
+    "url": "https://deb.debian.org/debian/pool/non-free-firmware/f/firmware-nonfree/firmware-netxen_20250410-2_all.deb"
+  },
+  {
+    "name": "firmware-qlogic",
+    "version": "20250410-2",
+    "sha256": "ee0bfd4c92db5ccdbb72fceda6603fb54b256c4351ddd6fb044bef16e6866dce",
+    "url": "https://deb.debian.org/debian/pool/non-free-firmware/f/firmware-nonfree/firmware-qlogic_20250410-2_all.deb"
+  },
+  {
+    "name": "firmware-realtek",
+    "version": "20250410-2",
+    "sha256": "925755a9b0891c7dc39bbb73d28ab8f7193d37303b5022e8bc9d458b9b4aaa4e",
+    "url": "https://deb.debian.org/debian/pool/non-free-firmware/f/firmware-nonfree/firmware-realtek_20250410-2_all.deb"
+  },
+  {
+    "name": "e2fsprogs",
+    "version": "1.47.2-3+b12",
+    "sha256": "e9e638eb3e22b5f14d01ce0b28aa512a5a22fcc0e70d1c733444579b67ea236b",
+    "url": "https://deb.debian.org/debian/pool/main/e/e2fsprogs/e2fsprogs_1.47.2-3+b12_amd64.deb"
+  },
+  {
+    "name": "libext2fs2t64",
+    "version": "1.47.2-3+b12",
+    "sha256": "9f5783fa48239e42260d41846fbc6c8b19c233251063524456096195660eaa09",
+    "url": "https://deb.debian.org/debian/pool/main/e/e2fsprogs/libext2fs2t64_1.47.2-3+b12_amd64.deb"
+  },
+  {
+    "name": "libcom-err2",
+    "version": "1.47.2-3+b12",
+    "sha256": "bd43e020b8fed399db3eebf098111f10fba4c436fff99ccad72cc7e27c9764ec",
+    "url": "https://deb.debian.org/debian/pool/main/e/e2fsprogs/libcom-err2_1.47.2-3+b12_amd64.deb"
+  },
+  {
+    "name": "libss2",
+    "version": "1.47.2-3+b12",
+    "sha256": "c5d38d71984c1bf774c1254238636e605fc4e0dc24d853f709921eb740327f4a",
+    "url": "https://deb.debian.org/debian/pool/main/e/e2fsprogs/libss2_1.47.2-3+b12_amd64.deb"
+  },
+  {
+    "name": "libblkid1",
+    "version": "2.41.5-0+deb13u1",
+    "sha256": "81535f3c2c0efc732965907c8749103a0a26377c761622c9ce39b4c92dcde52f",
+    "url": "https://deb.debian.org/debian/pool/main/u/util-linux/libblkid1_2.41.5-0+deb13u1_amd64.deb"
+  },
+  {
+    "name": "libuuid1",
+    "version": "2.41.5-0+deb13u1",
+    "sha256": "c1bf4c4c3ff48c57fabf93307dfb56996b60cfa33927afc4158b5db36fb2721e",
+    "url": "https://deb.debian.org/debian/pool/main/u/util-linux/libuuid1_2.41.5-0+deb13u1_amd64.deb"
+  },
+  {
+    "name": "ethtool",
+    "version": "1:6.14.2-1",
+    "sha256": "5c592ac6e65c3863c5ba9c9b8380f913a35f39803aa89ccc59c11c5c953a46ef",
+    "url": "https://deb.debian.org/debian/pool/main/e/ethtool/ethtool_6.14.2-1_amd64.deb"
+  },
+  {
+    "name": "tcpdump",
+    "version": "4.99.5-2",
+    "sha256": "c35a180eb0ee118976c4648473de0beb36788dc2ec6986ab880722f5a9868ba6",
+    "url": "https://deb.debian.org/debian/pool/main/t/tcpdump/tcpdump_4.99.5-2_amd64.deb"
+  },
+  {
+    "name": "conntrack",
+    "version": "1:1.4.8-2",
+    "sha256": "bfbb6d02ba2ba162da1a9caa0f0c280034b8f189799542bd39ca5b1bcaf768e0",
+    "url": "https://deb.debian.org/debian/pool/main/c/conntrack-tools/conntrack_1.4.8-2_amd64.deb"
+  },
+  {
+    "name": "libstrongswan",
+    "version": "6.0.1-6+deb13u7",
+    "sha256": "647b6591db08aa37bc95b849717e82279260419a368cc6902ad6c769ef4d6e24",
+    "url": "https://deb.debian.org/debian/pool/main/s/strongswan/libstrongswan_6.0.1-6+deb13u7_amd64.deb"
+  },
+  {
+    "name": "libstrongswan-standard-plugins",
+    "version": "6.0.1-6+deb13u7",
+    "sha256": "3e7734276e9f548be33f7a651312964c2668f9b38bfee993fa0f7f3205123e05",
+    "url": "https://deb.debian.org/debian/pool/main/s/strongswan/libstrongswan-standard-plugins_6.0.1-6+deb13u7_amd64.deb"
+  },
+  {
+    "name": "strongswan-charon",
+    "version": "6.0.1-6+deb13u7",
+    "sha256": "732e382c607023e782fe985298dc2b676619566b5c05c51cfc1a4fccaeab2c46",
+    "url": "https://deb.debian.org/debian/pool/main/s/strongswan/strongswan-charon_6.0.1-6+deb13u7_amd64.deb"
+  },
+  {
+    "name": "strongswan-libcharon",
+    "version": "6.0.1-6+deb13u7",
+    "sha256": "6285c01d7288018610b2c2a88975a67a50b8de590705c687ea05db3fad9bbf18",
+    "url": "https://deb.debian.org/debian/pool/main/s/strongswan/strongswan-libcharon_6.0.1-6+deb13u7_amd64.deb"
+  },
+  {
+    "name": "strongswan-swanctl",
+    "version": "6.0.1-6+deb13u7",
+    "sha256": "2d3c77dfe953d20a53b731afce72093cb8b1ffa28af9a6b953711d8d396f91f3",
+    "url": "https://deb.debian.org/debian/pool/main/s/strongswan/strongswan-swanctl_6.0.1-6+deb13u7_amd64.deb"
+  },
+  {
+    "name": "libip4tc2",
+    "version": "1.8.11-2",
+    "sha256": "762e4d9c7f86b3fdaefee2baf61ce40073d46d7602651433f2cb7a5eabfb47b4",
+    "url": "https://deb.debian.org/debian/pool/main/i/iptables/libip4tc2_1.8.11-2_amd64.deb"
+  }
+]

@@ -6,6 +6,17 @@ mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 prefix=${PREFIX:-}
+extra=${EXPANDED_INPUTS:?verified expanded package directory}
+media_version=27
+[[ -f "$extra/packages.json" ]] || { echo 'Missing expanded package manifest'; exit 1; }
+# Verify every additional package before staging its extracted bytes.
+python3 - "$extra" <<'VERIFY'
+import hashlib,json,pathlib,sys
+p=pathlib.Path(sys.argv[1])
+for entry in json.loads((p/'packages.json').read_text()):
+    if hashlib.sha256((p/(entry['name']+'.deb')).read_bytes()).hexdigest()!=entry['sha256']:
+        raise SystemExit('Expanded package hash mismatch: '+entry['name'])
+VERIFY
 grub=$prefix/usr/lib/grub
 r=$work/root
 iso=$work/iso
@@ -30,7 +41,15 @@ for name in virtio_blk failover net_failover virtio_net fat vfat nls_cp437 nls_a
   xz -dc "$file" >"$r/modules/$(printf %02d "$n")-$name.ko"
   n=$((n+1))
 done
+python3 stage-expanded.py "$prefix" "$extra" "$r" "$k"
+install -m755 hardware-init.sh "$r/hardware-init.sh"
 cp -a "$r" "$work/installer"
+mkdir -p "$r/data"
+cp "$extra/packages.json" "$r/expanded-packages.json"
+cp "$extra/packages.json" "$iso/expanded-packages.json"
+cp stage-expanded.py hardware-init.sh storage.py threat.py build-threat-db.py "$iso/source/"
+# Include packaged offline protocol signature rules; disabled until selected.
+cp -a "$prefix/etc/suricata/rules" "$work/protocol-rules"
 # A small read-only scanner keeps the safety scan responsive on emulated CPUs.
 ${CC:-cc} -O2 -static -Wall -Wextra -Werror -o "$work/installer/bin/disk-blank" disk-blank.c
 cp disk-blank.c "$iso/source/"
@@ -49,21 +68,59 @@ echo 'lan:x:65533:' > "$r/etc/group"
 cp "$prefix/usr/bin/"{wg,suricata} "$r/usr/bin/"
 mkdir -p "$r/etc/suricata"
 cp "$prefix/etc/suricata/"{classification.config,reference.config,threshold.config} "$r/etc/suricata/"
+cp -a "$work/protocol-rules" "$r/etc/suricata/rules"
 echo 'ids:x:65532:65532:Passive IDS:/:/bin/false' >> "$r/etc/passwd"
 echo 'ids:x:65532:' >> "$r/etc/group"
 install -m755 lease.py "$r/lease.py"
 install -m755 wan-hook "$r/wan-hook"
 install -m644 dashboard.html migration.js "$r/"
-cp software guest_agent.py isolate.py edge.py sensor.py lan.py uplink.py incidents.py operators.py console.py control.py ui.py router.py "$r/"
+cp software guest_agent.py isolate.py edge.py sensor.py lan.py uplink.py incidents.py operators.py console.py control.py ui.py router.py storage.py feed.py threat.py "$r/"
 cp "$prefix/usr/bin/"{openssl,python3.13} "$r/usr/bin/"
 for lib in libcap-ng.so.0 libevent-2.1.so.7 libevent_core-2.1.so.7 libevent_pthreads-2.1.so.7 libfdt.so.1 libgcc_s.so.1 libhiredis.so.1.1.0 libhs.so.5 libpython3.13.so.1.0 libnghttp2.so.14 libprotobuf-c.so.1 libhwloc.so.15 libudev.so.1 libunwind.so.8 librte_argparse.so.26 liblz4.so.1 libmagic.so.1 libmaxminddb.so.0 libnet.so.9 libnetfilter_log.so.1 libnetfilter_queue.so.1 libnuma.so.1 libpcap.so.0.8 librte_bus_pci.so.26 librte_bus_vdev.so.26 librte_eal.so.26 librte_ethdev.so.26 librte_hash.so.26 librte_ip_frag.so.26 librte_kvargs.so.26 librte_log.so.26 librte_mbuf.so.26 librte_mempool.so.26 librte_meter.so.26 librte_net.so.26 librte_net_bond.so.26 librte_pci.so.26 librte_rcu.so.26 librte_ring.so.26 librte_sched.so.26 librte_telemetry.so.26 libstdc++.so.6 libxdp.so.1 libxxhash.so.0 libyaml-0.so.2 libdbus-1.so.3 libidn2.so.0 libnetfilter_conntrack.so.3 libnettle.so.8 libhogweed.so.6 libsystemd.so.0 libunistring.so.5 libnfnetlink.so.0 libc.so.6 libm.so.6 libz.so.1 libexpat.so.1 ld-linux-x86-64.so.2 libssl.so.3 libcrypto.so.3 libzstd.so.1 libbz2.so.1.0 liblzma.so.5 libffi.so.8 libnftables.so.1 libedit.so.2 libmnl.so.0 libnftnl.so.11 libxtables.so.12 libjansson.so.4 libgmp.so.10 libtinfo.so.6 libbsd.so.0 libmd.so.0 libselinux.so.1 libbpf.so.1 libelf.so.1 libcap.so.2 libpcre2-8.so.0; do
  cp -L "$prefix/usr/lib/x86_64-linux-gnu/$lib" "$r/usr/lib/x86_64-linux-gnu/"
 done
-ln -s ../usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 "$r/lib64/"
+# Offline tools; IPsec tooling is installed but not activated or exposed.
+for name in ethtool conntrack swanctl e2fsck resize2fs; do
+    cp "$extra/root/usr/sbin/$name" "$r/usr/bin/"
+done
+cp "$extra/root/usr/bin/tcpdump" "$r/usr/bin/"
+cp "$prefix/usr/sbin/"{tc,bridge} "$r/usr/bin/"
+cp -a "$extra/root/usr/lib/ipsec" "$r/usr/lib/"
+cp -a "$extra/root/etc/strongswan.conf" "$extra/root/etc/strongswan.d" "$r/etc/"
+mkdir -p "$r/etc/swanctl"
+cp -a "$extra/root/etc/swanctl/." "$r/etc/swanctl/"
+for lib in libblkid.so.1 libcom_err.so.2 libe2p.so.2 libext2fs.so.2 libip4tc.so.2 libss.so.2 libuuid.so.1; do
+    cp -L "$extra/root/usr/lib/x86_64-linux-gnu/$lib" "$r/usr/lib/x86_64-linux-gnu/"
+done
+cp -L "$prefix/usr/lib/x86_64-linux-gnu/libsqlite3.so.0" "$r/usr/lib/x86_64-linux-gnu/"
+# Inventory includes every pinned expanded package, including build-only tools.
+python3 - "$extra/packages.json" "$r/software" <<'INVENTORY'
+import json,sys
+with open(sys.argv[2],'a') as f:
+    for p in json.load(open(sys.argv[1])):
+        f.write(p['name']+' '+p['version']+' (expanded media)\n')
+INVENTORY
+for p in kmod libkmod2 libsqlite3-0; do
+    cp -L "$prefix/usr/share/doc/$p/copyright" "$iso/licenses/$p.txt"
+done
+for p in "$extra/root/usr/share/doc/"*; do
+    [ ! -f "$p/copyright" ] || cp -L "$p/copyright" "$iso/licenses/$(basename "$p").txt"
+done
 while read -r p; do
  [[ $p == /usr/lib/python3.13/* && -f $prefix$p ]] || continue
  install -Dm644 "$prefix$p" "$r$p"
 done < "${STDLIST:?supply list of minimal and stdlib package files}"
+# A full current-year NVD record store and a historical KEV snapshot.
+# Never treat either source as signed executable policy.
+test -s "$extra/threat.db" && test -s "$extra/threat.json"
+python3 - "$extra" <<'DBVERIFY'
+import hashlib,json,pathlib,sys
+p=pathlib.Path(sys.argv[1])
+with (p/'threat.db').open('rb') as f:
+    if hashlib.file_digest(f,'sha256').hexdigest()!=json.loads((p/'threat.json').read_text())['databaseSHA256']:
+        raise SystemExit('Offline database digest mismatch')
+DBVERIFY
+install -m644 "$extra/threat.json" "$iso/threat.json"
 umask "$host_mask"
 export OPENSSL_CONF=/dev/null
 openssl pkey -in "${SIGNING_KEY:?external Ed25519 signing key}" -pubout -out "$r/trust.pem"
@@ -88,6 +145,7 @@ bios() {
 bundle() {
  echo "$1" > "$r/version"
  pack "$r" "$work/initrd"
+ [[ $(( $(stat -c %s "$work/initrd") + $(stat -c %s "$KERNEL") + 120 )) -lt $((256*1024*1024)) ]] || { echo "Bundle exceeds validated update limit"; exit 1; }
  python3 - "$1" "$KERNEL" "$work/initrd" "$work/header" <<'PY'
 import hashlib,struct,sys,pathlib
 v,k,i,h=sys.argv[1:]
@@ -98,25 +156,37 @@ PY
  cat "$work/header" "$work/sig" "$KERNEL" "$work/initrd" >"$out/pr0tect-$1.p0u"
 }
 if [ -n "${UPDATE_VERSION:-}" ]; then bundle "$UPDATE_VERSION"; exit 0; fi
-bundle 25
+bundle "$media_version"
 efi disk.cfg "$work/loader"
-truncate -s 385M "$work/disk"
+truncate -s 1281M "$work/disk"
 python3 - "$work/disk" "$work/env" <<'PY'
 import struct,sys
 with open(sys.argv[1],'r+b') as f:
  f.seek(446)
- f.write(struct.pack('<B3sB3sII',128,b'\xfe\xff\xff',239,b'\xfe\xff\xff',2048,384*2048))
+ f.write(struct.pack('<B3sB3sII',128,b'\xfe\xff\xff',239,b'\xfe\xff\xff',2048,768*2048))
+ f.write(struct.pack('<B3sB3sII',0,b'\xfe\xff\xff',131,b'\xfe\xff\xff',769*2048,512*2048))
  f.seek(510)
  f.write(b'\x55\xaa')
 open(sys.argv[2],'wb').write(b'# GRUB Environment Block\nstable=A\ntrial=none\n'.ljust(1024,b'#'))
 PY
-img=$work/disk@@1048576
+img=$work/boot.fat
+truncate -s 768M "$img"
 mformat -F -i "$img" ::
 mmd -i "$img" ::/EFI ::/EFI/BOOT ::/A ::/B
 mcopy -i "$img" "$work/loader" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$img" "$KERNEL" ::/A/linux
 mcopy -i "$img" "$work/initrd" ::/A/initrd
 mcopy -i "$img" "$work/env" ::/protect.env
+dd if="$img" of="$work/disk" bs=1M seek=1 conv=sparse,notrunc status=none
+mkdir -p "$work/data-root/catalog"
+# Seed the database directly on the data partition, not in RAM or both OS slots.
+ln "$extra/threat.db" "$work/data-root/catalog/threat.db" || cp "$extra/threat.db" "$work/data-root/catalog/threat.db"
+install -m644 "$extra/threat.json" "$work/data-root/catalog/threat.json"
+truncate -s 512M "$work/data.ext4"
+"${MKE2FS:-mke2fs}" -q -F -t ext4 -L PR0TECT_DATA -m 2 \
+    -E lazy_itable_init=0,lazy_journal_init=0,root_owner=0:0 -d "$work/data-root" "$work/data.ext4"
+dd if="$work/data.ext4" of="$work/disk" bs=1M seek=769 conv=sparse,notrunc status=none
+rm "$img" "$work/data.ext4"
 bios i386-pc disk.cfg "$work/core.img"
 python3 embed-bios.py "$work/disk" "$grub/i386-pc/boot.img" "$work/core.img"
 sha256sum <"$work/disk" >"$work/installer/disk.sha"
@@ -131,8 +201,7 @@ mcopy -si "$work/efi.img" "$iso/EFI" ::
 for p in libcap-ng0 libevent-2.1-7t64 libevent-core-2.1-7t64 libevent-pthreads-2.1-7t64 libfdt1 libgcc-s1 libhiredis1.1.0 libhwloc15 libvectorscan5 libunwind8 libudev1 librte-argparse26 liblz4-1 libmagic1t64 libmaxminddb0 libnet9 libnetfilter-log1 libnetfilter-queue1 libnuma1 libpcap0.8t64 librte-bus-pci26 librte-bus-vdev26 librte-eal26 librte-ethdev26 librte-hash26 librte-ip-frag26 librte-kvargs26 librte-log26 librte-mbuf26 librte-mempool26 librte-meter26 librte-net-bond26 librte-net26 librte-pci26 librte-rcu26 librte-ring26 librte-sched26 librte-telemetry26 libstdc++6 libxdp1 libxxhash0 libyaml-0-2 suricata wireguard-tools unbound dhcp-helper libpython3.13 libnghttp2-14 libprotobuf-c1 libdbus-1-3 libhogweed6t64 libidn2-0 libnetfilter-conntrack3 libnettle8t64 libnfnetlink0 libunistring5 libsystemd0 linux-image-"$k" busybox-static grub-common grub-pc-bin grub-efi-amd64-bin libc6 libexpat1 zlib1g python3.13-minimal libpython3.13-minimal libpython3.13-stdlib openssl libssl3t64 libzstd1 libbz2-1.0 liblzma5 libffi8 nftables libnftables1 libedit2 libmnl0 libnftnl11 libxtables12 libjansson4 libgmp10 libtinfo6 libbsd0 libmd0 iproute2 libbpf1 libelf1t64 libcap2 libselinux1 libpcre2-8-0; do
  cp -L "$prefix/usr/share/doc/$p/copyright" "$iso/licenses/$p.txt"
 done
-xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-25.iso" \
+xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-$media_version.iso" \
  -b boot/bios.img -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
  -eltorito-alt-boot -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt \
  -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
-bundle 26

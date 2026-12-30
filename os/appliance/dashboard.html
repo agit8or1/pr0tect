@@ -238,7 +238,7 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
 <label><input type=checkbox id=dnsOn> Enable DNS on the LAN address</label>
 <p>Use up to three trusted IPv4 upstreams, separated by commas. Queries use port 53. The gateway answers locally at gateway.home.arpa.</p>
 <label>Upstream resolvers<input id=servers placeholder="192.0.2.53, 192.0.2.54"></label><p>Private upstream answers can be filtered by rebinding protection. For an approved internal name, use an explicit local record.</p>
-<div class=bar><h2>Local DNS records</h2><button id=newRecord>+ Record</button></div><div id=records></div></article>
+<div class=bar><h2>Local DNS records</h2><button id=newRecord>+ Record</button></div><div id=records></div><label>Blocked DNS suffixes (comma separated)<textarea id=dnsBlock placeholder="example.invalid"></textarea></label><small>Returns NXDOMAIN for the suffix and subdomains. Requires LAN DNS.</small></article>
 <article><h2>LAN DHCP server</h2><label><input type=checkbox id=dhcpOn> Assign IPv4 addresses and advertise this router for DNS</label>
 <p>Enable LAN DNS first. Check for another DHCP server before applying. Already issued leases survive rollback on clients.</p>
 <div class=fields><label>First address<input id=firstIP placeholder="172.20.10.50"></label><label>Last address<input id=lastIP placeholder="172.20.10.150"></label><label>Lease in minutes<input type=number min=5 max=10080 id=leaseTime></label></div>
@@ -253,19 +253,23 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
 <p>Allow only trusted peers. Each peer owns one /32. Use VPN as the source zone for traffic rules. The private key stays on the appliance boot volume.</p>
 <div class=fields><label>Tunnel address<input id=wgIP placeholder="172.21.0.1/24"></label><label>UDP port<input id=wgPort type=number></label></div>
 <div class=bar><small id=wgPublic></small><button id=newPeer>+ Peer</button></div><div id=peers></div></article></section>
-<section id=security hidden><article><h2>Import reviewed service templates</h2><p>Choose a projection generated with the offline feed tool. This replaces the catalog and inventory in your draft and clears approvals. Verify inventory and ports before approving.</p>
+<section id=security hidden><article><h2>Offline vulnerability catalog</h2><p id=threatStatus></p>
+<div class=fields><label>CVE ID<input id=lookupCve placeholder="CVE-2026-12345" maxlength=28></label><button id=lookupCveButton>Find CVE</button></div><pre id=lookupResult></pre>
+<p>Reference data only. A catalog match does not automatically enable or block traffic.</p></article><article><h2>Import reviewed service templates</h2><p>Choose a projection generated with the offline feed tool. This replaces the catalog and inventory in your draft and clears approvals. Verify inventory and ports before approving.</p>
 <input type=file id=projection accept=".json"><button id=importProjection>Load draft</button></article><article><h2>Passive LAN inspection</h2>
 <label><input type=checkbox id=inspectOn> Enable asset matching and approved Suricata alerts</label>
 <p>Exact product matches only. Templates alert on TCP connection attempts to listed LAN assets. These are service alerts, not exploit detection. Use synthetic lab data only.</p>
 <div class=bar><h2>Asset inventory</h2><button id=newAsset>+ Asset</button></div><div id=assets></div>
 <div class=bar><h2>Service templates</h2><button id=newTemplate>+ Template</button></div><div id=catalog></div>
 <label>Approved template IDs, comma separated<input id=approveIDs></label>
+<label>Stock protocol rule groups (optional, comma separated)<input id=protocolRules placeholder="dns, http, tls"></label>
+<small>Available: decoder, app-layer, dns, dhcp, http, http2, tls, ssh, smb, smtp, ftp, ntp, quic, stream. Passive alerts only.</small>
 <p>Use lowercase product and template IDs. Review matched hosts and compiled signatures before applying.</p></article>
 <article><div class=bar><h2>Local recommendations</h2><button id=newExample>+ Training example</button></div>
 <p>Enter three or more reviewed examples. A three-nearest-neighbor classifier compares severity (0–10), exposure and known exploitation. Votes never enable a rule.</p><div id=training></div></article>
 <article><h2>Live IDS status and recent alerts</h2><pre id=sensorReport></pre><h2>Temporary IPS</h2><p>Review matching inbound service alerts. Blocking affects this source, LAN destination and TCP port on every WAN for two minutes. A connection attempt alone does not prove abuse.</p><div id=guards></div><button id=unguard>Clear temporary blocks</button>
 <details><summary>Observed LAN and VLAN neighbors</summary><pre id=neighbors></pre></details>
-<article><h2>Virtualization and guest agent</h2><p id=platformStatus></p><p>Read-only QEMU guest discovery is available only over the named VirtIO serial channel. Guest shutdown, shell, file and freeze RPCs are not enabled.</p></article><details><summary>Appliance software</summary><pre id=software></pre></details></article></section>
+<article><h2>Virtualization and guest agent</h2><p id=platformStatus></p><p id=storageStatus></p><p>Read-only QEMU guest discovery is available only over the named VirtIO serial channel. Guest shutdown, shell, file and freeze RPCs are not enabled.</p></article><details><summary>Appliance software</summary><pre id=software></pre></details></article></section>
 <section id=firewall hidden><article><div class=bar><h2>Zone rules</h2><button id=add>+ Add rule</button></div>
 <p>Egress matches the routed WAN. First match wins. Unmatched traffic is dropped. Use LAN, VPN or a VLAN name as source zone. Target WAN or another zone. Leave schedule empty for always. Ports support @Group. Enter a source subnet and a destination CIDR or @Alias. Use /32 for one host. Leave the port empty for any destination port.</p><div id=rules></div></article></section>
 <section id=nat hidden><article><h2>Outbound translation</h2><label><input type=checkbox id=natEnabled> Masquerade LAN traffic behind the WAN address</label><p>When off, upstream routers need a return route to the LAN.</p></article>
@@ -439,10 +443,10 @@ function load(){
  $('dhcpOn').checked=!!c.dhcp;$('firstIP').value=c.dhcp?.start||'';$('lastIP').value=c.dhcp?.end||'';$('leaseTime').value=c.dhcp?.minutes||720;
  $('reservations').replaceChildren();for(const r of c.dhcp?.reservations||[])line('reservations',r);
  $('groups').replaceChildren();for(const [name,items] of Object.entries(c.aliases||{}))line('groups',{name,values:items.join(', ')});
- const a=c.advanced||{},v=a.vpn||{},i=a.inspect||{};
+ const a=c.advanced||{},v=a.vpn||{},i=a.inspect||{};$('dnsBlock').value=(a.dnsBlock||[]).join(', ');
  $('probes').value=[c.wan,...(c.backups||[]).map(r=>r.nic)].map(n=>a.probes?.[n]).filter(Boolean).join(', ');
  $('wanAuto').checked=!!a.dhcpWAN;$('wgEnabled').checked=!!a.vpn;$('wgIP').value=v.address||'';$('wgPort').value=v.listen||51820;
- $('inspectOn').checked=!!a.inspect;$('approveIDs').value=(i.approved||[]).join(', ');
+ $('inspectOn').checked=!!a.inspect;$('approveIDs').value=(i.approved||[]).join(', ');$('protocolRules').value=(i.protocols||[]).join(', ');
  const blocks={records:a.records,vlans:a.vlans,peers:v.peers,weights:Object.entries(a.weights||{}).map(([nic,weight])=>({nic,weight})),paths:a.paths,portGroups:Object.entries(a.ports||{}).map(([name,values])=>({name,values:values.join(', ')})),schedules:Object.entries(a.schedules||{}).map(([name,row])=>({name,...row,days:row.days.join(',')})),assets:i.assets,catalog:i.catalog,training:i.training};
  for(const [k,items] of Object.entries(blocks)){$(k).replaceChildren();for(const item of items||[])line(k,item)}
  changed();dirty=false}
@@ -462,14 +466,14 @@ function read(){
  const pairs=items=>{const o=Object.create(null);for(const [k,v] of items){if(Object.hasOwn(o,k))throw Error('Duplicate entry '+k);o[k]=v}return o};
  const convert=k=>rows(k).map(r=>Object.fromEntries(Object.entries(r).map(([n,v])=>[n,['tag','port','severity','weight'].includes(n)?(v===''?null:Number(v)):['exposed','exploited','recommend'].includes(n)?v==='yes':v])));
  for(const r of c.rules){if(r.port&&!r.port.startsWith('@')&&!/^[0-9]{1,5}$/.test(r.port))throw Error('Use a numeric port or @Group');r.port=r.port===''?null:r.port.startsWith('@')?r.port:Number(r.port);r.log=r.log==='yes'}
- const a=c.advanced={records:rows('records'),dhcpWAN:$('wanAuto').checked,vlans:convert('vlans'),paths:rows('paths'),ports:pairs(rows('portGroups').map(r=>[r.name,list(r.values).map(Number)])),schedules:pairs(rows('schedules').map(r=>[r.name,{days:list(r.days),start:r.start,end:r.end}]))};
+ const a=c.advanced={records:rows('records'),...($('dnsBlock').value.trim()?{dnsBlock:list($('dnsBlock').value).filter(Boolean)}:{}),dhcpWAN:$('wanAuto').checked,vlans:convert('vlans'),paths:rows('paths'),ports:pairs(rows('portGroups').map(r=>[r.name,list(r.values).map(Number)])),schedules:pairs(rows('schedules').map(r=>[r.name,{days:list(r.days),start:r.start,end:r.end}]))};
  if($('probes').value.trim()){
  const targets=list($('probes').value),nics=[c.wan,...(c.backups||[]).map(r=>r.nic)];
  if(targets.length!==nics.length)throw Error('Enter one probe per WAN');
  a.probes=pairs(nics.map((nic,j)=>[nic,targets[j]]))}
  if(rows('weights').length)a.weights=pairs(convert('weights').map(r=>[r.nic,r.weight]));
  if($('wgEnabled').checked)a.vpn={address:$('wgIP').value.trim(),listen:Number($('wgPort').value),peers:rows('peers')};
- if($('inspectOn').checked)a.inspect={assets:rows('assets'),catalog:convert('catalog'),training:convert('training'),approved:list($('approveIDs').value).filter(Boolean)};
+ if($('inspectOn').checked)a.inspect={assets:rows('assets'),catalog:convert('catalog'),training:convert('training'),approved:list($('approveIDs').value).filter(Boolean),...($('protocolRules').value.trim()?{protocols:list($('protocolRules').value).filter(Boolean)}:{})};
  return c}
 const series=new Map();
 function paint(s){
@@ -663,6 +667,8 @@ function render(s,reset=false){
  txt('wanLease',s.wanPending?'WAN DHCP pending · LAN only; retry from console':s.edge.lease==null?'':s.edge.lease?'WAN DHCP lease · '+s.edge.lease+' seconds remaining':'WAN lease lost · reapply from Interfaces');paintTraffic(s);txt('wgPublic',s.edge.vpn?'Public key · '+s.edge.vpn:'Tunnel off');txt('sensorReport',JSON.stringify(s.inspection,null,2));
  txt('neighbors',(s.neighbors||[]).map(n=>[n.interface,n.host,n.mac,n.state].join('  ')).join('\n')||'No observed neighbors');
  txt('software',(s.software||[]).join('\n'));
+ txt('storageStatus',s.storage?.state==='Mounted'?'Persistent data · '+Math.round(s.storage.free/1048576)+' MiB free / '+Math.round(s.storage.total/1048576)+' MiB':'Persistent data storage unavailable');
+ const t=s.threat;txt('threatStatus',t?.nvdCount?('NVD '+t.nvdYear+' · '+t.nvdCount+' records · '+t.nvdModified+' | CISA KEV · '+t.kevCount+' entries · '+t.kevReleased):'Offline catalog unavailable');
  txt('platformStatus',s.platform?[s.platform.platform,s.platform.vendor,s.platform.model,s.platform.agent].filter(Boolean).join(' · '):'Platform details unavailable');
  $('guards').replaceChildren();
  for(const g of s.inspection.guards||[]){
@@ -769,6 +775,7 @@ async function task(fn,manual=true){
  pending=job;
  try{await job}finally{if(pending===job){pending=null;busy=false}if(manual)manualBusy=false}
 }
+$('lookupCveButton').onclick=()=>task(async()=>txt('lookupResult',JSON.stringify(await call('threat_lookup',$('lookupCve').value.trim().toUpperCase()),null,2)));
 function refresh(){return task(async()=>render(await call('state')),false)}
 $('refresh').onclick=refresh;$('discard').onclick=()=>{load();txt('notice','')};
 for(const k of ['network','gateways','zones','security','services','aliases','firewall','nat'])$(k).oninput=changed;

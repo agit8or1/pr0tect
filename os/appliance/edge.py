@@ -70,7 +70,7 @@ def sources(c,value,zone):
 
 def validate(c,networks,mgmt):
     a=c.get('advanced',{})
-    check(type(a) is dict and not set(a)-set('vlans vpn ports schedules paths weights dhcpWAN inspect records probes'.split()),'Unknown advanced setting')
+    check(type(a) is dict and not set(a)-set('vlans vpn ports schedules paths weights dhcpWAN inspect records probes dnsBlock'.split()),'Unknown advanced setting')
     check(type(a.get('dhcpWAN',False)) is bool,'Invalid WAN mode')
     domains=set()
     for r in rows(a,'records'):
@@ -80,6 +80,14 @@ def validate(c,networks,mgmt):
               and host not in domains and host!='gateway.home.arpa','Invalid or duplicate local hostname')
         check(c.get('dns') and any(lan.host(r['address']) in n for n in PRIVATE),'Local records require DNS and private IPv4')
         domains.add(host)
+    blocked=a.get('dnsBlock',[])
+    check(type(blocked) is list and len(blocked)<=128,'Use up to 128 DNS block suffixes')
+    for host in blocked:
+        check(type(host) is str and len(host)<=150 and re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,24}',host)
+              and not host.endswith('.home.arpa') and host!='home.arpa'
+              and all(record!=host and not record.endswith('.'+host) for record in domains),
+              'Invalid or conflicting DNS block suffix')
+    check(len(set(blocked))==len(blocked) and (not blocked or c.get('dns')), 'DNS blocking requires a DNS upstream and unique suffixes')
     tags=set()
     used={'LAN','WAN','VPN'}
     for v in rows(a,'vlans',16):

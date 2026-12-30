@@ -1,6 +1,6 @@
 # RC1 readiness and implementation backlog
 
-**Status: pre-RC1 development.** Build 25 is an isolated dual-firmware lab checkpoint, not a release candidate. The scope below is the requested full feature plan, with an explicit gate for each workstream. Continue in dependency order. Do not claim a control as implemented until its tests and evidence pass.
+**Status: pre-RC1 development.** Build 27 is an expanded offline lab checkpoint under verification, not a release candidate. The scope below is the requested full feature plan, with an explicit gate for each workstream. Continue in dependency order. Do not claim a control as implemented until its tests and evidence pass.
 
 | Workstream | Existing implementation | Next work and acceptance gate |
 | --- | --- | --- |
@@ -20,7 +20,7 @@
 
 ## Appliance storage and full feature packaging
 
-The development image is intentionally small and RAM-rooted; it is not full production media. RC1 should include a durable data partition with controlled growth, explicit system/slot recovery, persistent configuration, log retention and inspection/signature storage, an update manager with space and signature checks, hardware/firmware coverage and an explicit artifact feature inventory. Keep large CVE and threat feed data separately managed, versioned and authenticated; do not inflate the ISO with unused signatures solely to increase its size. Validate offline installation, storage exhaustion/recovery, upgrade compatibility and resource sizing with actual VMs and physical devices.
+Build 27 expands the media to 450,215,936 bytes and separates the boot/OS slots from a journaled ext4 data partition. The offline catalog is seeded into the data partition (121,396 NVD 2026 records and 1,882 historical CISA KEV entries); the OS root remains RAM-rooted. The data partition is fixed at 512 MiB and does not consume the rest of the disk. Incident history is bounded; full persistent traffic/IDS log retention, automatic data volume sizing and signed independent feed updates remain open. StrongSwan binaries are packaged but the IPsec configuration and tunnel supervisor are not implemented. Stock protocol signatures are opt-in passive IDS, not inline IPS. RC1 should include a durable data partition with controlled growth, explicit system/slot recovery, persistent configuration, log retention and inspection/signature storage, an update manager with space and signature checks, hardware/firmware coverage and an explicit artifact feature inventory. Keep large CVE and threat feed data separately managed, versioned and authenticated; do not inflate the ISO with unused signatures solely to increase its size. Validate offline installation, storage exhaustion/recovery, upgrade compatibility and resource sizing with actual VMs and physical devices.
 
 ## Exit gates
 
@@ -34,3 +34,5 @@ The development image is intentionally small and RAM-rooted; it is not full prod
 - [ ] Maintainer sign-off before publishing an actual RC1 label. No deployment to customer gateways is authorized by this checklist.
 
 Build 25 retains the Build 21 lab key distinct from Build 19/20 and earlier. Fresh installation is required for BIOS boot; do not force a trust-key replacement. The private lab signing key is not distributed. See [evidence](appliance/EVIDENCE.md), [engineering policy](../docs/ENGINEERING.md) and [MSZ-SDS](../SECURITY-ASSURANCE.md).
+
+Build 27 uses a distinct lab trust key and a new two-partition layout. A clean installation is required; do not apply its package to Build 25. Complete historical NVD coverage, Secure Boot and production signing remain RC1 gates.

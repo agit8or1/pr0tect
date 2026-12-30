@@ -14,9 +14,9 @@ import time
 from contextlib import contextmanager
 
 sys.path.insert(0, '/')
-import ui, router, json, select, console, operators, incidents, guest_agent
+import ui, router, json, select, console, operators, incidents, guest_agent, storage
 
-alerts = incidents.Incidents()
+alerts = incidents.Incidents(storage.ROOT / "incidents.json" if storage.status()["state"]=="Mounted" else None)
 
 BOOT = Path('/boot')
 ENV = BOOT / 'protect.env'
@@ -58,6 +58,15 @@ def stage(data):
         '-in', '/run/header', '-sigfile', '/run/signature')
     target = 'B' if SLOT == 'A' else 'A'
     with writable():
+        target_dir=BOOT / target
+        # Retained inactive files can be removed only after signature
+        # verification. Never touch the stable slot on a space failure.
+        available=os.statvfs(BOOT)
+        reclaim=sum((target_dir/n).stat().st_size for n in ('linux','initrd') if (target_dir/n).exists())
+        if available.f_bavail*available.f_frsize+reclaim < klen+ilen+4*1024*1024:
+            raise ValueError('Inactive slot has insufficient storage')
+        for n in ('linux','initrd'):
+            (target_dir/n).unlink(missing_ok=True)
         for filename, blob in [('linux', data[120:120+klen]), ('initrd', data[120+klen:])]:
             path = BOOT / target / filename
             path.write_bytes(blob)

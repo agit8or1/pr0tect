@@ -10,7 +10,7 @@ import ssl
 import time
 from pathlib import Path
 
-LIMIT = 96 * 1024 * 1024
+LIMIT = 256 * 1024 * 1024
 
 
 def bind_management(sock, address):

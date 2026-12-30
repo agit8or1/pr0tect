@@ -45,7 +45,7 @@ static int scan(int fd, uint64_t offset, uint64_t bytes, int progress)
 
 int main(int argc, char **argv)
 {
-    const uint64_t prefix = 385ULL << 20, tail = 65536;
+    const uint64_t prefix = 1281ULL << 20, tail = 65536;
     if (argc != 2) return 2;
     int fd = open(argv[1], O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) { perror("Cannot open target read-only"); return 2; }
@@ -58,7 +58,7 @@ int main(int argc, char **argv)
         /* Regular files permit safe regression testing; installer insists on a block device. */
         size = (uint64_t)st.st_size;
     } else { close(fd); return 2; }
-    if (size < (512ULL << 20) || size % 512) { close(fd); return 2; }
+    if (size < (2048ULL << 20) || size % 512) { close(fd); return 2; }
     int result = 0;
     if (!result) result = scan(fd, 0, prefix, 1);
     if (!result) result = scan(fd, size-tail, tail, 0);

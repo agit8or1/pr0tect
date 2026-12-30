@@ -75,6 +75,8 @@ def settings(c):
         rows+=['private-address: '+s for s in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','169.254.0.0/16','127.0.0.0/8')]
         for r in c.get('advanced',{}).get('records',[]):
             rows.append(f"""local-data: "{r['name']}. 60 IN A {r['address']}" """.strip())
+        for domain in c.get('advanced',{}).get('dnsBlock',[]):
+            rows.append(f'local-zone: "{domain}." always_nxdomain')
         rows+=['forward-zone:','name: "."','forward-first: no']
         rows+=['forward-addr: '+v for v in c['dns']]
         services['dns']=(['unbound','-d','-c','/run/dns.conf'],rows)

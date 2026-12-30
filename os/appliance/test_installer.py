@@ -30,10 +30,11 @@ class InstallerTests(unittest.TestCase):
             boot=folder/'boot'
             core=folder/'core'
             mbr=bytearray(512)
-            struct.pack_into('<B3sB3sII',mbr,446,128,b'\xfe\xff\xff',239,b'\xfe\xff\xff',2048,384*2048)
+            struct.pack_into('<B3sB3sII',mbr,446,128,b'\xfe\xff\xff',239,b'\xfe\xff\xff',2048,768*2048)
+            struct.pack_into('<B3sB3sII',mbr,462,0,b'\xfe\xff\xff',131,b'\xfe\xff\xff',769*2048,512*2048)
             mbr[510:]=b'\x55\xaa'
             with disk.open('wb') as f:
-                f.truncate(385*1024*1024)
+                f.truncate(1281*1024*1024)
                 f.write(mbr)
                 f.seek(1048576)
                 f.write(b'FAT partition')
@@ -65,9 +66,9 @@ class InstallerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             folder=Path(td); binary=folder/'disk-blank'; disk=folder/'disk'
             subprocess.run(['cc','-O2','-Wall','-Wextra','-Werror','-o',str(binary),str(ROOT/'disk-blank.c')],check=True)
-            with disk.open('wb') as f:f.truncate(512*1024*1024)
+            with disk.open('wb') as f:f.truncate(2048*1024*1024)
             self.assertEqual(subprocess.run([binary,disk],capture_output=True).returncode,0)
-            for offset in (0,385*1024*1024-1,512*1024*1024-1):
+            for offset in (0,1281*1024*1024-1,2048*1024*1024-1):
                 with disk.open('r+b') as f:f.seek(offset);f.write(b'X')
                 self.assertEqual(subprocess.run([binary,disk],capture_output=True).returncode,1)
                 with disk.open('r+b') as f:

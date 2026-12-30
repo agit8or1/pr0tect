@@ -1,3 +1,4 @@
+import threat
 """Named console identities and appliance preferences. Single writer in control.py."""
 import base64
 import hmac
@@ -122,6 +123,8 @@ def dispatch(net, alerts, actor, role, request, writable, deadline):
     op = request['op']
     if role not in ('admin', 'viewer') or role == 'viewer' and op != 'state':
         raise ValueError('Read-only session')
+    if op=='threat_lookup':
+        return threat.lookup(request['config'])
     if op in ('preferences', 'account', 'ack'):
         data = request['config']
         if op == 'preferences':

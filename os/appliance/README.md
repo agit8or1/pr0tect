@@ -1,5 +1,13 @@
 # pr0tect OS · Isolated lab development
 
+## Build 27 expanded offline media (under verification)
+
+This development ISO contains a 768 MiB A/B boot volume and a 512 MiB ext4 data volume, broad wired Ethernet/storage/virtualization driver support, firmware, diagnostics, opt-in Suricata protocol event rules, DNS suffix blocking, the existing WireGuard engine, and packaged but inactive IPsec tooling. It includes the 2026 NVD annual database and historical CISA KEV catalog; the web Security page supports exact CVE lookup without internet access. Threat data is reference-only; existing service alerts and temporary approved block logic remain limited and no autonomous exploit verdict is enabled.
+
+Use an isolated x86-64 VM with 3 GiB RAM, at least 2 GiB blank disk (8 GiB recommended), two NICs, and SeaBIOS or OVMF without Secure Boot. The fixed-size data volume does not yet expand into the remaining disk. Build 27 has a new lab key and requires a fresh installation. Do not apply Build 27 as an update to older media. Production signing, full historical CVE coverage, signed independent feed updates, active IPsec, inline IPS, IPv6, physical hardware compatibility, full traffic logging, growth and rollback coverage are not complete.
+
+The prepare-expanded.py helper retrieves exact reviewed package pins and the NVD/KEV snapshot. If an upstream feed changes, it stops rather than silently building a different snapshot. The additional packages are listed in expanded-packages.lock.json; snapshot counts and digests are in threat-snapshot-27.json. Run the helper with a new nonexistent destination, supply it to build.sh via EXPANDED_INPUTS, and retain the pinned base packages, compiler and local patched DHCP binaries. Use a distinct lab signing key; never commit private keys.
+
 ## Build 25 installation and interface management
 
 Start with the [Build 25 ISO download](../downloads/README.md). Use a new blank lab disk; Build 25 shares the Build 21 lab update key, but BIOS boot requires a fresh installer because updates do not change the bootloader. Earlier Build 19/20 images use different keys. Keep a powered-off backup of any existing installation. The image is unsigned, local state is plaintext, and independent release qualification remains outstanding.
