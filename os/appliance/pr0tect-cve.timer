@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily pr0tect CVE synchronization
+
+[Timer]
+OnCalendar=*-*-* 05:00:00 UTC
+Persistent=yes
+RandomizedDelaySec=30m
+Unit=pr0tect-cve.service
+
+[Install]
+WantedBy=timers.target

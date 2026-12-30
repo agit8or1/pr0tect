@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## pr0tect OS 17 · Isolated lab build
+
+- Added the [appliance](os/README.md), installer and signed A/B upgrade path, console and management dashboard.
+- Added routing, multi-WAN, firewall and NAT policy, DHCP, DNS, Suricata inspection and offline configuration review for pfSense and OPNsense.
+- See [validation and known limitations](os/appliance/EVIDENCE.md). The Gateway release and installer pins remain unchanged.
+
 ## v0.1.0-beta.32 · Main release
 
 - Search all known exploited vulnerabilities by CVSS network vector and review rule assignments. See [evidence](docs/BETA32.md).

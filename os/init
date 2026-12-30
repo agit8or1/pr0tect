@@ -1,0 +1,28 @@
+#!/bin/busybox sh
+export PATH=/bin:/usr/bin
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+echo 0 >/proc/sys/net/ipv4/ip_forward
+if [ -e /proc/sys/net/ipv6/conf/all/forwarding ]; then
+    echo 0 >/proc/sys/net/ipv6/conf/all/forwarding
+fi
+exec </dev/console >/dev/console 2>&1
+echo "pr0tect OS | Offline lab preview | Debian 13 amd64"
+echo "RAM only. No installer, network services or traffic inspection."
+echo "Synthetic inventory and rule decisions"
+python3.13 -IB /preview.py && echo "PR0TECT_PREVIEW_OK"
+while true; do
+    echo "1 Hardware   2 Rule preview   3 Forwarding status   4 Power off"
+    read -r choice || { sleep 1; continue; }
+    case "$choice" in
+        1) uname -r; head -3 /proc/meminfo; grep -m1 'model name' /proc/cpuinfo
+           for f in /sys/bus/pci/devices/*; do
+               [ -f "$f/class" ] && echo "$f $(cat "$f/class" "$f/vendor" "$f/device" | xargs)"
+           done ;;
+        2) python3.13 -IB /preview.py ;;
+        3) cat /proc/sys/net/ipv4/ip_forward /proc/sys/net/ipv6/conf/all/forwarding ;;
+        4) poweroff -f ;;
+    esac
+done
