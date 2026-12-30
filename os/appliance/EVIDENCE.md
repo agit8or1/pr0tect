@@ -1,3 +1,31 @@
+# Build 7 | IPv4 routing, console and multi-platform installer
+
+The installer and signed package both use the build 7 kernel and initramfs. The kernel and userland are derived from the same Debian trixie package inputs as build 3. No production signing or physical-hardware approval.
+
+## Artifact hashes
+
+    a87495fcbdb2cea190ca59df3fbcd668163cfa801d6e10f1d6b839615e7960a0  pr0tect-os-7.iso
+    6f5d31318ebe6f98e432242a207db9a3b113833df255962cfb659d3734727782  pr0tect-7.p0u
+    2ebece8fa409dfd6141772d6ade2a8cf553930a354fc47df099fb2616393896d  pr0tect-8.p0u
+
+## Observed results
+
+- QEMU TCG, Q35 and OVMF, 1 GiB disposable drives. Installed via optical ISO to VirtIO Block and via an emulated USB stick to NVMe. Both reached readback verification and shut down. The installed NVMe image reached password enrollment, stored the password verifier and prompted for login. Its later emulated login test was interrupted. Optional Hyper-V modules logged unavailable on QEMU. No claim of Hyper-V support.
+- Console enrollment and incorrect-password denial, successful login and trial confirmation were observed with VirtIO. The original build 3 maintenance page accepted the signed build 7 .p0u in Chromium. One trial run was interrupted and a later Chromium repeat crashed. A separate clean build 3 disk completed the full upgrade via the pinned HTTPS endpoint with no manual changes to the boot record. Observed signature verification, trial restart to build 7 slot B, initial password enrollment, wrong password denial, valid login, KEEP confirmation and clean power-off.
+- Linux kernel packet path tested using three isolated VMs. Router management used eth0 (10.0.2.15/24). WAN eth1 was 192.168.44.2/24 with a 192.168.44.1 HTTP peer. LAN eth2 was 172.20.10.1/24 with a 172.20.10.2 HTTP peer. Two independent loopback-only QEMU socket links connected the peers. The WAN peer had no route to the LAN.
+- Applied a deny for TCP port 8888 ahead of a broader TCP permit. LAN HTTP returned the WAN server marker. A WAN request to port 8080 returned the LAN port 80 server marker. An earlier short-timeout inbound probe did time out once. The repeat with longer waits showed both the expected marker and positive DNAT counter. nftables recorded masquerade and six drop packets for the denied test. This tests the specific flows only.
+- Chromium exercised build 7 over HTTPS, including all six navigation views at a 390px viewport, configuration of addresses, NAT and firewall rules, review, applying and confirming an active configuration and rolling back an edit. The successful browser pass used the packaged kernel and initramfs on a disposable image. No public service or production firewall involved.
+- Six isolated unit tests passed with python3 -m unittest test_console test_router. They cover password setup and retries, damaged verifier handling, rule validation and ordering, NAT rendering, stale revisions and expired confirmation. The combined smoke.py is intended for later repeat testing and was not run as one continuous suite.
+- An earlier combined timeout test lost its VM connection. An isolated repeat committed routing, disabled it as an unconfirmed change and polled until expiration. After 120 seconds the prior configuration and active forwarding were restored.
+- Cold restart of the same disposable disk with the packaged kernel and initramfs retained the local password and policy. Observed active routing, the restored WAN default route, and return to the login prompt on logout.
+- Build 8 is an optional update fixture. Its signature, header, lengths and digest were verified offline. The tested upgrade from a prior lab image targeted build 7.
+
+## Remaining gates
+
+Physical device and Proxmox validation, hardware failure and power-interruption testing, key custody, verified boot, independent security review, performance characterization, long-duration testing and other roadmap features remain open. Only use isolated networks.
+
+---
+
 # Installation and update evidence
 
 Lab only. Debian trixie 13.8 distribution index, kernel 6.12.117+deb13-amd64. See inputs.sha256 for the downloaded build/test package inventory, including optional tools. This records inputs and is not a complete runtime SBOM. No private keys are included.
