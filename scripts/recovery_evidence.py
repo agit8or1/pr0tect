@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sys
 
-from capacity_evidence import EvidenceError, digest, integer, load_report, number, require
+from capacity_evidence import EvidenceError, digest, integer, load_report, number, require, rounded_rate_matches
 from recovery_isolated import LOAD, PROTOCOLS, SECONDS, WARM, driver_identity
 from pr0tect.monitor import RULE_DIGEST
 
@@ -71,7 +71,8 @@ def _assess(data, current):
             require(number(row[k]), 'Non-finite or malformed measurement.')
         require(row['elapsed'] >= SECONDS and row['peak_mib'] > 0 and row['cpu_seconds'] > 0 and
                 row['rollback_ms'] > 0, 'Invalid duration or resource measurement.')
-        require(abs(row['rate']-expected/row['elapsed']) < .00051, 'Drained rate does not reconcile.')
+        require(rounded_rate_matches(row['rate'], expected, row['elapsed'], SECONDS),
+                'Drained rate does not reconcile.')
         cpu = row['cpu_pct_of_four']
         require(abs(cpu-100*row['cpu_seconds']/(LOAD.cpus*row['elapsed'])) < .0051,
                 'CPU percentage does not reconcile.')

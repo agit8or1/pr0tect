@@ -118,6 +118,17 @@ class CapacityEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             assess(data,'smoke',current=True)
 
+    def test_independent_rounding_does_not_reject_valid_duration(self):
+        # Actual December 30 sample rounded both values independently.
+        data = self.fixture('smoke')
+        data[2].update(elapsed=4.003626, rate=259.764, cpu_seconds=8,
+                       cpu_pct_of_four=round(100*8/(4*4.003626), 2))
+        self.assertEqual(assess(data, 'smoke', current=True)['verdict'], 'MEASURED BUDGETS MET')
+        # A rate another thousandth lower is outside the joint interval.
+        data[2]['rate'] = 259.763
+        with self.assertRaises(ValueError):
+            assess(data, 'smoke')
+
     def test_published_evidence_and_cli_exit_codes(self):
         data = load_report(ROOT/'docs/session-capacity.jsonl')
         old = assess(data,'short')

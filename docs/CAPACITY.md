@@ -307,3 +307,24 @@ The [actual local measurement](recovery-isolated-20261228.jsonl) and [assessment
 One HTTP/2 background response completed during drain. Both short samples met the measured throughput and recovery budgets. The new topology reduces competition within the controller event loop; this result neither proves the cause of the December 27 misses nor replaces those records. CPU affinity and address-space limits do not make a shared host dedicated. P6-05 still requires three paired 15-minute trials per configuration with independent client/origin machines and recovery on the target, plus full-host recovery evidence.
 
 For comparison, the unchanged single-event-loop [rollback regression](rollback-load-20261228.jsonl) run during the full readiness exercise later that day preserved 2,602 observations per protocol without losses or gaps. HTTP/1.1 completed 2,479 of 2,600 background replies within ten seconds (247.9 req/s; drained 253.598 req/s), and HTTP/2 completed 2,288 (228.8 req/s; drained 239.191 req/s). Both missed the in-window 250 req/s budget and HTTP/2 missed drained throughput. Recovery took 853.862 and 1,013.131 ms respectively. These are separate workload samples, not a controlled before/after comparison. They do not qualify as target evidence. Both records are retained.
+
+## December 30 shared-runner recovery check
+
+No application or data-plane code changed on this candidate. [Readiness tooling](TEST_READINESS.md#december-30-continuation) now preserves the independent rehearsal outcomes in structured JSON, including failures. The [single-loop rollback results](rollback-load-20261230.jsonl) and [separated-process rollback results](recovery-isolated-20261230.jsonl) both verified HTTP 403 before rollback and HTTP 200 after, all 2,602 expected audit observations per protocol and zero losses or gaps. The [separated-process verifier](recovery-isolated-assessment-20261230.json) matched current source and rules and returned exit 2, MISSED.
+
+| Workload | Protocol | In-window requests/s | Drained requests/s | Recovery ms |
+| --- | --- | ---: | ---: | ---: |
+| Single loop | HTTP/1.1 | 112.1 | 138.588 | 1495.498 |
+| Single loop | HTTP/2 | 99.7 | 120.055 | 1441.150 |
+| Separated processes | HTTP/1.1 | 196.3 | 213.100 | 793.357 |
+| Separated processes | HTTP/2 | 141.9 | 171.302 | 1014.493 |
+
+Both topologies missed the 250 requests/s in-window and drained throughput limits for both protocols. The isolated verifier reports 637 and 1,181 late background responses respectively and no recovery-time or resource-budget miss. These separate samples were taken on a shared host; the difference does not establish causation, and the slower rates are not evidence of a regression attributable to this test-only change. The December 28 short separated-process pass and all previous misses remain visible. Neither topology satisfies independent target machines, sustained trials or full-host recovery.
+
+### Paired smoke and a verifier correction
+
+The [paired smoke](capacity-smoke-20261230.jsonl) recorded four intervals of 1,040 expected responses, 200 connections, no response or audit losses, and no inspection gaps with inspection on. The original verifier [rejected the report](capacity-assessment-20261230.json) because one rounded rate differed from the quotient of the rounded elapsed time by 0.000523 requests/s. The producer rounds elapsed time to six decimals and rate to three decimals independently. The recorded source hash matched the exact pre-correction driver and rules.
+
+The [verifier correction](../scripts/capacity_evidence.py) checks overlap of both rounding intervals rather than a fixed absolute tolerance. The same check is used by the rollback evidence verifier. Added regression tests accept the observed boundary and reject a rate another thousandth below it; both targeted suites passed (seven capacity and six recovery tests). Workload, thresholds and source measurements were not changed.
+
+The [re-evaluation](capacity-assessment-20261230-rechecked.json) retains the original raw data and now returns MISSED: all four latency limits were missed for both protocol pairs. All four in-window and drained rates exceeded 250 requests/s. The reassessment intentionally has `source_match: null`: the source identity includes the verifier itself, which changed after the observation. This is a historical re-evaluation of the exact measured workload, not a current-source or dedicated-lab claim. No latency budget was relaxed.

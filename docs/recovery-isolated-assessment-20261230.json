@@ -1,0 +1,60 @@
+{
+  "scope": "local-loopback",
+  "observed_at": "2026-12-30T13:33:39Z",
+  "source_sha256": "cfc1ab64d16d4f6fb81b0ab7613f4570efa450275a14ae02b74628bbb2c91094",
+  "rules": "9a9ddd5075fe5d7298a8e8e2d3fd9003bc10db499caaf1d9f7c308e8f51e3ccd",
+  "source_match": true,
+  "verdict": "MISSED",
+  "target_lab_verified": false,
+  "trials": [
+    {
+      "protocol": "http/1.1",
+      "in_window_rate": 196.3,
+      "drained_rate": 213.1,
+      "late": 637,
+      "rollback_ms": 793.357,
+      "cpu_percent": 25.32,
+      "peak_mib": 155.46875,
+      "observed": 2602,
+      "connections": 199,
+      "misses": [
+        "drained throughput",
+        "in-window throughput"
+      ]
+    },
+    {
+      "protocol": "h2",
+      "in_window_rate": 141.9,
+      "drained_rate": 171.302,
+      "late": 1181,
+      "rollback_ms": 1014.493,
+      "cpu_percent": 25.14,
+      "peak_mib": 160.0078125,
+      "observed": 2602,
+      "connections": 199,
+      "misses": [
+        "drained throughput",
+        "in-window throughput"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "protocol": "http/1.1",
+      "budget": "drained throughput"
+    },
+    {
+      "protocol": "http/1.1",
+      "budget": "in-window throughput"
+    },
+    {
+      "protocol": "h2",
+      "budget": "drained throughput"
+    },
+    {
+      "protocol": "h2",
+      "budget": "in-window throughput"
+    }
+  ],
+  "limitation": "Shared host; dedicated gateway, separate target machines, sustained trials and full host recovery remain unverified."
+}

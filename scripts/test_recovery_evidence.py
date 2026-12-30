@@ -52,6 +52,14 @@ class RecoveryEvidenceTests(unittest.TestCase):
                          {'drained throughput', 'in-window throughput'})
         self.assertFalse(result['target_lab_verified'])
 
+    def test_independent_rounding_in_recovery(self):
+        data = fixture()
+        data[1].update(elapsed=10.000288, rate=259.992)
+        self.assertEqual(assess(data, current=True)['verdict'], 'MEASURED BUDGETS MET')
+        data[1]['rate'] = 259.991
+        with self.assertRaises(EvidenceError):
+            assess(data)
+
     def test_rejects_missing_extra_and_duplicate_rows(self):
         data = fixture()
         for changed in (data[:-1], data+[data[2]], [data[0], data[1], data[1]]):

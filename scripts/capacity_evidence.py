@@ -70,6 +70,17 @@ def number(value):
     return type(value) in (int, float) and 0 <= value <= 10**12 and isfinite(value)
 
 
+def rounded_rate_matches(rate, requests, elapsed, seconds):
+    """Reconcile independently rounded (3 dp rate, 6 dp elapsed) inputs."""
+    # An actual duration consistent with the published six-decimal value must
+    # be at least the scheduled interval. Its possible rates must overlap the
+    # published three-decimal rate's rounding interval.
+    shortest = max(seconds, elapsed-.5e-6)
+    longest = elapsed+.5e-6
+    lower, upper = requests/longest, requests/shortest
+    return rate+.0005+1e-9 >= lower and rate-.0005-1e-9 <= upper
+
+
 def digest(value):
     return type(value) is str and re.fullmatch('[a-f0-9]{64}', value) is not None
 
@@ -174,7 +185,8 @@ def _assess(meta, rows, name, p, current):
             require(number(row[field]), 'Non-finite or malformed measurement.')
         require(row['elapsed'] >= p.seconds and row['peak_mib'] > 0 and row['cpu_seconds'] > 0,
                 'Invalid duration or resource measurement.')
-        require(abs(row['rate']-total/row['elapsed']) < .00051, 'Reported rate does not match elapsed time.')
+        require(rounded_rate_matches(row['rate'], total, row['elapsed'], p.seconds),
+                'Reported rate does not match elapsed time.')
         cpu = row['cpu_pct_of_two' if p.cpus == 2 else 'cpu_pct_of_four']
         require(number(cpu) and abs(cpu-(100/p.cpus)*row['cpu_seconds']/row['elapsed']) < .0051,
                 'CPU percentage does not match elapsed time.')
