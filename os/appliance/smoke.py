@@ -69,6 +69,9 @@ def upload(vm, bundle, expected):
 
     call('GET', '/', 401, Authorization='Basic invalid')
     page = call('GET', '/', 200)
+    # Exercise the unprivileged UI and its separately packaged migration script.
+    if not all(marker in page for marker in (b'id=healthGrid', b'id=theme', b'function translateBackup(')):
+        raise RuntimeError('Incomplete management dashboard')
     token = re.search(rb'nonce="(.*?)"', page)[1].decode()
     call('POST', '/install', 403, b'no-token')
     call('POST', '/install', expected, bundle,
