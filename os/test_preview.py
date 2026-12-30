@@ -27,3 +27,24 @@ class ScopeTests(unittest.TestCase):
             preview(rules[1:], [self.scope], 120)
         with self.assertRaises(ValueError):
             preview(rules + rules, [], 120)
+
+    def test_uncertain_inventory(self):
+        for change in [dict(products=[None]), dict(products=['  ']), dict(conflict=None),
+                       dict(observed=True), dict(observed='100'), dict(observed=-1)]:
+            with self.subTest(change=change):
+                self.assertTrue(preview([self.rule], [dict(self.scope, **change)], 120)['a'].startswith('keep'))
+        for snapshots in [[{}], [None], [dict(complete=True, conflict=False, products=[])]]:
+            self.assertTrue(preview([self.rule], snapshots, 120)['a'].startswith('keep'))
+
+    def test_shared_inventory_is_reused(self):
+        rules = [self.rule, dict(self.rule, id='b')]
+        snapshots = iter([self.scope, dict(self.scope, products=[' LinkSys '])])
+        self.assertEqual(preview(rules, snapshots, 120), dict(a='keep: applicable', b='keep: applicable'))
+        self.assertTrue(preview(rules, iter([]), 120)['a'].startswith('keep'))
+
+    def test_dependency_graph_checked_even_when_absent(self):
+        for requires in [['missing'], 'a', [None]]:
+            with self.subTest(requires=requires), self.assertRaises(ValueError):
+                preview([dict(self.rule, requires=requires)], [self.scope], 120)
+        rules = [dict(self.rule, requires=['b']), dict(self.rule, id='b', requires=['a'], universal=True)]
+        self.assertEqual(preview(rules, [self.scope], 120)['a'], 'keep: dependency')

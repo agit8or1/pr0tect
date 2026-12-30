@@ -16,10 +16,24 @@ STATE=Path('/wanstate/wan.json')
 def parse(env):
     a=ipaddress.IPv4Interface(env['ip']+'/'+env['subnet'])
     g=ipaddress.IPv4Address(env['router'].split()[0])
+    if not re.fullmatch(r'[0-9]{1,10}', env['lease']):
+        raise ValueError('Invalid lease duration')
     seconds=int(env['lease'])
-    if seconds<60 or g not in a.network:
+    network = a.network
+    if (not 60 <= seconds <= 0xffffffff or not 1 <= network.prefixlen <= 30
+            or g not in network or g == a.ip
+            or any(host in (network.network_address, network.broadcast_address)
+                   or host.is_loopback or host.is_multicast or host.is_reserved or host.is_unspecified
+                   for host in (a.ip, g))):
         raise ValueError('Invalid lease')
     return dict(wanIP=str(a),gateway=str(g),expires=int(time.monotonic())+seconds)
+
+
+def current(state, addr, gateway, now):
+    """Validate the unprivileged client record on every monitor tick."""
+    return (isinstance(state, dict) and set(state) == {'wanIP', 'gateway', 'expires'}
+            and state['wanIP'] == addr and state['gateway'] == gateway
+            and type(state['expires']) is int and now < state['expires'] <= now + 0xffffffff)
 
 
 def event(action,env):
@@ -52,8 +66,7 @@ if __name__=='__main__':
         while True:
             try:
                 d=json.loads(isolate.read(STATE,1024))
-                if (d.get('wanIP')!=addr or d.get('gateway')!=gw or
-                        d.get('expires',0)<=time.monotonic() or
+                if (not current(d, addr, gw, time.monotonic()) or
                         Path('/proc',pid,'stat').read_text().split()[2]=='Z'):
                     break
             except (OSError,ValueError,TypeError,AttributeError,RecursionError):

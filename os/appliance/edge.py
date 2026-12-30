@@ -9,6 +9,7 @@ import subprocess
 import time
 
 import lan
+import lease
 import isolate
 import sys
 import sensor
@@ -319,9 +320,15 @@ def report(c):
     data={'traffic':[s[:450] for s in logs.splitlines() if re.search(r'pr0tect-\d+-(accept|drop) ',s)][-50:]}
     if c and 'vpn' in c.get('advanced',{}):
         data['vpn']=subprocess.check_output(['wg','show','wg0','public-key'],text=True,timeout=4).strip()
-    if c and c.get('advanced',{}).get('dhcpWAN') and LEASE.exists():
-        state=json.loads(isolate.read(LEASE,1024))
-        data['lease']=max(0,int(state.get('expires',0)-time.monotonic()))
+    if c and c.get('advanced',{}).get('dhcpWAN'):
+        data['lease'] = 0
+        try:
+            state = json.loads(isolate.read(LEASE, 1024))
+        except (OSError, ValueError, RecursionError):
+            return data
+        now = time.monotonic()
+        if lease.current(state, c['wanIP'], c['gateway'], now):
+            data['lease'] = max(1, int(state['expires'] - now))
     return data
 
 
@@ -341,7 +348,7 @@ def acquire(c):
                     check(isolate.check(p.pid,isolate.CLIENT),'Client privilege check failed')
                     addr=str(ip.IPv4Interface(d['wanIP']))
                     gw=str(ip.IPv4Address(d['gateway']))
-                    check(type(d.get('expires')) is int and d['expires']>time.monotonic(),'Expired WAN lease')
+                    check(lease.current(d, addr, gw, time.monotonic()), 'Invalid or expired WAN lease')
                     guard=subprocess.Popen([sys.executable,'-IBS','/lease.py','monitor',c['wan'],addr,gw,str(p.pid)],
                                            stdin=subprocess.DEVNULL,start_new_session=True)
                     return {'guard':guard,'client':p},dict(c,wanIP=addr,gateway=gw)

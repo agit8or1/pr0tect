@@ -2,6 +2,12 @@
 
 This log tracks changes to the project.
 
+## Unreleased OS changes
+
+- Validate WAN DHCP lease duration and host addresses. A missing or malformed lease now shows as lost without interrupting the dashboard. The monitor rejects invalid renewals.
+- Keep offline preview rules enabled when shared inventory is uncertain. Validate dependency references even for dormant rules.
+- These source changes are pending a new image build and isolated boot tests. Build 17 downloads are unchanged.
+
 ## pr0tect OS 17 · Isolated lab build
 
 - Added the [appliance](os/README.md), installer and signed A/B upgrade path, console and management dashboard.
