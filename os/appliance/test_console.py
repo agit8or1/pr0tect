@@ -29,3 +29,24 @@ class LoginChecks(TestCase):
             console.DB.write_bytes(b'bad')
             with self.assertRaises(RuntimeError):
                 console.login(contextlib.nullcontext)
+
+
+class ManagementListener(TestCase):
+    def test_reopen_after_rejection_without_sharing_live_port(self):
+        import socket
+        import ui
+
+        with socket.socket() as first, socket.socket() as client:
+            ui.bind_management(first, ('127.0.0.1', 0))
+            first.listen(1)
+            address = first.getsockname()
+            with socket.socket() as duplicate, self.assertRaises(OSError):
+                ui.bind_management(duplicate, address)
+            client.settimeout(3)
+            client.connect(address)
+            with first.accept()[0] as accepted:
+                accepted.shutdown(socket.SHUT_WR)
+                self.assertEqual(client.recv(1), b'')
+        with socket.socket() as second:
+            ui.bind_management(second, address)
+            second.listen(1)

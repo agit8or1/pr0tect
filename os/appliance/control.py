@@ -135,7 +135,6 @@ def maintain(role='admin'):
     run('openssl', 'x509', '-in', '/run/cert', '-noout', '-fingerprint', '-sha256')
     password = secrets.token_urlsafe(20)
     print('Verify fingerprint first. Maintenance expires in 30 minutes.')
-    print('https://' + ip + ':8443/',role,password, flush=True)
     parent, child = socket.socketpair()
     created=False
     ok = False

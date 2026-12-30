@@ -9,7 +9,6 @@ import re
 import ssl
 import tempfile
 import secrets
-import time
 
 import pexpect
 
@@ -47,7 +46,7 @@ def upload(vm, bundle, expected):
     fp = vm.match[1].decode().replace(':', '').lower()
     vm.expect(rb'admin ([a-zA-Z0-9_-]{27})')
     auth = 'Basic ' + base64.b64encode(b'admin:' + vm.match[1]).decode()
-    time.sleep(3)
+
 
     def call(method, path, status, data=None, **headers):
         # Pin to the ephemeral certificate read from our private VM console.
@@ -111,6 +110,7 @@ def test(disk):
         vm.expect_exact('build 17 | slot A | stable A')
         login(vm, password, first=True)
         upload(vm, update[:56] + bytes(64) + update[120:], 400)
+        print('Dashboard and forged update rejection verified', flush=True)
         login(vm, password)
         upload(vm, update, 200)
     with boot(disk) as vm:
