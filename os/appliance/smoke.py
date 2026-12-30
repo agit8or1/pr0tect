@@ -1,0 +1,120 @@
+"""Isolated end-to-end installation and maintenance test. Requires QEMU and pexpect."""
+import base64
+from contextlib import contextmanager
+import hashlib
+import http.client
+import os
+from pathlib import Path
+import re
+import ssl
+import tempfile
+import time
+
+import pexpect
+
+DIST = Path(__file__).resolve().parents[1] / 'dist'
+IP = '10.0.2.15'
+PORT = int(os.environ.get('LAB_PORT', '18443'))
+FIRMWARE = os.environ.get('OVMF', '/usr/share/OVMF/OVMF_CODE_4M.fd')
+
+
+@contextmanager
+def boot(disk, install=False):
+    opts = ['-machine', 'q35,accel=tcg', '-m', '1536', '-display', 'none',
+            '-serial', 'stdio', '-no-reboot', '-netdev',
+            f'user,id=m,restrict=on,hostfwd=tcp:127.0.0.1:{PORT}-{IP}:8443',
+            '-device', 'virtio-net-pci,romfile=,netdev=m',
+            '-drive', 'if=pflash,format=raw,readonly=on,file=' + FIRMWARE,
+            '-drive', 'if=virtio,format=raw,file=' + str(disk)]
+    if install:
+        opts += ['-cdrom', str(DIST / 'pr0tect-setup.iso'), '-boot', 'd']
+    if os.environ.get('QEMU_DATA'):
+        opts += ['-L', os.environ['QEMU_DATA']]
+    with pexpect.spawn('qemu-system-x86_64', opts, timeout=360) as vm:
+        yield vm
+        vm.expect(pexpect.EOF)
+
+
+def upload(vm, bundle, expected):
+    vm.expect_exact('4 Power off')
+    vm.sendline('3')
+    vm.expect_exact('isolated LAN: ')
+    vm.sendline('eth0')
+    vm.expect_exact('prefix: ')
+    vm.sendline(IP + '/24')
+    vm.expect(rb'Fingerprint=([A-F0-9:]{95})')
+    fp = vm.match[1].decode().replace(':', '').lower()
+    vm.expect(rb'admin ([a-zA-Z0-9_-]{27})')
+    auth = 'Basic ' + base64.b64encode(b'admin:' + vm.match[1]).decode()
+    time.sleep(3)
+
+    def call(method, path, status, data=None, **headers):
+        # Pin to the ephemeral certificate read from our private VM console.
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        context.minimum_version = ssl.TLSVersion.TLSv1_3
+        c = http.client.HTTPSConnection('127.0.0.1', PORT, context=context, timeout=160)
+        c.connect()
+        if hashlib.sha256(c.sock.getpeercert(binary_form=True)).hexdigest() != fp:
+            raise RuntimeError('Wrong certificate')
+        c.request(method, path, data, {'Host': IP + ':8443', 'Authorization': auth, **headers})
+        result = c.getresponse()
+        body = result.read()
+        c.close()
+        if result.status != status:
+            raise RuntimeError(f'Unexpected HTTP {result.status}')
+        return body
+
+    call('GET', '/', 401, Authorization='Basic invalid')
+    page = call('GET', '/', 200)
+    token = re.search(rb'nonce="(.*?)"', page)[1].decode()
+    call('POST', '/install', 403, b'no-token')
+    call('POST', '/install', expected, bundle,
+         **{'X-Token': token, 'Origin': 'https://' + IP + ':8443'})
+
+
+def test(disk):
+    with disk.open('xb') as f:
+        f.truncate(1024**3)
+    with boot(disk, True) as vm:
+        vm.expect_exact('press Enter to cancel')
+        vm.sendline('ERASE vda')
+        vm.expect_exact('Installation verified')
+        vm.sendline('')
+    print('Offline installation verified', flush=True)
+    update = (DIST / 'pr0tect-2.p0u').read_bytes()
+    with boot(disk) as vm:
+        vm.expect_exact('build 1 | slot A | stable A')
+        upload(vm, update[:56] + bytes(64) + update[120:], 400)
+        upload(vm, update, 200)
+    with boot(disk) as vm:
+        vm.expect_exact('build 2 | slot B | stable A')
+        vm.expect_exact('Decision:')
+        vm.sendline('NO')
+    with boot(disk) as vm:
+        vm.expect_exact('build 1 | slot A | stable A')
+        print('Rollback verified', flush=True)
+        upload(vm, update, 200)
+    with boot(disk) as vm:
+        vm.expect_exact('Decision:')
+        vm.sendline('KEEP')
+        vm.expect_exact('Boot committed')
+        shutdown(vm)
+    with boot(disk) as vm:
+        vm.expect_exact('build 2 | slot B | stable B')
+        upload(vm, update, 400)
+        shutdown(vm)
+    print('Commit and replay refusal verified')
+
+
+def shutdown(vm):
+    vm.expect_exact('4 Power off')
+    vm.sendline('4')
+    vm.expect_exact('Press Enter')
+    vm.sendline('')
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as folder:
+        test(Path(folder) / 'lab.raw')
