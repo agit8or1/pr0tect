@@ -20,3 +20,15 @@ Lab only. Debian trixie 13.8 distribution index, kernel 6.12.117+deb13-amd64. Se
 ## Remaining gates
 
 Physical and Proxmox testing, browser interaction, interrupted disk writes, recovery after unbootable kernel or damaged EFI, Secure Boot and verified root, key lifecycle, security update tracking, independent review, release signing, persistent appliance configuration and actual inline firewall services are pending. No production or field credit.
+
+## Build 3 · host firewall
+
+New artifacts built from the same Debian 13.8 index with nftables dependencies recorded in inputs.sha256. The standalone installer and the maintenance update use the same kernel and initramfs. The ISO includes a bootloader. The signed .p0u updates leave the installed EFI loader in place.
+
+    53fa1f66558836ae9f6a0fe3d4f0de35c75d333393861850eb980686c828bf09  pr0tect-os-3.iso
+    be62f7f9a488b4522f524417c5adf697ba149bc69cbed3dab57b04a029f2f996  pr0tect-3.p0u
+    89beb40b0079bf02b7608c53c1fbf38ca25f3aedc4dfc32090851349010327ba  pr0tect-4.p0u
+
+QEMU q35 with OVMF, a 1 GiB VirtIO Block disk, serial console and restricted user networking. Fresh installation passed readback verification. On a separate copy of an existing build 2 VM, exercised a certificate-pinned authenticated HTTPS update to build 3 and confirmed the trial boot from slot A. Console option 5 displayed the input, forward and output chains with drop policies. Synthetic preview tests passed (three cases). This is a management-plane policy only. No inline traffic or throughput claims.
+
+After the fresh installation, booted from disk without the ISO, verified all three policies, retrieved the HTTPS page, uploaded signed test build 4 via HTTP client and committed the trial in slot B. No graphical browser or physical hardware testing.
