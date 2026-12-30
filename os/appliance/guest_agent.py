@@ -16,6 +16,9 @@ import subprocess
 import sys
 import time
 
+# Python isolated mode deliberately omits the script directory. Restore only
+# the trusted, bundled runtime directory before loading our local helper.
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 import isolate
 
 PORT_NAME='org.qemu.guest_agent.0'
