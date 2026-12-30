@@ -64,7 +64,7 @@ class NetworkWizard(TestCase):
 
     def test_dhcp_and_static_wizard_routes(self):
         import router
-        for answers,mode in [(['1','1','1','192.168.10.1/24','n'],True),
+        for answers,mode in [(['1','2','1','192.168.10.1/24','n'],True),
                              (['eth0','eth1','2','192.0.2.2/30','192.0.2.1','192.168.10.1/24','y','192.168.10.100','192.168.10.150','1.1.1.1'],False)]:
             with self.subTest(mode=mode),patch('builtins.input',side_effect=answers),contextlib.redirect_stdout(io.StringIO()):
                 c=console.collect_network(self.nics)
@@ -86,11 +86,37 @@ class NetworkWizard(TestCase):
         for keep in ('y','n'):
             net=Mock();net.live=None
             router=Mock();router.ports.return_value=self.nics
-            with patch('builtins.input',side_effect=['1','1','1','192.168.10.1/24','n','y',keep]),patch.object(console.signal,'alarm'),contextlib.redirect_stdout(io.StringIO()):
+            with patch('builtins.input',side_effect=['1','2','1','192.168.10.1/24','n','y',keep]),patch.object(console.signal,'alarm'),contextlib.redirect_stdout(io.StringIO()):
                 console.setup(net,router)
             self.assertEqual(net.switch.call_count,1)
             self.assertEqual(net.persist.call_count,1 if keep=='y' else 0)
             self.assertEqual(net.rollback.call_count,0 if keep=='y' else 1)
+
+    def test_adapter_ids_do_not_change_and_mac_selection(self):
+        with patch('builtins.input',side_effect=['1','2']),contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(console.choose_nic(self.nics,'LAN',exclude='eth0'),'eth1')
+            self.assertIn('1.  eth0',output.getvalue())
+            self.assertIn('2.  eth1',output.getvalue())
+            self.assertIn('already assigned to WAN',output.getvalue())
+        with patch('builtins.input',return_value='52:54:00:00:00:03'),contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(console.choose_nic(self.nics,'WAN'),'eth2')
+        self.assertEqual(console.adapter_order({'eth10':'a','eth2':'b','eth0':'c'}),['eth0','eth2','eth10'])
+
+    def test_menu_order(self):
+        from types import SimpleNamespace
+        with patch('builtins.input',return_value='0'),contextlib.redirect_stdout(io.StringIO()) as output:
+            console.menu(25,'A',SimpleNamespace(live=None))
+        import re
+        self.assertEqual([int(n) for n in re.findall(r'^\s*(\d+)  ',output.getvalue(),re.M)],list(range(15)))
+
+    def test_same_roles_preserves_existing_rules_and_defaults(self):
+        c=dict(wan='eth0',lan='eth1',wanIP='192.0.2.10/24',gateway='192.0.2.1',lanIP='192.168.10.1/24',
+               nat=False,rules=[{'example':'retained'}],forwards=[],macs={i:self.nics[i] for i in ('eth0','eth1')},
+               advanced={'dhcpWAN':False})
+        with patch('builtins.input',side_effect=['','','','','','','n']),contextlib.redirect_stdout(io.StringIO()):
+            result=console.collect_network(self.nics,c)
+        self.assertEqual(result,c)
+        self.assertIsNot(result,c)
 
     def test_prefix_retry_and_dotted_netmask(self):
         with patch('builtins.input',side_effect=['999.1.1.1','192.168.10.1','255.255.255.0']),contextlib.redirect_stdout(io.StringIO()):

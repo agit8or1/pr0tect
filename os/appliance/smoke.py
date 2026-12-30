@@ -14,21 +14,25 @@ import secrets
 import pexpect
 
 DIST = Path(__file__).resolve().parents[1] / 'dist'
-BUILD = 21
-UPDATE = 22
+BUILD = 25
+UPDATE = 26
 IP = '10.0.2.15'
 PORT = int(os.environ.get('LAB_PORT', '18443'))
 FIRMWARE = os.environ.get('OVMF', '/usr/share/OVMF/OVMF_CODE_4M.fd')
 
 
 @contextmanager
-def boot(disk, install=False):
+def boot(disk, install=False, firmware=None):
+    firmware = firmware or os.environ.get("LAB_FIRMWARE", "uefi")
+    if firmware not in ("uefi", "bios"):
+        raise ValueError("LAB_FIRMWARE must be uefi or bios")
     opts = ['-machine', 'q35,accel=tcg', '-m', '1536', '-display', 'none',
             '-serial', 'stdio', '-no-reboot', '-netdev',
             f'user,id=m,restrict=on,hostfwd=tcp:127.0.0.1:{PORT}-{IP}:8443',
             '-device', 'virtio-net-pci,romfile=,netdev=m',
-            '-drive', 'if=pflash,format=raw,readonly=on,file=' + FIRMWARE,
             '-drive', 'if=virtio,format=raw,file=' + str(disk)]
+    if firmware == 'uefi':
+        opts += ['-drive', 'if=pflash,format=raw,readonly=on,file=' + FIRMWARE]
     if install:
         opts += ['-cdrom', str(DIST / f'pr0tect-os-{BUILD}.iso'), '-boot', 'd']
     if os.environ.get('QEMU_DATA'):

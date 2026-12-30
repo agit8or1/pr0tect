@@ -332,6 +332,10 @@ def report(c):
     return data
 
 
+class WanLeaseUnavailable(ValueError):
+    """No usable lease; distinct from runtime or privilege failures."""
+
+
 def acquire(c):
     isolate.directory(LEASE.parent,isolate.CLIENT)
     LEASE.unlink(missing_ok=True)
@@ -353,7 +357,7 @@ def acquire(c):
                                            stdin=subprocess.DEVNULL,start_new_session=True)
                     return {'guard':guard,'client':p},dict(c,wanIP=addr,gateway=gw)
             time.sleep(.1)
-        raise ValueError('No valid WAN DHCP lease with subnet, router and lease time')
+        raise WanLeaseUnavailable('No valid WAN DHCP lease with subnet, router and lease time')
     except Exception:
         lan.stop(p)
         raise

@@ -159,7 +159,7 @@ def maintain(actor,role,lan_only):
         if not shared:
             run('ip','addr','add',str(iface),'dev',nic)
         net.mgmt=(nic,iface)
-        router.nft(net.live,net.mgmt)
+        router.nft(net.live,net.mgmt,offline=net.wan_pending)
         run('ip', 'link', 'set', nic, 'up')
         deadline=time.monotonic()+minutes*60
         alerts.event(actor+' opened '+role+' HTTPS')
@@ -189,7 +189,7 @@ def maintain(actor,role,lan_only):
         if net.until:
             net.rollback()
         net.mgmt=None
-        router.nft(net.live,None)
+        router.nft(net.live,None,offline=net.wan_pending)
         if created:
             run('/usr/bin/ip','link','del',nic)
         if (not sep or created) and (not net.live or net.live['lan']!=base):
@@ -260,7 +260,7 @@ while True:
             if action=='0':
                 break
             if action=='1':
-                run('ip','addr')
+                console.interface_status(router.interface_inventory(),net.live)
                 input('Press Enter to return to the menu: ')
             elif action=='2':
                 run('/usr/bin/ip','route')
@@ -290,6 +290,18 @@ while True:
                 break
             elif action=='8' and input('Type REBOOT: ')=='REBOOT':
                 run('reboot','-f')
+            elif action=='14':
+                if not net.live or not net.live.get('advanced',{}).get('dhcpWAN'):
+                    print('Select DHCP in option 9 first.')
+                elif console.yes('Retry the WAN DHCP lease now'):
+                    try:
+                        net.switch(net.live)
+                        net.persist()
+                        print('Private LAN remains available.' if net.wan_pending else 'WAN lease acquired.')
+                    except (ValueError,OSError,subprocess.SubprocessError) as exc:
+                        net.rollback()
+                        print('WAN retry failed:',str(exc)[:240])
+                input('Press Enter to return to the menu: ')
             elif action=='9':
                 try:
                     console.setup(net,router)
