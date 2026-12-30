@@ -152,8 +152,69 @@ def test_management():
         browser.close()
 
 
+def test_rc1_operator_guidance():
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=os.environ.get('LAB_CHROMIUM'))
+        page=browser.new_page(viewport={'width':390,'height':844})
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.evaluate("""()=>{window.ops=[];
+          window.fixture={revision:1,uptime:60,mgmt:'eth0',address:'10.0.2.15/24',
+            nics:['eth0','eth1','eth2'].map(name=>({name,state:'up',mac:'52:54:00:00:00:0'+name.slice(-1)})),
+            role:'admin',edge:{traffic:['pr0tect-1-accept IN=eth2 OUT=eth1 SRC=172.20.10.2 DST=192.0.2.1 PROTO=TCP SPT=50001 DPT=443','pr0tect-2-drop IN=eth2 OUT=eth1 SRC=172.20.10.3 DST=192.0.2.1 PROTO=UDP DPT=53 <b>literal</b>']},
+            neighbors:[{interface:'eth2',host:'172.20.10.3',mac:'52:54:00:00:00:03',state:'STALE'}],
+            inspection:{state:'Disabled'},services:{state:'Disabled',leases:[{address:'172.20.10.2',mac:'52:54:00:00:00:02',expires:1800000000}]},
+            events:[],mem:[]};
+          window.fetch=async(url,req)=>{ops.push(JSON.parse(req.body).op);return {ok:true,json:async()=>fixture}}
+        }""")
+        page.set_content(Path(__file__).with_name('dashboard.html').read_text())
+        page.evaluate("clearInterval(timer)")
+        page.click('#startSetup')
+        assert page.inner_text('#setupProgress')=='Step 1 of 4'
+        assert page.locator('#setupCabling tr').count()==3
+        assert 'Management' in page.inner_text('#setupCabling')
+        page.click('#setupConfigure')
+        assert page.inner_text('#heading')=='Interfaces'
+        page.check('#enabled');page.select_option('#wan','eth1');page.select_option('#lan','eth2')
+        page.click('#gosetup');assert '✓ Distinct adapters' in page.inner_text('#setupChecks')
+        assert 'WAN' in page.locator('#setupCabling tr').nth(1).inner_text()
+        assert 'LAN' in page.locator('#setupCabling tr').nth(2).inner_text()
+        page.click('#setupNext');page.click('#setupConfigure');assert page.inner_text('#heading')=='Services'
+        page.click('#godevices')
+        assert page.locator('#deviceRows tr').count()==2
+        page.select_option('#deviceSource','neighbor')
+        assert page.locator('#deviceRows tr').count()==1
+        page.fill('#deviceSearch','notfound')
+        assert page.is_visible('#deviceEmpty')
+        page.click('#godiagnostics')
+        assert page.locator('#packetRows tr').count()==2
+        assert 'drop' in page.locator('#packetRows tr').nth(0).inner_text()
+        page.select_option('#trafficOrder','oldest')
+        assert '172.20.10.2:50001' in page.locator('#packetRows tr').nth(0).inner_text()
+        assert '192.0.2.1:443' in page.locator('#packetRows tr').nth(0).inner_text()
+        page.select_option('#trafficAction','drop')
+        assert page.locator('#packetRows tr').count()==1
+        assert 'UDP' in page.locator('#packetRows tr').nth(0).inner_text()
+        page.locator('summary',has_text='Raw matching log entries').click()
+        assert '<b>literal</b>' in page.inner_text('#traffic')
+        assert not page.locator('#traffic b').count()
+        page.fill('#trafficSearch','172.20.10.2')
+        assert page.inner_text('#traffic')=='No matching logged packets'
+        assert page.evaluate('ops')==['state']
+        page.evaluate("fixture.role='viewer';render(fixture)")
+        page.click('#gosetup')
+        assert page.locator('#setupConfigure').is_disabled()
+        assert not page.is_visible('#onboard')
+        for tab in ('setup','devices','diagnostics'):
+            page.click('#go'+tab)
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),tab
+        assert not errors,errors
+        browser.close()
+
+
 if __name__=='__main__':
     test_refresh()
     test_overview()
     test_management()
+    test_rc1_operator_guidance()
     print('Dashboard refresh, layout and traffic checks passed')
