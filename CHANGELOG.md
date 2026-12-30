@@ -2,11 +2,18 @@
 
 This log tracks changes to the project.
 
-## Unreleased OS changes
+## pr0tect OS Build 19 · Development checkpoint
+
+- Added dedicated Interfaces navigation, live physical NIC addresses, speed, duplex, MTU and error/drop counters; moved VLAN configuration to the Interfaces page.
+- Packaged the redesigned dashboard, named operators, mandatory TOTP for new users, configurable management limits and local alerts into the lab ISO.
+- Added checksummed browser and command-line downloads and an optional same-key Build 20 upgrade exercise. The new lab key is incompatible with earlier images.
+- Refreshed nine UI screenshots and added the [RC1 readiness checklist](os/RC1.md). This is not a release candidate.
+
+## Changes from the previous source development cycle
 
 - Validate WAN DHCP lease duration and host addresses. A missing or malformed lease now shows as lost without interrupting the dashboard. The monitor rejects invalid renewals.
 - Keep offline preview rules enabled when shared inventory is uncertain. Validate dependency references even for dormant rules.
-- These source changes are pending a new image build and isolated boot tests. Build 17 downloads are unchanged.
+- Included in the Build 19 source snapshot; historical Build 17 media are retained.
 
 ## pr0tect OS 17 · Isolated lab build
 

@@ -28,7 +28,7 @@ def boot(disk, install=False):
             '-drive', 'if=pflash,format=raw,readonly=on,file=' + FIRMWARE,
             '-drive', 'if=virtio,format=raw,file=' + str(disk)]
     if install:
-        opts += ['-cdrom', str(DIST / 'pr0tect-os-17.iso'), '-boot', 'd']
+        opts += ['-cdrom', str(DIST / 'pr0tect-os-19.iso'), '-boot', 'd']
     if os.environ.get('QEMU_DATA'):
         opts += ['-L', os.environ['QEMU_DATA']]
     with pexpect.spawn('qemu-system-x86_64', opts, timeout=360) as vm:
@@ -70,7 +70,7 @@ def upload(vm, bundle, expected, first=False):
     call('GET', '/', 401, Authorization='Basic invalid')
     page = call('GET', '/', 200)
     # Exercise the unprivileged UI and its separately packaged migration script.
-    if not all(marker in page for marker in (b'id=healthGrid', b'id=theme', b'function translateBackup(')):
+    if not all(marker in page for marker in (b'id=healthGrid', b'id=adapterInventory', b'id=theme', b'function translateBackup(')):
         raise RuntimeError('Incomplete management dashboard')
     token = re.search(rb'nonce="(.*?)"', page)[1].decode()
     def api(op, config=None):
@@ -122,21 +122,21 @@ def test(disk):
         vm.expect_exact('Installation verified')
         vm.sendline('')
     print('Offline installation verified', flush=True)
-    update = (DIST / 'pr0tect-18.p0u').read_bytes()
+    update = (DIST / 'pr0tect-20.p0u').read_bytes()
     with boot(disk) as vm:
-        vm.expect_exact('build 17 | slot A | stable A')
+        vm.expect_exact('build 19 | slot A | stable A')
         login(vm, password, first=True)
         upload(vm, update[:56] + bytes(64) + update[120:], 400, first=True)
         print('Dashboard and forged update rejection verified', flush=True)
         login(vm, password)
         upload(vm, update, 200)
     with boot(disk) as vm:
-        vm.expect_exact('build 18 | slot B | stable A')
+        vm.expect_exact('build 20 | slot B | stable A')
         login(vm, password)
         vm.expect_exact('Decision:')
         vm.sendline('NO')
     with boot(disk) as vm:
-        vm.expect_exact('build 17 | slot A | stable A')
+        vm.expect_exact('build 19 | slot A | stable A')
         print('Rollback verified', flush=True)
         login(vm, password)
         upload(vm, update, 200)
@@ -147,7 +147,7 @@ def test(disk):
         vm.expect_exact('Boot committed')
         shutdown(vm)
     with boot(disk) as vm:
-        vm.expect_exact('build 18 | slot B | stable B')
+        vm.expect_exact('build 20 | slot B | stable B')
         login(vm, password)
         upload(vm, update, 400)
         login(vm, password)

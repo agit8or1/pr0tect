@@ -4,6 +4,7 @@ import ipaddress
 import sys
 from pathlib import Path
 import unittest
+import tempfile
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).parent))
 import router
@@ -18,6 +19,24 @@ class RouterChecks(unittest.TestCase):
                     rules=[dict(source='172.20.10.0/24',dest='0.0.0.0/0',proto='tcp',port=p,action=a)
                            for p,a in [(8888,'drop'),(None,'accept')]],
                     forwards=[dict(source='192.168.44.0/24',proto='tcp',external=8080,host='172.20.10.2',internal=80)])
+
+    def test_inventory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)
+            nic=path/'eth1'
+            (nic/'statistics').mkdir(parents=True)
+            for file,value in {'address':'00:10:20:30:40:51','operstate':'up','speed':'1000',
+                               'duplex':'full','mtu':'1500','statistics/rx_errors':'4'}.items():
+                (nic/file).write_text(value)
+            with patch.object(router,'SYS',path), patch('router.subprocess.check_output',
+                    return_value='[{"ifname":"eth1","addr_info":[{"family":"inet","local":"192.0.2.2","prefixlen":24}]}]'):
+                found=router.interface_inventory()[0]
+                self.assertEqual(found['ipv4'],['192.0.2.2/24'])
+                self.assertEqual(found['speed'],1000)
+                self.assertEqual(found['rx_errors'],4)
+                self.assertIsNone(found['tx_dropped'])
+            with patch.object(router,'SYS',path), patch('router.subprocess.check_output',side_effect=OSError):
+                self.assertIsNone(router.interface_inventory()[0]['ipv4'])
 
     def test_policy(self):
         router.validate(self.c,self.nic,self.mgmt)

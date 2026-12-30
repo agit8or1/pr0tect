@@ -1,25 +1,26 @@
-# Build 17 downloads
+# Download pr0tect OS — Build 19 (lab development)
 
-Use only on an isolated test network. Read the [installation and upgrade guide](../appliance/README.md) before booting.
+**[Download installer ISO / signed test update](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html)**
 
-## Browser download
+Save the linked HTML page locally (right-click / long-press → **Save link as**), open it in Chrome or Edge, select **Installer ISO**, and save the file after the integrity check. No Python or build tools are needed. The ISO is 83,968,000 bytes (80.1 MiB). See [checksums](SHA256SUMS-19) and the [lab public key](lab19.pub).
 
-Save [get17.html](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get17.html) locally using **Save link as**, open it in a modern browser and select **Installer ISO** or **UI upgrade**. Keep the page open until the verified save link appears. The page uses the pinned GitHub parts below and checks length and SHA-256. Compare the saved file with [SHA256SUMS](SHA256SUMS). Allow about 300 MB of free memory. If GitHub downloads are blocked, check your network before retrying.
+Fresh install only: this build has a new lab signing key. The optional Build 20 update is a same-feature upgrade exercise from Build 19, not an upgrade for Build 17 or earlier. Back up existing systems and install on a separate lab disk. Never replace an installed trust key to force an upgrade.
 
-## Optional command line
+## Command line (optional)
 
-From the root of a checkout of **main**, run the command for the file you need. Python 3 retrieves pinned GitHub media parts, checks the exact length and SHA-256, and writes the finished file in your current directory. Use a local filesystem supporting hard links. Existing files are preserved.
+From a checkout of main:
 
-| Purpose | Command | Verified output |
-| --- | --- | --- |
-| Fresh UEFI install | `python3 os/downloads/download.py iso` | `pr0tect-os-17.iso` |
-| Existing compatible lab appliance | `python3 os/downloads/download.py upgrade` | `pr0tect-17.p0u` |
+| Purpose | Command |
+| --- | --- |
+| Fresh UEFI ISO | `python3 os/downloads/download19.py iso` |
+| Same-key update from Build 19 | `python3 os/downloads/download19.py upgrade` |
 
-The [media parts](https://github.com/agit8or1/pr0tect/tree/694835c9028694a8ecb3b03b6a3d5473613a7d45/os/media) are stored separately to keep the Gateway source archive below the updater's 32 MiB limit. Individual parts cannot boot or upgrade an appliance. The exact media commit is retained in the integration history so downloads do not depend on a live feature branch. The files are excluded from the current source tree to preserve the Gateway archive size limit.
+The browser and Python paths retrieve the same [immutable Git media](https://github.com/agit8or1/pr0tect/tree/12191ef5617fd6dc0275157c81b413ae7d191c75/os/media), validate length and SHA-256, and produce a complete file. Media are retained in integration history, not the source tree, to keep the legacy Gateway archive within its limit. GitHub does not currently offer a release asset from this publishing connection; the download page is the supported public path.
 
-- [SHA256SUMS](SHA256SUMS) and [lab public key](lab17.pub)
-- [Offline pfSense and OPNsense review](pr0tect-17-Migration-Review.html) — save the raw HTML locally and open it on a trusted workstation. Keep configuration backups out of Git.
-- [Management tools](pr0tect-17-management-tools.zip)
-- [Test results and limitations](../appliance/EVIDENCE.md)
+## Requirements and restrictions
 
-The ISO is unsigned. The upgrade uses a development key. Never use the OS package in the separate Gateway application.
+Use a disposable isolated x86-64 UEFI VM with a blank disk, WAN and LAN NICs, and local console. The installer erases its selected disk, the ISO is unsigned and the runtime boot volume is not encrypted. A production release requires independent review and authorized signing. Read [installation and recovery](../appliance/README.md), [test evidence](../appliance/EVIDENCE.md) and the [RC1 checklist](../RC1.md).
+
+## Historical Build 17
+
+The [Build 17 downloader](get17.html), [checksums](SHA256SUMS), [lab public key](lab17.pub), [offline migration report](pr0tect-17-Migration-Review.html) and [management tools](pr0tect-17-management-tools.zip) remain available for earlier labs. They are not the Build 19 installation image. Do not mix trust chains.

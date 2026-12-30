@@ -21,6 +21,37 @@ def ports():
             if re.fullmatch('eth[0-9]+', p.name)}
 
 
+def interface_inventory():
+    """Read-only physical adapter details, tolerating unavailable driver metrics."""
+    def attr(path):
+        try:
+            return path.read_text().strip()
+        except OSError:
+            return None
+    def number(path):
+        value = attr(path)
+        try:
+            n = int(value)
+            return n if n >= 0 else None
+        except (TypeError, ValueError):
+            return None
+    current = {}
+    try:
+        raw = subprocess.check_output(['/usr/bin/ip', '-j', '-4', 'address', 'show'],
+                                      text=True, timeout=5)
+        for item in json.loads(raw):
+            current[item['ifname']] = [str(ip.IPv4Interface(f"{a['local']}/{a['prefixlen']}"))
+                                       for a in item.get('addr_info', []) if a.get('family') == 'inet']
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        pass
+    stats = ('rx_bytes', 'tx_bytes', 'rx_errors', 'tx_errors', 'rx_dropped', 'tx_dropped')
+    return [dict(name=name, mac=mac, state=attr(SYS/name/'operstate') or 'unknown',
+                 ipv4=current.get(name), speed=number(SYS/name/'speed'),
+                 duplex=attr(SYS/name/'duplex'), mtu=number(SYS/name/'mtu'),
+                 **{k:number(SYS/name/'statistics'/k) for k in stats})
+            for name, mac in sorted(ports().items())]
+
+
 def require(ok, msg):
     if not ok:
         raise ValueError(msg)
@@ -346,11 +377,7 @@ class Router:
     def state(self):
         def read(*args):
             return subprocess.check_output(args,text=True,timeout=5)[:48000]
-        devices=[]
-        for name,mac in sorted(ports().items()):
-            path=SYS/name
-            devices.append(dict(name=name,mac=mac,state=(path/'operstate').read_text().strip(),
-                                **{k:int((path/'statistics'/k).read_text()) for k in ('rx_bytes','tx_bytes')}))
+        devices=interface_inventory()
         return dict(neighbors=sensor.inventory(self.live),software=Path('/software').read_text().splitlines(),edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
                     mgmt=self.mgmt[0],address=str(self.mgmt[1]),forward=FLAG.read_text().strip()=='1',
                     remaining=max(0,int(self.until-time.monotonic()+0.99)),

@@ -1,10 +1,10 @@
 # pr0tect OS roadmap
 
-## Management work after Build 17
+## Build 19 management and RC1 preparation
 
-Source builds include named console accounts, mandatory TOTP for new operators, LAN-only viewer access, management time limits and local dashboard alerts. See [operator controls](appliance/README.md#operator-controls-on-the-development-branch). Next steps include durable event retention, authenticated external delivery, protected secret storage, clock synchronization and tested factor recovery.
+Build 19 includes dedicated interface assignment, live adapter metrics, VLAN controls and named console accounts, mandatory TOTP for new operators, LAN-only viewer access, management time limits and local dashboard alerts. See [operator controls](appliance/README.md#operator-controls-on-the-development-branch). Track the owner-approved [RC1 checklist](RC1.md). Next steps include durable event retention, authenticated external delivery, protected secret storage, clock synchronization and tested factor recovery.
 
-## Build 17 status
+## Lab status
 
 [Installer and upgrade](downloads/README.md) · [Validation](appliance/EVIDENCE.md) · [Operator guide](appliance/README.md)
 

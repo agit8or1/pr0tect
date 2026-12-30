@@ -101,7 +101,7 @@ fieldset{border:0;padding:0;min-width:0;margin:0}
 <section id=overview>
 <div class=bar id=summaryBar hidden><div class=row><progress id=ram max=100 aria-label="Memory usage"></progress><span id=ramText></span></div><span id=serviceBrief></span><span id=idsBrief></span><button id=statusLink></button></div>
 <p id=wanLease></p><div class=tiles id=metrics></div>
-<div class=grid id=healthGrid></div><article><div class=bar><h2>Interfaces</h2><small id=linkCount></small></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article>
+<div class=grid id=healthGrid></div><article><div class=bar><h2>Interfaces</h2><div class=row><small id=linkCount></small><button id=managePorts>Manage interfaces</button></div></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article>
 <div class=grid><article><h2>Active routes</h2><pre id=routes></pre></article><article><h2>Recent changes</h2><pre id=recent></pre></article></div>
 </section>
 <section id=alerts hidden>
@@ -148,11 +148,17 @@ fieldset{border:0;padding:0;min-width:0;margin:0}
 <label><input type=checkbox id=migrationDHCP> Include LAN DHCP pool and reservations. Verify there is no other DHCP server.</label>
 <label><input type=checkbox id=migrationAck> I reviewed omissions and will verify this replacement on an isolated network.</label>
 <button id=migrationLoad>Validate and load draft</button></article></div></section>
-<section id=network hidden><article><h2>IPv4 routing</h2><p id=management></p>
+<section id=network hidden>
+<article><div class=bar><h2>Detected interfaces</h2><span class=pill id=adapterCount></span></div>
+<p>Match physical adapters by MAC address before assigning WAN and LAN. This inventory shows actual link state and IPv4 addresses, not draft values.</p>
+<div class=scroll><table><thead><tr><th>Device</th><th>Assignment</th><th>Live IPv4</th><th>Link</th><th>Speed / duplex</th><th>MTU</th><th>RX errors / drops</th><th>TX errors / drops</th><th>MAC</th></tr></thead><tbody id=adapterInventory></tbody></table></div>
+<p id=inventoryEmpty hidden>No physical Ethernet adapters detected.</p></article>
+<article><div class=bar><h2>Interface assignments</h2><small>IPv4 · preview before applying</small></div><p id=management></p>
 <label><input type=checkbox id=enabled> Enable routing between WAN and LAN</label><p>Disabling clears saved network and rule settings on confirmation. Management remains available.</p>
 <div class=fields><label>WAN interface<select id=wan></select></label><label>WAN IPv4 / prefix<input id=wanIP placeholder="192.168.44.2/24"></label><label>Default gateway<input id=gateway placeholder="192.168.44.1"></label></div>
 <div class=fields><label>LAN interface<select id=lan></select></label><label>LAN IPv4 / prefix<input id=lanIP placeholder="172.20.10.1/24"></label></div>
-<p>Set LAN clients to use the LAN address as their gateway. Configure DHCP and DNS in Services.</p><label><input id=wanAuto type=checkbox> Obtain primary WAN address and gateway by DHCP</label><p>Leave both WAN fields empty for the first trial. Confirm the actual address on Overview. Reapply if the lease is lost or changes.</p></article></section>
+<p>Set LAN clients to use the LAN address as their gateway. Configure DHCP and DNS in Services.</p><label><input id=wanAuto type=checkbox> Obtain primary WAN address and gateway by DHCP</label><p>Leave both WAN fields empty for the first trial. Confirm the actual address above. Reapply if the lease is lost or changes.</p></article><article><div class=bar><h2>Tagged networks on the LAN trunk</h2><button id=newVlan>+ VLAN</button></div>
+<p>Use unique zone names and private IPv4 subnets. Traffic between zones starts denied. Add rules under Firewall. Optional DHCP relay targets must be on the untagged LAN. Turn off local DHCP when using relay.</p><div id=vlans></div></article><article><h2>Related interface settings</h2><div class=row><button id=moreGateways>Backup WANs & routes</button><button id=moreServices>DHCP & DNS</button><button id=moreAccess>Management interface</button><button id=moreVPN>WireGuard tunnel</button></div></article></section>
 <section id=gateways hidden>
 <article><h2>ISP reachability</h2><label>Off-link ICMP targets in primary and backup order<input id=probes placeholder="One IPv4 per WAN, comma separated"></label><p>Use approved public hosts that answer ping. Leave empty for gateway ARP only. Three failures remove a WAN from default routing. Pinned flows stay on their original WAN.</p></article>
 <article><div class=bar><h2>WAN priority</h2><button id=addBackup>+ Add backup WAN</button></div>
@@ -168,7 +174,7 @@ fieldset{border:0;padding:0;min-width:0;margin:0}
 <button id=saveBackup>Download encrypted backup</button><input type=file id=backupFile accept=".p0b">
 <button id=restoreBackup>Restore as draft</button><button id=stageBackup>Stage offline standby</button></article><article><h2>Current management session</h2><div class=tiles id=accessInfo></div>
 <p>Choose option 3 on the local console. Verify the TLS fingerprint there before entering the temporary password. Access closes after 30 minutes.</p></article>
-<div class=grid><article><h2>Shared LAN</h2><p>Enter the LAN device name. An existing LAN keeps its address. For first setup, enter the same private IPv4 address and prefix in Network.</p></article>
+<div class=grid><article><h2>Shared LAN</h2><p>Enter the LAN device name. An existing LAN keeps its address. For first setup, enter the same private IPv4 address and prefix in Interfaces.</p></article>
 <article><h2>Optional interface</h2><p>Enter the unused port name and a separate private management subnet. Connect trusted administrators to that port.</p></article>
 <article><h2>Tagged VLAN</h2><p>Enter a device and VLAN ID like eth2.30. Tag that VLAN on the switch port and use a separate subnet. WAN ports cannot carry management.</p></article></div></section>
 <section id=services hidden>
@@ -186,8 +192,7 @@ fieldset{border:0;padding:0;min-width:0;margin:0}
 <section id=aliases hidden><article><div class=bar><h2>Network aliases</h2><button id=addAlias>+ Add alias</button></div><p>Give each group a unique name. Enter networks separated by commas. Use @Name in a firewall source or destination to match any member.</p><div id=groups></div><div class=bar><h2>Port aliases</h2><button id=newPortGroup>+ Group</button></div><div id=portGroups></div>
 <div class=bar><h2>Weekly schedules · UTC</h2><button id=newSchedule>+ Schedule</button></div><p>Days use Sun,Mon,Tue,Wed,Thu,Fri,Sat. Times are 24-hour UTC. Use separate rules for overnight periods. Verify the appliance clock before use.</p><div id=schedules></div></article></section>
 <section id=zones hidden>
-<article><div class=bar><h2>Tagged networks on the LAN trunk</h2><button id=newVlan>+ VLAN</button></div>
-<p>Use unique zone names and private IPv4 subnets. Traffic between zones starts denied. Add rules under Firewall. Optional DHCP relay targets must be on the untagged LAN. Turn off local DHCP when using relay.</p><div id=vlans></div></article>
+
 <article><h2>WireGuard</h2><label><input id=wgEnabled type=checkbox> Listen on the primary WAN</label>
 <p>Allow only trusted peers. Each peer owns one /32. Use VPN as the source zone for traffic rules. The private key stays on the appliance boot volume.</p>
 <div class=fields><label>Tunnel address<input id=wgIP placeholder="172.21.0.1/24"></label><label>UDP port<input id=wgPort type=number></label></div>
@@ -217,7 +222,7 @@ fieldset{border:0;padding:0;min-width:0;margin:0}
 <script nonce="NONCE_VALUE">
 'use strict';
 const $=s=>document.getElementById(s), el=t=>document.createElement(t), txt=(k,v)=>$(k).textContent=v;
-const tabs={overview:'Overview',alerts:'Alerts',people:'Users & 2FA',prefs:'Settings',network:'Network',gateways:'Gateways & routes',zones:'Zones & VPN',security:'Inspection',access:'Management',services:'Services',firewall:'Firewall',aliases:'Aliases',nat:'NAT',diagnostics:'Diagnostics',migrate:'Import',updates:'Updates'};
+const tabs={overview:'Overview',alerts:'Alerts',people:'Users & 2FA',prefs:'Settings',network:'Interfaces',gateways:'Gateways & routes',zones:'VPN',security:'Inspection',access:'Management',services:'Services',firewall:'Firewall',aliases:'Aliases',nat:'NAT',diagnostics:'Diagnostics',migrate:'Import',updates:'Updates'};
 let state,revision,draft,until=0,started=Date.now(),busy=false,dirty=false;
 const paths={
  alerts:'M5 15V9a7 7 0 0 1 14 0v6l2 2H3z M10 20h4',
@@ -274,6 +279,8 @@ $('theme').onclick=()=>{
  if(state)paint(state)
 };
 show('overview');
+for(const [button,tab] of Object.entries({managePorts:'network',moreGateways:'gateways',moreServices:'services',moreAccess:'access',moreVPN:'zones'}))$(button).onclick=()=>$('go'+tab).click();
+
 function bytes(n){
  if(!Number.isFinite(n)||n<0)return '—';
  const i=Math.min(4,Math.floor(Math.log2(Math.max(1,n))/10));
@@ -527,9 +534,9 @@ function render(s,reset=false){
  if(!old||reset||!dirty&&revision!==s.revision)load();
  until=s.remaining?Date.now()+s.remaining*1000:0;$('trial').hidden=!until;$('preview').disabled=$('install').disabled=!!until;
  txt('management','Management via '+s.mgmt+' · '+s.address+'. If sharing LAN, keep the same address and prefix. Use separate networks for all other ports.');
- txt('primary','Preferred WAN · '+(c?c.wan+' via '+c.gateway:'Configure in Network')+'   /   Up to three backups in order below');
+ txt('primary','Preferred WAN · '+(c?c.wan+' via '+c.gateway:'Configure in Interfaces')+'   /   Up to three backups in order below');
  txt('history',s.health?.history.join('\n')||'No recent gateway events');
- txt('wanLease',s.edge.lease==null?'':s.edge.lease?'WAN DHCP lease · '+s.edge.lease+' seconds remaining':'WAN lease lost · reapply from Network');txt('traffic',s.edge.traffic.slice().reverse().join('\n')||'No logged packets');txt('wgPublic',s.edge.vpn?'Public key · '+s.edge.vpn:'Tunnel off');txt('sensorReport',JSON.stringify(s.inspection,null,2));
+ txt('wanLease',s.edge.lease==null?'':s.edge.lease?'WAN DHCP lease · '+s.edge.lease+' seconds remaining':'WAN lease lost · reapply from Interfaces');txt('traffic',s.edge.traffic.slice().reverse().join('\n')||'No logged packets');txt('wgPublic',s.edge.vpn?'Public key · '+s.edge.vpn:'Tunnel off');txt('sensorReport',JSON.stringify(s.inspection,null,2));
  txt('neighbors',(s.neighbors||[]).map(n=>[n.interface,n.host,n.mac,n.state].join('  ')).join('\n')||'No observed neighbors');
  txt('software',(s.software||[]).join('\n'));
  $('guards').replaceChildren();
@@ -554,8 +561,29 @@ function render(s,reset=false){
  $('ports').replaceChildren();for(const n of s.nics){
  const backup=c?.backups?.find(r=>r.nic===n.name);
  const role=n.name===c?.lan?(n.name===s.mgmt?'LAN + admin':'LAN'):n.name===s.mgmt?'Management':n.name===c?.wan?'WAN':backup?'Backup WAN':s.mgmt.startsWith(n.name+'.')?'VLAN parent':'Unused';
- const tr=el('tr');for(const val of [role,n.name,role==='Management'?s.address:role==='WAN'?c.wanIP:n.name===c?.lan?c.lanIP:backup?.address||'—',n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
- operations(s);tick()}
+ const tr=el('tr');for(const val of [role,n.name,Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':n.name===s.mgmt?s.address:role==='WAN'?c.wanIP:n.name===c?.lan?c.lanIP:backup?.address||'—',n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
+ paintAdapters(s);operations(s);tick()}
+function paintAdapters(s){
+ const c=s.config,body=$('adapterInventory');body.replaceChildren();
+ txt('adapterCount',s.nics.length+' detected');
+ $('inventoryEmpty').hidden=!!s.nics.length;
+ const count=v=>Number.isSafeInteger(v)&&v>=0?v:'—';
+ for(const n of s.nics){
+  const roles=[];
+  if(n.name===c?.wan)roles.push('WAN');
+  if(n.name===c?.lan)roles.push('LAN');
+  if(c?.backups?.some(r=>r.nic===n.name))roles.push('Backup WAN');
+  if(s.mgmt===n.name)roles.push('Management');
+  if(s.mgmt.startsWith(n.name+'.'))roles.push('Management VLAN parent');
+  if(n.name===c?.lan&&c?.advanced?.vlans?.length)roles.push('VLAN trunk');
+  const row=el('tr');
+  for(const val of [n.name,roles.join(' + ')||'Unassigned',Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':'—',n.state,
+    Number.isFinite(n.speed)&&n.speed>0?n.speed+' Mbps / '+(n.duplex||'unknown'):'—',count(n.mtu),
+    count(n.rx_errors)+' / '+count(n.rx_dropped),count(n.tx_errors)+' / '+count(n.tx_dropped),n.mac]){
+   const cell=el('td');cell.textContent=val??'—';if(val==='up')cell.className='ok';else if(val==='down')cell.className='warn';row.append(cell)
+  }body.append(row)
+ }
+}
 $('importProjection').onclick=()=>task(async()=>{
  const f=$('projection').files[0];if(!f||f.size>24000)throw Error('Select a projection up to 24 KB.');
  const data=JSON.parse(await f.text());
@@ -624,7 +652,7 @@ $('addReservation').onclick=()=>{line('reservations');changed()};
 $('addAlias').onclick=()=>{line('groups');changed()};
 $('addBackup').onclick=()=>{line('backups');changed()};$('addRoute').onclick=()=>{line('static');changed()};
 $('add').onclick=()=>{line('rules',{dest:'0.0.0.0/0'});changed()};$('addForward').onclick=()=>{line('forwards');changed()};
-$('preview').onclick=()=>task(async()=>{const c=read();if(!c&&!state.config)throw Error('Enable routing in Network and assign WAN and LAN first.');
+$('preview').onclick=()=>task(async()=>{const c=read();if(!c&&!state.config)throw Error('Enable routing in Interfaces and assign WAN and LAN first.');
 const p=await call('preview',c);if(JSON.stringify(read())!==JSON.stringify(c))throw Error('Draft changed. Review again.');
 draft=c;txt('delta',c?c.lan+' '+c.lanIP+' → '+c.wan+' '+c.wanIP+' via '+c.gateway+' · '+c.rules.length+' rules · '+c.forwards.length+' inbound mappings':'Disable routing and clear all mappings and rules.');
 txt('compiled',(c?JSON.stringify({config:c,inspection:p.inspection},null,2)+'\n':'')+p.policy);$('review').hidden=false;$('review').scrollIntoView()});

@@ -1,3 +1,13 @@
+# Build 19 development validation · 30 December 2026
+
+The [current browser download](../downloads/README.md) and optional Build 20 same-feature update use a new lab signing key. They are not compatible with the historical Build 17 signing trust. No production signing key or customer appliance was used. No production or RC1 qualification is claimed.
+
+- 37 appliance unit tests passed; Python compilation and shell syntax checks passed. The physical adapter inventory test checks missing driver attributes and absent address-query results.
+- Chromium exercised mobile and desktop navigation, interface inventory and VLAN controls, WAN charts, refresh/draft preservation, settings, alert acknowledgment and read-only controls. Both pfSense and OPNsense import fixtures passed. The separate offline report made zero requests.
+- Build 19 and Build 20 update signatures verified against the new public key. Payload digests, numeric versions and exact dashboard/router bytes matched. All uploaded installer/update fragments matched their local Git blob hashes. See [checksums](../downloads/SHA256SUMS-19).
+- The actual installer completed its verified disk write under isolated QEMU/OVMF. The first post-install login trial exited unexpectedly before the console menu; the repeat is pending. Do not treat upgrade, rollback or full current-image VM smoke tests as complete from the historical evidence below.
+- The interface page reports driver-provided metrics when available. Physical hardware, address changes under load, IPv6/PPPoE, independent security review, signed ISO and release-specific SBOM/provenance remain unqualified. See [RC1 gates](../RC1.md).
+
 # Build 17 validation · 30 December 2026
 
 [Media checksums](../downloads/SHA256SUMS) · [Operator guide](README.md) · [Appliance source snapshot](https://github.com/agit8or1/pr0tect/commit/dfcc7a4cfc2f91b96465d712de957ba82849e43d)

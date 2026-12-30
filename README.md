@@ -9,19 +9,21 @@
 
 **An x86-64 firewall and router operating system for UEFI appliances.**
 
-[Get Build 17](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get17.html) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+[Download Build 19 ISO](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
 [![Firewall overview with two WAN traffic charts, interface counters and active routes](docs/images/os/overview.png)](docs/images/os/overview.png)
 
-*Development dashboard with simulated traffic. The downloadable Build 17 image predates this interface and [the WAN DHCP changes](https://github.com/agit8or1/pr0tect/pull/12).*
+*Build 19 management dashboard, captured from the actual interface with simulated lab telemetry.*
 
 ## Install in a lab
 
-**Fresh install** — Save [get17.html](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get17.html) locally, open it in Chrome or Edge, select **Installer ISO**, then **Save pr0tect-os-17.iso**. The browser retrieves and verifies the 84 MB image. No Python, Git checkout or build tools required. If you see HTML text, use **Save link as** on the link above.
+**[Download the Build 19 installer ISO](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html)** (80.1 MiB)
 
-**Upgrade** — Choose **UI upgrade** in the same page for a compatible OS appliance using the same development key.
+**Fresh install** — Save [get19.html](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html) locally, open it in Chrome or Edge, select **Installer ISO**, then **Save pr0tect-os-19.iso**. The browser retrieves and verifies the 84 MB image. No Python, Git checkout or build tools required. If you see HTML text, use **Save link as** on the link above.
+
+**Update test** — The optional signed Build 20 package is for a fresh Build 19 lab installation only. The new lab signing trust is not compatible with earlier builds. Preserve a powered-off backup; do not replace installed trust keys.
 
 > [!WARNING]
 > Lab use only. Boot in an isolated x86-64 UEFI VM with two separate network adapters and a blank disk. Installation erases the selected disk. The ISO is unsigned and local state is unencrypted. Keep production credentials and public uplinks out of this lab.
@@ -32,14 +34,14 @@
 
 | Area | In the OS lab |
 | --- | --- |
-| Routing | Assign WAN and LAN, configure gateways and review multi-WAN priorities. |
+| Routing | Use the dedicated Interfaces page to assign WAN and LAN, inspect live physical adapters, configure VLANs and review multi-WAN priorities. |
 | Firewall | Define zones, aliases and NAT rules. Preview changes and confirm a timed trial or roll back. |
 | LAN and access | Review DHCP leases, DNS settings, WireGuard and management access. |
 | Inspection | Explore sensor status, CVE tooling and selective coverage. Review recommendations before acting. |
 | Migration | [Inspect pfSense or OPNsense XML offline](os/appliance/README.md#inspect-an-existing-firewall-before-installation). Check interface mapping, unsupported settings and rule order before applying a draft. |
 | Recovery | Review pending changes, use a timed rollback, export encrypted network settings and confirm a trial boot from the console. |
 
-### New management features in source
+### Management features in Build 19
 
 [Operator guide](os/appliance/README.md#operator-controls-on-the-development-branch) · [Appliance settings](docs/images/os/prefs.png)
 
@@ -50,6 +52,8 @@
 ### OS screenshots
 
 These captures use the actual management interface with synthetic interfaces, counters and an OPNsense test export. Select a view to open the full image.
+
+[![Dedicated Interfaces page with live adapter inventory, WAN/LAN assignments, VLANs and related controls](docs/images/os/interfaces.png)](docs/images/os/interfaces.png)
 
 | Firewall policy | Multi-WAN routing |
 | --- | --- |
@@ -68,7 +72,7 @@ These captures use the actual management interface with synthetic interfaces, co
 - **Field testing needed** — Hardware recovery, ISP failover, inspection coverage and feed freshness.
 - **Before production** — Independent security review, production signing, high availability and operational qualification.
 
-[Full OS milestones](os/ROADMAP.md) · [OS source](https://github.com/agit8or1/pr0tect/tree/main/os/appliance) · [Engineering standards](docs/ENGINEERING.md) · [Contribute](CONTRIBUTING.md)
+[RC1 readiness checklist](os/RC1.md) · [Full OS milestones](os/ROADMAP.md) · [OS source](https://github.com/agit8or1/pr0tect/tree/main/os/appliance) · [Engineering standards](docs/ENGINEERING.md) · [Contribute](CONTRIBUTING.md)
 
 <a id="development-status"></a>
 

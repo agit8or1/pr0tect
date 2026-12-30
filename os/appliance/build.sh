@@ -88,7 +88,7 @@ PY
  cat "$work/header" "$work/sig" "$KERNEL" "$work/initrd" >"$out/pr0tect-$1.p0u"
 }
 if [ -n "${UPDATE_VERSION:-}" ]; then bundle "$UPDATE_VERSION"; exit 0; fi
-bundle 17
+bundle 19
 efi disk.cfg "$work/loader"
 truncate -s 385M "$work/disk"
 python3 - "$work/disk" "$work/env" <<'PY'
@@ -118,5 +118,5 @@ mcopy -si "$work/efi.img" "$iso/EFI" ::
 for p in libcap-ng0 libevent-2.1-7t64 libevent-core-2.1-7t64 libevent-pthreads-2.1-7t64 libfdt1 libgcc-s1 libhiredis1.1.0 libhwloc15 libvectorscan5 libunwind8 libudev1 librte-argparse26 liblz4-1 libmagic1t64 libmaxminddb0 libnet9 libnetfilter-log1 libnetfilter-queue1 libnuma1 libpcap0.8t64 librte-bus-pci26 librte-bus-vdev26 librte-eal26 librte-ethdev26 librte-hash26 librte-ip-frag26 librte-kvargs26 librte-log26 librte-mbuf26 librte-mempool26 librte-meter26 librte-net-bond26 librte-net26 librte-pci26 librte-rcu26 librte-ring26 librte-sched26 librte-telemetry26 libstdc++6 libxdp1 libxxhash0 libyaml-0-2 suricata wireguard-tools unbound dhcp-helper libpython3.13 libnghttp2-14 libprotobuf-c1 libdbus-1-3 libhogweed6t64 libidn2-0 libnetfilter-conntrack3 libnettle8t64 libnfnetlink0 libunistring5 libsystemd0 linux-image-"$k" busybox-static grub-common grub-efi-amd64-bin libc6 libexpat1 zlib1g python3.13-minimal libpython3.13-minimal libpython3.13-stdlib openssl libssl3t64 libzstd1 libbz2-1.0 liblzma5 libffi8 nftables libnftables1 libedit2 libmnl0 libnftnl11 libxtables12 libjansson4 libgmp10 libtinfo6 libbsd0 libmd0 iproute2 libbpf1 libelf1t64 libcap2 libselinux1 libpcre2-8-0; do
  cp -L "$prefix/usr/share/doc/$p/copyright" "$iso/licenses/$p.txt"
 done
-xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-17.iso" -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
-bundle 18
+xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-19.iso" -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
+bundle 20
