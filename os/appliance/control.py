@@ -230,7 +230,7 @@ while True:
             if action=='1':
                 run('ip','addr')
             elif action=='2':
-                run('ip','route')
+                run('/usr/bin/ip','route')
             elif action=='3':
                 try:
                     maintain()
