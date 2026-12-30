@@ -12,6 +12,6 @@ The tested target is QEMU with OVMF. The installer uses unsigned UEFI media. The
 
 ## Source layout
 
-- [appliance/](appliance/) contains the OS installer, console, dashboard, services and tests. [Rebuild instructions](appliance/README.md#rebuild) use **os/appliance/build.sh** and write to ignored **os/dist/**.
-- [downloads/](downloads/) contains the media retrieval tool, checksums, public key and offline migration utility.
+- [appliance/](appliance/README.md) contains the OS installer, console, dashboard, services and tests. [Rebuild instructions](appliance/README.md#rebuild) use **os/appliance/build.sh** and write to ignored **os/dist/**.
+- [downloads/](downloads/README.md) contains the media retrieval tool, checksums, public key and offline migration utility.
 - [Original RAM-only preview](LEGACY-PREVIEW.md) documents the historical M01 experiment. The top-level os/build.sh builds that experiment only.
