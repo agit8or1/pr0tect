@@ -84,16 +84,50 @@ td.ok:before,#fresh.ok:before{content:'●';font-size:10px;margin-right:7px}
  header .row{gap:6px}header button{padding:7px 10px}
  .titlebar{margin-bottom:12px}#healthGrid canvas{height:84px}
 }
+fieldset{border:0;padding:0;min-width:0;margin:0}
+.entry{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:15px 0;border-top:var(--border)}
+.entry>div{flex:1 1 210px;min-width:0}.entry small{display:block;margin-top:4px}
+#incidentList{margin:18px 0}#identity{overflow-wrap:anywhere;max-width:310px}
+#summaryBar{padding:10px 15px;font-size:13px;background:var(--rail);border:var(--border);border-radius:12px;margin-bottom:16px}
+#summaryBar button{padding:6px 10px}#ram{width:74px;accent-color:var(--green)}
+#alarm{margin-bottom:12px;display:block;text-align:left;width:100%;color:var(--amber);border-color:var(--amber);overflow-wrap:anywhere}
 </style>
 <header><div class=brand><span>pr<em>0</em>tect OS</span><small>LAB</small></div>
-<div class=row><small>Build BUILD_VALUE · Slot SLOT_VALUE</small><button id=theme>Light mode</button><button id=refresh>Refresh</button></div></header>
+<div class=row><small id=identity></small><small>Build BUILD_VALUE · Slot SLOT_VALUE</small><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
 <nav id=nav aria-label="Firewall management"></nav>
 <main><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Roll back</button><button class=primary id=keep>Keep changes</button></div></div></div>
 <div id=notice role=status></div><div class=titlebar><h1 id=heading>Overview</h1><div class=row><small id=sample></small><span id=fresh class=pill>Awaiting data</span></div></div>
+<button id=alarm aria-live=polite hidden></button>
 <section id=overview>
+<div class=bar id=summaryBar hidden><div class=row><progress id=ram max=100 aria-label="Memory usage"></progress><span id=ramText></span></div><span id=serviceBrief></span><span id=idsBrief></span><button id=statusLink></button></div>
 <p id=wanLease></p><div class=tiles id=metrics></div>
 <div class=grid id=healthGrid></div><article><div class=bar><h2>Interfaces</h2><small id=linkCount></small></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article>
 <div class=grid><article><h2>Active routes</h2><pre id=routes></pre></article><article><h2>Recent changes</h2><pre id=recent></pre></article></div>
+</section>
+<section id=alerts hidden>
+<article><div class=bar><h2>Incident center</h2><div class=row><button id=audioToggle aria-pressed=false>Enable sound</button><button id=exportLog>Export JSON</button></div></div>
+<p>Health checks run on dashboard refresh. Acknowledging an alert records who saw it. An active fault stays open until a healthy sample arrives. Sound is local to this tab.</p>
+<div class=row><label>Show<select id=filterLog><option value=all>All activity</option><option value=open>Active conditions</option><option value=pending>Needs attention</option><option value=critical>Critical</option><option value=warning>Warnings</option></select></label>
+<label>Search activity<input id=findLog type=search placeholder="Source or event"></label></div>
+<div id=incidentList></div><small>Local history holds the latest 64 events since boot. Times are UTC.</small></article>
+</section>
+<section id=people hidden>
+<article><div class=bar><h2>Local operators</h2><span class=pill id=who></span></div>
+<p id=accessSummary></p><div id=userList></div></article>
+<div class=grid><article><h2>Add a user</h2><p>Sign in as the built-in admin at the appliance console. Select option 13, confirm the name and role, then enroll a passphrase and a six-digit authenticator code with the operator.</p>
+<small>Viewers can only open a read-only dashboard on the configured LAN. Administrators manage routing, policy and signed updates.</small></article>
+<article><h2>Two-factor authentication</h2><p>Use console option 10 to protect the owner. Every named operator needs a separate authenticator. Check the appliance clock before enrolling.</p>
+<small>Sign in at the console to open a temporary HTTPS session. Verify its fingerprint, then use the temporary credentials displayed there.</small></article></div>
+</section>
+<section id=prefs hidden>
+<form id=prefsForm><article><div class=bar><h2>Appliance settings</h2><span id=editStatus class=pill>Saved</span></div>
+<fieldset id=prefFields disabled>
+<div class=fields><label>Display name<input id=optname required maxlength=40></label><label>Site<input id=optsite required maxlength=40></label></div>
+<h2>Management limits</h2><p>New time limits take effect on the next login. Shorter sessions reduce exposure on shared consoles.</p>
+<div class=fields><label>HTTPS lifetime · minutes<input type=number required id=optminutes min=5 max=30></label><label>Console menu idle · minutes<input type=number required id=optidle min=1 max=5></label><label>Refresh · seconds<input type=number required id=optrefresh min=5 max=20></label></div>
+<h2>Alert thresholds</h2><div class=fields><label>Memory in use · percent<input type=number required id=optmemory min=50 max=98></label><label>Consecutive failed sign-ins<input type=number required id=optfailures min=1 max=5></label></div>
+<p>Link, gateway, DHCP, service and inspection faults are always monitored during a live session. Sign-in alerts do not change login throttling.</p>
+<div class=row><button class=primary id=savePrefs>Save settings</button><button type=button id=revertPrefs>Discard edits</button></div></fieldset></article></form>
 </section>
 <section id=migrate hidden>
 <article><h2>Import pfSense or OPNsense</h2>
@@ -183,9 +217,12 @@ td.ok:before,#fresh.ok:before{content:'●';font-size:10px;margin-right:7px}
 <script nonce="NONCE_VALUE">
 'use strict';
 const $=s=>document.getElementById(s), el=t=>document.createElement(t), txt=(k,v)=>$(k).textContent=v;
-const tabs={overview:'Overview',network:'Network',gateways:'Gateways & routes',zones:'Zones & VPN',security:'Inspection',access:'Management',services:'Services',firewall:'Firewall',aliases:'Aliases',nat:'NAT',diagnostics:'Diagnostics',migrate:'Import',updates:'Updates'};
+const tabs={overview:'Overview',alerts:'Alerts',people:'Users & 2FA',prefs:'Settings',network:'Network',gateways:'Gateways & routes',zones:'Zones & VPN',security:'Inspection',access:'Management',services:'Services',firewall:'Firewall',aliases:'Aliases',nat:'NAT',diagnostics:'Diagnostics',migrate:'Import',updates:'Updates'};
 let state,revision,draft,until=0,started=Date.now(),busy=false,dirty=false;
 const paths={
+ alerts:'M5 15V9a7 7 0 0 1 14 0v6l2 2H3z M10 20h4',
+ people:'M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3q6-8 12 0v3 M16 5q7 3 0 7 M17 15q5 1 5 6',
+ prefs:'M3 6h6 M13 6h8 M9 4h4v4H9z M3 17h11 M18 17h3 M14 15h4v4h-4z',
  overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
  network:'M8 3h8v6H8z M12 9v4 M5 17v-4h14v4 M2 17h6v4H2z M16 17h6v4h-6z',
  gateways:'M3 7h18l-4-4 M21 17H3l4 4 M17 11l4-4 M7 13l-4 4',
@@ -219,10 +256,10 @@ function show(id){
  $('editor').hidden=!['network','gateways','zones','security','services','aliases','firewall','nat'].includes(id)
 }
 const groups={
- Monitor:['overview','diagnostics'],
+ Monitor:['overview','alerts','diagnostics'],
  Connectivity:['network','gateways','zones','services'],
  Protection:['firewall','aliases','nat','security'],
- System:['access','migrate','updates']
+ System:['prefs','people','access','migrate','updates']
 };
 for(const [group,keys] of Object.entries(groups)){
  const title=el('small');title.textContent=group;$('nav').append(title);
@@ -244,7 +281,7 @@ function bytes(n){
 }
 let lastSample=null;
 function freshness(){
- const stale=lastSample===null||Date.now()-lastSample>20000;
+ const stale=lastSample===null||Date.now()-lastSample>Math.max(20000,interval*1500);
  txt('fresh',lastSample===null?'Awaiting data':stale?'Stale data':'Live');
  $('fresh').className='pill '+(stale?'warn':'ok')
 }
@@ -361,6 +398,129 @@ function paint(s){
  scale.append(elapsed,top);a.append(bar,info,chart,scale,legend);$('healthGrid').append(a)})
 }
 
+let edits=null, sessionEnd=null, sound=null, lastAlert=0, interval=8;
+const fields=['name','site','minutes','idle','refresh','memory','failures'];
+function action(label,handler){
+ const node=el('button');node.textContent=label;node.onclick=handler;return node
+}
+function itemRow(title,detail,style){
+ const row=el('div'),body=el('div'),label=el('strong'),desc=el('small');
+ row.className='entry';label.textContent=title;label.className=style;
+ desc.textContent=detail;body.append(label,desc);row.append(body);return row
+}
+function changeUser(user,verb){
+ const before=state.accounts;
+ if(!confirm(verb+' '+user.name+'?'))return;
+ task(async()=>render(await call('account',{name:user.name,action:verb.toLowerCase(),before})))
+}
+function paintUsers(s){
+ txt('who',s.operator+' · '+s.role);
+ txt('accessSummary',s.role==='viewer'?'Only administrators can view the directory.':
+     s.operator!=='admin'?'The local owner manages access.':'Disable a user before removing them. Re-enroll at the console to replace a lost factor or change roles.');
+ $('userList').replaceChildren();
+ for(const u of s.accounts){
+  const row=itemRow(u.name,u.role+'  ·  '+(u.enabled?'Enabled':'Disabled')+'  ·  '+(u.mfa?'TOTP enrolled':'Password only'),!u.enabled||!u.mfa?'warn':'');
+  if(s.role==='admin'&&s.operator==='admin'&&u.name!=='admin'){
+   const verb=u.enabled?'Disable':'Enable';
+   row.append(action(verb,()=>changeUser(u,verb)));
+   if(!u.enabled)row.append(action('Remove',()=>changeUser(u,'Remove')))
+  }
+  $('userList').append(row)
+ }
+}
+function syncPrefs(s){
+ if(edits)return;
+ for(const key of fields)$('opt'+key).value=s.preferences[key];
+ $('prefFields').disabled=s.role!=='admin';
+ txt('editStatus',s.role==='admin'?'Saved':'Read only')
+}
+$('prefsForm').oninput=()=>{edits??=state.preferences;txt('editStatus','Unsaved')};
+$('revertPrefs').onclick=()=>{edits=null;syncPrefs(state)};
+$('prefsForm').onsubmit=e=>{
+ e.preventDefault();
+ if(!edits)return;
+ const value={};
+ for(const key of fields){
+  const f=$('opt'+key);value[key]=f.type==='number'?f.valueAsNumber:f.value.trim()
+ }
+ const before=edits;
+ task(async()=>{
+  $('prefFields').disabled=true;
+  try{
+   const updated=await call('preferences',{before,value});
+   edits=null;render(updated)
+  }finally{$('prefFields').disabled=state.role!=='admin'}
+ })
+};
+function tone(){
+ if(!sound)return;
+ const oscillator=sound.createOscillator(),gain=sound.createGain();
+ oscillator.connect(gain);gain.connect(sound.destination);
+ gain.gain.value=.04;gain.gain.exponentialRampToValueAtTime(.0001,sound.currentTime+.4);
+ oscillator.frequency.value=760;oscillator.start();oscillator.stop(sound.currentTime+.4)
+}
+$('audioToggle').onclick=async()=>{
+ try{
+  if(sound){await sound.close();sound=null}
+  else{sound=new AudioContext();await sound.resume();tone()}
+  $('audioToggle').setAttribute('aria-pressed',String(!!sound));
+  txt('audioToggle',sound?'Mute sound':'Enable sound')
+ }catch{sound=null;txt('notice','Sound is unavailable in this browser.')}
+};
+function eventsFor(s){
+ const log=s.incidents;
+ return [...log.open,...log.history.filter(e=>!log.open.some(a=>a.id===e.id))]
+}
+function needs(e){return e.level!=='info'&&!e.ack&&!e.resolved}
+function paintLog(){
+ if(!state?.incidents)return;
+ const log=state.incidents,filter=$('filterLog').value,query=$('findLog').value.trim().toLowerCase();
+ const list=$('incidentList');list.replaceChildren();
+ for(const e of eventsFor(state)){
+  const active=log.open.some(a=>a.id===e.id);
+  if(!e.message.toLowerCase().includes(query))continue;
+  if(!(filter==='all'||filter===e.level||filter==='pending'&&needs(e)||filter==='open'&&active))continue;
+  const status=active?'Active':e.resolved?'Resolved':e.level;
+  const row=itemRow(e.message,new Date(e.at*1000).toISOString().slice(0,19).replace('T',' ')+'   ·   '+status+(e.ack?'   ·   Seen by '+e.ack:''),needs(e)?'warn':'');
+  if(needs(e)&&state.role==='admin')row.append(action('Acknowledge',()=>task(async()=>render(await call('ack',e.id)))));
+  list.append(row)
+ }
+ if(!list.childElementCount)list.textContent='No matching events.'
+}
+$('filterLog').onchange=$('findLog').oninput=paintLog;
+$('exportLog').onclick=()=>{
+ const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state.incidents,null,2)],{type:'application/json'}));
+ a.download='pr0tect-events.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+function operations(s){
+ if(!s.preferences)return;
+ const p=s.preferences,log=s.incidents,pending=eventsFor(s).filter(needs);
+ sessionEnd=Date.now()+s.expires*1000;
+ if(interval!==p.refresh){interval=p.refresh;clearInterval(timer);timer=setInterval(refresh,interval*1000)}
+ txt('identity',p.name+' / '+p.site);
+ $('summaryBar').hidden=false;
+ txt('statusLink',log.open.length+' active · '+pending.length+' unread');
+ $('statusLink').className=pending.length||log.open.length?'warn':'ok';
+ txt('ramText',log.memory===null?'Memory unavailable':log.memory+'% memory');
+ $('ram').value=log.memory??0;
+ txt('serviceBrief','LAN services · '+s.services.state);
+ txt('idsBrief','Inspection · '+s.inspection.state);
+ const latest=Math.max(0,...pending.map(e=>e.id));
+ if(latest>lastAlert){lastAlert=latest;tone()}
+ txt('alarm',pending.length?pending[0].message+'   ·   View alerts':'');
+ $('alarm').hidden=!pending.length;
+ document.title=(pending.length?'('+pending.length+') ':'')+p.name+' · pr0tect OS';
+ syncPrefs(s);paintUsers(s);paintLog();
+ if(s.role==='viewer'){
+  for(const key of ['preview','install','keep','undo','unguard','stageBackup','restoreBackup'])$(key).disabled=true;
+  for(const btn of $('guards').children)btn.disabled=true
+ }
+}
+$('alarm').onclick=$('statusLink').onclick=()=>$('goalerts').click();
+$('endSession').onclick=()=>{
+ if(!confirm('Close HTTPS and roll back any unconfirmed network trial?'))return;
+ task(async()=>{await call('logout');clearInterval(timer);clearInterval(ticker);document.body.textContent='Session closed. Reopen management at the console.'})
+};
 function render(s,reset=false){
  txt('roleLabel',s.role==='viewer'?'Read-only session':'Administrator · console option 10 enrolls TOTP');
  const old=state;state=s;const c=s.config;
@@ -395,7 +555,7 @@ function render(s,reset=false){
  const backup=c?.backups?.find(r=>r.nic===n.name);
  const role=n.name===c?.lan?(n.name===s.mgmt?'LAN + admin':'LAN'):n.name===s.mgmt?'Management':n.name===c?.wan?'WAN':backup?'Backup WAN':s.mgmt.startsWith(n.name+'.')?'VLAN parent':'Unused';
  const tr=el('tr');for(const val of [role,n.name,role==='Management'?s.address:role==='WAN'?c.wanIP:n.name===c?.lan?c.lanIP:backup?.address||'—',n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
- tick()}
+ operations(s);tick()}
 $('importProjection').onclick=()=>task(async()=>{
  const f=$('projection').files[0];if(!f||f.size>24000)throw Error('Select a projection up to 24 KB.');
  const data=JSON.parse(await f.text());
@@ -441,7 +601,7 @@ async function restore(standby){
 }
 $('restoreBackup').onclick=()=>task(()=>restore(false));
 $('stageBackup').onclick=()=>task(()=>restore(true));
-function tick(){freshness();txt('session','Console session · up to '+Math.max(0,30-Math.floor((Date.now()-started)/60000))+' min remaining');if(until)txt('clock','Trial · '+Math.max(0,Math.ceil((until-Date.now())/1000))+'s to confirm')}
+function tick(){freshness();txt('session','Console session · up to '+Math.max(0,Math.ceil(((sessionEnd??(started+1800000))-Date.now())/60000))+' min remaining');if(until)txt('clock','Trial · '+Math.max(0,Math.ceil((until-Date.now())/1000))+'s to confirm')}
 /* MIGRATION */
 let pending=null,manualBusy=false;
 async function task(fn,manual=true){
@@ -473,5 +633,5 @@ for(const [id,op] of [['keep','confirm'],['undo','rollback']])$(id).onclick=()=>
 $('install').onclick=()=>task(async()=>{const f=$('file').files[0];if(!f||!confirm('Install the signed image and restart now?'))return;
  $('install').disabled=true;txt('progress','Verifying package…');clearInterval(timer);
  const r=await fetch('/install',{method:'POST',headers:{'X-Token':'NONCE_VALUE'},body:f});txt('progress',await r.text())});
-const timer=setInterval(refresh,8000);setInterval(tick,1000);refresh()
+let timer=setInterval(refresh,8000);const ticker=setInterval(tick,1000);refresh()
 </script></html>

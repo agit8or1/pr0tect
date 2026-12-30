@@ -1,5 +1,9 @@
 # pr0tect OS roadmap
 
+## Management work after Build 17
+
+Source builds include named console accounts, mandatory TOTP for new operators, LAN-only viewer access, management time limits and local dashboard alerts. See [operator controls](appliance/README.md#operator-controls-on-the-development-branch). Next steps include durable event retention, authenticated external delivery, protected secret storage, clock synchronization and tested factor recovery.
+
 ## Build 17 status
 
 [Installer and upgrade](downloads/README.md) · [Validation](appliance/EVIDENCE.md) · [Operator guide](appliance/README.md)

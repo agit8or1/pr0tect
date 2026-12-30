@@ -3,6 +3,7 @@ import base64
 from contextlib import contextmanager
 import hashlib
 import http.client
+import json
 import os
 from pathlib import Path
 import re
@@ -35,7 +36,7 @@ def boot(disk, install=False):
         vm.expect(pexpect.EOF)
 
 
-def upload(vm, bundle, expected):
+def upload(vm, bundle, expected, first=False):
     vm.expect_exact('Select option: ')
     vm.sendline('3')
     vm.expect_exact('isolated LAN: ')
@@ -72,6 +73,22 @@ def upload(vm, bundle, expected):
     if not all(marker in page for marker in (b'id=healthGrid', b'id=theme', b'function translateBackup(')):
         raise RuntimeError('Incomplete management dashboard')
     token = re.search(rb'nonce="(.*?)"', page)[1].decode()
+    def api(op, config=None):
+        response = call('POST', '/api', 200, json.dumps(dict(op=op, config=config)).encode(),
+                        **{'X-Token': token, 'Origin': 'https://' + IP + ':8443'})
+        return json.loads(response)
+
+    state = api('state')
+    if state.get('operator') != 'admin' or not state['incidents']['history']:
+        raise RuntimeError('Missing operator state')
+    if first:
+        state = api('preferences', dict(before=state['preferences'],
+                                       value=dict(state['preferences'], name='VM check')))
+    if state['preferences']['name'] != 'VM check':
+        raise RuntimeError('Failed to update appliance identity')
+    if 'error' not in api('account', dict(before=state['accounts'], name='admin', action='disable')):
+        raise RuntimeError('Owner account was not protected')
+    print('Authenticated settings and owner protection verified', flush=True)
     call('POST', '/install', 403, b'no-token')
     call('POST', '/install', expected, bundle,
          **{'X-Token': token, 'Origin': 'https://' + IP + ':8443'})
@@ -109,7 +126,7 @@ def test(disk):
     with boot(disk) as vm:
         vm.expect_exact('build 17 | slot A | stable A')
         login(vm, password, first=True)
-        upload(vm, update[:56] + bytes(64) + update[120:], 400)
+        upload(vm, update[:56] + bytes(64) + update[120:], 400, first=True)
         print('Dashboard and forged update rejection verified', flush=True)
         login(vm, password)
         upload(vm, update, 200)

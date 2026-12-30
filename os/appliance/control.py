@@ -14,7 +14,9 @@ import time
 from contextlib import contextmanager
 
 sys.path.insert(0, '/')
-import ui, router, json, select, console
+import ui, router, json, select, console, operators, incidents
+
+alerts = incidents.Incidents()
 
 BOOT = Path('/boot')
 ENV = BOOT / 'protect.env'
@@ -75,8 +77,7 @@ def receive(sock, size):
     return buf
 
 
-def session(parent,role):
-    deadline=time.monotonic()+1800
+def session(parent,role,actor,deadline):
     while time.monotonic()<deadline:
         if net.until and time.monotonic()>=net.until:
             net.rollback()
@@ -101,10 +102,12 @@ def session(parent,role):
             request=json.loads(receive(parent,size))
             if net.until and time.monotonic()>=net.until:
                 net.rollback()
-            if role!='admin' and request['op']!='state':
-                raise ValueError('Read-only session')
-            result=net.rpc(request)
-            result['role']=role
+            if time.monotonic() >= deadline:
+                return False
+            if request['op']=='logout':
+                parent.sendall((2).to_bytes(4,'big')+b'{}')
+                return False
+            result=operators.dispatch(net,alerts,actor,role,request,writable,deadline)
         except (ValueError,KeyError,TypeError,RecursionError,OSError,subprocess.SubprocessError) as e:
             result={'error':str(e)[:200]}
         data=json.dumps(result).encode()
@@ -112,12 +115,14 @@ def session(parent,role):
     return False
 
 
-def maintain(role='admin'):
+def maintain(actor,role,lan_only):
     names = router.ports()
     for name,mac in names.items():
         print(name,mac)
     print('Choose LAN, an optional NIC or a tagged VLAN (eth2.30). Never connect management to WAN.')
-    nic = input('Management NIC on isolated LAN: ').strip()
+    if lan_only and not net.live:
+        raise ValueError('A configured LAN is required for viewer access')
+    nic = net.live['lan'] if lan_only else input('Management NIC on isolated LAN: ').strip()
     base,sep,tag=nic.partition('.')
     if base not in names or (sep and not (re.fullmatch('[1-9][0-9]{0,3}',tag) and int(tag)<=4094)):
         raise ValueError('Invalid NIC or VLAN')
@@ -134,7 +139,8 @@ def maintain(role='admin'):
         '-keyout', '/run/key', '-out', '/run/cert')
     run('openssl', 'x509', '-in', '/run/cert', '-noout', '-fingerprint', '-sha256')
     password = secrets.token_urlsafe(20)
-    print('Verify fingerprint first. Maintenance expires in 30 minutes.')
+    minutes=operators.settings()['minutes']
+    print(f'Verify fingerprint first. Maintenance expires in {minutes} minutes.')
     parent, child = socket.socketpair()
     created=False
     ok = False
@@ -149,17 +155,19 @@ def maintain(role='admin'):
         net.mgmt=(nic,iface)
         router.nft(net.live,net.mgmt)
         run('ip', 'link', 'set', nic, 'up')
+        deadline=time.monotonic()+minutes*60
+        alerts.event(actor+' opened '+role+' HTTPS')
         pid = os.fork()
         if not pid:
             parent.close()
             try:
-                ui.serve(ip, VERSION, SLOT, password, child,role)
+                ui.serve(ip, VERSION, SLOT, password, child,role,deadline)
             except Exception as exc:
                 print(type(exc).__name__, str(exc)[:100], flush=True)
             os._exit(0)
         child.close()
         signal.alarm(0)
-        ok=session(parent,role)
+        ok=session(parent,role,actor,deadline)
     finally:
         signal.alarm(0)
         if pid:
@@ -205,7 +213,8 @@ while True:
     if SLOT != stable:
         signal.alarm(240)
     try:
-        console.login(writable)
+        prefs=operators.settings()
+        actor,role=console.login(writable,alerts,prefs['failures'],SLOT!=stable)
     except (TimeoutError,EOFError):
         run('reboot','-f')
         sys.exit(1)
@@ -227,8 +236,15 @@ while True:
             sys.exit(1)
     try:
         while True:
-            signal.alarm(300)
-            action=console.menu(VERSION,SLOT,net)
+            signal.alarm(prefs['idle']*60)
+            action=console.menu(VERSION,SLOT,net,actor,role,prefs['idle'])
+            if role=='viewer' and action not in ('0','11'):
+                raise ValueError('Read-only user')
+            if actor!='admin' and action in ('7','10','13'):
+                raise ValueError('Owner required')
+            if action=='13':
+                alerts.event('Owner added '+operators.create(writable))
+                break
             if action=='0':
                 break
             if action=='1':
@@ -243,7 +259,7 @@ while True:
                     net.promote()
             elif action in ('3','11'):
                 try:
-                    maintain('viewer' if action=='11' else 'admin')
+                    maintain(actor,'viewer' if action=='11' else 'admin',role=='viewer')
                 finally:
                     signal.alarm(0)
                 break

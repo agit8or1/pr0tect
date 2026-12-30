@@ -39,6 +39,14 @@
 | Migration | [Inspect pfSense or OPNsense XML offline](os/appliance/README.md#inspect-an-existing-firewall-before-installation). Check interface mapping, unsupported settings and rule order before applying a draft. |
 | Recovery | Review pending changes, use a timed rollback, export encrypted network settings and confirm a trial boot from the console. |
 
+### New management features in source
+
+[Operator guide](os/appliance/README.md#operator-controls-on-the-development-branch) · [Appliance settings](docs/images/os/prefs.png)
+
+- Enroll named administrators and LAN viewers at the console with individual authenticator codes.
+- Set a site name, management time limits, refresh interval and alert thresholds.
+- Track service failures, WAN health and authentication events. Acknowledge incidents, enable sound in the browser and export a local event snapshot.
+
 ### OS screenshots
 
 These captures use the actual management interface with synthetic interfaces, counters and an OPNsense test export. Select a view to open the full image.
@@ -48,6 +56,10 @@ These captures use the actual management interface with synthetic interfaces, co
 | [![Ordered zone rules with actions, schedules and logging](docs/images/os/firewall.png)](docs/images/os/firewall.png) | [![WAN priorities, reachability checks and static routes](docs/images/os/gateways.png)](docs/images/os/gateways.png) |
 | **Migration review** | **Light theme** |
 | [![Offline XML import and interface mapping](docs/images/os/migrate.png)](docs/images/os/migrate.png) | [![Interface counters and uplink rates in light mode](docs/images/os/light.png)](docs/images/os/light.png) |
+
+| **Users and two-factor authentication** | **Alerts and acknowledgments** |
+| --- | --- |
+| [![Operator directory with roles and TOTP status](docs/images/os/people.png)](docs/images/os/people.png) | [![Local incidents and activity filters](docs/images/os/alerts.png)](docs/images/os/alerts.png) |
 
 ### OS roadmap
 
