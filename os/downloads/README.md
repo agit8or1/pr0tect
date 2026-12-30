@@ -1,8 +1,8 @@
 # Download pr0tect OS — Build 19 (lab development)
 
-**[Download installer ISO / signed test update](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get19.html)**
+**[Download installer ISO / signed test update](https://agit8or1.github.io/pr0tect/)**
 
-Save the linked HTML page locally (right-click / long-press → **Save link as**), open it in Chrome or Edge, select **Installer ISO**, and save the file after the integrity check. No Python or build tools are needed. The ISO is 83,968,000 bytes (80.1 MiB). See [checksums](SHA256SUMS-19) and the [lab public key](lab19.pub).
+Open the HTTPS download page, select **Installer ISO**, and save the file after the integrity check. The raw HTML in the repository is source, not a direct download. No Python or build tools are needed. The ISO is 83,968,000 bytes (80.1 MiB). See [checksums](SHA256SUMS-19) and the [lab public key](lab19.pub).
 
 Fresh install only: this build has a new lab signing key. The optional Build 20 update is a same-feature upgrade exercise from Build 19, not an upgrade for Build 17 or earlier. Back up existing systems and install on a separate lab disk. Never replace an installed trust key to force an upgrade.
 
@@ -19,7 +19,7 @@ The browser and Python paths retrieve the same [immutable Git media](https://git
 
 ## Requirements and restrictions
 
-Use a disposable isolated x86-64 UEFI VM with a blank disk, WAN and LAN NICs, and local console. The installer erases its selected disk, the ISO is unsigned and the runtime boot volume is not encrypted. A production release requires independent review and authorized signing. Read [installation and recovery](../appliance/README.md), [test evidence](../appliance/EVIDENCE.md) and the [RC1 checklist](../RC1.md).
+Use a disposable isolated x86-64 UEFI VM with a blank disk, WAN and LAN NICs, and local console. In Proxmox choose OVMF (UEFI), q35, add an EFI disk and put the attached installer CD/DVD first in boot order. SeaBIOS / legacy BIOS cannot boot this ISO. After verified installation, remove the ISO or set the installed disk first. The installer erases its selected disk, the ISO is unsigned and the runtime boot volume is not encrypted. A production release requires independent review and authorized signing. Read [installation and recovery](../appliance/README.md), [test evidence](../appliance/EVIDENCE.md) and the [RC1 checklist](../RC1.md).
 
 ## Historical Build 17
 
