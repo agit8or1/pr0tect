@@ -1,0 +1,53 @@
+#!/bin/busybox sh
+export PATH=/bin:/usr/bin
+/bin/busybox --install -s /bin
+mount -t proc -o nosuid,nodev,noexec proc /proc
+mount -t sysfs -o nosuid,nodev,noexec sysfs /sys
+mount -t devtmpfs -o nosuid,noexec devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+umask 077
+ulimit -c 0
+echo 0 >/proc/sys/net/ipv4/ip_forward
+echo 0 >/proc/sys/net/ipv4/conf/all/accept_redirects
+echo 0 >/proc/sys/net/ipv4/conf/default/accept_redirects
+echo 1 >/proc/sys/kernel/dmesg_restrict
+echo 2 >/proc/sys/kernel/kptr_restrict
+echo 1 >/proc/sys/kernel/unprivileged_bpf_disabled
+echo 3 >/proc/sys/kernel/perf_event_paranoid
+echo 1 >/proc/sys/kernel/kexec_load_disabled
+[ ! -f /proc/sys/kernel/yama/ptrace_scope ] || echo 1 >/proc/sys/kernel/yama/ptrace_scope
+echo 0 >/proc/sys/net/ipv4/conf/default/send_redirects
+echo 0 >/proc/sys/net/ipv4/conf/all/send_redirects
+echo 1 >/proc/sys/net/ipv4/conf/all/rp_filter
+chmod 700 /run
+for m in /modules/*; do insmod "$m" || echo "Module unavailable: $m"; done
+echo 1 >/proc/sys/kernel/modules_disabled
+sleep 1
+if [ -f /disk.gz ]; then
+  echo "pr0tect OS | Offline UEFI installation"
+  disk=/dev/vda
+  if [ -d /sys/firmware/efi ] && [ -b "$disk" ] && [ ! -e /dev/vdb ] &&
+     [ "$(cat /sys/block/vda/size)" -ge 1048576 ] &&
+     [ "$(cat /sys/block/vda/queue/logical_block_size)" = 512 ] &&
+     [ "$(cat /sys/block/vda/ro)" = 0 ] && [ ! -e /dev/vda1 ] &&
+     cmp -n 403701760 /dev/vda /dev/zero; then
+    echo "Target /dev/vda | $(cat /sys/block/vda/size) sectors | $(cat /sys/block/vda/serial)"
+    echo "Use ONLY a new disposable VirtIO disk. Existing data will be destroyed."
+    echo "Type ERASE vda to install or press Enter to cancel"
+    read -r reply
+    if [ "$reply" = "ERASE vda" ]; then
+      set -o pipefail
+      if gzip -dc /disk.gz | dd of=/dev/vda bs=1M && sync &&
+        [ "$(dd if=/dev/vda bs=1M count=385 | sha256sum)" = "$(cat /disk.sha)" ]; then
+        echo "Installation verified. Remove ISO before booting."
+      else echo "INSTALL FAILED - discard target"; fi
+    fi
+  else echo "Requires UEFI and one blank 512-byte sector VirtIO Block disk >=512 MiB."; fi
+else
+  mount -t vfat -o ro,nodev,noexec,nosuid,umask=077 /dev/vda1 /boot &&
+    python3.13 -IB /control.py
+fi
+echo "Press Enter to power off"
+read -r reply
+poweroff -f
+sleep 10000
