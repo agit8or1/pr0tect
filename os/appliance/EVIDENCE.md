@@ -1,3 +1,18 @@
+# Build 21 — development validation · 30 December 2026
+
+Pre-RC1 lab media; no production certification. [ISO download](../downloads/README.md) · [Checksum](../downloads/SHA256SUMS-21).
+
+- 48 appliance unit tests passed. Python compilation and shell syntax checks passed. Browser regressions covered actual management UI navigation, interface status, draft preservation, refresh, desktop/mobile layout, dark/light themes and no write on navigation.
+- Actual local-console QEMU/OVMF test on the initial Build 21 candidate verified the local default, VirtIO SCSI target, Enter-to-cancel with zero writes, explicit Yes installation, full installer image verification, local disk boot and lowercase passphrase enrollment. The final installer uses the same installation logic with refreshed ANSI presentation. Exact final disk payload digest was verified before the installed-system test.
+- Final packaged installed system booted and accepted enrollment/login. On an isolated QEMU network with a loopback-only synthetic ISP offering a complete DHCP lease, WAN DHCP obtained 192.0.2.15/24 and gateway 192.0.2.1. Static WAN 192.0.2.20/24, gateway 192.0.2.1, LAN 192.168.10.1/24 were then applied and kept. Read back the final raw disk configuration to verify persisted addresses and distinct adapter assignments.
+- Final image detected the named VirtIO guest channel, responded to QEMU guest ping and returned the actual DHCP address through the network inventory RPC. Guest-exec was refused. The agent is restricted QGA protocol compatibility, not full upstream qemu-ga.
+- Private LAN HTTPS was reachable using its configured Host; unauthenticated requests were rejected. The wrong Host was rejected as well. The earlier restricted SLIRP test omitted the gateway option and was correctly rejected; production DHCP validation was not weakened.
+- Both signed lab bundles verified with the new public key, and payload digests and versions matched. Only the final installer is publicly offered. Build 19 and earlier have a different trust chain.
+- All 21 ISO fragments matched their computed local Git blob hash; Chromium assembled, saved and verified the complete ISO using the same downloader with loopback fixture fragments. Final ISO SHA-256: `ff0b5e694efbb7ce101f7e58ba4af9c79fdcd0c34f136ed9210def944f5b8093`.
+- Updated screenshot captures use synthetic telemetry: [overview](../../docs/images/os/overview-21.png), [interfaces](../../docs/images/os/interfaces-21.png), [light theme](../../docs/images/os/light-21.png).
+- Final exact ISO booted to the local graphical installer; default No wrote zero blocks. The final installed disk then booted automatically to local graphical login and displayed the previously saved WAN/LAN/gateway after authentication, verifying restart persistence. [Installer capture](../../docs/images/os/installer-21.png) · [Console capture](../../docs/images/os/console-21.png).
+- Remaining gates include a complete final-image installation write retest, live LAN DHCP clients, physical hardware, firmware/Secure Boot, real ISP failure/renewal, production signing and independent security review.
+
 # Build 19 development validation · 30 December 2026
 
 The [current browser download](../downloads/README.md) and optional Build 20 same-feature update use a new lab signing key. They are not compatible with the historical Build 17 signing trust. No production signing key or customer appliance was used. No production or RC1 qualification is claimed.

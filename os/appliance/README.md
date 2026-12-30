@@ -2,7 +2,7 @@
 
 ## Build 19 installation and interface management
 
-Start with the [Build 19 ISO download](../downloads/README.md). Use a new blank lab disk; earlier builds do not share its update signing key. Keep a powered-off backup of any existing installation. Build 20 is an optional same-feature signed update exercise for this Build 19 image only. The image is unsigned, local state is plaintext, and independent release qualification remains outstanding.
+Start with the [Build 21 ISO download](../downloads/README.md). Use a new blank lab disk; earlier builds do not share its update signing key. Keep a powered-off backup of any existing installation. The image is unsigned, local state is plaintext, and independent release qualification remains outstanding.
 
 Open **Interfaces** from the navigation rail or **Manage interfaces** on Overview. Each physical Ethernet adapter reports its actual IPv4 address(es), link state, driver-reported speed and duplex, MTU, RX/TX errors and drops when available. Unsupported metrics remain blank. Assign WAN and LAN, configure primary static or DHCP WAN, and configure tagged networks on the LAN trunk here. Backup WANs and static routes remain in **Gateways & routes**, WireGuard in **VPN**, and management-port setup still requires the console. Do not confuse inventory with uncommitted draft values. All changes go through preview, the same supervisor validation and timed confirmation/rollback. Arbitrary optional routed physical networks, bonding, PPPoE and IPv6 are not implemented yet.
 
@@ -138,17 +138,17 @@ Use q35, OVMF, an EFI variables disk without pre-enrolled keys, serial port 0 as
 
 **Dedicated hardware**
 
-Use a spare test machine. Disconnect all unrelated disks. Write the ISO as a raw disk image to a spare USB drive using a trusted imaging utility. This erases the USB drive. Select its UEFI entry from the firmware boot menu. Choose the local-console GRUB entry for a keyboard and display, or use serial 115200 8N1. The first entry defaults to serial. Choose local on subsequent boots if needed. The installed disk uses an MBR type EF boot partition. Firmware compatibility varies. Raw USB boot is intended for installation only. The installer deliberately omits USB mass-storage drivers.
+Use a spare test machine. Disconnect all unrelated disks. Write the ISO as a raw disk image to a spare USB drive using a trusted imaging utility. This erases the USB drive. Select its UEFI entry from the firmware boot menu. Choose the local-console GRUB entry for a keyboard and display, or use serial 115200 8N1. The first entry defaults to the local graphical console; select serial explicitly if using it. The installed disk uses an MBR type EF boot partition. Firmware compatibility varies. Raw USB boot is intended for installation only. The installer deliberately omits USB mass-storage drivers.
 
 Driver families included are AHCI/SATA, NVMe, VirtIO Block and SCSI, Intel e1000/e1000e, igb, igc, ixgbe and i40e, Realtek r8169 and VMware vmxnet3, plus xHCI/EHCI and standard HID keyboards. The image does not bundle additional vendor firmware. Driver inclusion is not evidence of device compatibility. Check NIC discovery at the console before connecting any uplink. An optional Hyper-V module can report unavailable on other platforms.
 
 **Install**
 
-The installer looks for one supported nonremovable disk and checks its logical sector size, initial 385 MiB and last 64 KiB. This cannot prove the disk is empty. Never use a disk containing wanted data. Verify model, identifier, sector count and target name, then type the exact ERASE phrase shown. Press Enter otherwise to cancel. The installer writes a partition table and 385 MiB image. Wait for readback verification and shut down. Remove setup media. Select the installed disk at next boot.
+The installer looks for one supported nonremovable disk and checks its logical sector size, initial 385 MiB and last 64 KiB. This cannot prove the disk is empty. Never use a disk containing wanted data. Verify model, identifier, sector count and target name, then answer Yes only after checking that the listed device is the intended blank disk. Press Enter or answer No to cancel without disk writes. The installer writes a partition table and 385 MiB image. Wait for readback verification and shut down. Remove setup media. Select the installed disk at next boot.
 
 ## Console and recovery
 
-Control physical, serial and hypervisor console access. Anyone with console access before enrollment could claim the administrator account. Set a unique 15–128 character passphrase and repeat it. Sign in as admin with that password. No default password or SSH service. The boot volume stores a salted PBKDF2 verifier. The local menu locks after five minutes waiting for input. Failed logins incur escalating delays. Do not record credentials or console output containing temporary web passwords.
+Control physical, serial and hypervisor console access. Anyone with console access before enrollment could claim the administrator account. Set a unique 15–128 character passphrase and repeat it. Spaces are accepted and there is no uppercase, digit or symbol composition rule. Sign in as admin with that password. No default password or SSH service. The boot volume stores a salted PBKDF2 verifier. The local menu locks after five minutes waiting for input. Failed logins incur escalating delays. Do not record credentials or console output containing temporary web passwords.
 
 | Option | Function |
 | --- | --- |

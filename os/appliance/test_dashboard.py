@@ -55,7 +55,7 @@ def test_overview():
           window.calls=0;
           window.fixture={revision:1,uptime:60,mgmt:'eth0',address:'10.0.2.15/24',
             nics:['eth1','eth2'].map(name=>({name,state:'up',rx_bytes:0,tx_bytes:0})),
-            config:{wan:'eth1',gateway:'192.168.44.1',rules:[],forwards:[],
+            config:{wan:'eth1',wanIP:'192.168.44.2/24',lan:'eth3',lanIP:'10.44.10.1/24',gateway:'192.168.44.1',rules:[],forwards:[],
               backups:[{nic:'eth2',gateway:'10.44.0.2'}]},
             health:{samples:[4,4],active:0,history:[]},edge:{traffic:[]},
             inspection:{state:'Disabled'},services:{state:'Disabled',leases:[]},
@@ -69,8 +69,13 @@ def test_overview():
         assert page.evaluate("bytes(2**30)")=='1.0 GiB'
         page.evaluate("fixture.uptime+=8;fixture.nics[0].rx_bytes=8000000;render(fixture)")
         assert '8.00 Mbps' in page.inner_text('#healthGrid')
-        page.click('#managePorts')
+        assert page.inner_text('#wanNodeAddress')=='192.168.44.2/24'
+        assert 'Static' in page.inner_text('#wanNodeDetails')
+        assert page.inner_text('#lanNodeAddress')=='10.44.10.1/24'
+        assert page.inner_text('#adminNodeAddress')=='10.0.2.15/24'
+        page.click('#overviewInterfaces')
         assert page.inner_text('#heading')=='Interfaces'
+        assert page.evaluate('calls')==1
         assert page.locator('#adapterInventory tr').count()==2
         assert 'Backup WAN' in page.inner_text('#adapterInventory')
         assert page.is_visible('#newVlan')
