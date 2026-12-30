@@ -1,0 +1,48 @@
+# Build 17 validation · 30 December 2026
+
+[Media checksums](../downloads/SHA256SUMS) · [Operator guide](README.md) · [Appliance source snapshot](https://github.com/agit8or1/pr0tect/commit/dfcc7a4cfc2f91b96465d712de957ba82849e43d)
+
+## Verified in isolation
+
+- 26 unit tests and three engineering tests passed. Python compilation and shell syntax checks passed. Chromium exercised dashboard refresh, mobile layout and both synthetic XML fixtures. Offline review made no network requests. Tests covered malformed XML, duplicates, omitted credentials and withholding unsupported filter sets.
+- Checked the Ed25519 update signature, size, digest and version. A modified package failed verification. Installed to a blank 1 GiB VirtIO disk using QEMU q35 and OVMF. Compared installed kernel and initramfs with the signed payload and checked embedded DHCP binaries and source archives.
+- Upgraded Build 15 over certificate-pinned HTTPS. A wrong console password was rejected. Booted Build 17 in slot B and confirmed KEEP.
+- Tested reservations, LAN and upstream DNS, WAN DNS denial, outbound NAT, off-link routing, inbound forwarding, denial and logging. A matching web alert fired, the unrelated Linksys example stayed out, and timed blocking and manual clearing worked.
+- Chromium exited during the combined backup test. A separate packaged VM run passed encrypted backup and draft restore. Applied and rolled back a pfSense draft, then confirmed an OPNsense draft with a second WAN and route.
+- A separate pre-final DHCP run with the same binaries obtained a WAN lease and relayed a VLAN 30 lease after correcting delivery to unconfigured clients. This was a synthetic ISP.
+
+## Open gates
+
+The BusyBox length check and DHCP relay changes are local patches pending independent review. Build warnings include string truncation and indentation diagnostics. Test with real sanitized exports, hardware NICs, power interruptions and real ISP failover before considering wider use. No customer network was modified. No production key, Secure Boot qualification or independent certification.
+
+# Historical results
+
+# Build 15 validation · 30 December 2026
+
+The application snapshot is da7f2c3cf48f0a719e1190f9bb2e196346822097 on feature/os-offline-preview. The host timer and documentation followed separately. No release, customer deployment or independent certification.
+
+## Images
+
+    60d555ae8cd5a08c22dc41d0eefa70b23bca7c54cb6fb446a5a783319f8d7a8e  pr0tect-15.p0u
+    6796f28049804e8938de91b8007442195925a5209694245c71305ae7d80fb99a  pr0tect-os-15.iso
+
+The ISO is unsigned. The package uses the existing lab Ed25519 key. A negative build test with the production profile and lab key stopped before producing a bundle. No production credential was used.
+
+## Verified in this workspace
+
+- The build used authenticated Debian indexes and pinned package inputs. The Suricata 8.0.9 binary, Unbound, public key and application files were checked against the installed slot. The runtime archive listing contained no dnsmasq binary. Debian tracks the previous [Suricata](https://security-tracker.debian.org/tracker/source-package/suricata) and [dnsmasq](https://security-tracker.debian.org/tracker/source-package/dnsmasq) package issues. The newer Suricata stack includes sid dependencies on the trixie base. Full dependency assurance is outstanding.
+- Python compilation, shell syntax, 23 appliance tests and 3 repository engineering tests passed. Chromium passed refresh and mobile checks. A browser renderer crashed during a concurrent full run. A clean repeat passed the configuration, mobile and network flow checks.
+- QEMU q35 with OVMF installed the final ISO onto a blank disposable VirtIO disk. Installer readback, signed header, volume boot catalog and payload verification passed. The installed kernel and initramfs matched the signed payload byte for byte. A separate Build 13 disk rejected an incorrect console password, accepted the certificate-pinned authenticated HTTPS update, booted Build 15 in slot B and committed with KEEP.
+- Final runtime with isolated peer VMs passed configuration confirmation and rollback, 12 mobile tabs, static DHCP reservation, lease display, LAN host records, upstream resolution, WAN DNS denial, outbound NAT, a selected off-link path, inbound forwarding and a denied TCP flow. The primary WAN separately obtained a DHCP lease on the isolated fixture and a VLAN 30 client received a relayed lease. Upstream DNS and external DHCP servers ran on isolated peer VMs.
+- The monitor sampled a reachable off-link fixture assigned inside the test network and an unreachable path on the restricted backup. The two links accumulated opposite health scores. The kernel accepted weighted defaults and connection mark rules. No real public ISP was contacted or failed over.
+- The model voted 2/3 for review. Only the matching web template produced an alert. The unmatched Linksys template was omitted. A generated block interrupted the test connection. Manual clearing restored access. In a second run after reboot, a fresh guard blocked the request and connectivity returned automatically without clearing the set. The successful retest was 128 guest seconds after activation.
+- The dashboard downloaded an encrypted configuration and decrypted it into a draft. A separate guest staged a standby configuration without forwarding. After reboot, console confirmation promoted it. A viewer could read status and the supervisor rejected a configuration write. TOTP passed a known vector and replay test. Physical authenticator enrollment remains untested.
+- All 25 NVD annual files from 2002–2026 matched their size and SHA-256 metadata. A streaming SQLite import committed 456,182 records. An unchanged refresh preserved the count. A synthetic failure rolled back a multi-year transaction. A separate signed synthetic template projected successfully and altered input was rejected. Inventory tests used a local Debian package database fixture. The host service and timer passed systemd-analyze verify. The timer was not installed on an external management host.
+
+## Production hold
+
+- Keep the optional WAN DHCP client off. Debian lists [BusyBox CVE-2026-88833](https://security-tracker.debian.org/tracker/CVE-2026-88833). Local DHCP and relay still run with elevated permissions. No security exception was granted. Reassess the full runtime and replace or fix affected components before any production use.
+- No automated endpoint fleet collection or trusted commercial signature source. The host verifies signed templates. A UI administrator controls drafts. Exact reported versions are required for projection. Existing approvals need manual refresh. The model ranks TCP service observations. Event replay does not determine exploitability. No broad autonomous blocking or packet-level replay validation.
+- Prove secondary-WAN return paths under conflicting routes and simultaneous link failure. Validate long leases, sustained throughput, attack resistance, crash recovery and clock reliability.
+- Standby promotion needs manual fencing. No state replication, quorum or seamless HA. The boot volume is plaintext. Session roles and console TOTP do not provide named web accounts or web MFA.
+- Dedicated physical acceptance, approved production signing infrastructure, Secure Boot validation, independent review and authorized release remain open.

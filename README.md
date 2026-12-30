@@ -11,6 +11,15 @@
 
 </div>
 
+## [pr0tect OS · Build 17](os/README.md)
+
+[Get the installer ISO or UI upgrade](os/downloads/README.md) · [Import pfSense or OPNsense](os/appliance/README.md#inspect-an-existing-firewall-before-installation) · [Test results](os/appliance/EVIDENCE.md) · [Roadmap](os/ROADMAP.md)
+
+The installable firewall and router lives under **os/appliance/**. Use an isolated x86-64 UEFI lab. Physical hardware qualification is pending.
+
+## pr0tect Gateway
+
+
 > **[v0.1.0-beta.32](BETA.md) · Private testing only.** Back up the VM before upgrading. Choose **Updates → Check GitHub** on a supported beta installation. The release channel is `main`. Production approval is pending.
 
 [![Managed gateway dashboard with policy coverage, HTTPS traffic, service health and alerts](docs/gateway-evidence/beta32/gateway-1600x900.png)](docs/gateway-evidence/beta32/gateway-1920x1080.png)

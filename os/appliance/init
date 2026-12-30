@@ -1,0 +1,70 @@
+#!/bin/busybox sh
+export PATH=/bin:/usr/bin
+/bin/busybox --install -s /bin
+mount -t proc -o nosuid,nodev,noexec proc /proc
+mount -t sysfs -o nosuid,nodev,noexec sysfs /sys
+mount -t devtmpfs -o nosuid,noexec devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+umask 077
+ulimit -c 0
+echo 0 >/proc/sys/net/ipv4/ip_forward
+echo 0 >/proc/sys/net/ipv4/conf/all/accept_redirects
+echo 0 >/proc/sys/net/ipv4/conf/default/accept_redirects
+echo 1 >/proc/sys/kernel/dmesg_restrict
+echo 2 >/proc/sys/kernel/kptr_restrict
+echo 1 >/proc/sys/kernel/unprivileged_bpf_disabled
+echo 3 >/proc/sys/kernel/perf_event_paranoid
+echo 1 >/proc/sys/kernel/kexec_load_disabled
+[ ! -f /proc/sys/kernel/yama/ptrace_scope ] || echo 1 >/proc/sys/kernel/yama/ptrace_scope
+echo 0 >/proc/sys/net/ipv4/conf/default/send_redirects
+echo 0 >/proc/sys/net/ipv4/conf/all/send_redirects
+echo 1 >/proc/sys/net/ipv4/conf/all/rp_filter
+chmod 700 /run
+for m in /modules/*; do insmod "$m" || echo "Module unavailable: $m"; done
+echo 1 >/proc/sys/kernel/modules_disabled
+sleep 5
+# Permit only one internal, non-removable whole disk. Never target USB media.
+count=0
+for node in /sys/block/vd* /sys/block/sd* /sys/block/nvme*n*; do
+  [ -e "$node" ] || continue
+  case "$(readlink -f "$node")" in */usb*/*) continue;; esac
+  [ "$(cat "$node/removable")" = 0 ] || continue
+  count=$((count+1))
+  name=${node##*/}
+  disk=/dev/$name
+  part=${disk}1
+  case "$name" in nvme*) part=${disk}p1;; esac
+  size=$(cat "$node/size")
+  echo "Internal disk $disk | $size sectors"
+  for field in "$node/device/model" "$node/serial" "$node/device/serial" "$node/wwid"; do
+     if [ -f "$field" ]; then tr -cd '[:alnum:]_.: -' <"$field"; echo; fi
+  done
+done
+if [ "$count" != 1 ]; then
+  echo "Connect exactly one supported internal disk."
+elif [ -f /disk.gz ]; then
+  echo "pr0tect OS | Offline UEFI installation"
+  if [ -d /sys/firmware/efi ] && [ -b "$disk" ] &&
+     [ "$size" -ge 1048576 ] && [ "$(cat /sys/block/$name/queue/logical_block_size)" = 512 ] &&
+     [ "$(cat /sys/block/$name/ro)" = 0 ] && [ ! -e "$part" ] &&
+     cmp -n 403701760 "$disk" /dev/zero &&
+     dd if="$disk" bs=512 skip=$((size-128)) count=128 of=/tail && cmp -n 65536 /tail /dev/zero; then
+    echo "Target $disk | $size sectors | existing data will be destroyed."
+    echo "Type ERASE $name to install or press Enter to cancel"
+    read -r reply
+    if [ "$reply" = "ERASE $name" ]; then
+      set -o pipefail
+      if gzip -dc /disk.gz | dd of="$disk" bs=1M && sync &&
+        [ "$(dd if="$disk" bs=1M count=385 | sha256sum)" = "$(cat /disk.sha)" ]; then
+        echo "Installation verified. Remove ISO before booting."
+      else echo "INSTALL FAILED - discard target"; fi
+    fi
+  else echo "Requires UEFI and a blank 512-byte sector disk >=512 MiB."; fi
+else
+  mount -t vfat -o ro,nodev,noexec,nosuid,umask=077 "$part" /boot &&
+    [ -f /boot/protect.env ] && python3.13 -IB /control.py
+fi
+echo "Press Enter to power off"
+read -r reply
+poweroff -f
+sleep 10000
