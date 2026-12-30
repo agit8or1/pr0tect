@@ -1,5 +1,7 @@
 # pr0tect OS 15 · Routing and inspection lab
 
+**Production hold.** Keep WAN DHCP disabled and use static addressing in an isolated lab. Debian lists [CVE-2026-88833](https://security-tracker.debian.org/tracker/CVE-2026-88833) in the BusyBox udhcpc client. Existing configurations can enable it. Check them before booting or upgrading. Local DHCP and relay also need further privilege isolation.
+
 This x86-64 UEFI image installs an IPv4 router with an authenticated local console and temporary HTTPS management. It is for isolated evaluation. Do not replace a production firewall or connect a public WAN. This image does not contain the standalone Gateway application, automated AI enforcement, IPsec, IPv6 routing or high availability.
 
 ## Pick one installation path
