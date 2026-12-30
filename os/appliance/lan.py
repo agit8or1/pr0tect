@@ -2,10 +2,11 @@
 import ipaddress as ip
 from pathlib import Path
 import re
+import isolate
 import subprocess
 import time
 
-LEASES=Path('/run/lan.leases')
+LEASES=Path('/dhcp/lan.leases')
 PID=Path('/run/lan.pid')
 
 
@@ -80,11 +81,11 @@ def settings(c):
     if 'dhcp' in c:
         d=c['dhcp']
         rows=['interface '+c['lan'],'start '+d['start'],'end '+d['end'],
-              'max_leases 512','lease_file '+str(LEASES),'pidfile /run/dhcp.pid','auto_time 2',
+              'max_leases 512','lease_file '+str(LEASES),'pidfile /dhcp/server.pid','auto_time 2',
               f'opt subnet {a.netmask}',f'opt router {a.ip}',f'opt dns {a.ip}',
               'opt lease '+str(60*d['minutes']),'min_lease 60']
         rows+=['static_lease '+r['mac']+' '+r['address'] for r in d['reservations']]
-        services['dhcp']=(['udhcpd','-f','/run/dhcp.conf'],rows)
+        services['dhcp']=(['udhcpd','-f','/etc/dhcp.conf'],rows)
     relays=[v for v in c.get('advanced',{}).get('vlans',[]) if v['relay']]
     if relays:
         check(len({v['relay'] for v in relays})==1,'Use one DHCP server across relayed VLANs')
@@ -113,14 +114,19 @@ def start(c):
     try:
         for name,(args,rows) in (settings(c) if c else {}).items():
             if rows:
-                Path('/run/'+name+'.conf').write_text('\n'.join(rows)+'\n')
+                target=Path(args[-1])
+                target.write_text('\n'.join(rows)+'\n')
+                if name=='dhcp':
+                    target.chmod(0o644)
+                    isolate.directory(LEASES.parent,isolate.SERVER)
+            uid={'dhcp':isolate.SERVER,'relay':isolate.RELAY}.get(name)
             p=children[name]=subprocess.Popen(args,stderr=subprocess.DEVNULL,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
-                                            start_new_session=True)
+                                            start_new_session=True,preexec_fn=(lambda:isolate.restrict(uid,(10,) if name=="relay" else isolate.NETWORK)) if uid else None)
             for _ in range(100):
                 time.sleep(.05)
                 if p.poll() is not None:
                     raise ValueError(name+' startup failed')
-                if name!='dns' or re.search(r'^Uid:\s+65533\s+65533\s',Path('/proc',str(p.pid),'status').read_text(),re.M):
+                if (uid and isolate.check(p.pid,uid)) or (not uid and re.search(r'^Uid:\s+65533\s+65533\s',Path('/proc',str(p.pid),'status').read_text(),re.M)):
                     break
             else:
                 raise ValueError('DNS privilege check failed')
@@ -136,8 +142,7 @@ def status(proc,c):
     rows=[]
     if c and c.get('dhcp') and LEASES.exists():
         import struct
-        with LEASES.open('rb') as f:
-            data=f.read(8+512*36)
+        data=isolate.read(LEASES,8+512*36)
         stamp=int.from_bytes(data[:8],'big')
         for i in range(8,len(data)-35,36):
             seconds,addr,mac=struct.unpack_from('!I4s6s',data,i)
