@@ -23,7 +23,8 @@ for name in virtio_blk failover net_failover virtio_net fat vfat nls_cp437 nls_a
   n=$((n+1))
 done
 cp -a "$r" "$work/installer"
-for name in crc32c_generic libcrc32c nfnetlink nf_defrag_ipv4 nf_defrag_ipv6 nf_conntrack nf_tables nft_ct nf_nat nft_chain_nat nft_masq nft_nat llc mrp stp garp 8021q; do
+for name in crc32c_generic libcrc32c nfnetlink nf_defrag_ipv4 nf_defrag_ipv6 nf_conntrack nf_tables nft_ct nf_nat nft_chain_nat nft_masq nft_nat llc mrp stp garp 8021q nf_log_syslog nft_log nft_limit \
+  udp_tunnel ip6_udp_tunnel libchacha libcurve25519-generic curve25519-x86_64 poly1305-x86_64 chacha-x86_64 libchacha20poly1305 wireguard; do
   file=$(find "$prefix/usr/lib/modules/$k/kernel" -name "$name.ko.xz")
   xz -dc "$file" >"$r/modules/z$(printf %02d "$n")-$name.ko"
   n=$((n+1))
@@ -34,10 +35,17 @@ cp "$prefix/usr/sbin/dnsmasq" "$r/usr/bin/"
 mkdir -p "$r/etc"
 echo 'lan:x:65533:65533:LAN services:/:/bin/false' > "$r/etc/passwd"
 echo 'lan:x:65533:' > "$r/etc/group"
-cp lan.py uplink.py console.py control.py ui.py router.py dashboard.html "$r/"
+cp "$prefix/usr/bin/"{wg,suricata} "$r/usr/bin/"
+mkdir -p "$r/etc/suricata"
+cp "$prefix/etc/suricata/"{classification.config,reference.config,threshold.config} "$r/etc/suricata/"
+echo 'ids:x:65532:65532:Passive IDS:/:/bin/false' >> "$r/etc/passwd"
+echo 'ids:x:65532:' >> "$r/etc/group"
+install -m755 lease.py "$r/lease.py"
+install -m755 wan-hook "$r/wan-hook"
+cp edge.py sensor.py lan.py uplink.py console.py control.py ui.py router.py dashboard.html "$r/"
 cp ../preview.py "$r/"
 cp "$prefix/usr/bin/"{openssl,python3.13} "$r/usr/bin/"
-for lib in libdbus-1.so.3 libidn2.so.0 libnetfilter_conntrack.so.3 libnettle.so.8 libhogweed.so.6 libsystemd.so.0 libunistring.so.5 libnfnetlink.so.0 libc.so.6 libm.so.6 libz.so.1 libexpat.so.1 ld-linux-x86-64.so.2 libssl.so.3 libcrypto.so.3 libzstd.so.1 libbz2.so.1.0 liblzma.so.5 libffi.so.8 libnftables.so.1 libedit.so.2 libmnl.so.0 libnftnl.so.11 libxtables.so.12 libjansson.so.4 libgmp.so.10 libtinfo.so.6 libbsd.so.0 libmd.so.0 libselinux.so.1 libbpf.so.1 libelf.so.1 libcap.so.2 libpcre2-8.so.0; do
+for lib in libcap-ng.so.0 libevent-2.1.so.7 libevent_core-2.1.so.7 libevent_pthreads-2.1.so.7 libfdt.so.1 libgcc_s.so.1 libhiredis.so.1.1.0 libhs.so.5 libhtp.so.2 libluajit-5.1.so.2 liblz4.so.1 libmagic.so.1 libmaxminddb.so.0 libnet.so.1 libnetfilter_log.so.1 libnetfilter_queue.so.1 libnuma.so.1 libpcap.so.0.8 librte_bus_pci.so.25 librte_bus_vdev.so.25 librte_eal.so.25 librte_ethdev.so.25 librte_hash.so.25 librte_ip_frag.so.25 librte_kvargs.so.25 librte_log.so.25 librte_mbuf.so.25 librte_mempool.so.25 librte_meter.so.25 librte_net.so.25 librte_net_bond.so.25 librte_pci.so.25 librte_rcu.so.25 librte_ring.so.25 librte_sched.so.25 librte_telemetry.so.25 libstdc++.so.6 libxdp.so.1 libxxhash.so.0 libyaml-0.so.2 libdbus-1.so.3 libidn2.so.0 libnetfilter_conntrack.so.3 libnettle.so.8 libhogweed.so.6 libsystemd.so.0 libunistring.so.5 libnfnetlink.so.0 libc.so.6 libm.so.6 libz.so.1 libexpat.so.1 ld-linux-x86-64.so.2 libssl.so.3 libcrypto.so.3 libzstd.so.1 libbz2.so.1.0 liblzma.so.5 libffi.so.8 libnftables.so.1 libedit.so.2 libmnl.so.0 libnftnl.so.11 libxtables.so.12 libjansson.so.4 libgmp.so.10 libtinfo.so.6 libbsd.so.0 libmd.so.0 libselinux.so.1 libbpf.so.1 libelf.so.1 libcap.so.2 libpcre2-8.so.0; do
  cp -L "$prefix/usr/lib/x86_64-linux-gnu/$lib" "$r/usr/lib/x86_64-linux-gnu/"
 done
 ln -s ../usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 "$r/lib64/"
@@ -67,7 +75,7 @@ PY
  cat "$work/header" "$work/sig" "$KERNEL" "$work/initrd" >"$out/pr0tect-$1.p0u"
 }
 if [ -n "${UPDATE_VERSION:-}" ]; then bundle "$UPDATE_VERSION"; exit 0; fi
-bundle 11
+bundle 13
 efi disk.cfg "$work/loader"
 truncate -s 385M "$work/disk"
 python3 - "$work/disk" "$work/env" <<'PY'
@@ -94,8 +102,8 @@ efi install.cfg "$iso/EFI/BOOT/BOOTX64.EFI"
 truncate -s 8M "$work/efi.img"
 mformat -i "$work/efi.img" ::
 mcopy -si "$work/efi.img" "$iso/EFI" ::
-for p in dnsmasq-base libdbus-1-3 libhogweed6t64 libidn2-0 libnetfilter-conntrack3 libnettle8t64 libnfnetlink0 libunistring5 libsystemd0 linux-image-"$k" busybox-static grub-common grub-efi-amd64-bin libc6 libexpat1 zlib1g python3.13-minimal libpython3.13-minimal libpython3.13-stdlib openssl libssl3t64 libzstd1 libbz2-1.0 liblzma5 libffi8 nftables libnftables1 libedit2 libmnl0 libnftnl11 libxtables12 libjansson4 libgmp10 libtinfo6 libbsd0 libmd0 iproute2 libbpf1 libelf1t64 libcap2 libselinux1 libpcre2-8-0; do
+for p in libcap-ng0 libevent-2.1-7t64 libevent-core-2.1-7t64 libevent-pthreads-2.1-7t64 libfdt1 libgcc-s1 libhiredis1.1.0 libhtp2 libhyperscan5 libluajit-5.1-2 liblz4-1 libmagic1t64 libmaxminddb0 libnet1 libnetfilter-log1 libnetfilter-queue1 libnuma1 libpcap0.8t64 librte-bus-pci25 librte-bus-vdev25 librte-eal25 librte-ethdev25 librte-hash25 librte-ip-frag25 librte-kvargs25 librte-log25 librte-mbuf25 librte-mempool25 librte-meter25 librte-net-bond25 librte-net25 librte-pci25 librte-rcu25 librte-ring25 librte-sched25 librte-telemetry25 libstdc++6 libxdp1 libxxhash0 libyaml-0-2 suricata wireguard-tools dnsmasq-base libdbus-1-3 libhogweed6t64 libidn2-0 libnetfilter-conntrack3 libnettle8t64 libnfnetlink0 libunistring5 libsystemd0 linux-image-"$k" busybox-static grub-common grub-efi-amd64-bin libc6 libexpat1 zlib1g python3.13-minimal libpython3.13-minimal libpython3.13-stdlib openssl libssl3t64 libzstd1 libbz2-1.0 liblzma5 libffi8 nftables libnftables1 libedit2 libmnl0 libnftnl11 libxtables12 libjansson4 libgmp10 libtinfo6 libbsd0 libmd0 iproute2 libbpf1 libelf1t64 libcap2 libselinux1 libpcre2-8-0; do
  cp -L "$prefix/usr/share/doc/$p/copyright" "$iso/licenses/$p.txt"
 done
-xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-11.iso" -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
-bundle 12
+xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-13.iso" -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
+bundle 14
