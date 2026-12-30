@@ -18,6 +18,10 @@
 | Fleet | Standalone local UI | OPNMGR integration using authenticated private enrollment, scoped RBAC, signed bounded configuration actions, telemetry/alerts into ClientSt0r, offline queue and idempotent recovery; never add a separate customer portal |
 | UI and UX | Desktop/mobile-responsive dark/light management | First-run guided workflow; interface detail, actionable alert center, network map grounded in observed links, dashboard customization, accessible keyboard/focus, consistent mobile layout; capture real UI with synthetic data and exercise each action |
 
+## Appliance storage and full feature packaging
+
+The development image is intentionally small and RAM-rooted; it is not full production media. RC1 should include a durable data partition with controlled growth, explicit system/slot recovery, persistent configuration, log retention and inspection/signature storage, an update manager with space and signature checks, hardware/firmware coverage and an explicit artifact feature inventory. Keep large CVE and threat feed data separately managed, versioned and authenticated; do not inflate the ISO with unused signatures solely to increase its size. Validate offline installation, storage exhaustion/recovery, upgrade compatibility and resource sizing with actual VMs and physical devices.
+
 ## Exit gates
 
 - [ ] Feature acceptance tests and safe migration from supported prior versions.

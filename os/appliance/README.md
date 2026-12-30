@@ -309,4 +309,4 @@ Replace KERNEL with your actual supported kernel path. PREFIX may point to a tre
 
     UPDATE_VERSION=26 bash os/appliance/build.sh
 
-Run python3 os/appliance/smoke.py with pexpect, QEMU x86, SeaBIOS and OVMF installed for a disposable software-emulated VM test. Set LAB_FIRMWARE=bios for SeaBIOS or LAB_FIRMWARE=uefi for OVMF, LAB_PORT for another loopback port, QEMU_DATA and OVMF for custom firmware paths. This test never targets a physical drive.
+Run python3 os/appliance/network_smoke.py for a fresh isolated installer/NIC/DHCP/static/reboot regression, or python3 os/appliance/smoke.py with pexpect, QEMU x86, SeaBIOS and OVMF installed for a disposable software-emulated VM test. Set LAB_FIRMWARE=bios for SeaBIOS or LAB_FIRMWARE=uefi for OVMF, LAB_PORT for another loopback port, QEMU_DATA and OVMF for custom firmware paths. This test never targets a physical drive.

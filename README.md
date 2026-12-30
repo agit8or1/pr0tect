@@ -13,9 +13,9 @@
 
 </div>
 
-[![Development dashboard with WAN, LAN and management addressing, live interface status and traffic charts](docs/images/os/overview-21.png)](docs/images/os/overview-21.png)
+[![Development dashboard with WAN, LAN and management addressing, live interface status and traffic charts](docs/images/os/overview-25.png)](docs/images/os/overview-25.png)
 
-*Build 21 development dashboard, captured from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-21.png) · [Light theme](docs/images/os/light-21.png).*
+*Build 25 development dashboard, captured from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-25.png) · [Light theme](docs/images/os/light-21.png).*
 
 ## Install in a lab
 
@@ -53,13 +53,15 @@
 
 ### OS screenshots
 
-The installer and console were captured from the actual final Build 21 QEMU/UEFI VM. Management screens use synthetic interfaces, counters and an OPNsense test export. Select a view to open the full image.
+The installer, console and NIC selection were captured from the actual Build 25 SeaBIOS VM. Management screens use synthetic interfaces, counters and an OPNsense test export. Select a view to open the full image.
 
 | Installer | Local console |
 | --- | --- |
-| [![Final graphical installer confirmation](docs/images/os/installer-21.png)](docs/images/os/installer-21.png) | [![Final installed console showing persisted WAN and LAN after reboot](docs/images/os/console-21.png)](docs/images/os/console-21.png) |
+| [![Build 25 installer confirmation](docs/images/os/installer-25.png)](docs/images/os/installer-25.png) | [![Build 25 numbered local console](docs/images/os/console-25.png)](docs/images/os/console-25.png) |
 
-[![Dedicated Interfaces page with live adapter inventory, WAN/LAN assignments, VLANs and related controls](docs/images/os/interfaces-21.png)](docs/images/os/interfaces-21.png)
+[![Actual WAN and LAN NIC picker, stable numbered devices and MAC addresses](docs/images/os/nic-selection-25.png)](docs/images/os/nic-selection-25.png)
+
+[![Dedicated Interfaces page with live adapter inventory, WAN/LAN assignments, VLANs and related controls](docs/images/os/interfaces-25.png)](docs/images/os/interfaces-25.png)
 
 | Firewall policy | Multi-WAN routing |
 | --- | --- |

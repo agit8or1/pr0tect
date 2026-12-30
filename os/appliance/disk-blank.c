@@ -22,9 +22,12 @@ static int scan(int fd, uint64_t offset, uint64_t bytes, int progress)
         size_t want = bytes - done > sizeof buffer ? sizeof buffer : (size_t)(bytes - done);
         size_t got = 0;
         while (got < want) {
-            ssize_t n = read(fd, (char *)buffer + got, want - got);
+            if (got >= sizeof buffer || want > sizeof buffer) return -1;
+            size_t remaining = want - got;
+            if (remaining > sizeof buffer - got) return -1;
+            ssize_t n = read(fd, (char *)buffer + got, remaining);
             if (n < 0 && errno == EINTR) continue;
-            if (n <= 0) return -1;
+            if (n <= 0 || (size_t)n > remaining) return -1;
             got += (size_t)n;
         }
         uint64_t nonzero = 0;
