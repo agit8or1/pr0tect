@@ -1,18 +1,65 @@
-# pr0tect OS 15 · Routing and inspection lab
+# pr0tect OS 17 · Isolated field pilot
 
-**Production hold.** Keep WAN DHCP disabled and use static addressing in an isolated lab. Debian lists [CVE-2026-88833](https://security-tracker.debian.org/tracker/CVE-2026-88833) in the BusyBox udhcpc client. Existing configurations can enable it. Check them before booting or upgrading. Local DHCP and relay also need further privilege isolation.
+## Build 17 field test
 
-This x86-64 UEFI image installs an IPv4 router with an authenticated local console and temporary HTTPS management. It is for isolated evaluation. Do not replace a production firewall or connect a public WAN. This image does not contain the standalone Gateway application, automated AI enforcement, IPsec, IPv6 routing or high availability.
+Use an isolated test VLAN or a separate lab switch behind an existing firewall. Keep the previous gateway powered and physically separate. This image uses a development signing key, unsigned UEFI media and unencrypted local state. Do not use production secrets or hand it a public uplink. Treat the new DHCP builds as local fixes pending independent review. A physical deployment has not been validated.
+
+### Inspect an existing firewall before installation
+
+Open pr0tect-17-Migration-Review.html locally in a trusted modern browser on a secure workstation. The report has the same XML parser as the appliance. It sends no requests. It cannot check hardware identity, validate kernel rules or prove policy equivalence. Clear the report and close the tab after use. A backup can contain passwords and private keys. Do not upload it to a public converter or include it in a ticket.
+
+- In pfSense, use Diagnostics → Backup & Restore. Choose the full configuration as XML. See the [Netgate backup guide](https://docs.netgate.com/pfsense/en/latest/backup/configuration.html).
+- In OPNsense, use System → Configuration → Backups. See the [OPNsense backup guide](https://docs.opnsense.org/manual/backups.html).
+- Choose a plain, unencrypted UTF-8 XML working copy without statistics, maximum 8 MiB. Keep any original encrypted recovery export separate. Use encrypted local storage for the working copy. Remove it according to your data handling policy after the migration.
+- Run the report on a copy first. Record the source version, original interface roles and switch VLANs. Verify every warning against the source firewall. The report shows network details. Keep it private.
+
+### Import to a draft
+
+1. Install Build 17 or upgrade the lab gateway. Back up the current pr0tect configuration and take a disk snapshot. Start a fresh administrator session on an unused private interface. Resolve or discard any existing trial or draft.
+2. Open Import and select the XML. The browser parses the file locally. It does not send the original XML to the gateway. Only translated network settings go to the supervisor for validation. System users, VPN keys, passwords and certificates are outside the translation schema.
+3. Map WAN and LAN by physical MAC and cabling. Use a unique port for every optional static WAN. Check prefix lengths, gateway addresses and VLAN IDs. An ambiguous static WAN gateway needs manual entry. Dynamic WAN uses DHCP discovery on trial.
+4. Compare the candidate settings and omissions. Static routes, outbound rules, inbound mappings and LAN DHCP each require a separate opt-in. Unchecked items are excluded. A port forward creates an independent inbound allow. Verify its source CIDR and destination before enabling it. Never enable competing DHCP servers.
+5. Acknowledge the review and select Validate and load draft. The gateway validates schema, addresses, interface identity and nftables syntax. The imported draft replaces the entire network policy at commit. It does not merge previous rules. Recreate omitted settings, including management restrictions and inspection rules, before testing.
+6. Review the generated policy, select Apply and check both allowed and denied traffic from test clients. Confirm only if the expected paths work. Roll back manually or let the 120-second trial expire. A client may retain an old DHCP lease. Renew its lease before retesting.
+
+### Translation scope
+
+| Category | Included | Check manually |
+|---|---|---|
+| Interfaces | Static LAN, primary static or DHCP WAN, up to three selected static backup WANs and directly attached LAN VLANs | PPPoE, bridges, LAGG, virtual IPs, DHCP secondary WAN, HA and unrelated trunks |
+| Routing | Named IPv4 gateway references, matching static routes, explicit automatic outbound masquerade | Route priorities, failover groups, policy routing and hybrid or manual NAT |
+| Firewall | Ordered legacy IPv4 LAN and VLAN outbound rules, TCP, UDP, ICMP and any, log flag, IPv4 and numeric port aliases, short port ranges | Floating rules, reject behavior, schedules, redirects, negation, inter-zone policy, IPv6, new model filter sections, feeds and dynamic aliases |
+| Inbound | Selected single TCP or UDP primary WAN address mappings to LAN | Associated filter semantics, reflection, ranges, virtual addresses, secondary WAN and exceptions |
+| Services | IPv4 system DNS, legacy Unbound host overrides, basic LAN pool, MAC reservations and lease duration | Kea, Dnsmasq, custom options, DNSSEC, split DNS, DHCP relay and hostname overrides |
+| Other | No secrets or packages transferred | VPNs, users, certificates, IDS, plugins, web filtering and independent administrative controls |
+
+Untranslatable active legacy filter conditions cause the importer to withhold the filter set. Disabled and IPv6-only rules are skipped. A reject becomes a silent drop. Any source on an internal interface is restricted to the corresponding subnet. Local outbound rules apply toward WAN. Unsupported sections can be absent from the report. A warning-free import does not establish equivalence. Compare every source rule with the generated policy. Existing private aliases, SIP/RTP exceptions, VPN routes, DNS permissions and egress restrictions deserve a separate review.
+
+### DHCP handling
+
+Build 17 compiles BusyBox from authenticated Debian source with a local check for the declared IPv4 length before header subtraction. The change addresses the code path reported in [CVE-2026-88833](https://security-tracker.debian.org/tracker/CVE-2026-88833). Debian still lists the original package as vulnerable. This is a local source modification. Several unused networking applets, including udhcpc6, httpd and wget, are excluded.
+
+The WAN client and LAN server use separate non-root identities with bind-service and raw-socket capabilities. The relay retains bind-service only. The DHCP processes cannot acquire additional privileges through exec. A separate monitor takes the WAN link down on lease expiry, change or loss. Reapply after a lease change. The relay broadcasts to the originating VLAN for clients without an address instead of writing kernel ARP entries. Verify client compatibility and renewal on the actual network. A boot into Build 15 restores the old DHCP code.
+
+### Pilot acceptance
+
+Keep the trial disconnected from customer traffic until all applicable checks pass. Stop on any unexpected allow, incorrect interface assignment, service failure, management exposure or rollback failure.
+
+- Verify SHA-256 out of band, confirm the test disk by serial, disconnect unrelated storage, attach a local console and use UEFI. Check every physical port against its label and MAC. Verify at least two cold boots.
+- On disposable peers test LAN and VLAN scope isolation, reservations, boot-time discovery, renewal, expiry, WAN address change, local DNS, blocked private responses and absence of management from WAN. Exercise malformed input only in an authorized isolated test environment.
+- Compare source and candidate policy using known business flows and denied cases. Test outbound private ranges, inter-VLAN access, remote support, voice traffic, WAN NAT and VPN access. No port should become reachable solely because a rule was omitted.
+- Remove each uplink, simulate upstream loss with carrier up, restore both, then check path symmetry on each mapping. Verify throughput, latency, packet loss, CPU, memory, event storage and watchdog behavior under representative load for 24–72 hours.
+- Exercise configuration rollback, slot fallback, encrypted restore and recovery from a disconnected standby. Keep the original disk snapshot until acceptance. Preserve local console access during all cutovers.
 
 ## Pick one installation path
 
-- Fresh VM or dedicated test machine — use pr0tect-os-15.iso. Verify the file against pr0tect-os-15-SHA256SUMS.txt from a trusted channel. The ISO is unsigned. The checksums detect corruption but do not authenticate the publisher.
-- Existing compatible lab installation — take a powered-off snapshot or disk backup. Upload pr0tect-15.p0u from the existing update page. Use the same test signing authority. Do not reinstall. A mismatched trust key requires a separately signed package or a clean installation. The package replaces the kernel and initramfs, leaving the installed EFI loader, boot menu and installer unchanged.
-- pr0tect-16.p0u is an optional same-feature test of the new update page. It increments the build number. It is not required to use build 15. Version checks reject same-version and older uploads.
+- Fresh VM or dedicated test machine — use pr0tect-os-17.iso. Verify the file against pr0tect-os-17-SHA256SUMS.txt from a trusted channel. The ISO is unsigned. The checksums detect corruption but do not authenticate the publisher.
+- Existing compatible lab installation — take a powered-off snapshot or disk backup. Upload pr0tect-17.p0u from the existing update page. Use the same test signing authority. Do not reinstall. A mismatched trust key requires a separately signed package or a clean installation. The package replaces the kernel and initramfs, leaving the installed EFI loader, boot menu and installer unchanged.
+- pr0tect-18.p0u is an optional same-feature test of the new update page. It increments the build number. It is not required to use build 17. Version checks reject same-version and older uploads.
 
 ## Build 15 changes and operating limits
 
-Build 14 was reserved for update testing. Build 15 keeps the existing lab update key. Check both the package digest and the installed signing authority. Never install a lab trust key on a production firewall. Build 13 remains in the other slot after an upgrade. Booting that slot restores its old vulnerable software. Use an isolated lab for rollback and keep a separate powered-off backup.
+Build 16 was reserved for update testing. Build 17 keeps the existing lab update key. Check both the package digest and the installed signing authority. Never install a lab trust key on a production firewall. The old version remains in the other slot after an upgrade. Booting that slot restores its old vulnerable software. Use an isolated lab for rollback and keep a separate powered-off backup.
 
 ### Inspection and vulnerability data
 
@@ -54,7 +101,7 @@ For a cold standby, isolate its data ports, disable routing, and use a separate 
 
 Use the dedicated hardware instructions below with a spare blank device. Record model, firmware, console, NIC PCI IDs, storage and boot media. Verify installation, offline slot comparison with acceptance.py, cold boot, management isolation, DHCP renewal, DNS, forwarding, packet loss under load, individual ISP disconnects, failed upgrade recovery and power loss. Keep this evidence separate from emulation.
 
-    python3 acceptance.py disk-copy.raw pr0tect-15.p0u lab15.pub e57700455236279b57d0e1ac65910f86c74549f39d5215d47461686844989c31
+    python3 acceptance.py disk-copy.raw pr0tect-17.p0u lab17.pub e57700455236279b57d0e1ac65910f86c74549f39d5215d47461686844989c31
 
 The verifier requires mtools, OpenSSL and the trusted public key. PROFILE=production requires PRODUCTION_PIN matching the DER public key SHA-256 and rejects this lab key. This safeguard alone cannot authorize a production release. An approved isolated signer, signed boot chain, independently authenticated media and physical results are still required.
 
@@ -179,7 +226,7 @@ LAN services are optional and remain off when loading a Build 9 configuration. U
 4. Review the full draft and generated rules. Start the 120-second trial, renew a disposable client and check its gateway and DNS. Confirm or roll back. A client may retain a lease after rollback. Renew test clients manually. Reservations persist on confirmation. Dynamic lease records use RAM and are lost at reboot. Check for conflicts before reconnecting existing clients.
 5. Check the live status and lease table on Services. A stopped service requires administrator attention. Inspect settings and reapply. A startup failure aborts the trial. No automatic service restart or lease replication.
 
-Unbound drops privileges. The DHCP server and relay run as root in this lab. Isolate them before production. The generated policy limits local service requests to LAN. LAN clients can still contact external DNS servers if your outbound rules permit it. DNS use does not require an outbound web allow rule.
+Unbound drops privileges. The client, server and relay use separate restricted service identities. The generated policy limits local service requests to LAN. LAN clients can still contact external DNS servers if your outbound rules permit it. DNS use does not require an outbound web allow rule.
 
 ### Firewall aliases
 
@@ -201,6 +248,15 @@ The supervisor checks Ed25519 signatures, size, version and digest. It writes th
 
 ## Rebuild
 
+Use a non-root trixie build host with a C toolchain, static libc, Python 3, make, patch and tar. The ISO source directory includes the verified source archives and the two local patch and build scripts. Rebuild both into one trusted, empty output directory. Extract the pinned binary dependencies into PREFIX separately.
+
+    export BUSYBOX_DIR="$(mktemp -d)"
+    bash os/appliance/build-busybox.sh /path/to/source "$BUSYBOX_DIR"
+    bash os/appliance/build-relay.sh /path/to/source "$BUSYBOX_DIR"
+    python3 os/appliance/offline_report.py > pr0tect-17-Migration-Review.html
+
+The BusyBox and relay Debian binaries in the extraction tree supply notices. The runtime executables come from BUSYBOX_DIR. Use the exact pinned sources and review build output, including compiler warnings. No reproducible-build attestation is claimed.
+
 Check inputs.sha256 against downloaded archives before extracting. See software for the runtime input versions. Use an isolated extraction tree for the pinned sid Suricata package and its newer libraries. Do not upgrade the host to sid. Use a disposable non-root Debian 13 amd64 builder with a readable Debian 13 kernel and matching xz-compressed modules, busybox-static, python3.13-minimal, libpython3.13-minimal, libpython3.13-stdlib, openssl, libssl3t64, libzstd1, libbz2-1.0, liblzma5, libffi8, libc6, libexpat1, zlib1g, grub-common, grub-efi-amd64-bin, nftables, libnftables1, libedit2, libmnl0, libnftnl11, libxtables12, libjansson4, libgmp10, libtinfo6, libbsd0, libmd0, iproute2, libbpf1, libelf1t64, libcap2, libselinux1, libpcre2-8-0, unbound, dhcp-helper, libpython3.13, libprotobuf-c1, libnghttp2-14, libdbus-1-3, libhogweed6t64, libidn2-0, libnetfilter-conntrack3, libnettle8t64, libnfnetlink0, libunistring5, libsystemd0, suricata, wireguard-tools, their linked libraries listed in build.sh, xz-utils, cpio, mtools and xorriso. Review package security updates and licensing before each build. From the repository root use a protected directory outside the checkout for the key.
 
     umask 077
@@ -213,6 +269,6 @@ Check inputs.sha256 against downloaded archives before extracting. See software 
 
 Replace KERNEL with your actual supported kernel path. PREFIX may point to a tree of extracted authenticated Debian packages. The build emits the installer, initial bundle and test update in os/dist. To sign the next independently reviewed image use the same key and an increasing version.
 
-    UPDATE_VERSION=17 bash os/appliance/build.sh
+    UPDATE_VERSION=19 bash os/appliance/build.sh
 
 Run python3 os/appliance/smoke.py with pexpect, QEMU x86, SeaBIOS and OVMF installed for a disposable software-emulated VM test. Set LAB_PORT for another loopback port, QEMU_DATA and OVMF for custom firmware paths. This test never targets a physical drive.
