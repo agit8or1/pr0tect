@@ -13,9 +13,9 @@ def verify(image,bundle,public,pin):
         raise ValueError('Signing authority mismatch')
     raw=bundle.read_bytes()
     tag,build,k,i,digest=struct.unpack('>8sQII32s',raw[:56])
-    if (tag!=b'PR0TOS01' or build!=15 or len(raw)!=120+k+i or not k or not i
+    if (tag!=b'PR0TOS01' or build!=17 or len(raw)!=120+k+i or not k or not i
             or hashlib.sha256(raw[120:]).digest()!=digest):
-        raise ValueError('Invalid Build 15 bundle')
+        raise ValueError('Invalid Build 17 bundle')
     with tempfile.TemporaryDirectory() as folder:
         tmp=Path(folder)
         (tmp/'header').write_bytes(raw[:56])
@@ -26,7 +26,7 @@ def verify(image,bundle,public,pin):
             subprocess.run(['mcopy','-i',str(image.resolve())+'@@1048576','::/A/'+name,tmp/name],check=True)
             if (tmp/name).read_bytes()!=expected:
                 raise ValueError('Installed slot differs from signed package')
-    print('Verified Build 15 slot A against signed bundle')
+    print('Verified Build 17 slot A against signed bundle')
 
 
 if __name__=='__main__':
