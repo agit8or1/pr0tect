@@ -108,13 +108,16 @@ def session(parent):
 
 
 def maintain():
-    names = [p.name for p in Path('/sys/class/net').iterdir() if p.name != 'lo']
-    for name in names:
-        print(name, Path('/sys/class/net', name, 'address').read_text().strip())
-    nic = input('Management NIC on isolated LAN: ')
-    if nic not in names:
-        raise ValueError('Unknown NIC')
-    iface = ipaddress.IPv4Interface(input('Private IPv4/prefix: '))
+    names = router.ports()
+    for name,mac in names.items():
+        print(name,mac)
+    print('Choose LAN, an optional NIC or a tagged VLAN (eth2.30). Never connect management to WAN.')
+    nic = input('Management NIC on isolated LAN: ').strip()
+    base,sep,tag=nic.partition('.')
+    if base not in names or (sep and not (re.fullmatch('[1-9][0-9]{0,3}',tag) and int(tag)<=4094)):
+        raise ValueError('Invalid NIC or VLAN')
+    shared=net.live and net.live['lan']==nic
+    iface=router.address(net.live['lanIP'] if shared else input('Private IPv4/prefix: '))
     if not any(iface.network.subnet_of(ipaddress.ip_network(net))
                for net in ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']):
         raise ValueError('Private subnet required')
@@ -129,10 +132,16 @@ def maintain():
     print('Verify fingerprint first. Maintenance expires in 30 minutes.')
     print('https://' + ip + ':8443/ admin', password, flush=True)
     parent, child = socket.socketpair()
-    run('ip', 'addr', 'add', str(iface), 'dev', nic)
+    created=False
     ok = False
     pid = None
     try:
+        if sep:
+            run('/usr/bin/ip','link','add','link',base,'name',nic,'type','vlan','id',tag)
+            created=True
+            run('ip','link','set',base,'up')
+        if not shared:
+            run('ip','addr','add',str(iface),'dev',nic)
         net.mgmt=(nic,iface)
         router.nft(net.live,net.mgmt)
         run('ip', 'link', 'set', nic, 'up')
@@ -158,12 +167,16 @@ def maintain():
             os.kill(pid, signal.SIGKILL)
             os.waitpid(pid, 0)
         parent.close()
-        run('ip', 'link', 'set', nic, 'down')
-        net.mgmt=None
+        child.close()
         if net.until:
             net.rollback()
+        net.mgmt=None
         router.nft(net.live,None)
-        run('ip', 'addr', 'flush', 'dev', nic)
+        if created:
+            run('/usr/bin/ip','link','del',nic)
+        if (not sep or created) and (not net.live or net.live['lan']!=base):
+            run('ip','link','set',base,'down')
+            run('ip','addr','flush','dev',base)
         Path('/run/key').unlink(missing_ok=True)
     if ok:
         print('Trial staged. Restarting.', flush=True)
