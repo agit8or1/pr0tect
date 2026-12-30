@@ -5,17 +5,54 @@
   <img src="docs/images/github/pr0tect-wordmark.svg" alt="pr0tect" width="310">
 </picture>
 
-**A self-hosted gateway for teams managing multiple customers and private origins.**
+**Self-hosted network firewall, router and application gateway**
 
-[Install or upgrade](docs/TEST_INSTALL.md) · [Screenshots](docs/BETA32.md) · [Operator guide](docs/OPERATIONS.md) · [Release notes](CHANGELOG.md)
+**[Get the Build 17 ISO or UI upgrade](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get17.html)** · [Checksums](os/downloads/SHA256SUMS) · [Gateway installer](docs/TEST_INSTALL.md)
+
+[OS screenshots](#os-screenshots) · [OS roadmap](os/ROADMAP.md) · [Gateway screenshots](docs/BETA32.md) · [Gateway roadmap](ROADMAP.md) · [Release notes](CHANGELOG.md)
 
 </div>
 
 ## [pr0tect OS · Build 17](os/README.md)
 
-[Get the installer ISO or UI upgrade](os/downloads/README.md) · [Import pfSense or OPNsense](os/appliance/README.md#inspect-an-existing-firewall-before-installation) · [Test results](os/appliance/EVIDENCE.md) · [Roadmap](os/ROADMAP.md)
+**Fresh install** — Save [get17.html](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get17.html) locally, open it in Chrome or Edge, select **Installer ISO**, then **Save pr0tect-os-17.iso**. The browser retrieves and verifies the 84 MB image. No Python, Git checkout or build tools required. If you see HTML text, use **Save link as** on the link above.
 
-The installable firewall and router lives under **os/appliance/**. Use an isolated x86-64 UEFI lab. Physical hardware qualification is pending.
+**Upgrade** — Choose **UI upgrade** in the same page for a compatible OS appliance using the same development key. For the separate web gateway, use the [Gateway guide](docs/TEST_INSTALL.md).
+
+> [!WARNING]
+> Lab use only. Boot in an isolated x86-64 UEFI VM with two separate network adapters and a blank disk. Installation erases the selected disk. The ISO is unsigned and local state is unencrypted. Keep production credentials and public uplinks out of this lab.
+
+[Installation and recovery](os/appliance/README.md) · [Download details](os/downloads/README.md) · [Test evidence](os/appliance/EVIDENCE.md)
+
+### What you can test
+
+| Area | In the OS lab |
+| --- | --- |
+| Routing | Assign WAN and LAN, configure gateways and review multi-WAN priorities. |
+| Firewall | Define zones, aliases and NAT rules. Preview changes and confirm a timed trial or roll back. |
+| LAN and access | Review DHCP leases, DNS settings, WireGuard and management access. |
+| Inspection | Explore sensor status, CVE tooling and selective coverage. Review recommendations before acting. |
+| Migration | [Inspect pfSense or OPNsense XML offline](os/appliance/README.md#inspect-an-existing-firewall-before-installation). Check interface mapping, unsupported settings and rule order before applying a draft. |
+
+**Newer on main** — [WAN DHCP and preview validation](https://github.com/agit8or1/pr0tect/pull/12) landed after the Build 17 image. These changes require a newer build.
+
+### OS screenshots
+
+Current dashboard with simulated lab data. Select any image for the full view.
+
+| Overview | Network settings |
+| --- | --- |
+| [![OS overview](docs/images/os/overview.png)](docs/images/os/overview.png) | [![WAN and LAN settings](docs/images/os/network.png)](docs/images/os/network.png) |
+| **Firewall rules** | **Migration review** |
+| [![Zone rules](docs/images/os/firewall.png)](docs/images/os/firewall.png) | [![Import firewall XML](docs/images/os/migrate.png)](docs/images/os/migrate.png) |
+
+### OS roadmap
+
+- **Tested in a VM** — UEFI installation, upgrades, routing, firewall and NAT.
+- **Needs field testing** — Physical recovery, ISP failover, sensor coverage and feed freshness.
+- **Before production** — Signing, independent review, high availability and fleet qualification.
+
+[Full OS milestones](os/ROADMAP.md) · [Gateway feature plan](FEATURES.md) · [Gateway development status](docs/DEVELOPMENT_STATUS.md)
 
 ## pr0tect Gateway
 

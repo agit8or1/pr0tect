@@ -2,6 +2,12 @@
 
 Use only on an isolated test network. Read the [installation and upgrade guide](../appliance/README.md) before booting.
 
+## Browser download
+
+Save [get17.html](https://github.com/agit8or1/pr0tect/raw/refs/heads/main/os/downloads/get17.html) locally using **Save link as**, open it in a modern browser and select **Installer ISO** or **UI upgrade**. Keep the page open until the verified save link appears. The page uses the pinned GitHub parts below and checks length and SHA-256. Compare the saved file with [SHA256SUMS](SHA256SUMS). Allow about 300 MB of free memory. If GitHub downloads are blocked, check your network before retrying.
+
+## Optional command line
+
 From the root of a checkout of **main**, run the command for the file you need. Python 3 retrieves pinned GitHub media parts, checks the exact length and SHA-256, and writes the finished file in your current directory. Use a local filesystem supporting hard links. Existing files are preserved.
 
 | Purpose | Command | Verified output |
