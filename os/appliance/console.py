@@ -45,7 +45,7 @@ def strong(value):
 
 
 def enroll(writable):
-    print('\nLOCAL ADMINISTRATOR  /  Create your passphrase')
+    section('LOCAL ADMINISTRATOR  /  Create your passphrase')
     print('Use 15–128 characters. Spaces are allowed; no uppercase, digit or symbol rule.')
     print('Your typing is hidden for privacy. Enter the same passphrase twice.')
     while True:
@@ -98,34 +98,43 @@ def login(writable, alerts=None, threshold=3, owner_only=False):
         time.sleep(min(30,2**min(5,failures)))
 
 
+def styled(value,code='1;36'):
+    return f'\033[{code}m{value}\033[0m' if os.isatty(1) else value
+
+
+def section(label):
+    print('\n'+styled(label))
+    print(styled('-'*68,'2;37') if os.isatty(1) else '-'*68)
+
+
 def menu(version,slot,net,actor='admin',role='admin',idle=5):
     if os.isatty(1):
         print('\033[2J\033[H',end='')
-    print('+'+'-'*74+'+')
-    print(f'|  pr0tect OS    FIREWALL APPLIANCE   |   Build {version}  Slot {slot}'.ljust(75)+'|')
-    print('+'+'-'*74+'+')
-    print(f'  User: {actor}   Role: {role}   Idle lock: {idle} min')
+    print(styled('  pr0tect OS','1;36')+f'   /   FIREWALL CONSOLE     Build {version}   Slot {slot}')
+    print(styled('-'*74,'2;37') if os.isatty(1) else '-'*74)
+    print(f'  {actor} ({role})   |   Session locks after {idle} minutes')
     if net.live:
         wan=net.live;mode='DHCP' if wan.get('advanced',{}).get('dhcpWAN') else 'Static'
-        print(f'  WAN {wan["wan"]:<8} {wan["wanIP"]:<20} {mode}')
-        print(f'  LAN {wan["lan"]:<8} {wan["lanIP"]:<20} Static')
+        print(styled('  WAN','1;36')+f'  {wan["wan"]:<10} {wan["wanIP"]:<20} {mode}')
+        print(styled('  LAN','1;36')+f'  {wan["lan"]:<10} {wan["lanIP"]:<20} Static')
+        print(f'  Gateway: {wan["gateway"]}   |   Routing profile: active')
     else:
-        print('  WAN: unassigned     LAN: unassigned     Routing: disabled')
-    print('  Web UI: closed  |  Start private HTTPS management using option 3')
-    print('-'*76)
+        print(styled('  Setup required','1;33')+'   WAN and LAN unassigned; routing disabled.')
+    print('  Web console: closed  |  Use option 3 to start private HTTPS')
+    print(styled('-'*74,'2;37') if os.isatty(1) else '-'*74)
     if role=='viewer':
         print('  11  View LAN dashboard        0  Log out')
         return input('Select option: ').strip()
-    print('  NETWORK & MANAGEMENT             SECURITY & RECOVERY')
+    print(styled('  NETWORK & MANAGEMENT             SECURITY & RECOVERY'))
     print('   1  Interface status and MACs      5  Firewall rules / counters')
     print('   9  Configure WAN / LAN            6  Disable routing / clear policy')
     print('   2  Routing table                 10  Enroll admin authenticator')
     print('   3  Open private web management   12  Promote staged standby')
     print('  11  Open read-only HTTPS           7  Change owner passphrase')
     if actor=='admin': print('                                    13  Add named user with MFA')
-    print('-'*76)
+    print(styled('-'*74,'2;37') if os.isatty(1) else '-'*74)
     print('   4  Power off        8  Restart         0  Log out')
-    if not net.live: print('  First boot? Start with option 9, then option 3.')
+    if not net.live: print(styled('  Get started: 9  Assign WAN/LAN  /  3  Open web console','1;36'))
     return input('Select option: ').strip()
 
 
@@ -182,12 +191,13 @@ def ask_host(prompt,network=None,exclude=()):
 
 
 def collect_network(nics):
-    print('\nNETWORK SETUP  /  Assign adapters')
+    section('NETWORK SETUP  /  1 of 4    Assign adapters')
     wan=choose_nic(nics,'WAN / upstream adapter')
     if wan is None: return None
     lan=choose_nic(nics,'LAN / private adapter',wan)
     if lan is None: return None
-    print('\nWAN ADDRESS MODE\n  1. DHCP (obtain address and gateway from upstream)\n  2. Static IPv4 (enter address, prefix and gateway)')
+    section('NETWORK SETUP  /  2 of 4    WAN addressing')
+    print('  1. DHCP (obtain address and gateway from upstream)\n  2. Static IPv4 (enter address, prefix and gateway)')
     while True:
         mode=input('WAN mode [1]: ').strip() or '1'
         if mode in ('1','2'): break
@@ -201,7 +211,8 @@ def collect_network(nics):
         wan_network=ipaddress.IPv4Interface(wanip)
         gateway=ask_host('WAN gateway: ',wan_network.network,(wan_network.ip,))
         if gateway is None: return None
-    print('\nLAN ADDRESS  /  Use a fixed private router address (e.g. 192.168.10.1/24).')
+    section('NETWORK SETUP  /  3 of 4    LAN and DHCP')
+    print('Use a fixed private router address (e.g. 192.168.10.1/24).')
     lanip=ask_prefix('LAN IPv4 address or CIDR: ',private=True,exclude=ipaddress.IPv4Interface(wanip).network)
     if lanip is None: return None
     c=dict(wan=wan,lan=lan,wanIP=wanip,gateway=gateway,lanIP=lanip,nat=True,rules=[],forwards=[],
@@ -225,7 +236,8 @@ def collect_network(nics):
                 if not 1<=len(servers)<=3 or len(set(servers))!=len(servers) or any(a.is_unspecified or a.is_loopback or a.is_multicast or a.is_link_local or a.is_reserved or a in address.network for a in servers): raise ValueError
                 c['dns']=list(map(str,servers));break
             except ValueError: print('Enter one to three distinct valid upstream IPv4 addresses outside LAN.')
-    print('\nREVIEW  /  No network changes have been applied')
+    section('NETWORK SETUP  /  4 of 4    Review and confirm')
+    print('No network changes have been applied.')
     print(f'  WAN: {wan} ({nics[wan]}) | '+('DHCP' if mode=='1' else f'Static {wanip} via {gateway}'))
     print(f'  LAN: {lan} ({nics[lan]}) | Static {lanip}')
     print('  LAN DHCP: '+('Enabled' if 'dhcp' in c else 'Disabled'))
