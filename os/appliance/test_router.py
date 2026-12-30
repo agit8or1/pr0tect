@@ -89,3 +89,47 @@ class RouterChecks(unittest.TestCase):
         for active,streaks,result in [(0,[-2,9],0),(0,[-3,2],1),(1,[3,5],1),(1,[4,5],0),
                                       (0,[-3,-5],None),(None,[1,2],1),(2,[4,4,6,3],0)]:
             self.assertEqual(router.uplink.select(active,streaks),result)
+
+    def services(self):
+        self.c.update(dns=['192.168.44.1'],dhcp=dict(start='172.20.10.50',end='172.20.10.100',minutes=60,
+            reservations=[dict(mac='02:00:00:00:00:01',address='172.20.10.2')]))
+
+    def test_lan_services(self):
+        self.assertNotIn('dport 53',router.policy(self.c,None))
+        self.services()
+        router.validate(self.c,self.nic,self.mgmt)
+        args=router.lan.arguments(self.c)
+        self.assertIn('--interface=eth2',args)
+        self.assertIn('--no-resolv',args)
+        self.assertIn('--dhcp-option=6,172.20.10.1',args)
+        p=router.policy(self.c,self.mgmt)
+        self.assertIn('iifname "eth2" udp sport 68 udp dport 67',p)
+        self.assertIn('oifname "eth1" ip daddr 192.168.44.1 udp dport 53',p)
+        for line in p.splitlines():
+            if 'input iifname "eth1"' in line:
+                self.assertNotIn('dport 53',line)
+                self.assertNotIn('dport 67',line)
+
+    def test_pool_rejections(self):
+        self.services()
+        d=self.c['dhcp']
+        for invalid in [dict(start='172.20.10.1'),dict(start='172.20.10.2'),dict(end='172.20.10.255'),
+                        dict(end='172.20.10.12'),dict(minutes=True),dict(minutes=0),
+                        dict(reservations=d['reservations']*2),
+                        dict(reservations=[dict(mac='ff:ff:ff:ff:ff:ff',address='172.20.10.3')])]:
+            with self.assertRaises(ValueError):
+                router.validate(dict(self.c,dhcp={**d,**invalid}),self.nic,self.mgmt)
+        for invalid in [[],['10.0.2.1'],['127.0.0.1'],['172.20.10.3'],['192.168.44.2'],['1.2.3.4#5353']]:
+            with self.assertRaises(ValueError):
+                router.validate(dict(self.c,dns=invalid),self.nic,self.mgmt)
+
+    def test_aliases(self):
+        self.c['rules'][0]['dest']='@private'
+        for aliases in [{},{'private':[]},{'private':['172.20.1.0/24;']},{'bad-name':['1.2.3.4']}]:
+            with self.assertRaises(ValueError):
+                router.validate(dict(self.c,aliases=aliases),self.nic,self.mgmt)
+        self.c['aliases']={'private':['10.0.0.0/8','10.2.0.0/16','172.16.0.0/12']}
+        router.validate(self.c,self.nic,self.mgmt)
+        p=router.policy(self.c,None)
+        self.assertIn('ip daddr @dst_private',p)
+        self.assertNotIn('10.2.0.0/16',p)
