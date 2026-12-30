@@ -91,7 +91,22 @@ Optionally supply one approved public off-link ICMP target per WAN in interface 
 
 ### Administration and standby
 
-Option 10 enrolls a time-based authenticator for console login. Verify the clock, secure console recording and back up the disk before enrollment. Keep the seed offline. Reuse within a time step is denied. No clock synchronization or self-service recovery is provided. The seed and appliance configuration reside on an unencrypted boot volume. Option 11 issues a temporary viewer credential. The supervisor denies configuration and update writes. Viewers can see policy, inventory and events. This is a session role, without individual user accounts or an audit service. The temporary web password remains a bearer credential.
+Option 10 enrolls a time-based authenticator for console login. Verify the clock, secure console recording and back up the disk before enrollment. Keep the seed offline. Reuse within a time step is denied. No clock synchronization or self-service recovery is provided. The seed and appliance configuration reside on an unencrypted boot volume. Option 11 issues a temporary viewer credential. The supervisor denies configuration and update writes. Viewers can see policy, inventory and events. Build 17 uses a session role. Development builds also support named console users as described below. The temporary web password remains a bearer credential.
+
+### Operator controls on the development branch
+
+The pinned Build 17 downloads predate these features. Use an isolated lab with a private console and a reliable real-time clock. Never record enrollment screens. TOTP keys are stored on the same unencrypted boot volume as the owner key.
+
+1. Sign in as the original admin. Use option 10 to enable owner TOTP. Only this account can commit trial boots, enroll users or manage the directory.
+2. Choose option 13 to create up to 32 named accounts. Use a lowercase name starting with a letter, followed by letters, digits, underscores or hyphens. Confirm the role and username. Enter a unique 15–128 character passphrase twice and pair the printed key with an authenticator. Enter a current code, then wait for the next 30-second period before signing in. A failed enrollment saves nothing.
+3. Give viewers a configured private LAN before using option 11. Named viewers cannot choose a management path or write policy. Administrators are trusted with routing, power controls, appliance settings and signed updates. Named administrators cannot change owner credentials.
+4. Open **Users & 2FA** as the owner to disable or enable an operator. To change role or replace credentials, disable the account, remove it and repeat console enrollment. Always close management before leaving the console. Sign out ends the temporary listener and rolls back an unconfirmed network trial.
+5. Use **Settings** for the appliance display name, site, maximum HTTPS lifetime, console menu timeout, refresh period, memory threshold and failed sign-in threshold. These settings persist separately from network backups. The menu timeout covers console input, not browser inactivity. The HTTPS time limit applies even while active.
+6. Open **Alerts** to filter local events or export a JSON snapshot. Acknowledging an active condition records the operator without clearing the fault. Resolution requires a later healthy sample. The overview highlights unacknowledged events. Enable browser sound per tab for new incidents.
+
+Health alerts sample on refresh, including links, first-hop probes, WAN DHCP, stopped services, memory pressure and the latest Suricata match. A short incident between samples can be missed. Console login alerts count consecutive failures within a login attempt sequence. Only the latest 64 events and current conditions are held in RAM. This is not a durable audit log. No remote notifications are sent.
+
+### Backup and standby
 
 On Management use a unique passphrase of at least 16 characters to export a committed network configuration. Browser Web Crypto uses PBKDF2-SHA256 with 600,000 iterations and AES-256-GCM. Retain the passphrase separately. Restore into a draft on matching ports, then review and trial it. System credentials, MFA, VPN private keys, leases, active connections and update trust are outside the backup.
 
@@ -141,6 +156,7 @@ Control physical, serial and hypervisor console access. Anyone with console acce
 | 10 | Enroll TOTP |
 | 11 | Open viewer HTTPS |
 | 12 | Promote a fenced standby |
+| 13 | Add an operator with mandatory TOTP (development only, owner required) |
 | 0 | Log out |
 
 Option 9 replaces all rules, mappings, aliases, LAN services and backup links. Prefer the dashboard to edit an existing configuration. Use option 6 on the isolated console if a bad configuration blocks management. Neither resets the password. A lost password needs a trusted disk backup or reinstallation. Protect backups as secrets.
@@ -157,7 +173,7 @@ Use console option 3 for each maintenance window. Choose one management path.
 - Optional port — choose an unused NIC such as eth2 and a separate private subnet.
 - Management VLAN — enter a LAN or unused parent with a tag such as eth1.30 and a separate private address such as 10.30.0.1/24. Use VLAN IDs 1 through 4094. Limit switch membership to administrative ports. A WAN cannot serve as the parent.
 
-The console controls management placement. The dashboard displays the current path. From a workstation on that subnet open the printed HTTPS URL on port 8443. Verify the SHA-256 fingerprint at the console before entering credentials. Use admin and the new random web password printed for that session. The certificate and web password expire with that session. Use a private browser window. Close it after use. The console is occupied during the management window. The dashboard closes after approximately 30 minutes, a completed upload or repeated authentication failures. Configured routing continues. Return to the console for a fresh session.
+The console controls management placement. The dashboard displays the current path. From a workstation on that subnet open the printed HTTPS URL on port 8443. Verify the SHA-256 fingerprint at the console before entering credentials. Use the role and the new random web password printed for that session. The certificate and web password expire with that session. Use a private browser window. Close it after use. The console is occupied during the management window. The dashboard closes after approximately 30 minutes, a completed upload or repeated authentication failures. Configured routing continues. Return to the console for a fresh session.
 
 - Overview shows link state, addresses, traffic totals, forwarding, uptime, routes and recent changes.
 - Network sets separate static WAN and LAN addresses and an on-link WAN gateway. Enable routing here before reviewing any rules. A disabled draft clears the network configuration when committed.

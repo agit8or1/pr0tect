@@ -89,7 +89,64 @@ def test_overview():
         browser.close()
 
 
+
+def test_management():
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=os.environ.get('LAB_CHROMIUM'))
+        page=browser.new_page(viewport={'width':360,'height':800})
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.evaluate("""()=>{
+          window.calls=[];
+          const issue={id:1,message:'<b>link down</b>',level:'critical',at:100};
+          window.fixture={revision:1,uptime:60,mgmt:'eth0',address:'10.0.2.15/24',
+            nics:[],edge:{traffic:[]},role:'admin',operator:'admin',expires:900,
+            preferences:{name:'Edge',site:'Lab',minutes:15,idle:5,refresh:8,memory:85,failures:3},
+            accounts:[{name:'admin',role:'admin',enabled:true,mfa:true},
+                      {name:'casey',role:'viewer',enabled:true,mfa:true}],
+            incidents:{memory:42,open:[issue],history:[issue]},
+            inspection:{state:'Disabled'},services:{state:'Disabled',leases:[]},events:[],mem:[]};
+          window.fetch=async(url,req)=>{
+            const {op,config}=JSON.parse(req.body);calls.push(op);
+            if(op==='preferences')fixture.preferences=config.value;
+            if(op==='ack'&&config===1)issue.ack='admin';
+            if(op==='account'&&config.name==='casey'&&config.action==='disable')fixture.accounts[1].enabled=false;
+            return {ok:true,json:async()=>fixture}
+          }
+        }""")
+        page.set_content(Path(__file__).with_name('dashboard.html').read_text())
+        page.evaluate("clearInterval(timer)")
+        for tab in ('prefs','people','alerts','overview'):
+            page.click('#go'+tab)
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),tab
+        assert page.inner_text('#alarm').startswith('<b>link down</b>')
+        page.click('#alarm')
+        page.fill('#findLog','nomatch')
+        assert 'No matching' in page.inner_text('#incidentList')
+        page.fill('#findLog','link')
+        page.click('#incidentList button')
+        assert 'Seen by admin' in page.inner_text('#incidentList')
+        assert '1 active' in page.inner_text('#statusLink')
+        page.click('#goprefs')
+        page.fill('#optname','West')
+        page.click('#refresh')
+        assert page.input_value('#optname')=='West'
+        page.click('#savePrefs')
+        assert page.inner_text('#identity')=='West / Lab'
+        page.click('#gopeople')
+        page.once('dialog',lambda d:d.accept())
+        page.click('#userList button')
+        assert 'Disabled' in page.inner_text('#userList')
+        assert page.evaluate('calls')==['state','ack','state','preferences','account']
+        page.evaluate("fixture.role='viewer';fixture.accounts=[];render(fixture)")
+        assert page.is_disabled('#savePrefs') and page.is_disabled('#install')
+        assert not page.inner_text('#userList')
+        assert not errors,errors
+        browser.close()
+
+
 if __name__=='__main__':
     test_refresh()
     test_overview()
+    test_management()
     print('Dashboard refresh, layout and traffic checks passed')

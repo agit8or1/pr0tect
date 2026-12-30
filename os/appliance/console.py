@@ -28,11 +28,15 @@ def derive(value, salt):
     return hashlib.pbkdf2_hmac('sha256',value.encode(),salt,600000)
 
 
+def strong(value):
+    return 15 <= len(value) <= 128 and len(value.strip()) >= 15 and len(set(value)) >= 5
+
+
 def enroll(writable):
     print('Set the local admin password. Use 15 to 128 characters.')
     while True:
         value=password('New password: ')
-        if not 15<=len(value)<=128 or len(value.strip())<15 or len(set(value))<5:
+        if not strong(value):
             print('Use a longer, varied passphrase.')
             continue
         if value!=password('Confirm password: '):
@@ -50,7 +54,8 @@ def enroll(writable):
         return
 
 
-def login(writable):
+def login(writable, alerts=None, threshold=3, owner_only=False):
+    import operators
     if not DB.exists():
         print('First boot | local administrator enrollment')
         enroll(writable)
@@ -60,30 +65,46 @@ def login(writable):
     failures=0
     while True:
         name=input('pr0tect login: ')
-        key=derive(password('Password: '),record[:16])
-        if hmac.compare_digest(key,record[16:]) and name=='admin' and factor(writable):
-            return
+        word=password('Password: ')
+        role=None
+        if name=='admin' or owner_only:
+            if (hmac.compare_digest(derive(word,record[:16]),record[16:])
+                    and name=='admin' and factor(writable)):
+                role='admin'
+        else:
+            role=operators.verify(name,word,writable)
+        if role:
+            if alerts:
+                alerts.event(name+' signed in')
+            return name,role
         failures+=1
+        if alerts and failures==threshold:
+            alerts.event(f'{failures} consecutive console sign-in failures','warning')
         print('Login failed.')
         time.sleep(min(30,2**min(5,failures)))
 
 
-def menu(version,slot,net):
+def menu(version,slot,net,actor='admin',role='admin',idle=5):
+    if role=='viewer':
+        print('Read-only operator',actor,' | 11  View LAN dashboard    0  Log out')
+        return input('Select option: ').strip()
     print(f'''
   pr0tect OS    |    Build {version}    |    Slot {slot}    |    IPv4 lab
-  Routing: {'active' if net.live else 'disabled'}    HTTPS: closed    Idle lock: 5 minutes''')
+  Routing: {'active' if net.live else 'disabled'}    HTTPS: closed    Idle lock: {idle} min    User: {actor}''')
     if net.live:
         for role in ('wan','lan'):
             print(f"  {role.upper()}   {net.live[role]}   {net.live[role+'IP']}")
     print('''
    1  Interface addresses and MACs      6  Disable routing and clear policy
-   2  Routing table                     7  Change admin password
+   2  Routing table                     7  Change owner password
    3  Open HTTPS management             8  Restart appliance
    4  Power off                         9  Configure WAN and LAN
    5  Firewall rules and counters       0  Log out
   10  Enroll admin TOTP               11  Open read-only HTTPS
   12  Promote staged standby
 ''')
+    if actor=='admin':
+        print('  13  Add user with authenticator')
     return input('Select option: ').strip()
 
 

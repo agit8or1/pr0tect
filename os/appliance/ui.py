@@ -20,7 +20,7 @@ def bind_management(sock, address):
     sock.bind(address)
 
 
-def serve(ip, version, slot, password, channel,role='admin'):
+def serve(ip, version, slot, password, channel,role='admin',deadline=None):
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_3
     tls.load_cert_chain('/run/cert', '/run/key')
@@ -31,7 +31,8 @@ def serve(ip, version, slot, password, channel,role='admin'):
     os.setuid(65534)
     token = secrets.token_hex(24)
     auth = b'Basic ' + base64.b64encode((role+':' + password).encode())
-    deadline = time.monotonic() + 1800
+    if deadline is None:
+        deadline = time.monotonic() + 1800
     page=Path('/dashboard.html').read_text().replace('/* MIGRATION */',Path('/migration.js').read_text()).replace('NONCE_VALUE',token).replace('BUILD_VALUE',str(version)).replace('SLOT_VALUE',slot)
     def receive(count):
         data=bytearray()
