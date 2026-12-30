@@ -1,4 +1,4 @@
-"""Build 13 IPv4 router. Only the supervisor applies generated commands."""
+"""Build 15 IPv4 router. Only the supervisor applies generated commands."""
 import ipaddress as ip
 import json
 import os
@@ -150,6 +150,19 @@ def policy(c, mgmt, bootstrap=None):
         edge.dhcp_rules(bootstrap,rule)
     if c:
         lan.policy(c,rule)
+        for nic,target in c.get('advanced',{}).get('probes',{}).items():
+            rule('output',f'oifname "{nic}" ip daddr {target} icmp type echo-request counter accept')
+            rule('input',f'iifname "{nic}" ip saddr {target} icmp type echo-reply ct state established counter accept')
+        if c.get('backups'):
+            lines.append('add chain inet protect steer { type filter hook prerouting priority mangle; }')
+            lines.append('add chain inet protect track { type filter hook forward priority 10; }')
+            for i,link in enumerate(links(c)):
+                nic=link['nic']
+                mark=800+i
+                rule('steer',f'iifname "{nic}" ct direction original ct state new ct mark set {mark}')
+                rule('track',f'oifname "{nic}" ct direction original ct state new ct mark set {mark}')
+            for nic,_ in edge.zones(c).values():
+                rule('steer',f'iifname "{nic}" ct mark != 0 meta mark set ct mark')
         for name,items in c.get('aliases',{}).items():
             values=', '.join(map(str,ip.collapse_addresses(ip.IPv4Network(x) for x in items)))
             lines.append(f'add set inet protect dst_{name} {{ type ipv4_addr; flags interval; elements = {{ {values} }}; }}')
@@ -158,6 +171,10 @@ def policy(c, mgmt, bootstrap=None):
         rule('forward','ct state invalid counter drop')
         l=c['lan']
         b=address(c['lanIP'])
+        if c.get('advanced',{}).get('inspect'):
+            lines.append('add set inet protect guarded { type ipv4_addr . ipv4_addr . inet_service; flags timeout; timeout 120s; size 64; }')
+            for link in links(c):
+                rule('forward',f"""iifname "{link['nic']}" oifname "{l}" ct status dnat ip saddr . ip daddr . tcp dport @guarded counter drop""")
         edge.firewall(c,rule,links(c))
         for link in links(c):
             w=link['nic']
@@ -277,9 +294,9 @@ class Router:
             self.ids=sensor.start(c)
             if c:
                 FLAG.write_text('1')
-                if c.get('backups'):
+                if c.get('backups') or c.get('advanced',{}).get('probes'):
                     pairs=[[r['nic'],r['gateway']] for r in links(c)]
-                    self.monitor=subprocess.Popen([sys.executable,'-IB','/uplink.py',json.dumps(pairs),json.dumps(c.get('advanced',{}).get('weights'))],
+                    self.monitor=subprocess.Popen([sys.executable,'-IB','/uplink.py',json.dumps(pairs),json.dumps(c.get('advanced',{}).get('weights')),json.dumps(c.get('advanced',{}).get('probes',{}))],
                         stdin=subprocess.DEVNULL,start_new_session=True)
             self.live=c
             self.revision+=1
@@ -311,6 +328,21 @@ class Router:
         self.until=0
         self.note('Configuration committed')
 
+    def promote(self):
+        require(not self.live and not self.until,'Disable routing before promotion')
+        c=json.loads(FILE.with_suffix('.standby').read_bytes())
+        validate(c,ports())
+        self.switch(c)
+        try:
+            import select
+            print('Type KEEP within 90 seconds to commit standby promotion',flush=True)
+            if select.select([sys.stdin],[],[],90)[0] and input()=='KEEP':
+                self.persist()
+                return
+        finally:
+            if self.saved is not self.live:
+                self.rollback()
+
     def state(self):
         def read(*args):
             return subprocess.check_output(args,text=True,timeout=5)[:48000]
@@ -319,7 +351,7 @@ class Router:
             path=SYS/name
             devices.append(dict(name=name,mac=mac,state=(path/'operstate').read_text().strip(),
                                 **{k:int((path/'statistics'/k).read_text()) for k in ('rx_bytes','tx_bytes')}))
-        return dict(edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
+        return dict(neighbors=sensor.inventory(self.live),software=Path('/software').read_text().splitlines(),edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
                     mgmt=self.mgmt[0],address=str(self.mgmt[1]),forward=FLAG.read_text().strip()=='1',
                     remaining=max(0,int(self.until-time.monotonic()+0.99)),
                     routes=read('/usr/bin/ip','route'),policy=read('nft','-n','list','table','inet','protect'),
@@ -331,7 +363,27 @@ class Router:
         if op=='state':
             return self.state()
         require(q['revision']==self.revision,'Configuration changed. Reload first.')
-        if op in ('preview','apply'):
+        if op=='standby':
+            require(not self.live and not self.until and not self.saved,'Standby must have routing disabled')
+            c=q['config']
+            validate(c,ports(),self.mgmt)
+            nft(c,self.mgmt,True)
+            with self.writable():
+                tmp=FILE.with_suffix('.new')
+                tmp.write_text(json.dumps(c))
+                os.sync()
+                tmp.replace(FILE.with_suffix('.standby'))
+            self.revision+=1
+            self.note('Standby saved offline. Fence the original gateway before console promotion.')
+        elif op in ('guard','unguard'):
+            require(self.live and not self.until,'Require stable routing')
+            if op=='guard':
+                sensor.guard(self.live,self.ids,q['config'])
+                self.note('Temporary IPS block '+str(q['config']))
+            else:
+                subprocess.run(['nft','flush','set','inet','protect','guarded'],check=True,timeout=5)
+                self.note('Cleared temporary IPS blocks')
+        elif op in ('preview','apply'):
             require(not self.until,'Resolve the pending change first')
             c=q['config']
             if type(c) is dict and type(c.get('advanced')) is dict and c['advanced'].get('dhcpWAN') and not c.get('wanIP'):
