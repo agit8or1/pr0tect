@@ -1,2 +1,0 @@
-# Pinned digests must be identical on Linux and Windows.
-*.json text eol=lf
