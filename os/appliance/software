@@ -1,5 +1,5 @@
-busybox-static 1:1.37.0-6+b9
-dhcp-helper 1.2-3.3
+busybox-static 1:1.37.0-6+pr0tect17
+dhcp-helper 1.2-3.3+pr0tect17
 grub-common 2.12-9+deb13u4
 grub-efi-amd64-bin 2.12-9+deb13u4
 iproute2 6.15.0-1
