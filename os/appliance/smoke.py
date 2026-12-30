@@ -28,7 +28,7 @@ def boot(disk, install=False):
             '-drive', 'if=pflash,format=raw,readonly=on,file=' + FIRMWARE,
             '-drive', 'if=virtio,format=raw,file=' + str(disk)]
     if install:
-        opts += ['-cdrom', str(DIST / 'pr0tect-os-13.iso'), '-boot', 'd']
+        opts += ['-cdrom', str(DIST / 'pr0tect-os-15.iso'), '-boot', 'd']
     if os.environ.get('QEMU_DATA'):
         opts += ['-L', os.environ['QEMU_DATA']]
     with pexpect.spawn('qemu-system-x86_64', opts, timeout=360) as vm:
@@ -103,20 +103,20 @@ def test(disk):
         vm.expect_exact('Installation verified')
         vm.sendline('')
     print('Offline installation verified', flush=True)
-    update = (DIST / 'pr0tect-14.p0u').read_bytes()
+    update = (DIST / 'pr0tect-16.p0u').read_bytes()
     with boot(disk) as vm:
-        vm.expect_exact('build 13 | slot A | stable A')
+        vm.expect_exact('build 15 | slot A | stable A')
         login(vm, password, first=True)
         upload(vm, update[:56] + bytes(64) + update[120:], 400)
         login(vm, password)
         upload(vm, update, 200)
     with boot(disk) as vm:
-        vm.expect_exact('build 14 | slot B | stable A')
+        vm.expect_exact('build 16 | slot B | stable A')
         login(vm, password)
         vm.expect_exact('Decision:')
         vm.sendline('NO')
     with boot(disk) as vm:
-        vm.expect_exact('build 13 | slot A | stable A')
+        vm.expect_exact('build 15 | slot A | stable A')
         print('Rollback verified', flush=True)
         login(vm, password)
         upload(vm, update, 200)
@@ -127,7 +127,7 @@ def test(disk):
         vm.expect_exact('Boot committed')
         shutdown(vm)
     with boot(disk) as vm:
-        vm.expect_exact('build 14 | slot B | stable B')
+        vm.expect_exact('build 16 | slot B | stable B')
         login(vm, password)
         upload(vm, update, 400)
         login(vm, password)
