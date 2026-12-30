@@ -14,6 +14,12 @@ esac
 [ -c "$terminal" ] || { echo 'Selected console unavailable'; poweroff -f; }
 exec <"$terminal" >"$terminal" 2>&1
 stty sane || true
+# Local VGA and serial both use the same high-contrast ANSI interface.
+banner() {
+  printf '\033[2J\033[H\033[1;36m  pr0tect OS\033[0m  /  %s\n' "$1"
+  printf '  ------------------------------------------------------------------\n'
+}
+step() { printf '\n\033[1;36m  %s\033[0m  %s\n' "$1" "$2"; }
 umask 077
 ulimit -c 0
 echo 0 >/proc/sys/net/ipv4/ip_forward
@@ -29,10 +35,11 @@ echo 0 >/proc/sys/net/ipv4/conf/default/send_redirects
 echo 0 >/proc/sys/net/ipv4/conf/all/send_redirects
 echo 1 >/proc/sys/net/ipv4/conf/all/rp_filter
 chmod 700 /run
-printf 'Starting hardware detection...\n'
+banner 'Hardware initialization'
+step 'DETECT' 'Scanning network and storage controllers...'
 for m in /modules/*; do
   case "$m" in
-    *-hv_vmbus.ko|*-hv_netvsc.ko) insmod "$m" 2>/dev/null || echo 'Optional Hyper-V support not active';;
+    *-hv_vmbus.ko|*-hv_netvsc.ko) insmod "$m" 2>/dev/null || true;;
     *) insmod "$m" || echo "Module unavailable: $m";;
   esac
 done
@@ -40,9 +47,8 @@ echo 1 >/proc/sys/kernel/modules_disabled
 sleep 5
 # Permit only one internal, non-removable whole disk. Never target USB media.
 if [ -f /disk.gz ]; then
-  printf '\n========================================\n'
-  printf '       pr0tect OS | Offline installer\n'
-  printf '========================================\n'
+  banner 'Offline installer'
+  step '1 / 4' 'Identify hardware and installation target'
   printf 'Console: %s | firmware: ' "$terminal"
   if [ -d /sys/firmware/efi ]; then echo UEFI; else echo 'legacy BIOS (unsupported)'; fi
   for field in /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name; do
@@ -71,7 +77,7 @@ done
 if [ "$count" != 1 ]; then
   echo "Connect exactly one supported internal disk."
 elif [ -f /disk.gz ]; then
-  echo "pr0tect OS | Offline UEFI installation"
+  step '2 / 4' 'Check target eligibility'
   if [ -d /sys/firmware/efi ] && [ -b "$disk" ] &&
      [ "$size" -ge 1048576 ] && [ "$(cat /sys/block/$name/queue/logical_block_size)" = 512 ] &&
      [ "$(cat /sys/block/$name/ro)" = 0 ] && [ ! -e "$part" ] &&
@@ -81,6 +87,7 @@ elif [ -f /disk.gz ]; then
     gib=$((size/2097152))
     echo "Target $disk | $size sectors | approximately $gib GiB"
     echo 'No partition detected. Start and end of disk checked for empty sectors.'
+    step '3 / 4' 'Review and authorize installation'
     if confirm_install "$disk" "$gib"; then
       # Recheck the target after consent; a changing device is never accepted.
       if [ ! -b "$disk" ] || [ -e "$part" ] ||
@@ -88,11 +95,13 @@ elif [ -f /disk.gz ]; then
          [ "$(cat /sys/block/$name/ro)" != 0 ]; then
         echo 'INSTALL CANCELLED - target changed'; poweroff -f; sleep 10000
       fi
-      echo 'Writing verified boot image. Please wait...' 
+      step '4 / 4' 'Write boot image and verify integrity'
+      echo 'Writing verified boot image. Please wait...'
       set -o pipefail
       if gzip -dc /disk.gz | dd of="$disk" bs=1M && sync &&
         [ "$(dd if="$disk" bs=1M count=385 | sha256sum)" = "$(cat /disk.sha)" ]; then
-        echo "Installation verified. Remove ISO before booting."
+        printf '\n\033[1;32m  Installation verified.\033[0m\n'
+        printf '  Remove the ISO and boot from the installed disk.\n  Next: create a local administrator and assign WAN/LAN.\n'
       else echo "INSTALL FAILED - discard target"; fi
     else echo "Installation cancelled. No disk writes were made."; fi
   else echo "Requires UEFI and a blank 512-byte sector disk >=512 MiB."; fi
