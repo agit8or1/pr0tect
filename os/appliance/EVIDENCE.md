@@ -1,3 +1,41 @@
+# Build 11 | Optional LAN services and destination aliases
+
+## Changes and checks
+
+New optional LAN DHCPv4, address reservations, DNS forwarding, a live lease view and named IPv4 firewall destination sets. Service configuration is validated before the generated policy is installed. The LAN daemon runs under a distinct UID after startup. Dynamic lease data is volatile. No migration is required for Build 9 settings. Test only on isolated networks.
+
+- Local checks passed with python3 -m unittest test_router test_console (12 tests), python3 -I scripts/test_engineering.py (3 tests), bash -n build.sh and python3 -m py_compile on appliance Python files.
+- Verified the package header, digest and Ed25519 lab signature and inspected the ISO UEFI boot catalog. Installed the ISO on a disposable VirtIO disk under QEMU q35 and OVMF with software emulation. Disk readback passed. The kernel, initramfs, seven appliance source files and dnsmasq executable extracted from disk matched the build inputs.
+- An installed Build 9 guest rejected a bad administrator login. The pinned HTTPS upgrade endpoint accepted the signed Build 11 package. Booted trial slot B, logged in using the existing password and confirmed KEEP. The full Build 11 to 12 smoke suite was not run.
+- An early Build 11 VM trial with a separate BusyBox LAN peer returned the configured reservation, resolved gateway.home.arpa, listed the lease, and rolled back to disabled services. The final image additionally suppresses daemon output, rejects router MAC reservations and enables DNS rebinding protection.
+
+- On the final packaged kernel and initramfs, Chromium configured WAN, LAN, a standby link, static route, forwarding policy, an alias, NAT, DNS, a DHCP pool and a reservation. The authenticated API confirmed the saved configuration. All ten tabs fit a 390 px viewport. Verified rollback of reordered rules. During an earlier run a background refresh coincided with Keep changes. The UI requested a retry and the trial remained unconfirmed. The rerun allowed retries. Maintainer follow-up should queue manual actions during refresh.
+- On isolated WAN and LAN peers, the reserved MAC received 172.20.10.2 via DHCP. The API reported the lease. The LAN peer resolved gateway.home.arpa. A first lookup of upstream.test returned REFUSED. A subsequent explicit A lookup for fixture.example.org returned the expected synthetic address and the upstream peer recorded the request from the router WAN. The first refusal remains unexplained. Do not extrapolate to mixed record types or general resolver reliability. The WAN peer could not resolve through the WAN address. Verified outbound HTTP, inbound port forwarding and timeout of TCP 8888 matched by the destination alias deny rule.
+- The peer harness needed a working loopback interface for the simulated upstream self-test and separate writable VM disks for concurrent retries. Dynamic pool allocation without reservations, automatic service restart and negative WAN DHCP tests were not covered.
+
+## Additional runtime inputs
+
+Pinned archive hashes are recorded in inputs.sha256. The installer includes the package copyright files. The Debian dnsmasq executable and its linked dependencies are included without a running systemd or D-Bus service.
+
+    dnsmasq-base 2.91-1+deb13u2
+    libdbus-1-3 1.16.2-2
+    libhogweed6t64 3.10.1-1
+    libidn2-0 2.3.8-2
+    libnetfilter-conntrack3 1.1.0-1
+    libnettle8t64 3.10.1-1
+    libnfnetlink0 1.0.2-3
+    libunistring5 1.3-2
+    libsystemd0 257.13-1~deb13u1
+
+## Outstanding production blockers
+
+The [Debian security tracker](https://security-tracker.debian.org/tracker/source-package/dnsmasq) reports open trixie issues. DNS and DHCP are opt-in and the firewall limits the listeners to LAN, but exposed DNS paths still need review. No advisory is waived. Maintainer follow-up requires reviewing updated packages and retesting before any production release. Full CI, SAST, dependency and secrets scans, performance, independent review, physical hardware, DNS over TCP, lease conflicts after reboot and service crash recovery remain unverified. The ISO is unsigned. The upgrade uses a laboratory signing key. No production installation or release to main.
+
+## Artifact hashes
+
+    ea306100fbf9fc1891c8b936e6e3d5f6a576c997afbb5959bb11b8cbd60cfd26  pr0tect-11.p0u
+    902c3b2eecb1fc9c6280165cfc934c0678c46bd448c81ca6ba1088c291d4536c  pr0tect-os-11.iso
+
 # Build 9 | Management and multi-WAN lab
 
 ## Build and installation
