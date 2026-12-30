@@ -35,6 +35,25 @@ nav{flex-wrap:nowrap;overflow:auto}nav button{white-space:nowrap}
 <div class=grid id=healthGrid></div><article><div class=bar><h2>Interfaces</h2><small id=sample></small></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article>
 <div class=grid><article><h2>Active routes</h2><pre id=routes></pre></article><article><h2>Recent changes</h2><pre id=recent></pre></article></div>
 </section>
+<section id=migrate hidden>
+<article><h2>Import pfSense or OPNsense</h2>
+<p>Choose a full, unencrypted UTF-8 XML export without statistics (8 MiB maximum). Parsing stays in this browser. Only translated network settings go to the gateway for validation. Protect the original backup like a password.</p>
+<label>Configuration backup<input type=file accept=".xml,application/xml,text/xml" id=migrationFile></label>
+<button id=migrationReset>Clear import</button></article>
+<div id=migrationSetup hidden>
+<article><h2 id=migrationVendor></h2><div class=fields>
+<label>Target WAN<select id=mapwan></select></label><label>Target LAN<select id=maplan></select></label>
+<label>Static WAN gateway<input id=migrationGateway></label></div>
+<div id=mapExtras class=fields></div><p>Match cabling to MAC addresses. Use a separate management port. Imported LAN VLANs use the new LAN trunk.</p></article>
+<article><h2>Review translated settings</h2>
+<p>This replaces the entire network configuration when committed. IPv6, dynamic secondary WANs, gateway groups, VPNs, certificates, users, packages, custom NAT, advanced filtering and inspection policies require manual setup. Export a recovery backup first.</p>
+<pre id=migrationReport></pre>
+<label><input type=checkbox id=migrationRoutes> Include translated static routes on mapped WANs</label>
+<label><input type=checkbox id=migrationRules> Include translated outbound IPv4 rules in source order</label>
+<label><input type=checkbox id=migrationNAT> Include inbound forwards. Each mapping allows traffic independently of source firewall rules.</label>
+<label><input type=checkbox id=migrationDHCP> Include LAN DHCP pool and reservations. Verify there is no other DHCP server.</label>
+<label><input type=checkbox id=migrationAck> I reviewed omissions and will verify this replacement on an isolated network.</label>
+<button id=migrationLoad>Validate and load draft</button></article></div></section>
 <section id=network hidden><article><h2>Static IPv4 routing</h2><p id=management></p>
 <label><input type=checkbox id=enabled> Enable routing between WAN and LAN</label><p>Disabling clears saved network and rule settings on confirmation. Management remains available.</p>
 <div class=fields><label>WAN interface<select id=wan></select></label><label>WAN IPv4 / prefix<input id=wanIP placeholder="192.168.44.2/24"></label><label>Default gateway<input id=gateway placeholder="192.168.44.1"></label></div>
@@ -104,7 +123,7 @@ nav{flex-wrap:nowrap;overflow:auto}nav button{white-space:nowrap}
 <script nonce="NONCE_VALUE">
 'use strict';
 const $=s=>document.getElementById(s), el=t=>document.createElement(t), txt=(k,v)=>$(k).textContent=v;
-const tabs={overview:'Overview',network:'Network',gateways:'Gateways & routes',zones:'Zones & VPN',security:'Inspection',access:'Management',services:'Services',firewall:'Firewall',aliases:'Aliases',nat:'NAT',diagnostics:'Diagnostics',updates:'Updates'};
+const tabs={overview:'Overview',network:'Network',gateways:'Gateways & routes',zones:'Zones & VPN',security:'Inspection',access:'Management',services:'Services',firewall:'Firewall',aliases:'Aliases',nat:'NAT',diagnostics:'Diagnostics',migrate:'Import',updates:'Updates'};
 let state,revision,draft,until=0,started=Date.now(),busy=false,dirty=false;
 function show(id){for(const [key,label] of Object.entries(tabs)){ $(key).hidden=key!==id; $('go'+key).classList.toggle('active',key===id) }
  txt('heading',tabs[id]);$('editor').hidden=!['network','gateways','zones','security','services','aliases','firewall','nat'].includes(id)}
@@ -284,6 +303,7 @@ async function restore(standby){
 $('restoreBackup').onclick=()=>task(()=>restore(false));
 $('stageBackup').onclick=()=>task(()=>restore(true));
 function tick(){txt('session','Console session · up to '+Math.max(0,30-Math.floor((Date.now()-started)/60000))+' min remaining');if(until)txt('clock','Trial · '+Math.max(0,Math.ceil((until-Date.now())/1000))+'s to confirm')}
+/* MIGRATION */
 let pending=null,manualBusy=false;
 async function task(fn,manual=true){
  if(manualBusy||(!manual&&busy))return;
