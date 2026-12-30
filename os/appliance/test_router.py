@@ -1,0 +1,56 @@
+"""Offline checks. No host network changes."""
+import copy
+import ipaddress
+import sys
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).parent))
+import router
+
+
+class RouterChecks(unittest.TestCase):
+    def setUp(self):
+        self.nic={'eth0':'00:10:20:30:40:50','eth1':'00:10:20:30:40:51','eth2':'00:10:20:30:40:52'}
+        self.mgmt=('eth0',ipaddress.IPv4Interface('10.0.2.15/24'))
+        self.c=dict(wan='eth1',lan='eth2',wanIP='192.168.44.2/24',lanIP='172.20.10.1/24',
+                    gateway='192.168.44.1',nat=True,macs={k:self.nic[k] for k in ('eth1','eth2')},
+                    rules=[dict(source='172.20.10.0/24',dest='0.0.0.0/0',proto='tcp',port=p,action=a)
+                           for p,a in [(8888,'drop'),(None,'accept')]],
+                    forwards=[dict(source='192.168.44.0/24',proto='tcp',external=8080,host='172.20.10.2',internal=80)])
+
+    def test_policy(self):
+        router.validate(self.c,self.nic,self.mgmt)
+        p=router.policy(self.c,self.mgmt)
+        self.assertEqual(p.count('policy drop'),3)
+        self.assertIn('dnat ip to 172.20.10.2:80',p)
+        self.assertIn('masquerade',p)
+        self.assertLess(p.index('8888 counter drop'),p.index('ip protocol tcp counter accept'))
+        self.assertNotIn('masquerade',router.policy(dict(self.c,nat=False),self.mgmt))
+        self.assertNotIn('8443',router.policy(self.c,None))
+        self.assertNotIn('accept',router.policy(None,None))
+
+    def test_invalid_config(self):
+        for d in [dict(nat='yes'),dict(wan='eth2'),dict(wanIP='10.0.2.1/24',gateway='10.0.2.2'),
+                  dict(gateway='192.168.44.2'),dict(macs={}),dict(forwards=self.c['forwards']*2),
+                  dict(lanIP='192.168.44.10/24'),dict(rules=self.c['rules']*33)]:
+            with self.subTest(d=d), self.assertRaises(ValueError):
+                router.validate(dict(self.c,**d),self.nic,self.mgmt)
+
+    def test_bad_rules(self):
+        for key,fields in [('rules',dict(action='unknown',proto='ssh',port=0,source='0.0.0.0/0',dest='invalid')),
+                           ('forwards',dict(internal=True,external=8443,host='10.1.1.2',proto='icmp'))]:
+            for field,value in fields.items():
+                c=copy.deepcopy(self.c)
+                c[key][0][field]=value
+                with self.subTest(field=field),self.assertRaises(ValueError):
+                    router.validate(c,self.nic,self.mgmt)
+
+    def test_stale_revision_and_expired_trial(self):
+        r=object.__new__(router.Router)
+        r.revision=3
+        r.until=50
+        with self.assertRaises(ValueError):
+            r.rpc(dict(op='apply',revision=2,config=None))
+        with patch('router.time.monotonic',return_value=51), self.assertRaises(ValueError):
+            r.rpc(dict(op='confirm',revision=3))
