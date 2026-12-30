@@ -1,8 +1,8 @@
 # pr0tect OS · Isolated lab development
 
-## Build 19 installation and interface management
+## Build 25 installation and interface management
 
-Start with the [Build 21 ISO download](../downloads/README.md). Use a new blank lab disk; earlier builds do not share its update signing key. Keep a powered-off backup of any existing installation. The image is unsigned, local state is plaintext, and independent release qualification remains outstanding.
+Start with the [Build 25 ISO download](../downloads/README.md). Use a new blank lab disk; Build 25 shares the Build 21 lab update key, but BIOS boot requires a fresh installer because updates do not change the bootloader. Earlier Build 19/20 images use different keys. Keep a powered-off backup of any existing installation. The image is unsigned, local state is plaintext, and independent release qualification remains outstanding.
 
 Open **Interfaces** from the navigation rail or **Manage interfaces** on Overview. Each physical Ethernet adapter reports its actual IPv4 address(es), link state, driver-reported speed and duplex, MTU, RX/TX errors and drops when available. Unsupported metrics remain blank. Assign WAN and LAN, configure primary static or DHCP WAN, and configure tagged networks on the LAN trunk here. Backup WANs and static routes remain in **Gateways & routes**, WireGuard in **VPN**, and management-port setup still requires the console. Do not confuse inventory with uncommitted draft values. All changes go through preview, the same supervisor validation and timed confirmation/rollback. Arbitrary optional routed physical networks, bonding, PPPoE and IPv6 are not implemented yet.
 
@@ -53,7 +53,7 @@ The WAN client and LAN server use separate non-root identities with bind-service
 
 Keep the trial disconnected from customer traffic until all applicable checks pass. Stop on any unexpected allow, incorrect interface assignment, service failure, management exposure or rollback failure.
 
-- Verify SHA-256 out of band, confirm the test disk by serial, disconnect unrelated storage, attach a local console and use UEFI. Check every physical port against its label and MAC. Verify at least two cold boots.
+- Verify SHA-256 out of band, confirm the test disk by serial, disconnect unrelated storage, attach a local console and use supported firmware. Check every physical port against its label and MAC. Verify at least two cold boots.
 - On disposable peers test LAN and VLAN scope isolation, reservations, boot-time discovery, renewal, expiry, WAN address change, local DNS, blocked private responses and absence of management from WAN. Exercise malformed input only in an authorized isolated test environment.
 - Compare source and candidate policy using known business flows and denied cases. Test outbound private ranges, inter-VLAN access, remote support, voice traffic, WAN NAT and VPN access. No port should become reachable solely because a rule was omitted.
 - Remove each uplink, simulate upstream loss with carrier up, restore both, then check path symmetry on each mapping. Verify throughput, latency, packet loss, CPU, memory, event storage and watchdog behavior under representative load for 24–72 hours.
@@ -130,21 +130,31 @@ The verifier requires mtools, OpenSSL and the trusted public key. PROFILE=produc
 
 ## Hardware and deployment
 
-Use 2 or more x86-64 cores, 2 GiB or more RAM (4 GiB suggested for inspection) and one dedicated empty internal disk (1 GiB or larger recommended). Use UEFI with Secure Boot off in the isolated lab. No BIOS or 4Kn support. Use two separate wired NICs for LAN and WAN. Add one NIC per additional WAN and optionally one for dedicated management. Record MAC addresses. Keep WAN physically separate from management. No software can identify a miswired cable during first setup. Leave WAN cables disconnected until roles are configured.
+Use 2 or more x86-64 cores, 2 GiB or more RAM (4 GiB suggested for inspection) and one dedicated empty internal disk (1 GiB or larger recommended). Use either legacy BIOS or UEFI in an isolated lab; the development media is unsigned and does not support Secure Boot. No 4Kn support. Use two separate wired NICs for LAN and WAN. Add one NIC per additional WAN and optionally one for dedicated management. Record MAC addresses. Keep WAN physically separate from management. No software can identify a miswired cable during first setup. Leave WAN cables disconnected until roles are configured.
 
 **Proxmox and similar VMs**
 
-Use q35, OVMF, an EFI variables disk without pre-enrolled keys, serial port 0 as a socket and a blank VirtIO Block drive. Attach separate VirtIO ports for simulated WAN and LAN on isolated bridges. For a management VLAN, pass the tag through to the guest. If the hypervisor strips the tag, use the guest interface without a VLAN suffix. Attach the ISO as a CD and explicitly put the CD first for setup. After installation remove it and select the data disk as the first boot device. Do not boot into the firmware shell.
+Use SeaBIOS or q35 with OVMF and an EFI variables disk without pre-enrolled keys. Attach an optional serial port 0 as a socket and a blank VirtIO Block or VirtIO SCSI drive. Attach separate VirtIO ports for simulated WAN and LAN on isolated bridges. For a management VLAN, pass the tag through to the guest. If the hypervisor strips the tag, use the guest interface without a VLAN suffix. Attach the ISO as a CD and explicitly put the CD first for setup. After installation remove it and select the data disk as the first boot device. Do not boot into the firmware shell.
 
 **Dedicated hardware**
 
-Use a spare test machine. Disconnect all unrelated disks. Write the ISO as a raw disk image to a spare USB drive using a trusted imaging utility. This erases the USB drive. Select its UEFI entry from the firmware boot menu. Choose the local-console GRUB entry for a keyboard and display, or use serial 115200 8N1. The first entry defaults to the local graphical console; select serial explicitly if using it. The installed disk uses an MBR type EF boot partition. Firmware compatibility varies. Raw USB boot is intended for installation only. The installer deliberately omits USB mass-storage drivers.
+Use a spare test machine. Disconnect all unrelated disks. Write the ISO as a raw disk image to a spare USB drive using a trusted imaging utility. This erases the USB drive. Select its UEFI entry from the firmware boot menu. Choose the local-console GRUB entry for a keyboard and display, or use serial 115200 8N1. The first entry defaults to the local graphical console; select serial explicitly if using it. The installed disk uses an MBR type EF boot partition and embedded legacy GRUB core; both firmware modes use the same slot selection. Firmware compatibility varies. Legacy BIOS USB boot has not been validated. Raw UEFI USB boot is intended for installation only. The installer deliberately omits USB mass-storage drivers.
 
 Driver families included are AHCI/SATA, NVMe, VirtIO Block and SCSI, Intel e1000/e1000e, igb, igc, ixgbe and i40e, Realtek r8169 and VMware vmxnet3, plus xHCI/EHCI and standard HID keyboards. The image does not bundle additional vendor firmware. Driver inclusion is not evidence of device compatibility. Check NIC discovery at the console before connecting any uplink. An optional Hyper-V module can report unavailable on other platforms.
 
 **Install**
 
 The installer looks for one supported nonremovable disk and checks its logical sector size, initial 385 MiB and last 64 KiB. This cannot prove the disk is empty. Never use a disk containing wanted data. Verify model, identifier, sector count and target name, then answer Yes only after checking that the listed device is the intended blank disk. Press Enter or answer No to cancel without disk writes. The installer writes a partition table and 385 MiB image. Wait for readback verification and shut down. Remove setup media. Select the installed disk at next boot.
+
+## First boot: configure networking
+
+1. Create the local administrator passphrase, then log in as admin.
+2. Option **1** lists actual detected adapters with device name, stable number, MAC, link and current IPv4. Match the MAC to the VM settings or physical port.
+3. Option **9** shows the same numbered NIC list when choosing WAN and LAN. Enter the ID, device name or exact MAC. A NIC assigned to WAN cannot also be LAN.
+4. Choose DHCP or static WAN. Static WAN requires the address/prefix and an on-link gateway. Enter the fixed private LAN address as CIDR or an address plus a dotted netmask. Enable LAN DHCP only on an isolated segment with no other server.
+5. Review and confirm the timed trial. If the ISP sends no valid DHCP lease, a basic configuration keeps private LAN available and disables forwarding. Option **14** retries primary WAN DHCP; no fictional WAN address is assigned. Advanced WAN configurations still fail closed rather than partially applying.
+6. Option **3** opens private HTTPS on the configured LAN for the bounded management session. Follow the console's fingerprint and temporary sign-in instructions. Confirm that management is never on WAN. Forwarding policy is default deny until rules are created.
+7. Reboot and verify both adapter identities and addresses, routes and web access.
 
 ## Console and recovery
 
@@ -285,7 +295,7 @@ Use a non-root trixie build host with a C toolchain, static libc, Python 3, make
 
 The BusyBox and relay Debian binaries in the extraction tree supply notices. The runtime executables come from BUSYBOX_DIR. Use the exact pinned sources and review build output, including compiler warnings. No reproducible-build attestation is claimed.
 
-Check inputs.sha256 against downloaded archives before extracting. See software for the runtime input versions. Use an isolated extraction tree for the pinned sid Suricata package and its newer libraries. Do not upgrade the host to sid. Use a disposable non-root Debian 13 amd64 builder with a readable Debian 13 kernel and matching xz-compressed modules, busybox-static, python3.13-minimal, libpython3.13-minimal, libpython3.13-stdlib, openssl, libssl3t64, libzstd1, libbz2-1.0, liblzma5, libffi8, libc6, libexpat1, zlib1g, grub-common, grub-efi-amd64-bin, nftables, libnftables1, libedit2, libmnl0, libnftnl11, libxtables12, libjansson4, libgmp10, libtinfo6, libbsd0, libmd0, iproute2, libbpf1, libelf1t64, libcap2, libselinux1, libpcre2-8-0, unbound, dhcp-helper, libpython3.13, libprotobuf-c1, libnghttp2-14, libdbus-1-3, libhogweed6t64, libidn2-0, libnetfilter-conntrack3, libnettle8t64, libnfnetlink0, libunistring5, libsystemd0, suricata, wireguard-tools, their linked libraries listed in build.sh, xz-utils, cpio, mtools and xorriso. Review package security updates and licensing before each build. From the repository root use a protected directory outside the checkout for the key.
+Check inputs.sha256 against downloaded archives before extracting. See software for the runtime input versions. Use an isolated extraction tree for the pinned sid Suricata package and its newer libraries. Do not upgrade the host to sid. Use a disposable non-root Debian 13 amd64 builder with a readable Debian 13 kernel and matching xz-compressed modules, busybox-static, python3.13-minimal, libpython3.13-minimal, libpython3.13-stdlib, openssl, libssl3t64, libzstd1, libbz2-1.0, liblzma5, libffi8, libc6, libexpat1, zlib1g, grub-common, grub-pc-bin, grub-efi-amd64-bin, nftables, libnftables1, libedit2, libmnl0, libnftnl11, libxtables12, libjansson4, libgmp10, libtinfo6, libbsd0, libmd0, iproute2, libbpf1, libelf1t64, libcap2, libselinux1, libpcre2-8-0, unbound, dhcp-helper, libpython3.13, libprotobuf-c1, libnghttp2-14, libdbus-1-3, libhogweed6t64, libidn2-0, libnetfilter-conntrack3, libnettle8t64, libnfnetlink0, libunistring5, libsystemd0, suricata, wireguard-tools, their linked libraries listed in build.sh, xz-utils, cpio, mtools, xorriso, a C compiler and static libc development files (for the read-only installer disk scanner). Review package security updates and licensing before each build. From the repository root use a protected directory outside the checkout for the key.
 
     umask 077
     export SIGNING_KEY="$HOME/protect-lab-signing.pem"
@@ -297,6 +307,6 @@ Check inputs.sha256 against downloaded archives before extracting. See software 
 
 Replace KERNEL with your actual supported kernel path. PREFIX may point to a tree of extracted authenticated Debian packages. The build emits the installer, initial bundle and test update in os/dist. To sign the next independently reviewed image use the same key and an increasing version.
 
-    UPDATE_VERSION=19 bash os/appliance/build.sh
+    UPDATE_VERSION=26 bash os/appliance/build.sh
 
-Run python3 os/appliance/smoke.py with pexpect, QEMU x86, SeaBIOS and OVMF installed for a disposable software-emulated VM test. Set LAB_PORT for another loopback port, QEMU_DATA and OVMF for custom firmware paths. This test never targets a physical drive.
+Run python3 os/appliance/smoke.py with pexpect, QEMU x86, SeaBIOS and OVMF installed for a disposable software-emulated VM test. Set LAB_FIRMWARE=bios for SeaBIOS or LAB_FIRMWARE=uefi for OVMF, LAB_PORT for another loopback port, QEMU_DATA and OVMF for custom firmware paths. This test never targets a physical drive.

@@ -1,3 +1,16 @@
+# Build 25 — lab network and firmware validation · 30 December 2026
+
+Development checkpoint, not RC1. [Download](../downloads/README.md) · [SHA-256](../downloads/SHA256SUMS-25).
+
+- Final ISO SHA-256: `ecc8669ac6e60f044023f84586fcfd804a884c6090ad9b1d68bf4567c279f7cf` (85,037,056 bytes). The optical catalog contains BIOS and UEFI entries; the installed raw MBR embeds a pinned i386-pc GRUB core before the FAT ESP.
+- Local appliance suite: 54 tests passed, including disk scanner, menu IDs, MAC selection, offline forwarding policy, and preserved same-role configurations. Python compilation, shell syntax, and four local Chromium UI scenarios passed; the six preview tests passed.
+- Actual isolated i440fx/SeaBIOS, VirtIO Block, two VirtIO NICs and named QGA channel: installer completed image readback; after ISO removal enrolled administrator and logged in. The menu was verified in order 0–14. Adapter ID 1 selected eth0; attempting ID 1 for LAN was rejected; ID 2 selected eth1. Dotted LAN netmask worked.
+- With no WAN DHCP server, actual eth1 retained 192.168.10.1/24 and eth0 had no fabricated WAN address, and forwarding was off. Retry against a loopback-only DHCP fixture completed DISCOVER/REQUEST, yielding 192.0.2.15/24. Reselection by MAC and static WAN 192.0.2.20/24 via 192.0.2.1 committed with the same private LAN. Reboot restored both addresses and gateway. QGA ping and network inventory succeeded; arbitrary guest-exec was rejected. Private LAN HTTPS returned 401 to an unauthenticated request.
+- Actual q35/SeaBIOS graphical installer: default local console, cancellable consent with zero disk blocks written, progress scan and Yes installation with full image readback. Initial parallel installed-VM test processes exited unexpectedly; repeated serial boot passed as above. Further graphical and UEFI testing underway when this evidence was drafted.
+- The installer scanner is read-only and checks exactly the prefix and tail used previously. Its build uses the local Debian 13 C toolchain and static libc; no reproducible artifact provenance or production signing is claimed.
+- The network regression is captured as `network_smoke.py` with a loopback-only DHCP fixture. Existing full A/B upgrade and broader hardware gates remain open.
+- The old local download history test cannot execute in a source-only scratch copy without Git history; verify CI on the actual repository. The 21 final ISO chunks match their Git blob hashes and the reconstructed ISO hash; live publisher verification is pending.
+
 # Build 21 — development validation · 30 December 2026
 
 Pre-RC1 lab media; no production certification. [ISO download](../downloads/README.md) · [Checksum](../downloads/SHA256SUMS-21).

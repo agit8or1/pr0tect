@@ -428,11 +428,12 @@ function line(kind,r={}){
  for(const [name,fn] of [['↑',()=>row.previousElementSibling?.before(row)],['↓',()=>row.nextElementSibling?.after(row)],['Remove',()=>row.remove()]]){
  const b=el('button');b.textContent=name;b.onclick=()=>{fn();changed()};actions.append(b)}
  row.append(actions);$(kind).append(row)}
+function safeAddress(k,c){return (c.advanced?.dhcpWAN&&['wanIP','gateway'].includes(k))?'':c[k]||''}
 function load(){
  const c=state.config||{};revision=state.revision;
  $('enabled').checked=!!state.config;$('natEnabled').checked=c.nat??true;
  for(const k of ['wan','lan']){const x=$(k);x.replaceChildren(new Option('Select interface',''));for(const n of state.nics)if(k==='lan'||n.name!==state.mgmt.split('.')[0])x.add(new Option(n.name+' · '+n.mac,n.name));x.value=c[k]||''}
- for(const k of ['wanIP','lanIP','gateway'])$(k).value=c[k]||'';
+ for(const k of ['wanIP','lanIP','gateway'])$(k).value=safeAddress(k,c);
  for(const k of ['rules','forwards','backups','static']){$(k).replaceChildren();for(const r of c[k]||[])line(k,r)}
  $('dnsOn').checked=!!c.dns?.length;$('servers').value=(c.dns||[]).join(', ');
  $('dhcpOn').checked=!!c.dhcp;$('firstIP').value=c.dhcp?.start||'';$('lastIP').value=c.dhcp?.end||'';$('leaseTime').value=c.dhcp?.minutes||720;
@@ -644,7 +645,7 @@ $('overviewInterfaces').onclick=()=>$('managePorts').click();
 function networkOverview(s){
  const c=s.config, w=s.nics.find(n=>n.name===c?.wan), l=s.nics.find(n=>n.name===c?.lan), m=s.nics.find(n=>n.name===s.mgmt);
  const label=(id,up)=>$(id).className='nodeLabel'+(up?' ok':'');
- txt('wanNodeAddress',c?.wanIP||'Unassigned');txt('wanNodeDetails',c?c.wan+' · '+(c.advanced?.dhcpWAN?'DHCP':'Static')+' · '+(w?.state||'unknown'):'Choose an upstream adapter');
+ txt('wanNodeAddress',s.wanPending?'Awaiting DHCP':c?.wanIP||'Unassigned');txt('wanNodeDetails',c?c.wan+' · '+(c.advanced?.dhcpWAN?'DHCP':'Static')+' · '+(w?.state||'unknown'):'Choose an upstream adapter');
  txt('lanNodeAddress',c?.lanIP||'Unassigned');txt('lanNodeDetails',c?c.lan+' · Static · '+(l?.state||'unknown'):'Choose a private adapter');
  txt('adminNodeAddress',s.address||'Unavailable');txt('adminNodeDetails',s.mgmt?s.mgmt+' · Private HTTPS':'Private management');
  label('wanNodeLabel',w?.state==='up');label('lanNodeLabel',l?.state==='up');label('adminNodeLabel',m?.state==='up');
@@ -659,7 +660,7 @@ function render(s,reset=false){
  txt('management','Management via '+s.mgmt+' · '+s.address+'. If sharing LAN, keep the same address and prefix. Use separate networks for all other ports.');
  txt('primary','Preferred WAN · '+(c?c.wan+' via '+c.gateway:'Configure in Interfaces')+'   /   Up to three backups in order below');
  txt('history',s.health?.history.join('\n')||'No recent gateway events');
- txt('wanLease',s.edge.lease==null?'':s.edge.lease?'WAN DHCP lease · '+s.edge.lease+' seconds remaining':'WAN lease lost · reapply from Interfaces');paintTraffic(s);txt('wgPublic',s.edge.vpn?'Public key · '+s.edge.vpn:'Tunnel off');txt('sensorReport',JSON.stringify(s.inspection,null,2));
+ txt('wanLease',s.wanPending?'WAN DHCP pending · LAN only; retry from console':s.edge.lease==null?'':s.edge.lease?'WAN DHCP lease · '+s.edge.lease+' seconds remaining':'WAN lease lost · reapply from Interfaces');paintTraffic(s);txt('wgPublic',s.edge.vpn?'Public key · '+s.edge.vpn:'Tunnel off');txt('sensorReport',JSON.stringify(s.inspection,null,2));
  txt('neighbors',(s.neighbors||[]).map(n=>[n.interface,n.host,n.mac,n.state].join('  ')).join('\n')||'No observed neighbors');
  txt('software',(s.software||[]).join('\n'));
  txt('platformStatus',s.platform?[s.platform.platform,s.platform.vendor,s.platform.model,s.platform.agent].filter(Boolean).join(' · '):'Platform details unavailable');
@@ -685,7 +686,7 @@ function render(s,reset=false){
  $('ports').replaceChildren();for(const n of s.nics){
  const backup=c?.backups?.find(r=>r.nic===n.name);
  const role=n.name===c?.lan?(n.name===s.mgmt?'LAN + admin':'LAN'):n.name===s.mgmt?'Management':n.name===c?.wan?'WAN':backup?'Backup WAN':s.mgmt.startsWith(n.name+'.')?'VLAN parent':'Unused';
- const tr=el('tr');for(const val of [role,n.name,Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':n.name===s.mgmt?s.address:role==='WAN'?c.wanIP:n.name===c?.lan?c.lanIP:backup?.address||'—',n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
+ const tr=el('tr');for(const val of [role,n.name,Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':n.name===s.mgmt?s.address:role==='WAN'?(s.wanPending?'—':c.wanIP):n.name===c?.lan?c.lanIP:backup?.address||'—',n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
  paintAdapters(s);paintDevices(s);$('onboard').hidden=!!s.config||s.role==='viewer';if(!$('setup').hidden)paintSetup();operations(s);tick()}
 function paintAdapters(s){
  const c=s.config,body=$('adapterInventory');body.replaceChildren();

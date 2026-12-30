@@ -1,6 +1,6 @@
 # RC1 readiness and implementation backlog
 
-**Status: pre-RC1 development.** Build 19 is an isolated UEFI lab checkpoint, not a release candidate. The scope below is the requested full feature plan, with an explicit gate for each workstream. Continue in dependency order. Do not claim a control as implemented until its tests and evidence pass.
+**Status: pre-RC1 development.** Build 25 is an isolated dual-firmware lab checkpoint, not a release candidate. The scope below is the requested full feature plan, with an explicit gate for each workstream. Continue in dependency order. Do not claim a control as implemented until its tests and evidence pass.
 
 | Workstream | Existing implementation | Next work and acceptance gate |
 | --- | --- | --- |
@@ -23,10 +23,10 @@
 - [ ] Feature acceptance tests and safe migration from supported prior versions.
 - [ ] Threat model, privacy and egress checks; no unresolved high/critical defects or secrets.
 - [ ] Complete, fresh, artifact-specific OS and dependency inventory; distribution and advisory review; document local DHCP patches and mixed-package provenance.
-- [ ] Cold boots, clean install, authenticated upgrades, A/B rollback and disaster recovery on supported hardware and isolated VMs. Add and test a true legacy BIOS/UEFI hybrid installer and installed-disk boot path; Build 21 requires OVMF, not SeaBIOS.
+- [ ] Cold boots, clean install, authenticated upgrades, A/B rollback and disaster recovery on supported hardware and isolated VMs. Build 25 adds legacy BIOS and UEFI optical installer and installed-disk boot paths. Full upgrade, rollback, and physical hardware qualification remain open.
 - [ ] Long-duration multi-NIC, real ISP failover, IPv6, network load, traffic shaping and storage/integrity qualification.
 - [ ] Independent security review, authorized production signing and artifact-specific binary provenance.
 - [ ] Download, verify and upgrade instructions, support and recovery procedures, all screenshot and feature claims truthful.
 - [ ] Maintainer sign-off before publishing an actual RC1 label. No deployment to customer gateways is authorized by this checklist.
 
-Build 21 uses a new lab key distinct from Build 19/20 and earlier. Fresh installation only; do not force a trust-key replacement. The private lab signing key is not distributed. See [evidence](appliance/EVIDENCE.md), [engineering policy](../docs/ENGINEERING.md) and [MSZ-SDS](../SECURITY-ASSURANCE.md).
+Build 25 retains the Build 21 lab key distinct from Build 19/20 and earlier. Fresh installation is required for BIOS boot; do not force a trust-key replacement. The private lab signing key is not distributed. See [evidence](appliance/EVIDENCE.md), [engineering policy](../docs/ENGINEERING.md) and [MSZ-SDS](../SECURITY-ASSURANCE.md).

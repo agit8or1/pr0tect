@@ -24,7 +24,7 @@ jobs:
         run: |
           python -m unittest discover -s os/downloads -p 'test_download*.py'
           python -m unittest discover -s os -p 'test_preview.py'
-          (cd os/appliance && python -m unittest test_console test_operators test_edge test_isolation test_production test_router)
+          (cd os/appliance && python -m unittest test_console test_operators test_edge test_isolation test_production test_router test_installer test_guest_agent test_import test_offline)
 
   live-wizard:
     runs-on: ubuntu-24.04

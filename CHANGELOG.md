@@ -1,5 +1,13 @@
 # Changelog
 
+## Build 25 lab development — 2026-12-30
+
+- Dual BIOS/UEFI optical boot and installed disk boot with the same local-console default.
+- Faster read-only blank-disk scanner with progress, explicit default-No consent and full write verification.
+- Sequential console options and stable per-adapter IDs, exact MAC/name selection, existing policy retention on same-role address edits.
+- LAN-only fail-closed fallback for unavailable primary DHCP in basic configurations; retry WAN DHCP without reinstalling or changing the LAN setup.
+- Overview distinguishes missing DHCP lease from a real IPv4 address.
+
 ## Build 21 lab development — 2026-12-30
 
 - Local console is the default for installer and installed-disk boot; serial is explicit.

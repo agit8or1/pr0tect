@@ -50,7 +50,7 @@ if [ -f /disk.gz ]; then
   banner 'Offline installer'
   step '1 / 4' 'Identify hardware and installation target'
   printf 'Console: %s | firmware: ' "$terminal"
-  if [ -d /sys/firmware/efi ]; then echo UEFI; else echo 'legacy BIOS (unsupported)'; fi
+  if [ -d /sys/firmware/efi ]; then echo UEFI; else echo 'Legacy BIOS'; fi
   for field in /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name; do
     if [ -f "$field" ]; then tr -cd '[:alnum:]_.: -' <"$field"; echo; fi
   done
@@ -78,15 +78,15 @@ if [ "$count" != 1 ]; then
   echo "Connect exactly one supported internal disk."
 elif [ -f /disk.gz ]; then
   step '2 / 4' 'Check target eligibility'
-  if [ -d /sys/firmware/efi ] && [ -b "$disk" ] &&
+  echo 'Scanning first 385 MiB and last 64 KiB; no writes yet.' 
+  if [ -b "$disk" ] &&
      [ "$size" -ge 1048576 ] && [ "$(cat /sys/block/$name/queue/logical_block_size)" = 512 ] &&
      [ "$(cat /sys/block/$name/ro)" = 0 ] && [ ! -e "$part" ] &&
-     cmp -n 403701760 "$disk" /dev/zero &&
-     dd if="$disk" bs=512 skip=$((size-128)) count=128 of=/tail && cmp -n 65536 /tail /dev/zero; then
+     disk-blank "$disk"; then
     . /install-confirm.sh
     gib=$((size/2097152))
     echo "Target $disk | $size sectors | approximately $gib GiB"
-    echo 'No partition detected. Start and end of disk checked for empty sectors.'
+    echo 'No partition detected. Overwrite range and disk tail checked.'
     step '3 / 4' 'Review and authorize installation'
     if confirm_install "$disk" "$gib"; then
       # Recheck the target after consent; a changing device is never accepted.
@@ -104,7 +104,11 @@ elif [ -f /disk.gz ]; then
         printf '  Remove the ISO and boot from the installed disk.\n  Next: create a local administrator and assign WAN/LAN.\n'
       else echo "INSTALL FAILED - discard target"; fi
     else echo "Installation cancelled. No disk writes were made."; fi
-  else echo "Requires UEFI and a blank 512-byte sector disk >=512 MiB."; fi
+  else
+    echo "Target not eligible. Use an empty internal disk with 512-byte sectors, at least 512 MiB."
+    echo "Existing partitions/data are protected. To reinstall, attach a NEW blank disk in your VM."
+    echo "No installation writes were made."
+  fi
 else
   mount -t vfat -o ro,nodev,noexec,nosuid,umask=077 "$part" /boot &&
     [ -f /boot/protect.env ] && python3.13 -IB /control.py

@@ -129,6 +129,16 @@ class RouterChecks(unittest.TestCase):
                 self.assertNotIn('dport 53',line)
                 self.assertNotIn('dport 67',line)
 
+    def test_offline_lan_policy_is_fail_closed(self):
+        self.services()
+        p=router.policy(self.c,self.mgmt,offline=True)
+        self.assertIn('udp sport 68 udp dport 67',p)
+        self.assertIn('tcp dport 8443',p)
+        self.assertNotIn('masquerade',p)
+        self.assertNotIn('dnat',p)
+        self.assertNotIn('forward iifname',p)
+        self.assertIn('forward counter drop',p)
+
     def test_pool_rejections(self):
         self.services()
         d=self.c['dhcp']

@@ -7,9 +7,9 @@
 
 # pr0tect OS
 
-**An x86-64 firewall and router operating system for UEFI appliances.**
+**An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-[Download Build 21 ISO](https://agit8or1.github.io/pr0tect/) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+[Download Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
@@ -19,14 +19,16 @@
 
 ## Install in a lab
 
-**[Download the Build 21 installer ISO](https://agit8or1.github.io/pr0tect/)** (80.1 MiB)
+**[Download the Build 25 installer ISO](https://agit8or1.github.io/pr0tect/)** (81.1 MiB)
 
-**Fresh install** — Open the [download page](https://agit8or1.github.io/pr0tect/), select **Installer ISO**, then **Save pr0tect-os-21.iso** after SHA-256 verification. No Python, Git checkout or build tools required. The installer is reconstructed in the browser; a standalone GitHub release attachment is not yet published. On Proxmox use OVMF (UEFI), q35, an EFI disk and the attached ISO first in the boot order. SeaBIOS cannot boot this image. Create a disposable lab VM without pre-enrolled EFI keys because this unsigned development build is not Secure Boot compatible. Do not change Secure Boot on the host or production guests.
+**Fresh install** — Open the [download page](https://agit8or1.github.io/pr0tect/), select **Download installer ISO**, then **Save pr0tect-os-25.iso** after SHA-256 verification. No Python, Git checkout or build tools required. The installer is reconstructed in the browser; a standalone GitHub release attachment is not published. For an isolated Proxmox VM, select SeaBIOS (legacy BIOS) or OVMF (UEFI), attach the ISO and put CD/DVD first. With OVMF use an EFI variables disk without pre-enrolled keys; this unsigned lab build does not support Secure Boot. After verified installation, detach the ISO and put the system disk first.
 
-**Fresh lab trust chain** — Build 21 uses a new lab signing key, so it is not an in-place update from Build 19 or earlier. Preserve a powered-off backup; install on a new lab disk. The historical Build 19/20 downloads remain available from the download page.
+**Fresh lab installation** — Build 25 retains the Build 21 lab update key, but the new dual-firmware disk layout is only written by a fresh installer; an update bundle cannot retrofit BIOS boot. Create a new blank lab disk and preserve any existing disk backup. Earlier builds used different trust keys. Archived Build 21 and Build 19/20 downloads remain available.
+
+**Local setup** — Installer defaults to the local console and No for disk writes. After creating your admin passphrase, choose option **9**; select WAN and LAN by their stable NIC ID, exact interface name or MAC address. Option **1** shows the detected interfaces and current addresses. DHCP WAN without a usable lease leaves a basic configured private LAN usable, with forwarding off; option **14** retries the lease. Option **3** starts private HTTPS management.
 
 > [!WARNING]
-> Lab use only. Boot in an isolated x86-64 UEFI VM with two separate network adapters and a blank disk. Installation erases the selected disk. The ISO is unsigned and local state is unencrypted. Keep production credentials and public uplinks out of this lab.
+> Lab use only. Boot in an isolated x86-64 VM with two separate network adapters and a blank disk. Installation erases the selected disk. The ISO is unsigned and local state is unencrypted. Keep production credentials and public uplinks out of this lab.
 
 [Installation and recovery](os/appliance/README.md) · [Download details](os/downloads/README.md) · [Test evidence](os/appliance/EVIDENCE.md)
 
@@ -41,7 +43,7 @@
 | Migration | [Inspect pfSense or OPNsense XML offline](os/appliance/README.md#inspect-an-existing-firewall-before-installation). Check interface mapping, unsupported settings and rule order before applying a draft. |
 | Recovery | Review pending changes, use a timed rollback, export encrypted network settings and confirm a trial boot from the console. |
 
-### Management features in Build 21
+### Management features
 
 [Operator guide](os/appliance/README.md#operator-controls-on-the-development-branch) · [Appliance settings](docs/images/os/prefs-21.png)
 
@@ -71,7 +73,7 @@ The installer and console were captured from the actual final Build 21 QEMU/UEFI
 
 ### OS roadmap
 
-- **Validated in a VM** — UEFI installation, updates, rollback, routing, firewall and NAT. See [recorded tests and limitations](os/appliance/EVIDENCE.md).
+- **Validated in a VM** — BIOS and UEFI installation, updates, rollback, routing, firewall and NAT. See [recorded tests and limitations](os/appliance/EVIDENCE.md).
 - **In development** — Continued DHCP renewal and optional LAN DHCP qualification, preview validation, expanded interface management and live uplink history. [Build from source](os/appliance/README.md#rebuild).
 - **Field testing needed** — Hardware recovery, ISP failover, inspection coverage and feed freshness.
 - **Before production** — Independent security review, production signing, high availability and operational qualification.

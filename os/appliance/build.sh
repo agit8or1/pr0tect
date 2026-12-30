@@ -31,6 +31,9 @@ for name in virtio_blk failover net_failover virtio_net fat vfat nls_cp437 nls_a
   n=$((n+1))
 done
 cp -a "$r" "$work/installer"
+# A small read-only scanner keeps the safety scan responsive on emulated CPUs.
+${CC:-cc} -O2 -static -Wall -Wextra -Werror -o "$work/installer/bin/disk-blank" disk-blank.c
+cp disk-blank.c "$iso/source/"
 for name in crc32c_generic libcrc32c nfnetlink nf_defrag_ipv4 nf_defrag_ipv6 nf_conntrack nf_tables nft_ct nf_nat nft_chain_nat nft_masq nft_nat llc mrp stp garp 8021q nf_log_syslog nft_log nft_limit \
   udp_tunnel ip6_udp_tunnel libchacha libcurve25519-generic curve25519-x86_64 poly1305-x86_64 chacha-x86_64 libchacha20poly1305 wireguard; do
   file=$(find "$prefix/usr/lib/modules/$k/kernel" -name "$name.ko.xz")
@@ -76,6 +79,12 @@ efi() {
    --modules="fat part_msdos part_gpt iso9660 search search_fs_file linux normal serial loadenv test" \
    -o "$2" "boot/grub/grub.cfg=$1"
 }
+bios() {
+ local format=$1 config=$2 output=$3
+ local modules="biosdisk normal linux search search_fs_file iso9660 part_gpt part_msdos serial fat loadenv test"
+ grub-mkstandalone -d "$grub/i386-pc" -O "$format" --locales="" --fonts="" \
+   --install-modules="$modules" --modules="$modules" -o "$output" "boot/grub/grub.cfg=$config"
+}
 bundle() {
  echo "$1" > "$r/version"
  pack "$r" "$work/initrd"
@@ -89,7 +98,7 @@ PY
  cat "$work/header" "$work/sig" "$KERNEL" "$work/initrd" >"$out/pr0tect-$1.p0u"
 }
 if [ -n "${UPDATE_VERSION:-}" ]; then bundle "$UPDATE_VERSION"; exit 0; fi
-bundle 21
+bundle 25
 efi disk.cfg "$work/loader"
 truncate -s 385M "$work/disk"
 python3 - "$work/disk" "$work/env" <<'PY'
@@ -108,16 +117,22 @@ mcopy -i "$img" "$work/loader" ::/EFI/BOOT/BOOTX64.EFI
 mcopy -i "$img" "$KERNEL" ::/A/linux
 mcopy -i "$img" "$work/initrd" ::/A/initrd
 mcopy -i "$img" "$work/env" ::/protect.env
+bios i386-pc disk.cfg "$work/core.img"
+python3 embed-bios.py "$work/disk" "$grub/i386-pc/boot.img" "$work/core.img"
 sha256sum <"$work/disk" >"$work/installer/disk.sha"
 gzip -1nc "$work/disk" >"$work/installer/disk.gz"
 pack "$work/installer" "$iso/boot/install"
 cp "$KERNEL" "$iso/boot/linux"
 efi install.cfg "$iso/EFI/BOOT/BOOTX64.EFI"
+bios i386-pc-eltorito install.cfg "$iso/boot/bios.img"
 truncate -s 8M "$work/efi.img"
 mformat -i "$work/efi.img" ::
 mcopy -si "$work/efi.img" "$iso/EFI" ::
-for p in libcap-ng0 libevent-2.1-7t64 libevent-core-2.1-7t64 libevent-pthreads-2.1-7t64 libfdt1 libgcc-s1 libhiredis1.1.0 libhwloc15 libvectorscan5 libunwind8 libudev1 librte-argparse26 liblz4-1 libmagic1t64 libmaxminddb0 libnet9 libnetfilter-log1 libnetfilter-queue1 libnuma1 libpcap0.8t64 librte-bus-pci26 librte-bus-vdev26 librte-eal26 librte-ethdev26 librte-hash26 librte-ip-frag26 librte-kvargs26 librte-log26 librte-mbuf26 librte-mempool26 librte-meter26 librte-net-bond26 librte-net26 librte-pci26 librte-rcu26 librte-ring26 librte-sched26 librte-telemetry26 libstdc++6 libxdp1 libxxhash0 libyaml-0-2 suricata wireguard-tools unbound dhcp-helper libpython3.13 libnghttp2-14 libprotobuf-c1 libdbus-1-3 libhogweed6t64 libidn2-0 libnetfilter-conntrack3 libnettle8t64 libnfnetlink0 libunistring5 libsystemd0 linux-image-"$k" busybox-static grub-common grub-efi-amd64-bin libc6 libexpat1 zlib1g python3.13-minimal libpython3.13-minimal libpython3.13-stdlib openssl libssl3t64 libzstd1 libbz2-1.0 liblzma5 libffi8 nftables libnftables1 libedit2 libmnl0 libnftnl11 libxtables12 libjansson4 libgmp10 libtinfo6 libbsd0 libmd0 iproute2 libbpf1 libelf1t64 libcap2 libselinux1 libpcre2-8-0; do
+for p in libcap-ng0 libevent-2.1-7t64 libevent-core-2.1-7t64 libevent-pthreads-2.1-7t64 libfdt1 libgcc-s1 libhiredis1.1.0 libhwloc15 libvectorscan5 libunwind8 libudev1 librte-argparse26 liblz4-1 libmagic1t64 libmaxminddb0 libnet9 libnetfilter-log1 libnetfilter-queue1 libnuma1 libpcap0.8t64 librte-bus-pci26 librte-bus-vdev26 librte-eal26 librte-ethdev26 librte-hash26 librte-ip-frag26 librte-kvargs26 librte-log26 librte-mbuf26 librte-mempool26 librte-meter26 librte-net-bond26 librte-net26 librte-pci26 librte-rcu26 librte-ring26 librte-sched26 librte-telemetry26 libstdc++6 libxdp1 libxxhash0 libyaml-0-2 suricata wireguard-tools unbound dhcp-helper libpython3.13 libnghttp2-14 libprotobuf-c1 libdbus-1-3 libhogweed6t64 libidn2-0 libnetfilter-conntrack3 libnettle8t64 libnfnetlink0 libunistring5 libsystemd0 linux-image-"$k" busybox-static grub-common grub-pc-bin grub-efi-amd64-bin libc6 libexpat1 zlib1g python3.13-minimal libpython3.13-minimal libpython3.13-stdlib openssl libssl3t64 libzstd1 libbz2-1.0 liblzma5 libffi8 nftables libnftables1 libedit2 libmnl0 libnftnl11 libxtables12 libjansson4 libgmp10 libtinfo6 libbsd0 libmd0 iproute2 libbpf1 libelf1t64 libcap2 libselinux1 libpcre2-8-0; do
  cp -L "$prefix/usr/share/doc/$p/copyright" "$iso/licenses/$p.txt"
 done
-xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-21.iso" -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
-bundle 22
+xorriso -as mkisofs -V PR0TECT_SETUP -o "$out/pr0tect-os-25.iso" \
+ -b boot/bios.img -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
+ -eltorito-alt-boot -append_partition 2 0xef "$work/efi.img" -appended_part_as_gpt \
+ -e '--interval:appended_partition_2:all::' -no-emul-boot "$iso"
+bundle 26
