@@ -5,8 +5,12 @@ The [current browser download](../downloads/README.md) and optional Build 20 sam
 - 37 appliance unit tests passed; Python compilation and shell syntax checks passed. The physical adapter inventory test checks missing driver attributes and absent address-query results.
 - Chromium exercised mobile and desktop navigation, interface inventory and VLAN controls, WAN charts, refresh/draft preservation, settings, alert acknowledgment and read-only controls. Both pfSense and OPNsense import fixtures passed. The separate offline report made zero requests.
 - Build 19 and Build 20 update signatures verified against the new public key. Payload digests, numeric versions and exact dashboard/router bytes matched. All uploaded installer/update fragments matched their local Git blob hashes. See [checksums](../downloads/SHA256SUMS-19).
-- The actual installer completed its verified disk write under isolated QEMU/OVMF. The first post-install login trial exited unexpectedly before the console menu; the repeat is pending. Do not treat upgrade, rollback or full current-image VM smoke tests as complete from the historical evidence below.
+- The actual installer completed its verified disk write under isolated QEMU/OVMF. The first post-install login trial exited unexpectedly before the console menu; a repeat passed offline installation, authenticated settings, owner protection, forged-update rejection, trial rollback, update commit and replay refusal. This was not a physical hardware or SeaBIOS test.
 - The interface page reports driver-provided metrics when available. Physical hardware, address changes under load, IPv6/PPPoE, independent security review, signed ISO and release-specific SBOM/provenance remain unqualified. See [RC1 gates](../RC1.md).
+
+## Pre-RC1 source changes (not packaged)
+
+The setup guide, observed device table, and structured packet log are development-only; they must be validated in a new packaged image before being advertised as installed capabilities. The new browser regression uses isolated synthetic state and checks no configuration write, mobile layout, read-only guidance, sorting and untrusted log text.
 
 # Build 17 validation · 30 December 2026
 
