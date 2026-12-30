@@ -25,7 +25,7 @@ def serve(ip, version, slot, password, channel,role='admin'):
     token = secrets.token_hex(24)
     auth = b'Basic ' + base64.b64encode((role+':' + password).encode())
     deadline = time.monotonic() + 1800
-    page=Path('/dashboard.html').read_text().replace('NONCE_VALUE',token).replace('BUILD_VALUE',str(version)).replace('SLOT_VALUE',slot)
+    page=Path('/dashboard.html').read_text().replace('/* MIGRATION */',Path('/migration.js').read_text()).replace('NONCE_VALUE',token).replace('BUILD_VALUE',str(version)).replace('SLOT_VALUE',slot)
     def receive(count):
         data=bytearray()
         while len(data)<count:
