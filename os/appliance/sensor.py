@@ -145,4 +145,62 @@ def report(c,proc):
                     events.append([str(e[k])[:48] for k in ('timestamp','src_ip','dest_ip','dest_port')]+[str(e['alert']['signature'])[:96]])
                 except (ValueError,KeyError,TypeError,RecursionError):
                     continue
-    return dict(state='Running' if alive else 'Stopped' if rules else 'No approved matches',proposals=proposals,alerts=events[-24:])
+    return dict(state='Running' if alive else 'Stopped' if rules else 'No approved matches',proposals=proposals,alerts=events[-24:],guards=candidates(c,events[-24:]) if alive else [])
+
+
+def candidates(c,events):
+    """Replay recent IDS observations against a proposed WAN-to-LAN service guard."""
+    x=c.get('advanced',{}).get('inspect')
+    if not x:
+        return []
+    result=[]
+    for r in x['catalog']:
+        if r['id'] not in x['approved'] or not recommendation(r,x['training']).startswith(('2/','3/')):
+            continue
+        for a in x['assets']:
+            if a['product']!=r['product']:
+                continue
+            for _,source,dest,port,label in events:
+                if label!='pr0tect service access '+r['id'] or dest!=a['host'] or port!=str(r['port']):
+                    continue
+                try:
+                    addr=ip.IPv4Address(source)
+                except ValueError:
+                    continue
+                if addr.is_multicast or addr.is_unspecified or addr.is_loopback:
+                    continue
+                for f in c['forwards']:
+                    if (f['proto']!='tcp' or f['host']!=dest or f['internal']!=r['port']
+                            or addr not in ip.IPv4Network(f['source'])):
+                        continue
+                    match=(source,dest,port)
+                    hits=sum(tuple(e[1:4])==match for e in events)
+                    row=dict(template=r['id'],source=source,destination=dest,port=int(port),
+                             replayHits=hits,otherEvents=len(events)-hits,seconds=120)
+                    if row not in result:
+                        result.append(row)
+                    if len(result)>=16:
+                        return result
+    return result
+
+
+def guard(c,proc,proposal):
+    report_now=report(c,proc)
+    check(report_now['state']=='Running' and proposal in report_now.get('guards',[]),'Stale or invalid IPS proposal')
+    key='{source} . {destination} . {port}'.format(**proposal)
+    subprocess.run(['nft','-f','-'],input='add element inet protect guarded { '+key+' timeout 120s }\n',
+                   check=True,timeout=5,text=True)
+
+
+def inventory(c):
+    rows=[]
+    if c:
+        for nic in [c['lan']]+[c['lan']+'.'+str(v['tag']) for v in c.get('advanced',{}).get('vlans',[])]:
+            data=subprocess.check_output(['/usr/bin/ip','-4','neigh','show','dev',nic],text=True,timeout=3)
+            for line in data.splitlines():
+                parts=line.split()
+                if 'lladdr' in parts and parts[-1] in ('REACHABLE','STALE','DELAY','PROBE','PERMANENT'):
+                    rows.append(dict(interface=nic,host=parts[0],mac=parts[parts.index('lladdr')+1],state=parts[-1]))
+                    if len(rows)>=128:
+                        return rows
+    return rows
