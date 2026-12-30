@@ -1,4 +1,4 @@
-"""Offline regression tests for Build 13. No network or installed disk required."""
+"""Offline regression tests for Build 15. No network or installed disk required."""
 import copy
 import ipaddress as ip
 import unittest
@@ -53,16 +53,16 @@ class EdgeTests(unittest.TestCase):
             lease.parse(dict(env,router='192.168.0.1'))
         self.a['vlans'][0]['relay']='172.20.10.2'
         router.validate(self.c,self.nics)
-        self.assertIn('--dhcp-relay=172.20.30.1,172.20.10.2,eth2',router.lan.arguments(self.c))
-        self.assertIn('--port=0',router.lan.arguments(self.c))
+        self.assertIn('172.20.10.2',router.lan.settings(self.c)['relay'][0])
+        self.assertNotIn('dns',router.lan.settings(self.c))
 
     def test_local_dns(self):
         self.c['dns']=['192.168.44.1']
         self.a['records']=[dict(name='office.home.arpa',address='172.20.10.11')]
         router.validate(self.c,self.nics)
-        args=router.lan.arguments(self.c)
-        self.assertIn('--stop-dns-rebind',args)
-        self.assertIn('--host-record=office.home.arpa,172.20.10.11',args)
+        args=router.lan.settings(self.c)['dns'][1]
+        self.assertIn('private-address: 10.0.0.0/8',args)
+        self.assertTrue(any('office.home.arpa. 60 IN A 172.20.10.11' in v for v in args))
         self.a['records'][0]['name']='bad,host'
         with self.assertRaises(ValueError):
             router.validate(self.c,self.nics)
