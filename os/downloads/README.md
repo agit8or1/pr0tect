@@ -9,7 +9,7 @@ From the root of a checkout of **main**, run the command for the file you need. 
 | Fresh UEFI install | `python3 os/downloads/download.py iso` | `pr0tect-os-17.iso` |
 | Existing compatible lab appliance | `python3 os/downloads/download.py upgrade` | `pr0tect-17.p0u` |
 
-The [media parts](https://github.com/agit8or1/pr0tect/tree/694835c9028694a8ecb3b03b6a3d5473613a7d45/os/media) are stored separately to keep the Gateway source archive below the updater's 32 MiB limit. Individual parts cannot boot or upgrade an appliance.
+The [media parts](https://github.com/agit8or1/pr0tect/tree/694835c9028694a8ecb3b03b6a3d5473613a7d45/os/media) are stored separately to keep the Gateway source archive below the updater's 32 MiB limit. Individual parts cannot boot or upgrade an appliance. The exact media commit is retained in the integration history so downloads do not depend on a live feature branch. The files are excluded from the current source tree to preserve the Gateway archive size limit.
 
 - [SHA256SUMS](SHA256SUMS) and [lab public key](lab17.pub)
 - [Offline pfSense and OPNsense review](pr0tect-17-Migration-Review.html) — save the raw HTML locally and open it on a trusted workstation. Keep configuration backups out of Git.
