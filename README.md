@@ -56,7 +56,7 @@ These captures use the actual management interface with synthetic interfaces, co
 - **Field testing needed** — Hardware recovery, ISP failover, inspection coverage and feed freshness.
 - **Before production** — Independent security review, production signing, high availability and operational qualification.
 
-[Full OS milestones](os/ROADMAP.md) · [OS source](os/appliance/) · [Engineering standards](docs/ENGINEERING.md) · [Contribute](CONTRIBUTING.md)
+[Full OS milestones](os/ROADMAP.md) · [OS source](https://github.com/agit8or1/pr0tect/tree/main/os/appliance) · [Engineering standards](docs/ENGINEERING.md) · [Contribute](CONTRIBUTING.md)
 
 <details>
 <summary>Legacy Gateway compatibility and historical progress</summary>
