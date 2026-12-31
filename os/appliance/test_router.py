@@ -166,29 +166,72 @@ class RouterChecks(unittest.TestCase):
 
 class ManagementReachability(unittest.TestCase):
     def test_routed_scope_and_gateway(self):
-        addr=router.address('192.168.22.37/24')
-        gateway,sources=router.management_route(addr,'192.168.22.1',['10.20.30.0/24','100.64.10.12/32'])
-        self.assertEqual(str(gateway),'192.168.22.1')
+        addr=router.address('172.29.80.50/24')
+        gateway,sources=router.management_route(addr,'172.29.80.1',['10.20.30.0/24','100.64.10.12/32'])
+        self.assertEqual(str(gateway),'172.29.80.1')
         p=router.policy(None,('eth0',addr,sources))
-        self.assertIn('ip saddr 10.20.30.0/24 ip daddr 192.168.22.37 tcp dport 8443',p)
+        self.assertIn('ip saddr 10.20.30.0/24 ip daddr 172.29.80.50 tcp dport 8443',p)
         self.assertIn('ip daddr 100.64.10.12/32 tcp sport 8443',p)
-        self.assertIn('ip saddr 192.168.22.0/24',p)
+        self.assertIn('ip saddr 172.29.80.0/24',p)
         self.assertNotIn('0.0.0.0/0',p)
         self.assertNotIn('forward counter accept',p)
-        for gateway,sources in [('', ['10.0.0.1/32']),('192.168.22.37',['10.0.0.1/32']),
-            ('192.168.23.1',['10.0.0.1/32']),('192.168.22.1',['0.0.0.0/0']),
-            ('192.168.22.1',['8.8.8.8/32']),('192.168.22.1',['192.168.22.0/24']),
-            ('192.168.22.1',['10.0.0.0/8','10.0.0.1/32'])]:
+        for gateway,sources in [('', ['10.0.0.1/32']),('172.29.80.50',['10.0.0.1/32']),
+            ('172.29.81.1',['10.0.0.1/32']),('172.29.80.1',['0.0.0.0/0']),
+            ('172.29.80.1',['8.8.8.8/32']),('172.29.80.1',['172.29.80.0/24']),
+            ('172.29.80.1',['10.0.0.0/8','10.0.0.1/32'])]:
             with self.subTest(gateway=gateway,sources=sources),self.assertRaises(ValueError):
                 router.management_route(addr,gateway,sources)
 
+    def test_automatic_management_scope_covers_private_not_public(self):
+        for value in ('172.29.80.50/24','10.41.5.5/30','10.41.5.5/8','192.168.75.10/16'):
+            with self.subTest(value=value):
+                addr=router.address(value)
+                remote=router.private_management_sources(addr)
+                self.assertFalse(any(n.overlaps(addr.network) for n in remote))
+                self.assertEqual(set(ipaddress.collapse_addresses([addr.network,*remote])),
+                                 set(router.MANAGEMENT_PRIVATE))
+                self.assertLessEqual(len(remote),25)
+                gateway=next(host for host in addr.network.hosts() if host!=addr.ip)
+                g,sources=router.management_route(addr,str(gateway),list(map(str,remote)))
+                self.assertEqual(g,gateway)
+                self.assertEqual(sources,remote)
+                mgmt=('eth0',addr,sources)
+                self.assertEqual(set(router.mgmt_sources(mgmt)),set(router.MANAGEMENT_PRIVATE))
+                p=router.policy(None,mgmt)
+                for source in router.MANAGEMENT_PRIVATE:
+                    self.assertIn(f'iifname "eth0" ip saddr {source} ip daddr {addr.ip} tcp dport 8443',p)
+                    self.assertIn(f'iifname "eth0" ip saddr {source} ip daddr {addr.ip} icmp type echo-request',p)
+                    self.assertIn(f'oifname "eth0" ip saddr {addr.ip} ip daddr {source} icmp type echo-reply',p)
+                self.assertNotIn('0.0.0.0/0',p)
+                self.assertNotIn('forward counter accept',p)
+                self.assertNotIn('iifname "eth1"',p)
+        addr=router.address('172.29.80.50/24')
+        automatic=list(map(str,router.private_management_sources(addr)))
+        for bad in (automatic+['8.8.8.8/32'], automatic+['10.0.0.1/32'], automatic[::-1]):
+            with self.assertRaises(ValueError):
+                router.management_route(addr,'172.29.80.1',bad)
+        self.assertEqual(router.management_route(addr,'',[]),(None,()))
+        local=router.policy(None,('eth0',addr,()))
+        self.assertIn('ip saddr 172.29.80.0/24',local)
+        self.assertNotIn('100.64.0.0/10',local)
+
+    def test_auto_management_route_overlap_retains_safe_validation(self):
+        fixture=RouterChecks()
+        fixture.setUp()
+        addr=router.address('10.41.5.5/24')
+        scope=router.private_management_sources(addr)
+        # A management-only route must never take over a configured data
+        # interface. The console can apply the routing change separately.
+        with self.assertRaisesRegex(ValueError,'Use the local console'):
+            router.validate(fixture.c,fixture.nic,('eth0',addr,scope))
+
     def test_wan_recovery_exact_client(self):
-        addr=router.address('192.168.22.37/24')
+        addr=router.address('172.29.80.50/24')
         source=router.wan_admin_source('10.10.10.3')
         m=('eth0',addr,(source,),'wan')
         p=router.policy(None,m,bootstrap={'wan':'eth0'})
-        self.assertIn('ip saddr 10.10.10.3/32 ip daddr 192.168.22.37 tcp dport 8443',p)
-        self.assertNotIn('ip saddr 192.168.22.0/24',p)
+        self.assertIn('ip saddr 10.10.10.3/32 ip daddr 172.29.80.50 tcp dport 8443',p)
+        self.assertNotIn('ip saddr 172.29.80.0/24',p)
         self.assertIn('udp sport 67 udp dport 68',p)
         self.assertNotIn('forward counter accept',p)
         for value in ('0.0.0.0/0','10.0.0.0/8','127.0.0.1','224.0.0.1'):

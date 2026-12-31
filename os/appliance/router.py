@@ -15,6 +15,7 @@ SYS = Path('/sys/class/net')
 FLAG = Path('/proc/sys/net/ipv4/ip_forward')
 FILE = Path('/boot/router.json')
 PRIVATE = [ip.IPv4Network(x) for x in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')]
+MANAGEMENT_PRIVATE = (*PRIVATE, ip.IPv4Network('100.64.0.0/10'))
 
 
 def attr(path):
@@ -118,9 +119,22 @@ def address(s):
     return a
 
 
+def private_management_sources(iface):
+    """All private/VPN networks minus the directly connected management subnet."""
+    require(any(iface.network.subnet_of(n) for n in PRIVATE), 'Use a private management subnet')
+    return tuple(sorted(part for block in MANAGEMENT_PRIVATE for part in
+                        (block.address_exclude(iface.network) if iface.network.subnet_of(block) else (block,))))
+
+
 def management_route(iface, gateway, sources):
-    """Validate explicit return paths; never create a default route."""
-    require(type(sources) is list and len(sources)<=8, 'Use at most eight trusted source CIDRs')
+    """Validate return paths; never create a default route or accept a public CIDR."""
+    require(type(sources) is list and all(type(value) is str for value in sources),
+            'Invalid management source networks')
+    # Legacy profiles remain deliberately restricted to their saved sources.
+    # Only the exact deterministic automatic private scope may exceed eight
+    # entries (subtraction of a /30 from a /8 requires multiple prefixes).
+    auto=private_management_sources(iface)
+    require(len(sources)<=8 or sources==list(map(str,auto)), 'Invalid management source networks')
     require(type(gateway) is str, 'Invalid management gateway')
     if not gateway:
         require(not sources, 'A gateway is required for routed clients')
@@ -128,7 +142,7 @@ def management_route(iface, gateway, sources):
     g=ip.IPv4Address(gateway)
     require(g in iface.network and g not in (iface.ip,iface.network.network_address,iface.network.broadcast_address),
             'Management gateway must be a different on-link host')
-    allowed=PRIVATE+[ip.IPv4Network('100.64.0.0/10')]
+    allowed=MANAGEMENT_PRIVATE
     remote=[]
     for value in sources:
         require(type(value) is str,'Expected trusted IPv4 CIDR')
@@ -137,7 +151,7 @@ def management_route(iface, gateway, sources):
                 and not any(n.overlaps(x) for x in remote),
                 'Use distinct off-link private or VPN CGNAT source CIDRs')
         remote.append(n)
-    require(remote,'Enter the trusted remote network or client /32')
+    require(remote,'Routed management requires private source networks; save again in guided setup')
     return g,tuple(remote)
 
 
@@ -157,7 +171,13 @@ def wan_management(mgmt):
 
 def mgmt_sources(mgmt):
     if wan_management(mgmt): return mgmt[2]
-    return (mgmt[1].network,)+(mgmt[2] if len(mgmt)>2 else ())
+    remote=mgmt[2] if len(mgmt)>2 else ()
+    if remote and remote==private_management_sources(mgmt[1]):
+        # The automatic scope plus the local subnet covers these four ranges.
+        # Render a compact equivalent ingress/egress rule set. Return routes
+        # still exclude the on-link subnet to avoid diverting local traffic.
+        return MANAGEMENT_PRIVATE
+    return (mgmt[1].network,)+remote
 
 
 def links(c):
@@ -206,7 +226,7 @@ def validate(c, nics, mgmt=None):
     if mgmt and len(mgmt)>2:
         for remote in mgmt[2]:
             require(not any(remote.overlaps(x) for x in networks) and not any(remote.overlaps(address(z[1]).network) for z in edge.zones(c).values()),
-                    "Routed management sources overlap a configured network")
+                    "Routed management sources overlap a configured network. Use the local console for interface changes.")
     routes=c.get('static',[])
     require(type(routes) is list and len(routes)<=32,'At most 32 static routes')
     seen=set()

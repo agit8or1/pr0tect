@@ -69,6 +69,9 @@ def test_overview():
         assert page.evaluate("bytes(2**30)")=='1.0 GiB'
         page.evaluate("fixture.uptime+=8;fixture.nics[0].rx_bytes=8000000;render(fixture)")
         assert '8.00 Mbps' in page.inner_text('#healthGrid')
+        page.evaluate("fixture.nics[1].rx_bytes=null;render(fixture)")
+        assert 'Traffic counters unavailable' in page.inner_text('#healthGrid')
+        page.evaluate("fixture.nics[1].rx_bytes=0;render(fixture)")
         assert page.inner_text('#wanNodeAddress')=='192.168.44.2/24'
         assert 'Static' in page.inner_text('#wanNodeDetails')
         assert page.inner_text('#lanNodeAddress')=='10.44.10.1/24'
@@ -266,7 +269,7 @@ def test_offline_wizards():
         page.set_default_timeout(3000)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
-        page.evaluate("""()=>{window.ops=[];window.fixture={revision:1,uptime:10,role:'admin',mgmt:'eth0',address:'192.168.22.37/24',
+        page.evaluate("""()=>{window.ops=[];window.fixture={revision:1,uptime:10,role:'admin',mgmt:'eth0',address:'172.29.80.50/24',
             nics:['eth0','eth1'].map(name=>({name,mac:'52:54:00:00:00:0'+name.slice(-1),state:'up'})),
             inspection:{state:'Disabled'},services:{state:'Disabled',leases:[]},events:[],edge:{traffic:[]},mem:[]};
             window.fetch=async(url,r)=>{ops.push(JSON.parse(r.body).op);return {ok:true,json:async()=>fixture}}}""")
@@ -289,9 +292,9 @@ def test_offline_wizards():
         assert page.evaluate("read().advanced.dhcpWAN && read().lanIP===fixture.address")
         page.click('#gosetup');page.click('#wizard-services')
         page.check('#guided-dnsOn');page.fill('#guided-servers','192.0.2.53');page.click('#guideNext')
-        page.check('#guided-dhcpOn');page.fill('#guided-firstIP','192.168.22.50');page.fill('#guided-lastIP','192.168.22.99')
+        page.check('#guided-dhcpOn');page.fill('#guided-firstIP','172.29.80.60');page.fill('#guided-lastIP','172.29.80.99')
         page.click('#guideNext');page.click('#guideNext')
-        assert page.evaluate('read().dhcp.start')=='192.168.22.50'
+        assert page.evaluate('read().dhcp.start')=='172.29.80.60'
         page.click('#gosetup');page.click('#wizard-reputation')
         page.select_option('#guided-ipBlockMode','log');page.click('#guideNext')
         page.fill('#guided-ipBlockIngress','198.51.100.12/32');page.click('#guideNext');page.click('#guideNext')

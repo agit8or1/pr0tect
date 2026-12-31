@@ -141,18 +141,55 @@ class FirstRunRegression(TestCase):
         import router
         from types import SimpleNamespace
         net=SimpleNamespace(live=None,writable=contextlib.nullcontext)
-        with TemporaryDirectory() as d,patch.object(console,'MGMT',Path(d)/'management.json'),patch.object(router,'ports',return_value={'enp1s0':'52:54:00:00:00:01'}),patch.object(console.os,'sync'),patch('builtins.input',side_effect=['','192.168.22.37','','','y']),contextlib.redirect_stdout(io.StringIO()):
+        with TemporaryDirectory() as d,patch.object(console,'MGMT',Path(d)/'management.json'),patch.object(router,'ports',return_value={'enp1s0':'52:54:00:00:00:01'}),patch.object(console.os,'sync'),patch('builtins.input',side_effect=['','172.29.80.50','','','y']),contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(console.setup(net,router))
-            self.assertEqual(console.management_profile(router),dict(nic='enp1s0',mac='52:54:00:00:00:01',address='192.168.22.37/24',gateway='',sources=[]))
+            self.assertEqual(console.management_profile(router),dict(nic='enp1s0',mac='52:54:00:00:00:01',address='172.29.80.50/24',gateway='',sources=[]))
             self.assertIsNone(net.live)
             with patch.object(router,'ports',return_value={'enp1s0':'52:54:00:00:00:02'}):
                 self.assertIsNone(console.management_profile(router))
 
 
+    def test_management_gateway_needs_no_remote_cidr_input(self):
+        import router
+        from types import SimpleNamespace
+        net=SimpleNamespace(live=None,writable=contextlib.nullcontext)
+        with TemporaryDirectory() as d,patch.object(console,'MGMT',Path(d)/'management.json'),patch.object(router,'ports',return_value={'eth0':'52:54:00:00:00:01'}),patch.object(console.os,'sync'),patch('builtins.input',side_effect=['','172.29.80.50/24','172.29.81.1','172.29.80.1','y']) as answers,contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertTrue(console.setup_management(net,router))
+            self.assertEqual(answers.call_count,5)
+            self.assertNotIn('CIDRs',' '.join(str(call.args) for call in answers.call_args_list))
+            self.assertIn('Invalid management route',out.getvalue())
+            self.assertIn('all private LAN and VPN client networks',out.getvalue())
+            self.assertIn('Public source addresses are not included',out.getvalue())
+            self.assertIsNone(net.live)
+            saved=console.management_profile(router)
+            self.assertEqual(saved['gateway'],'172.29.80.1')
+            self.assertEqual(saved['sources'],list(map(str,router.private_management_sources(router.address(saved['address'])))))
+
+    def test_reconfigure_keeps_gateway_and_requires_confirmation(self):
+        import json,router
+        from types import SimpleNamespace
+        net=SimpleNamespace(live=None,writable=contextlib.nullcontext)
+        previous=dict(nic='eth0',mac='52:54:00:00:00:01',address='172.29.80.50/24',gateway='172.29.80.1',sources=['10.41.5.5/32'])
+        with TemporaryDirectory() as d,patch.object(console,'MGMT',Path(d)/'management.json'),patch.object(router,'ports',return_value={'eth0':previous['mac']}),patch.object(console.os,'sync'),contextlib.redirect_stdout(io.StringIO()) as out:
+            console.MGMT.write_text(json.dumps(previous))
+            with patch('builtins.input',side_effect=['','','','n']):
+                self.assertFalse(console.setup_management(net,router))
+            self.assertEqual(console.management_profile(router),previous)
+            self.assertIn('replaces the previously restricted remote source list',out.getvalue())
+            with patch('builtins.input',side_effect=['','','','y']):
+                self.assertTrue(console.setup_management(net,router))
+            self.assertEqual(console.management_profile(router)['gateway'],previous['gateway'])
+            self.assertGreater(len(console.management_profile(router)['sources']),8)
+            with patch('builtins.input',side_effect=['','','-','y']):
+                self.assertTrue(console.setup_management(net,router))
+            self.assertEqual(console.management_profile(router)['gateway'],'')
+            self.assertEqual(console.management_profile(router)['sources'],[])
+
+
 class OperatorGuideTests(TestCase):
     def test_read_only_help(self):
         import router
-        with patch.object(console,'management_profile',return_value=dict(nic='eth0',address='192.168.22.37/24',gateway='192.168.22.1',sources=['10.50.0.2/32'])),patch('builtins.input',side_effect=['2','','']),contextlib.redirect_stdout(io.StringIO()) as out:
+        with patch.object(console,'management_profile',return_value=dict(nic='eth0',address='172.29.80.50/24',gateway='172.29.80.1',sources=['10.50.0.2/32'])),patch('builtins.input',side_effect=['2','','']),contextlib.redirect_stdout(io.StringIO()) as out:
             console.operator_help(router)
         self.assertIn('10.50.0.2/32',out.getvalue())
         self.assertIn('TCP 8443',out.getvalue())

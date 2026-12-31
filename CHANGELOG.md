@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased appliance management onboarding
+
+- Remove manual remote-CIDR entry from single-interface guided setup; an optional on-link gateway automatically includes private LAN/VPN sources without adding a default route or opening WAN management.
+- Replace the browser Basic challenge with a branded HTTPS sign-in page, secure session cookie, retry guidance and existing MFA-gated token support. Add field help and clarify management troubleshooting.
+- Refresh the dashboard shell, forms, mobile navigation, setup guidance, status cards and unavailable telemetry states.
+- Add source, loopback HTTPS and Chromium regression coverage. No rebuilt ISO or release promotion; see [management setup and evidence](os/appliance/MANAGEMENT-SETUP.md).
+
 ## Build 27 expanded offline development draft — 2026-12-30
 
 - 450,215,936-byte standalone installer; expanded dependency-closed driver and firmware inventory, 768 MiB boot and fixed 512 MiB persistent data partitions.

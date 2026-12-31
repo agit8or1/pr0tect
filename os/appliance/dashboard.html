@@ -131,17 +131,113 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
  #healthGrid canvas{height:94px}
 }
 dialog{color:var(--ink);background:var(--panel);border:var(--border);border-radius:16px;width:min(580px,94vw);max-height:88vh;padding:22px;overflow:auto}dialog::backdrop{background:#020818b8}dialog summary{cursor:pointer;color:var(--blue);font-weight:650}dialog details{padding:13px 0;border-bottom:var(--border)}dialog .bar{margin:12px 0}dialog label{margin:8px 0}.hintWrap{position:relative;min-width:0;padding-right:29px}.hintButton{position:absolute;right:0;top:5px;border-radius:50%;padding:0;width:25px;height:25px;min-height:0;color:var(--blue)}.hintWrap small{display:block;padding:8px;color:var(--ink);background:var(--tint);border-radius:7px}.hintWrap [hidden],.hintWrap[hidden]{display:none}#guideError{color:var(--amber)}#guideBody p{overflow-wrap:anywhere;white-space:pre-line}
+
+/* Management workspace: a quieter operator shell, strong hierarchy and
+   consistent targets; all values remain populated by the live state renderer. */
+:root{--base:#10151e;--panel:#19212d;--rail:#141b26;--field:#111923;--line:#354253;--ink:#f1f5fa;--muted:#b0bdcb;--green:#58d8bd;--blue:#9ac4fc;--tint:#1b3b3c;--amber:#f8ca84;--danger:#efa2a2}
+:root.light{--base:#f2f5f9;--panel:#fff;--rail:#f9fbfd;--field:#f4f6f9;--line:#cbd5e0;--ink:#17243a;--muted:#4f6175;--green:#087766;--blue:#245eac;--tint:#dcf0eb;--amber:#985700;--danger:#a51e31}
+body{font-size:14px;line-height:1.55}
+header{gap:20px;padding:15px 26px;min-height:76px;box-shadow:0 2px 10px #0001}
+.brand{white-space:nowrap;gap:9px;font-size:23px;letter-spacing:-.7px}.brand svg{height:30px;width:30px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+#headerInfo{min-width:0;display:flex;flex:1;gap:6px;flex-direction:column;justify-content:center}
+#identity{max-width:none;font-weight:700;color:var(--ink);font-size:14px}#headerInfo small:last-child{font-size:11px}
+#headerActions{justify-content:flex-end;gap:8px}
+#headerActions button{padding:8px 12px;font-size:13px}
+#endSession{color:var(--muted)}
+nav{padding:12px 13px 22px;border-right:var(--border);scrollbar-width:thin}
+nav small{font-size:11px;letter-spacing:.6px;color:var(--muted);padding:21px 10px 7px;text-transform:uppercase}
+nav button{border-radius:7px;min-height:39px;padding:8px 10px;gap:11px}
+nav button.active{background:var(--tint);color:var(--green);box-shadow:inset 3px 0 var(--green)}
+nav button svg{width:17px;height:17px}
+#mobileNav{display:none}
+main{padding:26px 30px 40px;max-width:1680px}
+.titlebar{border-bottom:var(--border);padding-bottom:17px;margin-bottom:20px;gap:12px}
+h1{font-size:29px;letter-spacing:-.65px;font-weight:730}h2{font-size:17px;letter-spacing:-.12px}
+article,.card{border-radius:10px;box-shadow:none;padding:19px}
+article>h2,.bar h2{font-weight:700}
+#overview .card{padding:17px 15px;margin:0}
+#metrics{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;margin:0 0 20px}
+#metrics .card small{font-size:11px;letter-spacing:.25px;display:block;text-transform:none;font-weight:650}
+#metrics .card b{font-size:21px;line-height:1.3;margin-top:9px}
+#metrics .card svg{float:none;display:block;margin-bottom:7px;width:18px;height:18px}
+#onboard{background:var(--tint);border-color:var(--green);border-left:4px solid var(--green);padding:20px}
+#onboard .bar{margin-bottom:6px}#onboard h2{font-size:19px}#onboard p{max-width:840px;color:var(--ink)}
+#networkOverview{padding:0}
+#networkOverview .bar{padding:17px 18px 0;gap:8px}
+#networkTopology{gap:12px;margin:17px 18px 18px}
+#networkTopology>div{background:var(--field);border-radius:8px;padding:16px}
+#networkTopology .nodeLabel{font-size:12px;font-weight:700}
+#networkTopology strong{font-size:16px;margin-top:5px}
+#networkTopology small{line-height:1.5}
+#routingStatus{font-weight:700;padding:5px 10px;white-space:normal}
+#routingStatus.ok{background:var(--tint);border-color:var(--green)}
+#routingStatus.warn{color:var(--amber)}
+#summaryBar{border:var(--border);background:var(--panel);padding:12px 16px;margin-bottom:20px;gap:12px}
+#summaryBar #statusLink{border:var(--border)}
+#healthGrid{gap:16px}
+#healthGrid article{border:var(--border);background:var(--panel);margin-bottom:0}
+#healthGrid article:last-child{margin-bottom:0}
+#healthGrid{margin-bottom:20px}
+#healthGrid canvas{height:120px}
+#healthGrid canvas+div{font-weight:650;font-size:12px}
+table{font-size:13px}th{font-size:11px;letter-spacing:.4px;color:var(--muted)}td,th{padding:11px 12px}
+input,select,textarea{border-color:var(--line);border-radius:7px;font-size:14px}
+button{font-weight:600;border-radius:7px;min-height:36px}
+button.primary{background:var(--green);color:#092622;box-shadow:none}
+:root.light button.primary{color:white}
+button:disabled{opacity:.55}
+.hintWrap{padding-right:38px}.hintButton{height:30px;width:30px;min-height:30px;top:3px;background:var(--field)}
+.hintWrap small{margin-top:6px;padding:10px 12px;font-size:13px;line-height:1.45}
+#guideBody{display:grid;gap:10px}#guideBody label{margin:4px 0}
+#guide .bar:last-child{margin-top:20px;padding-top:12px;border-top:var(--border)}
+#setupChecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:8px;margin:0 0 18px}
+#setupChecks p{padding:12px;border:var(--border);background:var(--field);border-radius:8px;margin:0}
+#setupChecks p.ok{background:var(--tint)}
+#notice,#trial{padding:14px 16px;border-radius:9px}
+footer{font-size:12px;padding:12px 25px;gap:8px}
+@media(min-width:1001px){body{grid-template-columns:236px minmax(0,1fr)}header{position:sticky;top:0;z-index:4}nav{top:76px;max-height:calc(100vh - 76px);min-height:0}}
+@media(max-width:1170px){main{padding:22px 20px}#headerActions{gap:5px}#headerActions button{padding:7px 9px}}
+@media(max-width:1000px){
+ header{position:static;align-items:center;padding:13px 16px;gap:10px}
+ #headerInfo{flex:1;align-items:flex-end;text-align:right}
+ #headerActions{flex:1 0 100%;justify-content:flex-start;flex-wrap:wrap}
+ #mobileNav{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--rail);border-bottom:var(--border)}
+ #mobileNav label{white-space:nowrap}#mobileNav select{flex:1;margin:0;max-width:none}
+ nav{padding:5px 12px;overflow-x:auto;border-right:0}
+ nav button{width:auto;min-height:38px}
+ main{padding:18px 16px 25px}
+}
+@media(max-width:650px){
+ .brand{font-size:20px;gap:6px}
+ .brand svg{width:25px;height:25px}
+ #identity{font-size:12px;overflow-wrap:anywhere}
+ #headerInfo small:last-child{font-size:10px}
+ #headerActions button{font-size:12px;padding:6px 10px}
+ h1{font-size:24px}article,.card{padding:14px}
+ .titlebar{padding-bottom:12px;margin-bottom:16px}
+ #networkTopology{grid-template-columns:1fr;margin:12px}
+ #networkTopology>div{padding:12px}
+ #metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #metrics .card{padding:13px}#metrics .card b{font-size:18px}
+ #healthGrid canvas{height:90px}
+ #onboard{padding:14px}#onboard .bar{gap:12px}
+ #summaryBar{gap:8px}
+ #networkOverview .bar{padding:13px 12px 0}
+ #healthGrid{gap:12px}
+}
 </style>
-<header><div class=brand><span>pr<em>0</em>tect OS</span><small>LAB</small></div>
-<div class=row><small id=identity></small><small>Build BUILD_VALUE · Slot SLOT_VALUE</small><button id=openHelp>Help</button><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
+<header><div class=brand><span>pr<em>0</em>tect OS</span></div>
+<div id=headerInfo><span id=identity>Appliance management</span><small>Development build BUILD_VALUE · Slot SLOT_VALUE</small></div>
+<div class=row id=headerActions><button id=openHelp>Help</button><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
+<div id=mobileNav><label for=jumpTo>Go to</label><select id=jumpTo aria-label="Go to page"></select></div>
 <nav id=nav aria-label="Firewall management"></nav>
 <main><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Roll back</button><button class=primary id=keep>Keep changes</button></div></div></div>
 <div id=notice role=status></div><div class=titlebar><h1 id=heading>Overview</h1><div class=row><small id=sample></small><span id=fresh class=pill>Awaiting data</span></div></div>
 <button id=alarm aria-live=polite hidden></button>
 <section id=overview>
-<article id=onboard hidden><div class=bar><h2>Set up your firewall</h2><button class=primary id=startSetup>Start setup</button></div><p>No routing has been committed. Start with interface assignments, then review services and firewall policy.</p></article>
+<article id=onboard hidden><div class=bar><h2 id=onboardTitle>Set up your firewall</h2><button class=primary id=startSetup>Start setup</button></div><p id=onboardDetail>No routing has been committed. Start with interface assignments, then review services and firewall policy.</p></article>
 <article id=networkOverview hidden>
-<div class=bar><h2>Network at a glance</h2><button id=overviewInterfaces>Configure interfaces</button></div>
+<div class=bar><h2>Network overview</h2><div class=row><span id=routingStatus class=pill>Awaiting data</span><button id=overviewInterfaces>Configure interfaces</button></div></div>
 <div id=networkTopology>
 <div><span id=wanNodeLabel class=nodeLabel>WAN / upstream</span><strong id=wanNodeAddress>Unassigned</strong><small id=wanNodeDetails>Choose an upstream adapter</small></div>
 <div><span id=lanNodeLabel class=nodeLabel>LAN / private</span><strong id=lanNodeAddress>Unassigned</strong><small id=lanNodeDetails>Choose a private adapter</small></div>
@@ -175,7 +271,7 @@ dialog{color:var(--ink);background:var(--panel);border:var(--border);border-radi
 <div class=grid><article><h2>Add a user</h2><p>Sign in as the built-in admin at the appliance console. Select option 13, confirm the name and role, then enroll a passphrase and a six-digit authenticator code with the operator.</p>
 <small>Viewers can only open a read-only dashboard on the configured LAN. Administrators manage routing, policy and signed updates.</small></article>
 <article><h2>Two-factor authentication</h2><p>Use console option 10 to protect the owner. Every named operator needs a separate authenticator. Check the appliance clock before enrolling.</p>
-<small>Sign in at the console to open a temporary HTTPS session. Verify its fingerprint, then use the temporary credentials displayed there.</small></article></div>
+<small>Sign in at the console to open a temporary HTTPS session. Verify its fingerprint, then use the sign-in page. Use the enrolled owner password or the temporary token shown after local MFA.</small></article></div>
 </section>
 <section id=prefs hidden>
 <form id=prefsForm><article><div class=bar><h2>Appliance settings</h2><span id=editStatus class=pill>Saved</span></div>
@@ -231,7 +327,7 @@ dialog{color:var(--ink);background:var(--panel);border:var(--border);border-radi
 <label>Backup passphrase<input type=password autocomplete=new-password id=passphrase minlength=16></label>
 <button id=saveBackup>Download encrypted backup</button><input type=file id=backupFile accept=".p0b">
 <button id=restoreBackup>Restore as draft</button><button id=stageBackup>Stage offline standby</button></article><article><h2>Current management session</h2><div class=tiles id=accessInfo></div>
-<p>Choose option 3 on the local console. Verify the TLS fingerprint there before entering the temporary password. Access closes after 30 minutes.</p></article>
+<p>Choose option 3 on the local console. Verify the TLS fingerprint there before signing in. Access expires at the time shown on the console.</p></article>
 <div class=grid><article><h2>Shared LAN</h2><p>Enter the LAN device name. An existing LAN keeps its address. For first setup, enter the same private IPv4 address and prefix in Interfaces.</p></article>
 <article><h2>Optional interface</h2><p>Enter the unused port name and a separate private management subnet. Connect trusted administrators to that port.</p></article>
 <article><h2>Tagged VLAN</h2><p>Enter a device and VLAN ID like eth2.30. Tag that VLAN on the switch port and use a separate subnet. WAN ports cannot carry management.</p></article></div></section>
@@ -329,7 +425,7 @@ function show(id){
   b.classList.toggle('active',key===id);
   if(key===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
  }
- txt('heading',tabs[id]);
+ txt('heading',tabs[id]);$('jumpTo').value=id;
  if(id==='setup'&&state)paintSetup();
  $('editor').hidden=!['network','gateways','zones','security','services','aliases','firewall','nat'].includes(id)
 }
@@ -341,7 +437,9 @@ const groups={
 };
 for(const [group,keys] of Object.entries(groups)){
  const title=el('small');title.textContent=group;$('nav').append(title);
+ const options=el('optgroup');options.label=group;$('jumpTo').append(options);
  for(const key of keys){
+  options.append(new Option(tabs[key],key));
   const b=el('button');b.id='go'+key;b.append(icon(key),tabs[key]);
   b.onclick=()=>{show(key);window.scrollTo(0,0)};$('nav').append(b)
  }
@@ -351,6 +449,7 @@ $('theme').onclick=()=>{
  txt('theme',light?'Dark mode':'Light mode');
  if(state)paint(state)
 };
+$('jumpTo').onchange=()=>{$('go'+$('jumpTo').value).click()};
 show('overview');
 for(const [button,tab] of Object.entries({managePorts:'network',moreGateways:'gateways',moreServices:'services',moreAccess:'access',moreVPN:'zones'}))$(button).onclick=()=>$('go'+tab).click();
 
@@ -495,14 +594,20 @@ function paint(s){
  if(!c){
   series.clear();
   const panel=el('article'),heading=el('h2'),start=el('button');
-  heading.textContent='Configure your first WAN and LAN';
-  start.textContent='Open network settings';start.onclick=()=>$('gonetwork').click();
-  panel.append(heading,start);$('healthGrid').append(panel);return
+  heading.textContent='WAN traffic';
+  const detail=el('p');detail.textContent='No uplink is configured. Traffic monitoring will appear here after a WAN is configured and live counters are available.';
+  start.textContent='View interfaces';start.onclick=()=>$('gonetwork').click();
+  panel.append(heading,detail,start);$('healthGrid').append(panel);return
  }
  const current=new Set([c.wan,...(c.backups||[]).map(b=>b.nic)]);
  for(const nic of series.keys())if(!current.has(nic))series.delete(nic);
  [{nic:c.wan,gateway:c.gateway},...c.backups||[]].forEach(({nic,gateway},i)=>{
  const n=s.nics.find(n=>n.name===nic);if(!n)return;
+ if(![s.uptime,n.rx_bytes,n.tx_bytes].every(Number.isFinite)){
+  series.delete(nic);const panel=el('article'),title=el('h2'),detail=el('p');
+  title.textContent=(i?'Backup '+i:'Primary')+' / '+nic;detail.textContent='Traffic counters unavailable. Refresh and check the interface status.';
+  panel.append(title,detail);$('healthGrid').append(panel);return
+ }
  let list=series.get(nic)||[],last=list.at(-1);
  if(last&&(s.uptime-last.time>20||last.mac!==n.mac||s.uptime<last.time||n.rx_bytes<last.rx_bytes||n.tx_bytes<last.tx_bytes)){
   list=[];last=undefined
@@ -513,7 +618,7 @@ function paint(s){
  const a=el('article'),bar=el('div'),label=el('b'),badge=el('span'),info=el('small'),chart=el('canvas'),legend=el('div');
  bar.className='bar';legend.className='bar';label.textContent=(i?'Backup '+i:'Primary')+'  /  '+nic;
  const good=h?.samples[i]>=2,active=h?h.eligible?h.eligible.includes(i):h.active===i:!c.backups?.length;
- badge.textContent=n.state!=='up'?'Link down':!h&&c.backups?.length?'No telemetry':h&&h.samples[i]<=-3?'Unreachable':active?(h?.eligible?'Weighted':'Default route'):good?'Ready':'Checking';
+ badge.textContent=n.state!=='up'?(n.state==='down'?'Link down':'Link unknown'):!h&&c.backups?.length?'No telemetry':h&&h.samples[i]<=-3?'Unreachable':active?(h?.eligible?'Weighted':'Default route'):good?'Ready':'Checking';
  badge.className='pill '+(n.state==='up'&&(good||!h&&active)?'ok':'warn');
  bar.append(label,badge);info.textContent='Gateway  '+gateway+(h?'   ·   '+Math.abs(h.samples[i])+(h.samples[i]>0?' consecutive replies':' missed probes'):'');
  const palette=getComputedStyle(document.documentElement);
@@ -660,6 +765,8 @@ function networkOverview(s){
  txt('lanNodeAddress',c?.lanIP||'Unassigned');txt('lanNodeDetails',c?c.lan+' · Static · '+(l?.state||'unknown'):'Choose a private adapter');
  txt('adminNodeAddress',s.address||'Unavailable');txt('adminNodeDetails',s.mgmt?s.mgmt+' · '+(s.managementScope==='wan-recovery'?'Temporary WAN HTTPS':'Private HTTPS'):'Private management');
  label('wanNodeLabel',w?.state==='up');label('lanNodeLabel',l?.state==='up');label('adminNodeLabel',m?.state==='up');
+ const forwarding=s.forward===true?'Forwarding enabled':s.forward===false?(c?'Forwarding stopped':'Management only'):'Forwarding unknown';
+ txt('routingStatus',forwarding);$('routingStatus').className='pill '+(s.forward===true?'ok':s.forward===false&&!c?'':'warn');
  $('networkOverview').hidden=false;
  $('overviewInterfaces').textContent=s.role==='viewer'?'View interfaces':'Configure interfaces';
 }
@@ -701,15 +808,18 @@ function render(s,reset=false){
  lastSample=Date.now();txt('linkCount',s.nics.filter(n=>n.state==='up').length+' of '+s.nics.length+' links up');
  txt('sample','Updated '+new Date().toLocaleTimeString());txt('routes',s.routes||'No routes');txt('policy',s.policy);txt('mem',s.mem.join('\n'));
  txt('events',s.events.join('\n')||'No configuration changes');txt('recent',s.events.slice(0,4).join('\n')||'No configuration changes');
- $('metrics').replaceChildren();for(const [label,value] of [['Forwarding',s.forward?'Enabled':'Off'],['Masquerade',c?.nat?'On':'Off'],['Zone rules',c?.rules.length||0],['Port forwards',c?.forwards.length||0],['Uptime',Math.floor(s.uptime/3600)+'h '+Math.floor(s.uptime%3600/60)+'m']]){
- let a=el('div');a.className='card';let t=el('small'),b=el('b');t.textContent=label;b.textContent=value;if(label==='Forwarding')b.className=s.forward?'ok':'warn';
+ $('metrics').replaceChildren();for(const [label,value] of [['Forwarding',s.forward===true?'Enabled':s.forward===false?'Off':'Unknown'],['Masquerade',c?typeof c.nat==='boolean'?(c.nat?'On':'Off'):'Unknown':'Off'],['Zone rules',Array.isArray(c?.rules)?c.rules.length:c?'Unknown':0],['Port forwards',Array.isArray(c?.forwards)?c.forwards.length:c?'Unknown':0],['Uptime',Number.isFinite(s.uptime)?Math.floor(s.uptime/3600)+'h '+Math.floor(s.uptime%3600/60)+'m':'Unknown']]){
+ let a=el('div');a.className='card';let t=el('small'),b=el('b');t.textContent=label;b.textContent=value;if(label==='Forwarding')b.className=s.forward===true?'ok':'warn';
  const glyph={'Forwarding':'gateways','Masquerade':'nat','Zone rules':'firewall','Port forwards':'network','Uptime':'clock'};
  a.append(icon(glyph[label]),t,b);$('metrics').append(a)}
  $('ports').replaceChildren();for(const n of s.nics){
  const backup=c?.backups?.find(r=>r.nic===n.name);
  const role=n.name===c?.lan?(n.name===s.mgmt?'LAN + admin':'LAN'):n.name===s.mgmt?'Management':n.name===c?.wan?'WAN':backup?'Backup WAN':s.mgmt.startsWith(n.name+'.')?'VLAN parent':'Unused';
  const tr=el('tr');for(const val of [role,n.name,Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':n.name===s.mgmt?s.address:role==='WAN'?(s.wanPending?'—':c.wanIP):n.name===c?.lan?c.lanIP:backup?.address||'—',n.linkStatus||n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
- paintAdapters(s);paintDevices(s);$('onboard').hidden=!!s.config||s.role==='viewer'||s.managementScope==='wan-recovery';if(!$('setup').hidden)paintSetup();operations(s);
+ paintAdapters(s);paintDevices(s);$('onboard').hidden=!!s.config||s.role==='viewer'||s.managementScope==='wan-recovery';
+ const oneNic=s.nics.length<2;txt('onboardTitle',oneNic?'Management-only setup':'Set up your firewall');
+ txt('onboardDetail',oneNic?'Routing needs two separate network adapters. Management is available now. Add another adapter and use guided setup when you are ready.':'No routing has been committed. Use guided setup to assign interfaces, configure DNS and DHCP if needed, then review the firewall policy.');
+ txt('startSetup',oneNic?'View setup guide':'Start setup');if(!$('setup').hidden)paintSetup();operations(s);
  if(s.role==='viewer'||s.managementScope==='wan-recovery'){
   for(const key of ['preview','install','keep','undo','unguard','stageBackup','restoreBackup'])$(key).disabled=true;
   for(const btn of $('guards').children)btn.disabled=true
@@ -825,16 +935,45 @@ const manual={
  aliases:'Create named network or port groups and refer to them as @Name. Keep source members inside the selected zone. Check all references before deleting a group. Weekly schedules use UTC. Split overnight windows at midnight.',
  nat:'Masquerading translates LAN sources to the outgoing WAN address. Without translation the upstream router needs a return route. Each port forward permits inbound traffic. Limit sources, choose the correct WAN and use a stable LAN target. Port 8443 is reserved.',
  security:'Start IP reputation lists in Observe mode and review matches before blocking. Separate inbound sources and outbound destinations. DHCP and temporary WAN recovery are exempt. The offline CVE catalog provides reference data. Passive Suricata alerts require reviewed templates and monitored assets. Review a match before applying a temporary block.',
- access:'Console 3 opens private HTTPS on port 8443. Verify the fingerprint and use the enrolled admin password or the session token shown after MFA. For routed VPN access in single-NIC mode use console 9, enter the local gateway and the source IP seen by the appliance with /32. Console 15 opens WAN recovery for one IPv4 for up to 60 minutes. Sign out to close early. Network changes and upgrades require private access. Export a backup with a separate passphrase. Test restores on matching ports. Keys, credentials and leases are excluded.',
+ access:'Console 3 opens private HTTPS on port 8443. Verify the fingerprint and use the enrolled admin password or the session token shown after MFA. For routed VPN access in single-NIC mode use console 9, enter the local gateway; private LAN and VPN addresses are allowed automatically after saving. Public source addresses remain blocked. Console 15 opens WAN recovery for one IPv4 for up to 60 minutes. Sign out to close early. Network changes and upgrades require private access. Export a backup with a separate passphrase. Test restores on matching ports. Keys, credentials and leases are excluded.',
  people:'Use console 10 to enroll admin MFA. Check appliance time before pairing. Console 13 creates a named operator. Assign viewer for monitoring. Test another login before disabling an account. Keep local console access for recovery.',
  prefs:'Set the appliance name, site, refresh interval, session duration, console idle lock and alert thresholds. Save settings and check the displayed values. Existing sessions keep their original expiration.',
  devices:'Filter by observed neighbors and DHCP leases. Match a device by MAC and address. A stale neighbor can be offline. Static clients may have no DHCP lease.',
  alerts:'Open an event to inspect the affected service and time. Acknowledge after review. Acknowledgment does not repair a service. Verify recovery in Overview and export event history before troubleshooting or restarting.',
- diagnostics:'If HTTPS times out, check the session is open, NIC carrier, IP/prefix, bridge or VLAN, trusted source, return route and upstream access to TCP 8443. A password prompt indicates HTTPS is reachable. Inspect routes and policy counters. Packet logs show only logged matches.',
+ diagnostics:'If HTTPS times out, check the session is open, NIC carrier, IP/prefix, bridge or VLAN, trusted source, return route and upstream access to TCP 8443. A pr0tect sign-in page indicates HTTPS is reachable. Ping may be filtered by your upstream firewall even when HTTPS works. Inspect routes and policy counters. Packet logs show only logged matches.',
  migrate:'Export a configuration backup from the source firewall. Review the import report, map ports by MAC, and check unsupported features manually. Verify rules, NAT and services in isolation before applying. Preserve the source configuration for rollback.',
  updates:'Back up configuration and keep console access. Select a compatible signed .p0u bundle over private management. The inactive slot is verified before a trial restart. Confirm KEEP at the console only after checking the trial. If startup fails, boot the stable recovery entry. An installer ISO erases the target disk.'
 };
-const tips={wan:'Select the adapter facing your provider. The active management port cannot be WAN.',lan:'Select a separate trusted adapter. Match its MAC to the VM hardware.',wanAuto:'DHCP obtains the address and gateway from upstream. Leave static fields blank.',wanIP:'Use a host address with prefix, such as 192.0.2.10/24.',gateway:'Enter another host on the WAN subnet, such as 192.0.2.1.',lanIP:'Use a private host address with prefix. /24 is 255.255.255.0.',natEnabled:'Translate outgoing LAN addresses. This does not create allow rules.',dnsOn:'Listen for DNS queries on LAN. Required for the LAN DHCP server.',servers:'Comma-separated upstream resolver addresses outside LAN and management.',dhcpOn:'Enable only if this LAN has no other DHCP server.',firstIP:'First unused client IP inside LAN. Exclude the router.',lastIP:'Last client IP. Use at most 512 addresses.',leaseTime:'Lease duration in minutes, from 5 to 10080.',wgIP:'Choose a private tunnel subnet distinct from all local networks.',wgPort:'The UDP port peers connect to on the primary WAN.',dnsBlock:'Enter domain suffixes without URLs or wildcards.',ipBlockMode:'Observe records matches. Enforce drops matching packets.',ipBlockIngress:'IPv4 sources arriving on WAN. Use /32 for one address.',ipBlockEgress:'IPv4 destinations reached through WAN.',enabled:'Clearing routing also removes the saved network policy when confirmed.',source:'Use an IPv4 CIDR. /32 means one host.',dest:'Use a destination network or @alias.',external:'The incoming WAN port. 8443 is reserved.',internal:'The service port on the LAN host.',tag:'Use a VLAN ID from 1 to 4094.',public:'Paste only the remote WireGuard public key.'};
+const tips={wan:'Select the adapter facing your provider. The active management port cannot be WAN.',lan:'Select a separate trusted adapter. Match its MAC to the VM hardware.',wanAuto:'DHCP obtains the address and gateway from upstream. Leave static fields blank.',wanIP:'Use a host address with prefix, such as 192.0.2.10/24.',gateway:'Enter another host on the WAN subnet, such as 192.0.2.1.',lanIP:'Use a private host address with prefix. /24 is 255.255.255.0.',natEnabled:'Translate outgoing LAN addresses. This does not create allow rules.',dnsOn:'Listen for DNS queries on LAN. Required for the LAN DHCP server.',servers:'Comma-separated upstream resolver addresses outside LAN and management.',dhcpOn:'Enable only if this LAN has no other DHCP server.',firstIP:'First unused client IP inside LAN. Exclude the router.',lastIP:'Last client IP. Use at most 512 addresses.',leaseTime:'Lease duration in minutes, from 5 to 10080.',wgIP:'Choose a private tunnel subnet distinct from all local networks.',wgPort:'The UDP port peers connect to on the primary WAN.',dnsBlock:'Enter domain suffixes without URLs or wildcards.',ipBlockMode:'Observe records matches. Enforce drops matching packets.',ipBlockIngress:'IPv4 sources arriving on WAN. Use /32 for one address.',ipBlockEgress:'IPv4 destinations reached through WAN.',enabled:'Clearing routing also removes the saved network policy when confirmed.',source:'Use an IPv4 CIDR. /32 means one host.',dest:'Use a destination network or @alias.',external:'The incoming WAN port. 8443 is reserved.',internal:'The service port on the LAN host.',tag:'Use a VLAN ID from 1 to 4094.',public:'Paste only the remote WireGuard public key.',
+ optname:'Name displayed on the dashboard. Changing it does not rename DNS records or affect networking.',
+ optsite:'A short location label for this appliance.',optminutes:'Management closes automatically after this many minutes. Reopen from the console if needed.',
+ optidle:'Local console menu locks after this much inactivity.',optrefresh:'How often the dashboard requests fresh information.',
+ optmemory:'Raise a warning when observed memory usage reaches this percentage.',optfailures:'Alert after this many consecutive failed console sign-ins; the web session retains its separate attempt limit.',
+ passphrase:'Use a unique backup-encryption passphrase (at least 16 characters). Keep it safe; the appliance cannot recover it.',
+ probes:'Optional IPv4 health-check targets, in WAN priority order. Leave blank for normal gateway checks.',
+ wgEnabled:'Enable the WireGuard tunnel only after assigning a separate private subnet and configuring peers.',
+ inspectOn:'Enables approved passive Suricata alert rules. Alerts do not automatically block traffic.',
+ lookupCve:'Find a CVE by its identifier in the local catalog. A match does not prove the appliance is vulnerable.',
+ approveIDs:'Enter reviewed service template IDs, separated by commas. This changes which templates can alert.',
+ protocolRules:'Choose only protocols used in the monitored network. These stock groups generate passive alerts.',
+ migrationGateway:'If the imported gateway is not suitable for the target WAN, enter the correct on-link gateway.',
+ mapwan:'Match the imported upstream interface to a physical adapter or VM NIC here.',
+ maplan:'Match the imported private network to a different trusted adapter.',
+ migrationNAT:'Include only reviewed inbound port mappings. They explicitly permit matching incoming traffic.',
+ action:'Accept permits matching traffic. Drop blocks it. Earlier matching rules take precedence.',
+ proto:'Select the traffic protocol. Any matches all supported IP protocols.',
+ port:'Destination port or a named port group. Leave blank when no port match is required.',
+ via:'Choose the WAN interface for this rule or port mapping.',
+ schedule:'Choose a named time schedule, or leave blank for an always-active rule.',
+ log:'Record matching traffic for troubleshooting. Logging does not change the selected action.',
+ host:'Use a stable private destination address; for port forwards ensure it belongs to the LAN.',
+ mac:'Use the device MAC from inventory; reservations associate it with a stable IPv4 address.',
+ relay:'Optional upstream DHCP relay destination. Leave blank if no relay is needed.',
+ weight:'Relative traffic share for this WAN when weighted routing is enabled.',
+ severity:'Use a severity value from 0 to 10. This is review metadata, not automatic blocking.',
+ exposed:'Whether the matching service is exposed to untrusted traffic.',
+ exploited:'Whether exploitation is known, based on reviewed evidence.',
+ recommend:'A reviewed recommendation used for suggestions only; it never enables protection by itself.'};
 function addHint(field,key){
  const hint=tips[key];if(!hint||!field)return;
  field.title=hint;
