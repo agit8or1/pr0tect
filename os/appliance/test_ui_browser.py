@@ -30,12 +30,16 @@ def test_login():
         page.click('summary')
         assert 'certificate fingerprint' in page.inner_text('details')
         page.fill('#password','incorrect test password')
-        page.get_by_role('button',name='Sign in').click()
+        with page.expect_response(lambda r:r.url==f.url+'/login' and r.request.method=='POST') as login_response:
+            page.get_by_role('button',name='Sign in').click()
+        assert login_response.value.status==401,('Incorrect-credential response',login_response.value.status)
         page.get_by_role('alert').wait_for()
         assert 'Sign-in failed' in page.get_by_role('alert').inner_text()
         assert not page.input_value('#password')
         page.fill('#password',f.password)
-        page.get_by_role('button',name='Sign in').click()
+        with page.expect_response(lambda r:r.url==f.url+'/login' and r.request.method=='POST') as login_response:
+            page.get_by_role('button',name='Sign in').click()
+        assert login_response.value.status==303,('Correct-credential response',login_response.value.status)
         page.wait_for_selector('#gooverview')
         page.wait_for_function("document.querySelector('#fresh').textContent==='Live'")
         assert page.inner_text('#routingStatus')=='Management only'

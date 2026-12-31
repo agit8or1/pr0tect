@@ -107,6 +107,7 @@ class WebLogin(unittest.TestCase):
             status,h,body=f.request(headers={'Cookie':cookie})
             self.assertEqual(status,200)
             self.assertEqual(body,f.page)
+            self.assertEqual(f.request(headers={'Cookie':cookie,'Authorization':'Basic invalid','Sec-Fetch-Mode':'navigate'})[2],f.page)
             self.assertIn(f.token,h['Content-Security-Policy'])
             self.assertEqual(f.request('POST','/api','{}',{'Cookie':cookie,'Origin':f.url,'X-Token':f.token})[0],200)
             f.channel.sendall.assert_called_once_with(b'\0\0\0\x02{}')
@@ -136,6 +137,7 @@ class WebLogin(unittest.TestCase):
             self.assertNotIn('WWW-Authenticate',h)
             auth='Basic '+base64.b64encode(('admin:'+f.password).encode()).decode()
             self.assertEqual(f.request(headers={'Authorization':auth})[2],f.page)
+            self.assertIn('Sign in to management',f.request(headers={'Authorization':auth,'Sec-Fetch-Mode':'navigate'})[2])
 
     def test_mfa_gated_token_viewer_and_attempt_limit(self):
         with fixture(viewer=True) as f:

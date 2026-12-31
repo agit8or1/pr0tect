@@ -100,7 +100,7 @@ def make_handler(authority, page, token, channel, role, password, deadline, veri
             # Do not trigger a native browser Basic authentication popup.
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
-            self.send_header('Referrer-Policy', 'no-referrer')
+            self.send_header('Referrer-Policy', 'same-origin')
             self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; "
                              "script-src " + ("'nonce-" + token + "'" if data is page else "'none'") + "; connect-src 'self'; frame-ancestors 'none'; "
                              "base-uri 'none'; form-action 'self'")
@@ -126,8 +126,19 @@ def make_handler(authority, page, token, channel, role, password, deadline, veri
 
         def valid(self):
             nonlocal accepted
-            # Existing explicit API clients may supply Basic credentials, but
-            # the server never advertises Basic or requests a browser challenge.
+            # Prefer the form cookie, even if an older browser has cached
+            # Basic credentials for this origin. For browser navigations and
+            # fetches, require the form rather than reusing those credentials.
+            cookies=self.headers.get_all('Cookie', [])
+            if browser_session is not None and len(cookies)==1 and len(cookies[0])<=4096:
+                values=[part.strip().partition('=')[2] for part in cookies[0].split(';')
+                        if part.strip().partition('=')[0]==cookie_name]
+                if len(values)==1 and hmac.compare_digest(values[0].encode(),browser_session.encode()):
+                    return True
+            if 'Sec-Fetch-Mode' in self.headers or 'Sec-Fetch-Site' in self.headers:
+                return False
+            # Explicit API clients can still authenticate using Basic without
+            # any challenge. A browser form always uses the cookie instead.
             headers=self.headers.get_all('Authorization', [])
             if headers:
                 if len(headers)==1 and len(headers[0])<=1024:
@@ -139,13 +150,7 @@ def make_handler(authority, page, token, channel, role, password, deadline, veri
                         accepted=digest
                         return True
                 self.server.failures += 1
-                return False
-            cookies=self.headers.get_all('Cookie', [])
-            if browser_session is None or len(cookies)!=1 or len(cookies[0])>4096:
-                return False
-            values=[part.strip().partition('=')[2] for part in cookies[0].split(';')
-                    if part.strip().partition('=')[0]==cookie_name]
-            return len(values)==1 and hmac.compare_digest(values[0].encode(),browser_session.encode())
+            return False
 
         def size(self, maximum, minimum=1):
             values=self.headers.get_all('Content-Length', [])
@@ -179,7 +184,7 @@ def make_handler(authority, page, token, channel, role, password, deadline, veri
             if not hmac.compare_digest(fields['csrf'][0].encode(),login_token.encode()):
                 return self.reply(403,'Sign-in page expired. Reload and try again.')
             header='Basic '+base64.b64encode((fields['username'][0]+':'+fields['password'][0]).encode()).decode()
-            if not credential_matches(header,role,password,verifier):
+            if fields['username'][0]!=role or not credential_matches(header,role,password,verifier):
                 self.server.failures+=1
                 error=('Too many attempts. Reopen management at the console.' if self.server.failures>=8 else
                        'Sign-in failed. Check your username and credential, then try again.')
@@ -193,7 +198,7 @@ def make_handler(authority, page, token, channel, role, password, deadline, veri
             if self.path!='/': return self.reply(404,'Not found')
             if self.valid():
                 return self.reply(200,page)
-            return self.reply(401 if 'Authorization' in self.headers else 200,
+            return self.reply(401 if 'Authorization' in self.headers and not ('Sec-Fetch-Mode' in self.headers or 'Sec-Fetch-Site' in self.headers) else 200,
                               login_page(role,login_token,verifier))
 
         def do_POST(self):
