@@ -1,0 +1,61 @@
+name: Stage Build 28 verified binary as draft
+on:
+  push:
+    branches: [dev/stage-iso-28]
+    paths:
+      - '.github/workflows/stage-build-28.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pr0tect-os-build-28
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/dev/stage-iso-28'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Reconstruct and verify exact binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/pr0tect-media"
+          git -C "$RUNNER_TEMP/pr0tect-media" remote add origin https://github.com/agit8or1/pr0tect.git
+          git -C "$RUNNER_TEMP/pr0tect-media" fetch --depth=1 origin refs/heads/media/build-27
+          test "$(git -C "$RUNNER_TEMP/pr0tect-media" rev-parse FETCH_HEAD)" = d177d9f1717e9fceac94d41cdd127f9fffb589b7
+          old="$RUNNER_TEMP/pr0tect-os-27.iso"
+          : > "$old"
+          for i in $(seq 0 107); do
+            printf -v part '%03d' "$i"
+            git -C "$RUNNER_TEMP/pr0tect-media" show "FETCH_HEAD:os/media/pr0tect-os-27.iso.$part" >> "$old"
+          done
+          cat os/media28/r2/part.* > "$RUNNER_TEMP/media-delta.gz"
+          cat os/media28/build28/part.* > "$RUNNER_TEMP/delta28-bundle.tar"
+          python3 os/media28/reconstruct.py "$old" "$RUNNER_TEMP/media-delta.gz" os/media28/media-delta.json "$RUNNER_TEMP/base-r2.iso"
+          mkdir "$RUNNER_TEMP/build28-parts" "$RUNNER_TEMP/build28-tmp"
+          tar -xf "$RUNNER_TEMP/delta28-bundle.tar" -C "$RUNNER_TEMP/build28-parts"
+          python3 os/media28/restore28.py "$RUNNER_TEMP/base-r2.iso" "$RUNNER_TEMP/build28-parts" "$RUNNER_TEMP/build28-tmp" "$RUNNER_TEMP/pr0tect-os-28.iso"
+          cd "$RUNNER_TEMP"
+          printf '%s  %s\n' 6552aa87fbe92f5e4bb9039cfdadf0af7735395e38c9297fb221b3b40cc9b926 pr0tect-os-28.iso > SHA256SUMS-28
+          sha256sum -c SHA256SUMS-28
+      - name: Stage native ISO attachment (draft only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create os-build-28 "$RUNNER_TEMP/pr0tect-os-28.iso" "$RUNNER_TEMP/SHA256SUMS-28" \
+            --repo "$GITHUB_REPOSITORY" --target 83d93acc544c443b27c8c644ce1c131581c7119e --draft --prerelease \
+            --title "pr0tect OS Build 28 — installer and onboarding lab" \
+            --notes "HOLD: development image, not RC1. Do not publish or deploy to production. One-NIC private management and administrator-password login verified on an isolated VM. Full platform and installer qualification remains pending. Fresh installation on disposable blank disk only. See draft PR #22."
+          gh release view os-build-28 --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, (.assets[] | [.name,.size] | @tsv)'
+          mkdir "$RUNNER_TEMP/download-verification"
+          gh release download os-build-28 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-28.iso --dir "$RUNNER_TEMP/download-verification"
+          cd "$RUNNER_TEMP/download-verification"
+          sha256sum -c "$RUNNER_TEMP/SHA256SUMS-28"

@@ -1,0 +1,12 @@
+{
+  "iso_bytes": 454805504,
+  "iso_sha256": "da62d2e5f08db04be11bf7c9f6e795feee5a931588fcf35a1e19991d18fcd3f9",
+  "old_iso_sha256": "69802cc0cbcdcfec8619a6a12197423fb27bd3fc797779b599a0f257d70592c8",
+  "original_initrd_offset": 391168,
+  "original_initrd_bytes": 419215682,
+  "payload_offset": 393216,
+  "payload_bytes": 340062668,
+  "payload_sha256": "23dc42898628a40f0ac02a0a1f3a0e5c0225682fb8eaae50599417ae7cdfc7f6",
+  "delta_bytes": 99133901,
+  "delta_sha256": "a4815e2f8169ba915f472a4114a8d6ffb727d6ee236053abc3a52ff99c2df9c2"
+}
