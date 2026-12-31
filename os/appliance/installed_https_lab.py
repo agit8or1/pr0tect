@@ -6,6 +6,7 @@ parser.add_argument('--disk',required=True,help='Fresh extracted installer disk 
 parser.add_argument('--firmware-dir',required=True,help='SeaBIOS/QEMU firmware directory')
 parser.add_argument('--workdir',required=True,help='New disposable test output directory')
 parser.add_argument('--port',type=int,default=18443)
+parser.add_argument('--chromium',help='Optional local Chromium executable for live UI tests')
 args=parser.parse_args()
 work=Path(args.workdir)
 work.mkdir(exist_ok=False)
@@ -63,3 +64,21 @@ with pexpect.spawn('qemu-system-x86_64',opts,encoding='utf-8',codec_errors='repl
         assert status==200 and isinstance(json.loads(body),dict) and 'error' not in json.loads(body)
         print('State keys:', ', '.join(sorted(json.loads(body))),flush=True)
         print('PASS live state endpoint',flush=True)
+
+    if args.chromium:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser=p.chromium.launch(executable_path=args.chromium,args=['--disable-dev-shm-usage','--no-proxy-server',f'--host-resolver-rules=MAP 10.0.2.15 127.0.0.1:{args.port}'])
+            page=browser.new_page(ignore_https_errors=True,http_credentials={'username':'admin','password':pw},viewport={'width':1280,'height':768})
+            errors=[]
+            page.on('pageerror',lambda e:errors.append(str(e)))
+            with page.expect_response(lambda r:r.url.endswith('/api') and r.status==200,timeout=20000) as response:
+                page.goto('https://10.0.2.15:8443/',wait_until='domcontentloaded',timeout=30000)
+            data=response.value.json()
+            # The live appliance exposes its actual physical NIC, rather than stub telemetry.
+            assert 'eth0' in str(data['nics']) and data['address']=='10.0.2.15/24'
+            page.click('#gonetwork')
+            assert 'eth0' in page.locator('body').inner_text()
+            assert not errors,errors
+            print('PASS real browser dashboard API, network tab and NIC display',flush=True)
+            browser.close()
