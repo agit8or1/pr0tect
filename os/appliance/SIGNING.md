@@ -1,8 +1,14 @@
-# Development signing and GitHub delivery
+# Development media and RC signing policy
 
-Do not install builds 33–35 to fix update compatibility. They trust an unavailable temporary authority. No compatible update can be issued without the original signer. Leave the existing installation running until a newly enrolled cohort has passed a real upgrade and rollback test.
+Do not install builds 33–36 to fix update compatibility. They trust an unavailable temporary authority. No compatible update can be issued without the original signer. Leave the existing installation running until a newly enrolled cohort has passed a real upgrade and rollback test.
 
-## One-time enrollment on the trusted owner workstation
+## Unsigned pre-RC development ISO distribution (owner-authorized)
+
+Signing enrollment is deferred until RC qualification. Publish numbered unsigned fresh-install development ISOs with SHA256SUMS, exact source, isolated install/boot and regression evidence, and independent GitHub binary readback. Use disposable blank lab disks only; never overwrite an existing installation. The unsigned-media workflow must preserve the inherited update public key and existing signature verification. Do not generate or publish unsigned .p0u files, replace trust, or publish a signed-channel manifest without an approved signing authority. These ISO artifacts are not RC or production releases. Checksums detect corruption; they are not signatures.
+
+The paired signing workflow below remains gated and separate. No enrollment or private-key request is needed for unsigned development ISO packaging.
+
+## One-time enrollment on the trusted owner workstation (RC qualification)
 
 Use Git Bash with OpenSSL 3 and authenticated GitHub CLI as agit8or1. Review enroll_signer.sh before running it. Run it from a local copy of the development branch with a separate encrypted backup drive available.
 
@@ -15,7 +21,7 @@ Review the exact code submitted for each signing job before approving the enviro
 
 ## Publishing
 
-Increment media_version in build.sh for each new development image. The paired workflow needs the existing hash-verified lab base archives. Missing inputs or missing signing credentials must block publication. Every generated package targets older builds of the same authority. A same-version reinstall through Updates is rejected.
+Increment media_version in build.sh for each new development image. The paired workflow needs the existing hash-verified lab base archives. Missing inputs or missing signing credentials must block paired/signed publication; the separately verified unsigned installer workflow does not require signing credentials. Every generated package targets older builds of the same authority. A same-version reinstall through Updates is rejected.
 
 After the image and signed payload pass verification and UEFI checks, the workflow uploads separate ISO, .p0u and SHA256SUMS artifacts with 90-day retention. The development channel publishes digest-addressed parts and manifest together on pr0tect-lab-channel. In private administration, select Updates, Development, then Check GitHub for updates. The browser downloads from GitHub, the appliance verifies the package, and the owner confirms the trial in private HTTPS. Local file upload is also supported. Stable stays on main and requires separate release qualification.
 
