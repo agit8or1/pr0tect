@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import resource
+import signal
 import subprocess
 import time
 import lan
@@ -102,6 +103,18 @@ def limit():
     resource.setrlimit(resource.RLIMIT_FSIZE,(4194304,4194304))
 
 
+def startup_failure(returncode):
+    """Bounded diagnostics without exposing child logs or weakening policy."""
+    if returncode == -signal.SIGILL:
+        return ('Suricata stopped with an illegal instruction. Inspect CPU compatibility '
+                'and package integrity; inspection was not activated.')
+    if returncode is None:
+        return 'Suricata did not become ready before the startup deadline.'
+    if returncode < 0:
+        return f'Suricata exited on signal {-returncode}; inspection was not activated.'
+    return f'Suricata exited before becoming ready (status {returncode}).'
+
+
 def start(c):
     if not c or 'inspect' not in c.get('advanced',{}):
         return None
@@ -126,10 +139,16 @@ def start(c):
         for _ in range(150):
             if proc.poll() is not None:
                 break
-            if EVENTS.is_file() and re.search(r'^Uid:\s+65532\s+65532\s',Path('/proc',str(proc.pid),'status').read_text(),re.M):
-                return proc
+            if EVENTS.is_file():
+                try:
+                    status = Path('/proc', str(proc.pid), 'status').read_text()
+                except FileNotFoundError:
+                    # The child may exit between the poll and procfs read.
+                    break
+                if re.search(r'^Uid:\s+65532\s+65532\s', status, re.M) and proc.poll() is None:
+                    return proc
             time.sleep(.1)
-        raise ValueError('Suricata startup failed')
+        raise ValueError(startup_failure(proc.poll()))
     except Exception:
         lan.stop(proc)
         raise
