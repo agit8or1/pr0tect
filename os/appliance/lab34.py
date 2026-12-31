@@ -62,7 +62,7 @@ with gzip.open('disk.gz','rb') as f, open('disk.raw','xb') as disk:
 Path('disk.gz').unlink()
 fat='disk.raw@@1048576'
 run('mcopy','-i',fat,'::/A/initrd','slot.gz')
-files={key:(src/key).read_bytes() for key in ('dashboard.html','console.py','control.py','ui.py')}
+files={key:(src/key).read_bytes() for key in ('dashboard.html','console.py','control.py','ui.py','edge.py','tunnels.py')}
 revise('slot.gz','new.gz',dict(files,**{'trust.pem':public},version=f'{version}\n'.encode()))
 run('mcopy','-o','-i',fat,'new.gz','::/A/initrd')
 run('mcopy','-i',fat,'::/A/initrd','check.gz')
