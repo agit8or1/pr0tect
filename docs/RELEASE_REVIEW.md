@@ -1,13 +1,13 @@
 # Candidate for independent review
 
-[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/0d0d2e54d908a329d4324d2272adfc09126bfc95) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
+[Build inventory](build-subject.json) · [Source revision](https://github.com/agit8or1/pr0tect/commit/3c15bd86ef7d3a6fcc26b5d2ff490e7fa7b881b7) · [Verification runs](https://github.com/agit8or1/pr0tect/actions/workflows/verification.yml) · [Release findings](OPERATIONS.md#build-review)
 
 **Hold.** No independent assessor has signed findings for this candidate. The build is for isolated testing. The package identity covers tracked application files, examples and pinned runtime requirements. It excludes tests, local state, certificates, documentation and generated reports.
 
 | Identity | SHA-256 |
 | --- | --- |
-| Package file table | `beb1bd98613066359a2cceaa031c783d3965db17c6e8a7add13b33bfc6cf2c31` |
-| Canonical review subject | `529817a0cde590a9196ae7e464b025c3a9218a3238d68d04e12d33717444216a` |
+| Package file table | `12835c702315ac3daa2db7dd8124a0952490cffd3d99a7075a1294a91740066a` |
+| Canonical review subject | `71477700030b2c99dad659bfb3c133ab27f236b9734257a2d3278356e0fd44c4` |
 
 ## Review scope
 
@@ -77,3 +77,5 @@ Review [new TLS upload validation](WEB_SERVICES.md#add-an-https-service) for str
 Review [resuming a paused service in monitoring](WEB_SERVICES.md#pause-and-resume-a-service) for explicit confirmation of reduced enforcement, unchanged route identity and rules, failure atomicity, staged-update exclusion, protocol validation and durable recovery. Confirm the administrator understands that policy violations will be forwarded until blocking is explicitly enabled again. Automated fixture observations are not independent findings.
 
 Review [custom destination health paths](WEB_SERVICES.md#health-path-compatibility) for literal-path restrictions, credential-free HEAD to the fixed private destination with hostname and TLS validation, default storage compatibility, atomic paused changes, unchanged forwarding/inspection, encrypted recovery and incompatible software selection. Confirm administrators can identify a safe HEAD endpoint and understand that successful health checks neither test client access nor prove application security. No independent findings are implied.
+
+Review the [bounded upstream request write change](../pr0tect/transport.py) for complete serialization, unchanged HTTP framing and filtering, authorization immediately before the first write, per-client session ownership and closure on denial or error, and bounded body size. Verify the performance evidence independently; the batching fixture does not establish sustained capacity.
