@@ -1,4 +1,4 @@
-"""Exercise one-shot A/B boot selection on a *copy* of the exact Build 31 disk.
+"""Exercise one-shot A/B boot selection on a *copy* of the exact Build 31 or 32 disk.
 
 The copied B slot is identical to A; no signing key is used or bypass added to
 the appliance. This is a boot-state test, not an authenticated upgrade test.
@@ -13,7 +13,8 @@ import subprocess
 
 import pexpect
 
-EXPECTED = 'a421d94b508fa5f9e13cd9beca34f877c7bf29a6cb3820195465eed5016ada67'
+EXPECTED = {31: 'a421d94b508fa5f9e13cd9beca34f877c7bf29a6cb3820195465eed5016ada67',
+            32: 'e0a8962fadd25f39bfe900ac521717eb5ef053116b2aaa31d63fbf854001aee5'}
 
 
 def main():
@@ -21,9 +22,11 @@ def main():
     parser.add_argument('--disk', required=True, type=Path)
     parser.add_argument('--firmware-dir', required=True)
     parser.add_argument('--workdir', required=True, type=Path)
+    parser.add_argument('--build', type=int, choices=tuple(EXPECTED), default=31)
     args = parser.parse_args()
     with args.disk.open('rb') as f:
-        assert hashlib.file_digest(f, 'sha256').hexdigest() == EXPECTED
+        if hashlib.file_digest(f, 'sha256').hexdigest() != EXPECTED[args.build]:
+            raise ValueError('Not the exact selected lab disk')
     args.workdir.mkdir(exist_ok=False)
     disk = args.workdir / 'disposable.raw'
     shutil.copyfile(args.disk, disk)
@@ -59,7 +62,7 @@ def main():
             # No terminal log retained: a generated disposable password is entered below.
             guest.expect_exact('serial 115200')
             guest.send('\x1b[B\r')
-            guest.expect_exact(f'build 31 | slot {slot} | stable {stable}')
+            guest.expect_exact(f'build {args.build} | slot {slot} | stable {stable}')
             def send(prompt,value):
                 guest.expect_exact(prompt)
                 guest.sendline(value)

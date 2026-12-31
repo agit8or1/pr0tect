@@ -1,0 +1,62 @@
+name: Exact Build 32 boot-state qualification
+on:
+  push:
+    branches: [dev/expanded-media-27]
+    paths:
+      - 'os/appliance/boot_rollback_lab.py'
+      - '.github/workflows/build32-boot-state.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  boot-state:
+    if: github.ref == 'refs/heads/dev/expanded-media-27'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 77a4008d6780f7de8ed371c1425204a7a9567189
+          path: stage32
+          sparse-checkout: os/media32
+          persist-credentials: false
+      - name: Install disposable VM tooling
+        run: |
+          set -euo pipefail
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$sources"
+          opts=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${opts[@]}" update -qq
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends xdelta3 mtools qemu-system-x86 python3-pexpect
+      - name: Recover the exact already-tested ISO and disk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/base31" "$RUNNER_TEMP/recovered32"
+          gh run download 52999266631 --repo "$GITHUB_REPOSITORY" --name pr0tect-os-31-lab --dir "$RUNNER_TEMP/base31"
+          cd "$RUNNER_TEMP/recovered32"
+          printf '%s  %s\n' 7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654 "$RUNNER_TEMP/base31/pr0tect-os-31.iso" | sha256sum -c -
+          /usr/bin/python3 "$GITHUB_WORKSPACE/stage32/os/media32/recover.py" "$RUNNER_TEMP/base31/pr0tect-os-31.iso"
+          printf '%s  %s\n' 24a0f639590f5ac8e66426b597fdde01c22db94844547162cae8e56a528b4dd0 pr0tect-os-32.iso e0a8962fadd25f39bfe900ac521717eb5ef053116b2aaa31d63fbf854001aee5 disk.raw | sha256sum -c -
+          test "$(stat -c %s pr0tect-os-32.iso)" = 455663616
+          test "$(stat -c %s disk.raw)" = 1343225856
+      - name: Exercise one-shot rollback and commit on an expendable disk copy
+        run: |
+          set -euo pipefail
+          umask 077
+          report=$(mktemp)
+          trap 'rm -f "$report"' EXIT
+          if ! /usr/bin/python3 os/appliance/boot_rollback_lab.py --build 32 --disk "$RUNNER_TEMP/recovered32/disk.raw" --firmware-dir /usr/share/qemu --workdir "$RUNNER_TEMP/rollback32" >"$report" 2>&1; then
+            grep -E '^PASS |^BOOT ROLLBACK LAB PASSED' "$report" || true
+            echo 'Exact Build 32 boot-state check failed; reproduce in an isolated VM. Guest console is not published.'
+            exit 1
+          fi
+          grep -E '^PASS |^BOOT ROLLBACK LAB PASSED' "$report"
+          printf '%s  %s\n' e0a8962fadd25f39bfe900ac521717eb5ef053116b2aaa31d63fbf854001aee5 "$RUNNER_TEMP/recovered32/disk.raw" | sha256sum -c -
+          echo 'Identical slot clone only; not a positive signed upgrade, not Secure Boot, not RC1 approval.'
