@@ -268,6 +268,7 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 @media(max-width:1000px){#headerActions{flex-wrap:wrap}#settingsSearch{min-width:124px}#settingsSearch small{display:none}#healthGrid canvas{height:115px}}
 @media(max-width:650px){#setupStepList{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboardActions small{display:none}#editor{position:static}.titlebar h1{font-size:24px}#metrics .card b{font-size:19px}#settingsResults button small{display:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.tableWrap{max-width:100%;overflow:auto}#clientStatus,#clientText{overflow-wrap:anywhere;white-space:pre-wrap}
 #sessionStrip{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0;font-size:.9rem}
 #factorJump{color:var(--amber);margin-left:auto}
 #networkTopology>div:has(.nodeLabel.ok){border-left:4px solid var(--green);background:linear-gradient(115deg,var(--tint),transparent)}
@@ -392,7 +393,20 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 <article><div class=bar><h2>Current leases</h2><small>Cleared on appliance restart</small></div><div class=scroll><table><thead><tr><th>Client MAC</th><th>IPv4 address</th><th>Expires</th></tr></thead><tbody id=leases></tbody></table></div></article></section>
 <section id=aliases hidden><article><div class=bar><h2>Network aliases</h2><button id=addAlias>+ Add alias</button></div><p>Give each group a unique name. Enter networks separated by commas. Use @Name in a firewall source or destination to match any member.</p><div id=groups></div><div class=bar><h2>Port aliases</h2><button id=newPortGroup>+ Group</button></div><div id=portGroups></div>
 <div class=bar><h2>Weekly schedules · UTC</h2><button id=newSchedule>+ Schedule</button></div><p>Days use Sun,Mon,Tue,Wed,Thu,Fri,Sat. Times are 24-hour UTC. Use separate rules for overnight periods. Verify the appliance clock before use.</p><div id=schedules></div></article></section>
-<section id=zones hidden>
+<section id=zones hidden><article><div class=bar><h2>VPN setup</h2><button id=vpnNetwork>Configure WAN and LAN</button></div>
+<div class=row><button id=startWireGuard>WireGuard wizard</button><button id=startOpenVPN>OpenVPN wizard</button><button id=startIPsec>IPsec wizard</button></div>
+<p id=vpnPrereq></p></article>
+<article><h2>VPN engine status</h2><div id=vpnEngines class=tiles></div><h3>WireGuard peer activity</h3>
+<div class=tableWrap><table><thead><tr><th>Peer address</th><th>Last handshake (UTC)</th><th>Received</th><th>Sent</th><th>Client</th></tr></thead><tbody id=peerActivity></tbody></table></div>
+<details open><summary>Public key activity</summary><pre id=vpnPeerActivity></pre></details><p>Running means the process and interface exist. A handshake is historical evidence. Verify permitted traffic to confirm connectivity.</p></article>
+<article><h2>WireGuard client setup</h2>
+<p>1. <a href="https://www.wireguard.com/install/" rel="noopener noreferrer" target="_blank">Get WireGuard ↗</a> and create an empty tunnel on the client. Keep its private key on that device.</p>
+<p>2. Use the wizard to register the client public key and a unique tunnel address. Review and apply the draft.</p>
+<p>3. Select a saved peer above. Enter the reachable server address and routed networks. Paste the generated settings into the client, retaining its existing PrivateKey line.</p>
+<div class=fields><label>Server DNS name or IPv4<input id=clientEndpoint autocomplete=off></label><label>Allowed IPv4 networks<input id=clientRoutes placeholder="192.168.10.0/24"></label></div>
+<p id=clientStatus role=status></p><pre id=clientText></pre><button id=saveClient hidden>Download client settings (.txt)</button>
+<p>OpenVPN and IPsec currently support fixed peers. Their settings below describe the remote gateway, not a remote-access account.</p></article>
+
 
 <article><h2>WireGuard</h2><label><input id=wgEnabled type=checkbox> Listen on the primary WAN</label>
 <p>Allow only trusted peers. Each peer owns one /32. Use VPN as the source zone for traffic rules. The private key stays on the appliance boot volume.</p>
@@ -405,7 +419,7 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 <label>Peer WAN IPv4<input id=ovHost></label><label>Local tunnel IPv4 /30<input id=ovIP placeholder="172.18.1.1/30"></label><label>Peer SHA-256 fingerprint<input id=ovPin></label></div></article>
 <article><h2>IPsec · IKEv2</h2><p>Fixed peer · UDP 500 and 4500, ESP · Zone IPSEC. Set the shared key on both consoles with option 17.</p>
 <label><input id=ikeOn type=checkbox> Enable IPsec</label><div class=fields><label>Peer WAN IPv4<input id=ikeHost></label><label>Local tunnel IPv4 /30<input id=ikeIP placeholder="172.18.2.1/30"></label></div></article>
-<article><h2>VPN engine status</h2><div id=vpnEngines class=tiles></div><h3>WireGuard peer activity</h3><pre id=vpnPeerActivity></pre><p>Running means the process and interface exist. Test allowed traffic before relying on the link.</p></article></section>
+</section>
 <section id=security hidden><article><h2>IP reputation policy</h2><p>Manual WAN IPv4 blocklists. Observe matches before enabling enforcement. Applies before regular forwarding, DNS and VPN rules; DHCP and explicitly opened WAN recovery remain accessible.</p>
 <label>Mode<select id=ipBlockMode><option value="">Off</option><option value=log>Observe / log only</option><option value=block>Enforce / block</option></select></label>
 <div class=fields><label>Inbound source CIDRs<textarea id=ipBlockIngress placeholder="198.51.100.0/24"></textarea></label><label>Outbound destination CIDRs<textarea id=ipBlockEgress placeholder="203.0.113.10/32"></textarea></label></div>
@@ -865,10 +879,12 @@ function render(s,reset=false){
  txt('history',s.health?.history.join('\n')||'No recent gateway events');
  txt('wanLease',s.wanPending?'WAN DHCP pending · LAN only; retry from console':s.edge.lease==null?'':s.edge.lease?'WAN DHCP lease · '+s.edge.lease+' seconds remaining':'WAN lease lost · reapply from Interfaces');paintTraffic(s);txt('wgPublic',s.edge.vpn?'Public key · '+s.edge.vpn:'Tunnel off');txt('sensorReport',JSON.stringify(s.inspection,null,2));
  txt('repEvents',(s.edge.reputationEvents||[]).join('\n')||'No recent reputation events');
- $('vpnEngines').replaceChildren();
+ renderVpnPeers(s);$('vpnEngines').replaceChildren();
  for(const [name,key] of [['WireGuard','wireguard'],['IPsec / IKEv2','ipsec'],['OpenVPN','openvpn']]){
   const e=s.edge.vpnEngines?.[key],card=el('div'),label=el('small'),value=el('b');card.className='card';label.textContent=name;
-  value.textContent=!e?'Unknown':e.running?'Running':e.configured?'Configured / unavailable':e.engine?'Engine installed · not configured':'Not installed';card.append(label,value);$('vpnEngines').append(card);
+  value.textContent=!e?'Unknown':e.running?'Running':e.configured?'Configured / unavailable':e.engine?'Engine installed · not configured':'Not installed';const cfg=s.config?.advanced?.[key==='wireguard'?'vpn':key],detail=el('small');
+  detail.textContent=!cfg?'':key==='wireguard'?cfg.address+' · UDP '+cfg.listen+' · '+cfg.peers.length+' peers':(cfg.role||'IKEv2')+' · '+cfg.endpoint+' · peer state unavailable';
+  card.append(label,value,detail);$('vpnEngines').append(card);
  }
  txt('vpnPeerActivity',(s.edge.vpnPeers||[]).map(p=>p.publicKey.slice(0,12)+'…  '+(p.lastHandshake?new Date(p.lastHandshake*1000).toISOString():'Never connected')+'  RX '+bytes(p.rx)+'  TX '+bytes(p.tx)).join('\n')||'No observed tunnel handshakes');
  txt('neighbors',(s.neighbors||[]).map(n=>[n.interface,n.host,n.mac,n.state].join('  ')).join('\n')||'No observed neighbors');
@@ -1187,6 +1203,52 @@ function visibility(){
   const f=$('guided-'+key);if(f)f.closest('.hintWrap').hidden=key==='servers'?!values.dnsOn:key==='gateway'||key==='wanIP'?values.wanAuto:!values.dhcpOn
  }
 }
+$('vpnNetwork').onclick=()=>$('gonetwork').click();
+for(const [id,key] of [['startWireGuard','wireguard'],['startOpenVPN','openvpn'],['startIPsec','ipsec']]){
+ $(id).onclick=()=>openFlow(key)
+}
+let clientRevision='';
+function resetClient(){
+ txt('clientText','');txt('clientStatus','');$('saveClient').hidden=true
+}
+for(const id of ['clientEndpoint','clientRoutes'])$(id).oninput=resetClient;
+function clientSettings(peer){
+ resetClient();
+ const vpn=state.config?.advanced?.vpn,server=state.edge.vpn;
+ if(!vpn?.peers.some(x=>x.public===peer.public&&x.address===peer.address)||!server||state.role!=='admin'||state.managementScope!=='private'||state.systemTrial||state.remaining)return;
+ const host=$('clientEndpoint').value.trim(),routes=$('clientRoutes').value.split(',').map(x=>x.trim());
+ const fail=msg=>{txt('clientStatus',msg);$('clientStatus').scrollIntoView({block:'center'})};
+ if(!host||host.length>253||(/^[0-9.]+$/.test(host)?wizardIP(host)===null:!host.split('.').every(x=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(x))))return fail('Enter the server DNS name or IPv4 address, without a port.');
+ if(routes.length>64||routes.some(x=>{
+  const [ip,bits,...rest]=x.split('/'),n=wizardIP(ip);
+  return rest.length||n===null||! /^(?:[1-9]|[12][0-9]|3[0-2])$/.test(bits)||n%2**(32-Number(bits))!==0
+ }))return fail('Use split tunnel network addresses with prefixes /1 through /32, separated by commas.');
+ if(!/^[a-zA-Z0-9+/]{43}=$/.test(server)||wizardIP(peer.address)===null||!Number.isInteger(vpn.listen)||vpn.listen<1||vpn.listen>65535)return fail('Invalid server or peer data.');
+ txt('clientStatus','Client public key '+peer.public+' · Retain the private key on the client.');
+ txt('clientText',['[Interface]','# Keep the client PrivateKey entry here','Address = '+peer.address+'/32','','[Peer]','PublicKey = '+server,'Endpoint = '+host+':'+vpn.listen,'AllowedIPs = '+routes.join(', ')].join('\n'));
+ $('saveClient').hidden=false;$('clientStatus').scrollIntoView({block:'center'})
+}
+$('saveClient').onclick=()=>{
+ if($('saveClient').hidden)return;
+ const a=el('a');a.download='wireguard-client-settings.txt';a.href=URL.createObjectURL(new Blob([$('clientText').textContent],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+function renderVpnPeers(s){
+ const a=s.config?.advanced||{},peers=a.vpn?.peers||[],out=$('peerActivity');
+ const allowed=s.role==='admin'&&s.managementScope==='private'&&!s.systemTrial&&!s.remaining;
+ const current=JSON.stringify([allowed,s.revision,s.edge.vpn,a.vpn]);
+ if(current!==clientRevision){resetClient();clientRevision=current}
+ txt('vpnPrereq',s.config?'Wizards update a draft for review.':'Assign WAN and LAN before configuring a tunnel.');
+ out.replaceChildren();
+ if(!peers.length){const tr=el('tr'),td=el('td');td.colSpan=5;td.textContent='No saved WireGuard peers';tr.append(td);out.append(tr)}
+ for(const peer of peers){
+  const p=s.edge.vpnPeers?.find(x=>x.publicKey===peer.public),tr=el('tr');
+  for(const value of [peer.address,!p?'Unavailable':p.lastHandshake?new Date(p.lastHandshake*1000).toUTCString():'No handshake',p?bytes(p.rx):'—',p?bytes(p.tx):'—']){
+   const td=el('td');td.textContent=value;tr.append(td)
+  }
+  const td=el('td'),button=el('button');button.textContent='Client settings';button.disabled=!allowed||!s.edge.vpn;
+  button.onclick=()=>clientSettings(peer);td.append(button);tr.append(td);out.append(tr)
+ }
+}
 function wizardIP(text){
  const octets=text.split('.');
  if(octets.length!==4||octets.some(x=>! /^(0|[1-9][0-9]{0,2})$/.test(x)||Number(x)>255))return null;
@@ -1271,7 +1333,7 @@ applyWidgets();
 $('customizeDashboard').onclick=()=>{editWidgets();$('widgetDialog').showModal()};
 $('closeWidgets').onclick=()=>$('widgetDialog').close();
 $('resetWidgets').onclick=()=>{widgets=defaultWidgets();applyWidgets();saveDisplay('widgets',widgets);editWidgets()};
-const searchAliases={overview:'dashboard graph traffic status',setup:'wizard first run install onboarding',network:'wan lan static dhcp nic interface vlan ip address',gateways:'gateway route failover multi wan',zones:'vpn wireguard openvpn ipsec ikev2 tunnels',services:'dns dhcp reservations resolver leases',security:'threat intelligence feeds cve kev nvd ips suricata blacklist ip reputation ids inspection',firewall:'spi rules allow deny block policy',aliases:'ip networks port groups',nat:'port forwarding outbound masquerade',devices:'clients leases neighbors mac',alerts:'incident event notification',diagnostics:'logs packets counters hardware troubleshooting',people:'admin user totp password MFA',prefs:'settings name time refresh preferences',access:'backup recovery management https certificate shared lan tagged vlan binding wan access trusted sources',migrate:'import pfsense opnsense',updates:'upgrade firmware signed update'};
+const searchAliases={overview:'dashboard graph traffic status',setup:'wizard first run install onboarding',network:'wan lan static dhcp nic interface vlan ip address',gateways:'gateway route failover multi wan',zones:'peer client configurator wizard server status vpn wireguard openvpn ipsec ikev2 tunnels',services:'dns dhcp reservations resolver leases',security:'threat intelligence feeds cve kev nvd ips suricata blacklist ip reputation ids inspection',firewall:'spi rules allow deny block policy',aliases:'ip networks port groups',nat:'port forwarding outbound masquerade',devices:'clients leases neighbors mac',alerts:'incident event notification',diagnostics:'logs packets counters hardware troubleshooting',people:'admin user totp password MFA',prefs:'settings name time refresh preferences',access:'backup recovery management https certificate shared lan tagged vlan binding wan access trusted sources',migrate:'import pfsense opnsense',updates:'upgrade firmware signed update'};
 function findSettings(){
  const q=$('settingsQuery').value.toLowerCase().trim().split(/\s+/).filter(Boolean),out=$('settingsResults');out.replaceChildren();
  for(const [group,keys] of Object.entries(groups))for(const key of keys){
