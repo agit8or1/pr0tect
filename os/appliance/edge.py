@@ -384,8 +384,11 @@ def report(c):
                        'openvpn':{'engine':any(Path(n).exists() for n in ('/usr/bin/openvpn','/usr/sbin/openvpn')),'configured':False}}
     for kind,(_,device) in tunnels.DEV.items():
         proc=tunnels.PROCS.get(kind)
-        data['vpnEngines'][kind].update(configured=bool(c and kind in c.get('advanced',{})),
-            running=bool(proc and proc.poll() is None and Path('/sys/class/net',device).exists()))
+        configured=bool(c and kind in c.get('advanced',{}))
+        running=bool(configured and proc and proc.poll() is None and Path('/sys/class/net',device).exists())
+        data['vpnEngines'][kind].update(configured=configured,running=running)
+        if configured:
+            data['vpnEngines'][kind].update(tunnels.live_status(kind,c['advanced'][kind],running))
     if data['vpnEngines']['wireguard']['configured']:
         try:
             data['vpn']=subprocess.check_output(['wg','show','wg0','public-key'],text=True,timeout=4).strip()
