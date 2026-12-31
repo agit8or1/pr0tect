@@ -277,7 +277,7 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 <div class=row id=headerActions><button id=settingsSearch><span>Search settings</span><small>Ctrl K</small></button><button id=openHelp>Help</button><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
 <div id=mobileNav><label for=jumpTo>Go to</label><select id=jumpTo aria-label="Go to page"></select></div>
 <nav id=nav aria-label="Firewall management"></nav>
-<main><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Roll back</button><button class=primary id=keep>Keep changes</button></div></div></div>
+<main><article id=systemTrial hidden><h2>System trial</h2><p id=trialInfo></p><button id=commitSystem class=primary>Confirm system update</button></article><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Roll back</button><button class=primary id=keep>Keep changes</button></div></div></div>
 <div id=notice role=status></div><div class=titlebar><div><p id=breadcrumb>Monitor</p><h1 id=heading>Overview</h1></div><div class=row><small id=sample></small><span id=fresh class=pill title="Dashboard data freshness, not internet reachability">Awaiting data</span></div></div>
 <button id=alarm aria-live=polite hidden></button>
 <section id=overview>
@@ -433,7 +433,7 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 <article><div class=bar><h2>WAN → LAN port forwards</h2><button id=addForward>+ Add mapping</button></div><p>Each mapping permits inbound traffic from the specified source CIDR. Restrict sources to trusted hosts. TCP/UDP 8443 is reserved. Use mappings only where replies route back through the same WAN.</p><div id=forwards></div></article></section>
 <section id=diagnostics hidden><article><h2>Logged traffic · recent packets</h2><p>Enable logging per rule. Rate limited to five packets per second per compiled rule. The kernel provides the latest 50 matching events; this is not a persistent audit trail.</p>
 <div class=row><label>Filter packets<input id=trafficSearch type=search placeholder="Source, destination, interface or rule"></label><label>Action<select id=trafficAction><option value=all>All actions</option><option value=accept>Accept</option><option value=drop>Drop</option></select></label><label>Order<select id=trafficOrder><option value=newest>Newest first</option><option value=oldest>Oldest first</option></select></label><small id=trafficCount></small></div><div class=scroll><table><thead><tr><th>Rule</th><th>Action</th><th>Ingress → egress</th><th>Protocol</th><th>Source</th><th>Destination</th></tr></thead><tbody id=packetRows></tbody></table></div><details><summary>Raw matching log entries</summary><pre id=traffic></pre></details></article><article><h2>Live nftables policy and packet counters</h2><p>Rule counters reset when the policy is reloaded.</p><pre id=policy></pre></article><article><h2>Memory</h2><pre id=mem></pre></article><article><h2>Configuration events · current boot</h2><pre id=events></pre></article></section>
-<section id=updates hidden><article><h2>Signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. You must type KEEP at the console after the trial boot. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
+<section id=updates hidden><article><h2>GitHub · Stable channel</h2><p>Your browser downloads the update directly from the pr0tect repository. The appliance verifies its signature before restarting.</p><button id=githubUpdate disabled>Check GitHub for updates</button><p role=status id=githubStatus></p></article><article><h2>Signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. Reconnect to private HTTPS and confirm the build within five minutes of trial startup or it rolls back. MFA owners still authenticate locally. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
 <section id=editor hidden><div class=bar><small id=draftState>Network, service and firewall changes are reviewed together.</small><div class=row><button id=discard>Discard draft</button><button id=preview class=primary>Review changes</button></div></div>
 <article hidden id=review><h2>Review before applying</h2><p id=delta></p><p>Applying may interrupt existing connections. Confirm within 120 seconds or the previous policy returns.</p><pre id=compiled></pre><button id=apply class=primary>Apply for 120 seconds</button></article></section>
 </main>
@@ -904,7 +904,10 @@ function render(s,reset=false){
  const oneNic=s.nics.length<2;txt('onboardTitle',oneNic?'Management-only setup':'Set up your firewall');
  txt('onboardDetail',oneNic?'Routing needs two separate network adapters. Management is available now. Add another adapter and use guided setup when you are ready.':'No routing has been committed. Use guided setup to assign interfaces, configure DNS and DHCP if needed, then review the firewall policy.');
  txt('startSetup',oneNic?'View setup guide':'Start setup');if(!$('setup').hidden)paintSetup();operations(s);
- if(s.role==='viewer'||s.managementScope==='wan-recovery'){
+ $('githubUpdate').disabled=!privateUpdate();
+ $('systemTrial').hidden=!s.systemTrial;
+ if(s.systemTrial)txt('trialInfo','Build '+s.systemTrial[0]+' · Slot '+s.systemTrial[1]+' · '+s.trialSeconds+' seconds left at last refresh. Check connectivity before confirming. Signing out or timing out rolls back.');
+ if(s.systemTrial||s.role==='viewer'||s.managementScope==='wan-recovery'){
   for(const key of ['preview','install','keep','undo','unguard','stageBackup','restoreBackup'])$(key).disabled=true;
   for(const btn of $('guards').children)btn.disabled=true
  }
@@ -1005,9 +1008,57 @@ draft=c;txt('delta',c?c.lan+' '+c.lanIP+' → '+c.wan+' '+c.wanIP+' via '+c.gate
 txt('compiled',(c?JSON.stringify({config:c,inspection:p.inspection},null,2)+'\n':'')+p.policy);$('review').hidden=false;$('review').scrollIntoView()});
 $('apply').onclick=()=>task(async()=>{if(draft===undefined||JSON.stringify(draft)!==JSON.stringify(read()))throw Error('Review the current draft first.');render(await call('apply',draft),true);show('overview');scrollTo(0,0)});
 for(const [id,op] of [['keep','confirm'],['undo','rollback']])$(id).onclick=()=>{const expected=revision;return task(async()=>{if(!until||revision!==expected)throw Error('Trial changed or expired. Review live settings.');render(await call(op),true)})};
-$('install').onclick=()=>task(async()=>{const f=$('file').files[0];if(!f||!confirm('Install the signed image and restart now?'))return;
+const channelRoot='https://raw.githubusercontent.com/agit8or1/pr0tect/main/os/channel/';
+const chunkSize=16*1024*1024;
+function privateUpdate(){
+ return state?.role==='admin'&&state.managementScope==='private'&&!state.systemTrial&&!until
+}
+async function githubBytes(name,max){
+ const response=await fetch(channelRoot+name,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(90000)});
+ if(!response.ok)throw Error('GitHub update unavailable ('+response.status+'). Local upload remains available.');
+ const reader=response.body.getReader(),parts=[];let size=0;
+ while(true){
+  const {done,value}=await reader.read();if(done)break;
+  size+=value.length;if(size>max){await reader.cancel();throw Error('Oversized update data')}
+  parts.push(value)
+ }
+ return new Uint8Array(await new Blob(parts).arrayBuffer())
+}
+async function githubUpdate(){
+ if(!privateUpdate())throw Error('Use private administrator access outside a trial.');
+ const info=$('githubStatus');info.textContent='Checking GitHub…';
+ try{
+  const {build,size,sha256}=JSON.parse(new TextDecoder().decode(await githubBytes('stable.json',4096)));
+  if(!Number.isSafeInteger(build)||build<1||!Number.isSafeInteger(size)||size<121||size>268435456||typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256))throw Error('Invalid GitHub update metadata');
+  if(build<=Number('BUILD_VALUE')){info.textContent='No newer stable build.';return}
+  info.textContent='Build '+build+' · '+Math.ceil(size/1048576)+' MiB';
+  if(!confirm('Download '+info.textContent+' from GitHub for verification?'))return;
+  const parts=[];
+  for(let offset=0;offset<size;offset+=chunkSize){
+   const count=Math.min(chunkSize,size-offset);
+   const part=await githubBytes(sha256+'/'+parts.length+'.part',count);
+   if(part.length!==count)throw Error('Incomplete GitHub update');
+   parts.push(part);info.textContent='Downloaded '+Math.round((offset+count)*100/size)+'%';
+  }
+  const file=new Blob(parts);
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');
+  if(hash!==sha256||new DataView(parts[0].buffer).getBigUint64(8)!==BigInt(build))throw Error('GitHub update integrity check failed');
+  info.textContent='Build '+build+' · SHA-256 '+hash+' · signature verification required';
+  if(privateUpdate())await installPackage(file)
+ }catch(e){info.textContent='Update stopped. Check the published channel and connection.';throw e}
+}
+$('githubUpdate').onclick=()=>task(githubUpdate);
+$('commitSystem').onclick=()=>task(async()=>{
+ if(state.systemTrial&&confirm('Confirm this system build as the default boot slot?')){
+  render(await call('confirm_system',state.systemTrial));txt('notice','System build confirmed.')
+ }
+});
+$('install').onclick=()=>task(()=>installPackage($('file').files[0]));
+async function installPackage(f){
+ if(!f||state.systemTrial||until||!confirm('Verify the signed image and restart for a five-minute trial now?'))return;
  $('install').disabled=true;txt('progress','Verifying package…');clearInterval(timer);
- const r=await fetch('/install',{method:'POST',headers:{'X-Token':'NONCE_VALUE'},body:f});txt('progress',await r.text())});
+ const r=await fetch('/install',{method:'POST',headers:{'X-Token':'NONCE_VALUE'},body:f});txt('progress',await r.text())
+}
 const manual={
  overview:'Install on a blank disk in an isolated VM. Choose local console for a screen and keyboard. Verify the disk model and size before approving erasure. After verification eject the ISO and boot the disk. Enroll admin with a 15–128 character passphrase. Compare live addresses, link state and forwarding here. Stale data means refresh before making changes.',
  setup:'Use console 16 for offline troubleshooting. For one adapter, use console 9 to save private management. Use 3 to start HTTPS. For a router, match each NIC by MAC to its cable or hypervisor bridge. Choose WAN and LAN, then optionally set up DNS and DHCP. Add explicit allow rules for intended flows. Review the draft, apply the trial and verify connectivity before Keep changes. A trial expires after 120 seconds.',
@@ -1026,7 +1077,7 @@ const manual={
  alerts:'Open an event to inspect the affected service and time. Acknowledge after review. Acknowledgment does not repair a service. Verify recovery in Overview and export event history before troubleshooting or restarting.',
  diagnostics:'If HTTPS times out, check the session is open, NIC carrier, IP/prefix, bridge or VLAN, trusted source, return route and upstream access to TCP 8443. A pr0tect sign-in page indicates HTTPS is reachable. Ping may be filtered by your upstream firewall even when HTTPS works. Inspect routes and policy counters. Packet logs show only logged matches.',
  migrate:'Export a configuration backup from the source firewall. Review the import report, map ports by MAC, and check unsupported features manually. Verify rules, NAT and services in isolation before applying. Preserve the source configuration for rollback.',
- updates:'Back up configuration and keep console access. Select a compatible signed .p0u bundle over private management. The inactive slot is verified before a trial restart. Confirm KEEP at the console only after checking the trial. If startup fails, boot the stable recovery entry. An installer ISO erases the target disk.'
+ updates:'Back up configuration and keep console access. Select a compatible signed .p0u bundle over private management. The inactive slot is verified before a trial restart. Confirm in private HTTPS only after checking the trial. If startup fails, boot the stable recovery entry. An installer ISO erases the target disk.'
 };
 const tips={ovRole:'One endpoint is the TLS server. The other is the client.',ovIP:'Choose one host of a dedicated private /30.',ikeIP:'Use this host IP as your IKE identity. The other usable host is the remote identity.',ovPin:'Enter the other certificate fingerprint as 32 colon-separated hex pairs.',ovHost:'Fixed remote WAN address for UDP 1194.',ikeHost:'Fixed remote WAN address for IKE and ESP.',peerKey:'Paste the remote public key only.',peerIP:'Use an unused host in this tunnel subnet without /32.',wan:'Select the adapter facing your provider. The active management port cannot be WAN.',lan:'Select a separate trusted adapter. Match its MAC to the VM hardware.',wanAuto:'DHCP obtains the address and gateway from upstream. Leave static fields blank.',wanIP:'Use a host address with prefix, such as 192.0.2.10/24.',gateway:'Enter another host on the WAN subnet, such as 192.0.2.1.',lanIP:'Use a private host address with prefix. /24 is 255.255.255.0.',natEnabled:'Translate outgoing LAN addresses. This does not create allow rules.',dnsOn:'Listen for DNS queries on LAN. Required for the LAN DHCP server.',servers:'Comma-separated upstream resolver addresses outside LAN and management.',dhcpOn:'Enable only if this LAN has no other DHCP server.',firstIP:'First unused client IP inside LAN. Exclude the router.',lastIP:'Last client IP. Use at most 512 addresses.',leaseTime:'Lease duration in minutes, from 5 to 10080.',wgIP:'Choose a private tunnel subnet distinct from all local networks.',wgPort:'The UDP port peers connect to on the primary WAN.',dnsBlock:'Enter domain suffixes without URLs or wildcards.',ipBlockMode:'Observe records matches. Enforce drops matching packets.',ipBlockIngress:'IPv4 sources arriving on WAN. Use /32 for one address.',ipBlockEgress:'IPv4 destinations reached through WAN.',enabled:'Clearing routing also removes the saved network policy when confirmed.',source:'Use an IPv4 CIDR. /32 means one host.',dest:'Use a destination network or @alias.',external:'The incoming WAN port. 8443 is reserved.',internal:'The service port on the LAN host.',tag:'Use a VLAN ID from 1 to 4094.',public:'Paste only the remote WireGuard public key.',
  optname:'Name displayed on the dashboard. Changing it does not rename DNS records or affect networking.',
