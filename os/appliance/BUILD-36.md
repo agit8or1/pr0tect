@@ -1,0 +1,20 @@
+# Build 36 — unsigned development media (not RC1)
+
+Source/build checkpoint: [d2573cd5c72a9a4b2ff3d22d17b4ce188b1dcf2c](https://github.com/agit8or1/pr0tect/commit/d2573cd5c72a9a4b2ff3d22d17b4ce188b1dcf2c), [build and test run 53050137440](https://github.com/agit8or1/pr0tect/actions/runs/53050137440).
+
+- [Raw ISO artifact](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247): 689,242,112 bytes.
+- [SHA256SUMS-36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623): `2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08`.
+- GitHub sign-in required; Actions retention expires March 31, 2027. No permanent public release attachment.
+- [Independent GitHub readback](https://github.com/agit8or1/pr0tect/actions/runs/53056335266): pending at time of this record. Do not mark complete until its actual conclusion and logs are verified.
+
+## Actual completed checks
+
+The build job passed all steps on December 31, 2026. Its logs show 18 source regression tests (tunnel, edge and isolated signing fixture continuity) and two update browser/confirmation tests. The latter use intercepted GitHub downloads and a fixture upload receiver, not a real signed upgrade. The base Build 35 hash was verified; all six replaced appliance files and the version were compared to the checkout, and untouched initramfs entries including trust.pem were verified unchanged. The final ISO readback and SHA-256 matched the uploaded raw artifact metadata.
+
+Both BIOS and non-Secure-Boot UEFI QEMU optical installations passed actual disk readback, installed disk boot, owner enrollment and login, single-NIC private management setup, authenticated HTTPS, incorrect-password and origin/CSRF rejection, cookie checks, dashboard API and read-only QEMU agent discovery with guest-exec denied. The checksum was rechecked after both VM tests.
+
+## Changes and limits
+
+Includes OpenVPN and IPsec status handling and configured-peer WireGuard counters/handshake telemetry; unavailable data remains unknown. This is derived from the hash-checked Build 35 image, not a clean source rebuild. It uses the inherited inaccessible signing authority; signing enrollment is deferred until RC qualification. There is no compatible signed .p0u for this image, no unsigned update package and no change to the appliance update verifier or update channels.
+
+Use only a fresh disposable blank disk in an isolated lab VM. Do not replace an existing installation or use production secrets or traffic. Full default VGA, physical hardware, cancellation/nonblank refusal, broader NIC/DHCP/routing, real browser interaction on the installed Build 36 image, actual VPN/blacklist/firewall traffic, signed upgrade and rollback/restore, MFA, load, Secure Boot and all eleven RC1 phases require additional exact-build evidence. Earlier builds' tests do not automatically qualify Build 36. No main promotion or RC claim.
