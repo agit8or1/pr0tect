@@ -1,0 +1,45 @@
+name: Verify Build 31 lab media
+on:
+  push:
+    branches: [dev/stage-iso-31]
+    paths:
+      - '.github/workflows/stage-build-31.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pr0tect-build-31-lab-media
+  cancel-in-progress: false
+jobs:
+  reconstruct:
+    if: github.ref == 'refs/heads/dev/stage-iso-31'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install reconstruction tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xdelta3 mtools
+      - name: Fetch previously verified development ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download os-build-30 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-30.iso --dir "$RUNNER_TEMP"
+      - name: Reconstruct and verify media
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/rebuilt"
+          cd "$RUNNER_TEMP/rebuilt"
+          python3 "$GITHUB_WORKSPACE/os/media31/recover.py" "$RUNNER_TEMP/pr0tect-os-30.iso"
+          printf '%s  %s\n' 7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654 pr0tect-os-31.iso > SHA256SUMS-31
+          sha256sum -c SHA256SUMS-31
+      - name: Downloadable verified lab archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr0tect-os-31-lab
+          path: |
+            ${{ runner.temp }}/rebuilt/pr0tect-os-31.iso
+            ${{ runner.temp }}/rebuilt/SHA256SUMS-31
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
