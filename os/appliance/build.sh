@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 prefix=${PREFIX:-}
 extra=${EXPANDED_INPUTS:?verified expanded package directory}
-media_version=29
+media_version=30
 [[ -f "$extra/packages.json" ]] || { echo 'Missing expanded package manifest'; exit 1; }
 # Verify every additional package before staging its extracted bytes.
 python3 - "$extra" <<'VERIFY'

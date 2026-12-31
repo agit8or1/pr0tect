@@ -91,3 +91,30 @@ class EdgeTests(unittest.TestCase):
         x['catalog'][0]['id']='bad";'
         with self.assertRaises(ValueError):
             router.validate(self.c,self.nics)
+
+class ReputationTests(unittest.TestCase):
+    setUp=EdgeTests.setUp
+    def test_reputation_rule_order_and_scope(self):
+        self.a['ipBlock']=dict(mode='block',ingress=['198.51.100.0/24'],egress=['203.0.113.10/32'])
+        router.validate(self.c,self.nics)
+        p=router.policy(self.c,None)
+        self.assertIn('add set inet protect rep_ingress',p)
+        self.assertIn('iifname "eth1" ip saddr @rep_ingress counter drop',p)
+        self.assertIn('oifname "eth1" ip daddr @rep_egress counter drop',p)
+        self.assertNotIn('iifname "eth2" ip saddr @rep_ingress',p)
+        self.assertLess(p.index('@rep_ingress counter drop'),p.index('ct state established,related counter accept'))
+        self.a['ipBlock']['mode']='log'
+        p=router.policy(self.c,None)
+        self.assertIn('p0rep-ingress-log',p)
+        self.assertNotIn('@rep_ingress counter drop',p)
+        self.assertNotIn('rep_ingress',router.policy(self.c,None,offline=True))
+
+    def test_invalid_reputation(self):
+        for value in ({'mode':'garbage','ingress':['192.0.2.0/24'],'egress':[]},
+                      {'mode':'block','ingress':['0.0.0.0/0'],'egress':[]},
+                      {'mode':'block','ingress':['0.0.0.0/1','128.0.0.0/1'],'egress':[]},
+                      {'mode':'block','ingress':['192.0.2.0/24;accept'],'egress':[]},
+                      {'mode':'block','ingress':[],'egress':[]}):
+            self.a['ipBlock']=value
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                router.validate(self.c,self.nics)

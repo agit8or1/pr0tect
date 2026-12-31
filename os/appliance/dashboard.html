@@ -252,8 +252,13 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
 <article><h2>WireGuard</h2><label><input id=wgEnabled type=checkbox> Listen on the primary WAN</label>
 <p>Allow only trusted peers. Each peer owns one /32. Use VPN as the source zone for traffic rules. The private key stays on the appliance boot volume.</p>
 <div class=fields><label>Tunnel address<input id=wgIP placeholder="172.21.0.1/24"></label><label>UDP port<input id=wgPort type=number></label></div>
-<div class=bar><small id=wgPublic></small><button id=newPeer>+ Peer</button></div><div id=peers></div></article></section>
-<section id=security hidden><article><h2>Offline vulnerability catalog</h2><p id=threatStatus></p>
+<div class=bar><small id=wgPublic></small><button id=newPeer>+ Peer</button></div><div id=peers></div></article>
+<article><h2>VPN engine status</h2><div id=vpnEngines class=tiles></div><h3>WireGuard peer activity</h3><pre id=vpnPeerActivity></pre><p>IPsec/IKEv2 and OpenVPN configuration are not yet available; an installed engine alone does not indicate a working tunnel.</p></article></section>
+<section id=security hidden><article><h2>IP reputation policy</h2><p>Manual WAN IPv4 blocklists. Observe matches before enabling enforcement. Applies before regular forwarding, DNS and VPN rules; DHCP and explicitly opened WAN recovery remain accessible.</p>
+<label>Mode<select id=ipBlockMode><option value="">Off</option><option value=log>Observe / log only</option><option value=block>Enforce / block</option></select></label>
+<div class=fields><label>Inbound source CIDRs<textarea id=ipBlockIngress placeholder="198.51.100.0/24"></textarea></label><label>Outbound destination CIDRs<textarea id=ipBlockEgress placeholder="203.0.113.10/32"></textarea></label></div>
+<p>Max 256 unique IPv4 CIDRs per direction. Space, comma or newline separated. No entire Internet block. Changes use the normal preview and rollback workflow.</p>
+<details><summary>Recent reputation events</summary><pre id=repEvents></pre></details></article><article><h2>Offline vulnerability catalog</h2><p id=threatStatus></p>
 <div class=fields><label>CVE ID<input id=lookupCve placeholder="CVE-2026-12345" maxlength=28></label><button id=lookupCveButton>Find CVE</button></div><pre id=lookupResult></pre>
 <p>Reference data only. A catalog match does not automatically enable or block traffic.</p></article><article><h2>Import reviewed service templates</h2><p>Choose a projection generated with the offline feed tool. This replaces the catalog and inventory in your draft and clears approvals. Verify inventory and ports before approving.</p>
 <input type=file id=projection accept=".json"><button id=importProjection>Load draft</button></article><article><h2>Passive LAN inspection</h2>
@@ -279,7 +284,7 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
 <section id=updates hidden><article><h2>Signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. You must type KEEP at the console after the trial boot. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
 <section id=editor hidden><div class=bar><small>Network, service and firewall changes are reviewed together.</small><div class=row><button id=discard>Discard draft</button><button id=preview class=primary>Review changes</button></div></div>
 <article hidden id=review><h2>Review before applying</h2><p id=delta></p><p>Applying may interrupt existing connections. Confirm within 120 seconds or the previous policy returns.</p><pre id=compiled></pre><button id=apply class=primary>Apply for 120 seconds</button></article></section>
-</main><footer><span>Private management · TLS 1.3</span><span id=session></span></footer>
+</main><footer><span id=managementFooter>Management · TLS 1.3</span><span id=session></span></footer>
 <script nonce="NONCE_VALUE">
 'use strict';
 const $=s=>document.getElementById(s), el=t=>document.createElement(t), txt=(k,v)=>$(k).textContent=v;
@@ -364,7 +369,7 @@ function paintSetup(){
  for(const nic of state.nics){const tr=el('tr');const selected=[nic.name===$('wan').value?'WAN':'',nic.name===$('lan').value?'LAN':'',nic.name===state.mgmt?'Management':''].filter(Boolean).join(' + ');
   for(const value of [nic.name,nic.mac||'Unavailable',nic.linkStatus||nic.state||'Unknown',selected||'Unassigned']){const td=el('td');td.textContent=value;tr.append(td)}cabling.append(tr)
  }
- $('setupConfigure').disabled=state.role==='viewer'||state.nics.length<2;
+ $('setupConfigure').disabled=state.role==='viewer'||state.managementScope==='wan-recovery'||state.nics.length<2;
 }
 $('startSetup').onclick=()=>$('gosetup').click();
 $('setupBack').onclick=()=>{if(setupStep>0)setupStep--;paintSetup()};
@@ -444,6 +449,7 @@ function load(){
  $('reservations').replaceChildren();for(const r of c.dhcp?.reservations||[])line('reservations',r);
  $('groups').replaceChildren();for(const [name,items] of Object.entries(c.aliases||{}))line('groups',{name,values:items.join(', ')});
  const a=c.advanced||{},v=a.vpn||{},i=a.inspect||{};$('dnsBlock').value=(a.dnsBlock||[]).join(', ');
+ $('ipBlockMode').value=a.ipBlock?.mode||'';$('ipBlockIngress').value=(a.ipBlock?.ingress||[]).join('\n');$('ipBlockEgress').value=(a.ipBlock?.egress||[]).join('\n');
  $('probes').value=[c.wan,...(c.backups||[]).map(r=>r.nic)].map(n=>a.probes?.[n]).filter(Boolean).join(', ');
  $('wanAuto').checked=!!a.dhcpWAN;$('wgEnabled').checked=!!a.vpn;$('wgIP').value=v.address||'';$('wgPort').value=v.listen||51820;
  $('inspectOn').checked=!!a.inspect;$('approveIDs').value=(i.approved||[]).join(', ');$('protocolRules').value=(i.protocols||[]).join(', ');
@@ -467,6 +473,7 @@ function read(){
  const convert=k=>rows(k).map(r=>Object.fromEntries(Object.entries(r).map(([n,v])=>[n,['tag','port','severity','weight'].includes(n)?(v===''?null:Number(v)):['exposed','exploited','recommend'].includes(n)?v==='yes':v])));
  for(const r of c.rules){if(r.port&&!r.port.startsWith('@')&&!/^[0-9]{1,5}$/.test(r.port))throw Error('Use a numeric port or @Group');r.port=r.port===''?null:r.port.startsWith('@')?r.port:Number(r.port);r.log=r.log==='yes'}
  const a=c.advanced={records:rows('records'),...($('dnsBlock').value.trim()?{dnsBlock:list($('dnsBlock').value).filter(Boolean)}:{}),dhcpWAN:$('wanAuto').checked,vlans:convert('vlans'),paths:rows('paths'),ports:pairs(rows('portGroups').map(r=>[r.name,list(r.values).map(Number)])),schedules:pairs(rows('schedules').map(r=>[r.name,{days:list(r.days),start:r.start,end:r.end}]))};
+ if($('ipBlockMode').value)a.ipBlock={mode:$('ipBlockMode').value,ingress:$('ipBlockIngress').value.trim().split(/[\s,]+/).filter(Boolean),egress:$('ipBlockEgress').value.trim().split(/[\s,]+/).filter(Boolean)};
  if($('probes').value.trim()){
  const targets=list($('probes').value),nics=[c.wan,...(c.backups||[]).map(r=>r.nic)];
  if(targets.length!==nics.length)throw Error('Enter one probe per WAN');
@@ -479,7 +486,7 @@ const series=new Map();
 function paint(s){
  const c=s.config,h=s.health;
  $('accessInfo').replaceChildren();
- for(const [label,value] of [['Interface',s.mgmt],['Local address',s.address],['HTTPS port','8443'],['WAN access','Denied']]){
+ for(const [label,value] of [['Interface',s.mgmt],['Local address',s.address],['HTTPS port','8443'],['WAN access',s.managementScope==='wan-recovery'?'Temporary / source restricted':'Denied']]){
  const a=el('div'),t=el('small'),v=el('b');a.className='card';t.textContent=label;v.textContent=value;a.append(t,v);$('accessInfo').append(a)}
  $('healthGrid').replaceChildren();
  if(!c){
@@ -635,10 +642,7 @@ function operations(s){
  $('alarm').hidden=!pending.length;
  document.title=(pending.length?'('+pending.length+') ':'')+p.name+' · pr0tect OS';
  syncPrefs(s);paintUsers(s);paintLog();
- if(s.role==='viewer'){
-  for(const key of ['preview','install','keep','undo','unguard','stageBackup','restoreBackup'])$(key).disabled=true;
-  for(const btn of $('guards').children)btn.disabled=true
- }
+
 }
 $('alarm').onclick=$('statusLink').onclick=()=>$('goalerts').click();
 $('endSession').onclick=()=>{
@@ -657,7 +661,8 @@ function networkOverview(s){
  $('overviewInterfaces').textContent=s.role==='viewer'?'View interfaces':'Configure interfaces';
 }
 function render(s,reset=false){
- txt('roleLabel',s.role==='viewer'?'Read-only session':'Administrator · console option 10 enrolls TOTP');
+ txt('roleLabel',s.role==='viewer'?'Read-only session':s.managementScope==='wan-recovery'?'Temporary WAN recovery':'Administrator · console option 10 enrolls TOTP');
+ txt('managementFooter',(s.managementScope==='wan-recovery'?'Temporary WAN recovery':'Private management')+' · TLS 1.3');
  const old=state;state=s;const c=s.config;networkOverview(s);
  if(!old||reset||!dirty&&revision!==s.revision)load();
  until=s.remaining?Date.now()+s.remaining*1000:0;$('trial').hidden=!until;$('preview').disabled=$('install').disabled=!!until;
@@ -665,6 +670,13 @@ function render(s,reset=false){
  txt('primary','Preferred WAN · '+(c?c.wan+' via '+c.gateway:'Configure in Interfaces')+'   /   Up to three backups in order below');
  txt('history',s.health?.history.join('\n')||'No recent gateway events');
  txt('wanLease',s.wanPending?'WAN DHCP pending · LAN only; retry from console':s.edge.lease==null?'':s.edge.lease?'WAN DHCP lease · '+s.edge.lease+' seconds remaining':'WAN lease lost · reapply from Interfaces');paintTraffic(s);txt('wgPublic',s.edge.vpn?'Public key · '+s.edge.vpn:'Tunnel off');txt('sensorReport',JSON.stringify(s.inspection,null,2));
+ txt('repEvents',(s.edge.reputationEvents||[]).join('\n')||'No recent reputation events');
+ $('vpnEngines').replaceChildren();
+ for(const [name,key] of [['WireGuard','wireguard'],['IPsec / IKEv2','ipsec'],['OpenVPN','openvpn']]){
+  const e=s.edge.vpnEngines?.[key],card=el('div'),label=el('small'),value=el('b');card.className='card';label.textContent=name;
+  value.textContent=!e?'Unknown':e.running?'Running':e.configured?'Configured / unavailable':e.engine?'Engine installed · not configured':'Not installed';card.append(label,value);$('vpnEngines').append(card);
+ }
+ txt('vpnPeerActivity',(s.edge.vpnPeers||[]).map(p=>p.publicKey.slice(0,12)+'…  '+(p.lastHandshake?new Date(p.lastHandshake*1000).toISOString():'Never connected')+'  RX '+bytes(p.rx)+'  TX '+bytes(p.tx)).join('\n')||'No observed tunnel handshakes');
  txt('neighbors',(s.neighbors||[]).map(n=>[n.interface,n.host,n.mac,n.state].join('  ')).join('\n')||'No observed neighbors');
  txt('software',(s.software||[]).join('\n'));
  txt('storageStatus',s.storage?.state==='Mounted'?'Persistent data · '+Math.round(s.storage.free/1048576)+' MiB free / '+Math.round(s.storage.total/1048576)+' MiB':'Persistent data storage unavailable');
@@ -694,7 +706,12 @@ function render(s,reset=false){
  const backup=c?.backups?.find(r=>r.nic===n.name);
  const role=n.name===c?.lan?(n.name===s.mgmt?'LAN + admin':'LAN'):n.name===s.mgmt?'Management':n.name===c?.wan?'WAN':backup?'Backup WAN':s.mgmt.startsWith(n.name+'.')?'VLAN parent':'Unused';
  const tr=el('tr');for(const val of [role,n.name,Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':n.name===s.mgmt?s.address:role==='WAN'?(s.wanPending?'—':c.wanIP):n.name===c?.lan?c.lanIP:backup?.address||'—',n.linkStatus||n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
- paintAdapters(s);paintDevices(s);$('onboard').hidden=!!s.config||s.role==='viewer';if(!$('setup').hidden)paintSetup();operations(s);tick()}
+ paintAdapters(s);paintDevices(s);$('onboard').hidden=!!s.config||s.role==='viewer'||s.managementScope==='wan-recovery';if(!$('setup').hidden)paintSetup();operations(s);
+ if(s.role==='viewer'||s.managementScope==='wan-recovery'){
+  for(const key of ['preview','install','keep','undo','unguard','stageBackup','restoreBackup'])$(key).disabled=true;
+  for(const btn of $('guards').children)btn.disabled=true
+ }
+ tick()}
 function paintAdapters(s){
  const c=s.config,body=$('adapterInventory');body.replaceChildren();
  txt('adapterCount',s.nics.length+' detected');

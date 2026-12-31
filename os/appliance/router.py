@@ -279,6 +279,9 @@ def policy(c, mgmt, bootstrap=None, offline=False):
     if bootstrap:
         edge.dhcp_rules(bootstrap,rule)
     if c:
+        if not offline:
+            if c.get('advanced',{}).get('dhcpWAN'): edge.dhcp_rules(c,rule)
+            edge.reputation(c,rule,lines,links(c))
         lan.policy(c,rule)
         if offline:
             rule('forward','counter drop')

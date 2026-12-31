@@ -68,10 +68,53 @@ def sources(c,value,zone):
     return str(net(value))
 
 
+def reputation_entries(a):
+    """Bounded manually reviewed WAN IPv4 lists; never accept raw nft syntax."""
+    settings=a.get('ipBlock')
+    if settings is None: return None
+    obj(settings,'mode ingress egress')
+    check(settings['mode'] in ('log','block'),'Choose observe or enforce')
+    compiled={}
+    for direction in ('ingress','egress'):
+        items=settings[direction]
+        check(type(items) is list and len(items)<=256,'At most 256 CIDRs per direction')
+        networks=[]
+        for x in items:
+            n=net(x)
+            check(n.prefixlen>0,'Do not blacklist the entire Internet')
+            networks.append(n)
+        check(len(set(networks))==len(networks),'Duplicate IP blacklist entry')
+        networks=list(ip.collapse_addresses(networks))
+        check(all(n.prefixlen for n in networks),'Combined blacklist covers the entire Internet')
+        compiled[direction]=networks
+    check(any(compiled.values()),'Enter at least one IP/CIDR')
+    return settings['mode'],compiled
+
+
+def reputation(c,rule,lines,links):
+    block=reputation_entries(c.get('advanced',{}))
+    if not block:return
+    mode,items=block
+    for direction,chain_fields in [('ingress',[('input','iifname','saddr'),('forward','iifname','saddr')]),
+                                  ('egress',[('output','oifname','daddr'),('forward','oifname','daddr')])]:
+        if not items[direction]:continue
+        name='rep_'+direction
+        values=', '.join(map(str,items[direction]))
+        lines.append(f'add set inet protect {name} {{ type ipv4_addr; flags interval; elements = {{ {values} }}; }}')
+        for link in links:
+            for chain,dev,addr in chain_fields:
+                expr=f'{dev} "{link["nic"]}" ip {addr} @{name}'
+                # Counting precedes the log rate limiter; the drop is unconditionally applied
+                # for every match, and never depends on the logging rate.
+                rule(chain,expr+f' counter limit rate 5/second log prefix "p0rep-{direction}-{mode} "')
+                if mode=='block':rule(chain,expr+' counter drop')
+
+
 def validate(c,networks,mgmt):
     a=c.get('advanced',{})
-    check(type(a) is dict and not set(a)-set('vlans vpn ports schedules paths weights dhcpWAN inspect records probes dnsBlock'.split()),'Unknown advanced setting')
+    check(type(a) is dict and not set(a)-set('vlans vpn ports schedules paths weights dhcpWAN inspect records probes dnsBlock ipBlock'.split()),'Unknown advanced setting')
     check(type(a.get('dhcpWAN',False)) is bool,'Invalid WAN mode')
+    reputation_entries(a)
     domains=set()
     for r in rows(a,'records'):
         obj(r,'name address')
@@ -203,8 +246,6 @@ def match(c,r):
 
 def firewall(c,rule,links):
     a=c.get('advanced',{})
-    if a.get('dhcpWAN'):
-        dhcp_rules(c,rule)
     if 'vpn' in a:
         v=a['vpn']
         rule('input',f"""iifname "{c['wan']}" ip daddr {ip.IPv4Interface(c['wanIP']).ip} udp dport {v['listen']} counter accept""")
@@ -325,9 +366,23 @@ def cleanup(c):
 
 def report(c):
     logs=subprocess.check_output(['dmesg'],timeout=4).decode(errors='replace')
-    data={'traffic':[s[:450] for s in logs.splitlines() if re.search(r'pr0tect-\d+-(accept|drop) ',s)][-50:]}
-    if c and 'vpn' in c.get('advanced',{}):
-        data['vpn']=subprocess.check_output(['wg','show','wg0','public-key'],text=True,timeout=4).strip()
+    data={'traffic':[s[:450] for s in logs.splitlines() if re.search(r'pr0tect-\d+-(accept|drop) ',s)][-50:],
+          'reputationEvents':[s[:450] for s in logs.splitlines() if re.search(r'p0rep-(ingress|egress)-(log|block) ',s)][-50:]}
+    data['vpnEngines']={'wireguard':{'engine':Path('/usr/bin/wg').exists(),'configured':bool(c and 'vpn' in c.get('advanced',{}))},
+                       'ipsec':{'engine':Path('/usr/lib/ipsec/charon').exists(),'configured':False},
+                       'openvpn':{'engine':any(Path(n).exists() for n in ('/usr/bin/openvpn','/usr/sbin/openvpn')),'configured':False}}
+    if data['vpnEngines']['wireguard']['configured']:
+        try:
+            data['vpn']=subprocess.check_output(['wg','show','wg0','public-key'],text=True,timeout=4).strip()
+            # Deliberately never use wg "dump" or "private-key", which may expose secrets.
+            hs=subprocess.check_output(['wg','show','wg0','latest-handshakes'],text=True,timeout=4).splitlines()
+            transfer=subprocess.check_output(['wg','show','wg0','transfer'],text=True,timeout=4).splitlines()
+            totals={fields[0]:tuple(map(int,fields[1:])) for line in transfer[:64] if len(fields:=line.split())==3 and all(x.isdecimal() for x in fields[1:])}
+            data['vpnPeers']=[dict(publicKey=k,lastHandshake=int(t),rx=totals.get(k,(0,0))[0],tx=totals.get(k,(0,0))[1]) for line in hs[:64]
+                              if len(fields:=line.split())==2 and (k:=fields[0]) and (t:=fields[1]).isdecimal()]
+            data['vpnEngines']['wireguard']['running']=True
+        except (OSError,ValueError,subprocess.SubprocessError):
+            data['vpnEngines']['wireguard']['running']=False
     if c and c.get('advanced',{}).get('dhcpWAN'):
         data['lease'] = 0
         try:

@@ -223,3 +223,38 @@ if __name__=='__main__':
     test_management()
     test_rc1_operator_guidance()
     print('Dashboard refresh, layout and traffic checks passed')
+
+def test_security_controls_and_wan_recovery():
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=os.environ.get('LAB_CHROMIUM'))
+        page=browser.new_page(viewport={'width':1024,'height':800})
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.evaluate("""()=>{
+          window.fixture={revision:1,uptime:50,mgmt:'eth0',address:'10.0.2.15/24',managementScope:'private',
+            managementSources:['10.0.2.0/24'],nics:['eth0','eth1','eth2'].map(name=>({name,mac:'52:54:00:00:00:0'+name.slice(-1),state:'up'})),
+            role:'admin',config:{wan:'eth1',lan:'eth2',wanIP:'192.0.2.2/24',gateway:'192.0.2.1',lanIP:'172.20.10.1/24',
+              rules:[],forwards:[],advanced:{ipBlock:{mode:'log',ingress:['198.51.100.0/24'],egress:[]}}},
+            edge:{traffic:[],reputationEvents:['p0rep-ingress-log <b>literal</b>'],vpnEngines:{wireguard:{engine:true,configured:true,running:true},ipsec:{engine:true,configured:false},openvpn:{engine:false,configured:false}},
+                vpnPeers:[{publicKey:'abcdefghijklm',lastHandshake:0,rx:1024,tx:2048}]},
+            inspection:{state:'Disabled'},services:{state:'Disabled',leases:[]},events:[],mem:[]};
+          window.fetch=async()=>({ok:true,json:async()=>fixture})
+        }""")
+        page.set_content(Path(__file__).with_name('dashboard.html').read_text())
+        page.evaluate('clearInterval(timer)')
+        page.click('#gosecurity')
+        assert page.input_value('#ipBlockMode')=='log'
+        assert page.input_value('#ipBlockIngress')=='198.51.100.0/24'
+        page.select_option('#ipBlockMode','block');page.fill('#ipBlockEgress','203.0.113.1/32\n203.0.113.2/32')
+        assert page.evaluate('read().advanced.ipBlock')=={'mode':'block','ingress':['198.51.100.0/24'],'egress':['203.0.113.1/32','203.0.113.2/32']}
+        assert '<b>literal</b>' in page.locator('#repEvents').text_content() and not page.locator('#repEvents b').count()
+        page.click('#gozones');assert 'Running' in page.inner_text('#vpnEngines')
+        assert 'Engine installed' in page.inner_text('#vpnEngines') and 'Not installed' in page.inner_text('#vpnEngines')
+        assert 'Never connected' in page.inner_text('#vpnPeerActivity')
+        page.evaluate("fixture.managementScope='wan-recovery';render(fixture)")
+        page.click('#gonetwork');assert page.is_disabled('#preview')
+        page.click('#goaccess')
+        assert 'Temporary / source restricted' in page.inner_text('#accessInfo')
+        assert 'Temporary WAN recovery' in page.inner_text('#managementFooter')
+        assert not errors,errors
+        browser.close()
