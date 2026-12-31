@@ -328,3 +328,18 @@ The [paired smoke](capacity-smoke-20261230.jsonl) recorded four intervals of 1,0
 The [verifier correction](../scripts/capacity_evidence.py) checks overlap of both rounding intervals rather than a fixed absolute tolerance. The same check is used by the rollback evidence verifier. Added regression tests accept the observed boundary and reject a rate another thousandth below it; both targeted suites passed (seven capacity and six recovery tests). Workload, thresholds and source measurements were not changed.
 
 The [re-evaluation](capacity-assessment-20261230-rechecked.json) retains the original raw data and now returns MISSED: all four latency limits were missed for both protocol pairs. All four in-window and drained rates exceeded 250 requests/s. The reassessment intentionally has `source_match: null`: the source identity includes the verifier itself, which changed after the observation. This is a historical re-evaluation of the exact measured workload, not a current-source or dedicated-lab claim. No latency budget was relaxed.
+
+## December 31 bounded upstream request write comparison
+
+The [dev.14 source](https://github.com/agit8or1/pr0tect/commit/3c15bd86ef7d3a6fcc26b5d2ff490e7fa7b881b7) serializes each bounded HTTP/1.1 upstream request completely, then authorizes and submits its nonempty buffers together using the transport's writelines interface. This avoids separate header/body/empty-end transport calls. It changes neither request filtering, verified TLS, the origin session's client ownership, nor inspection, audit or blocking policy. The in-memory fixture verifies a single batch for a 256 KiB upload, exact body and framing, no empty tail for bodyless GET in HTTPS and HTTP, and no request bytes on authorization refusal. The TLS and web listener regressions also passed.
+
+The separate [before](capacity-smoke-20261231-before.jsonl) and [after](capacity-smoke-20261231-after.jsonl) paired smoke workloads each ran 200 persistent clients with 260 offered requests/s, two seconds warm-up and four seconds measured per configuration. Both [before](capacity-assessment-20261231-before.json) and [after](capacity-assessment-20261231-after.json) assessments matched the respective source hashes at run time. All eight intervals completed every one of 1,040 expected responses in-window, zero errors or lost audit records, and no unintentional inspection gaps. Both protocol pairs met the short-run added-latency budgets in each candidate.
+
+| Run | Protocol | Read p95 added ms | JSON p95 added ms | Read p99 added ms | JSON p99 added ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Before | HTTP/1.1 | 0.023 | 0.025 | -0.579 | 0.133 |
+| Before | HTTP/2 | 0.122 | -0.006 | 8.614 | 0.737 |
+| After | HTTP/1.1 | 0.178 | 0.403 | 1.188 | 9.118 |
+| After | HTTP/2 | 0.304 | 0.137 | 0.747 | 3.743 |
+
+Each interval measured 260.0 req/s in-window and drained. This is a sequential short shared-host comparison, not a controlled causal speedup or a sustained target result. The prior misses remain recorded. The batching test demonstrates fewer calls at the writer API boundary, not a guaranteed number of network packets or a latency improvement. Keep P6-05 open.
