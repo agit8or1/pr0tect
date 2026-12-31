@@ -160,3 +160,62 @@ def stop():
             p.kill()
             p.wait()
     PROCS.clear()
+
+
+def ipsec_peer_state(output, profile):
+    """Return only allowlisted state for the configured fixed IKEv2 peer.
+
+    A daemon or XFRM interface alone is not evidence of authentication.
+    Never return the raw swanctl output (identities, SPIs or other details).
+    """
+    if len(output) > 65536:
+        return 'unavailable'
+    _, remote_id = addresses(profile)
+    remote_host = re.escape(profile['endpoint'])
+    identity = re.escape(remote_id)
+    # Each top-level SA starts at column zero. Rekey can overlap SAs;
+    # only an authenticated matching parent with an installed child counts.
+    blocks = re.split(r'(?m)(?=^[A-Za-z0-9_.-]+: #\d+,)', output)
+    observed = False
+    for block in blocks:
+        if not re.match(r'^peer: #\d+, ESTABLISHED, IKEv2,', block):
+            continue
+        if not re.search(r"(?m)^  remote '" + identity + r"' @ " + remote_host + r"\[(?:500|4500)\]\s*$", block):
+            continue
+        observed = True
+        if re.search(r'(?m)^  link: #\d+, reqid \d+, INSTALLED, TUNNEL, ESP:', block):
+            return 'established'
+    if observed:
+        return 'ike-only'
+    # An unexpected output format is not evidence of a disconnected peer.
+    if output.strip() and not any(re.match(r'^peer: #\d+,', b) for b in blocks):
+        return 'unavailable'
+    return 'not-observed'
+
+
+def live_status(kind, profile, running):
+    """Fresh local telemetry; no active probes, secrets or new listeners."""
+    state = {'peerState': 'unavailable', 'rx': None, 'tx': None}
+    if not running:
+        state['peerState'] = 'stopped'
+        return state
+    device = DEV[kind][1]
+    for key, counter in (('rx', 'rx_bytes'), ('tx', 'tx_bytes')):
+        try:
+            value = (Path('/sys/class/net') / device / 'statistics' / counter).read_text().strip()
+            if re.fullmatch(r'[0-9]{1,20}', value) and int(value) < 2**64:
+                state[key] = int(value)
+        except (OSError, ValueError):
+            pass
+    if kind == 'ipsec':
+        try:
+            response = sp.run(['swanctl', '--list-sas', '--ike', 'peer'],
+                              check=True, timeout=2, stdin=sp.DEVNULL,
+                              stdout=sp.PIPE, stderr=sp.DEVNULL,
+                              env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C'})
+            state['peerState'] = ipsec_peer_state(response.stdout.decode('ascii', errors='strict'), profile)
+        except (OSError, ValueError, sp.SubprocessError):
+            pass
+    # OpenVPN fixed-peer mode does not expose a verified session status here.
+    # Interface totals are not proof of peer authentication or reachability.
+    return state
