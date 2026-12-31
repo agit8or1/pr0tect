@@ -123,6 +123,7 @@ def menu_choice(items, suggested):
     selected=next((i for i,(number,_) in enumerate(items) if number==suggested),0)
     digits=''
     moved=False
+    pending=b''
     def draw():
         value=digits or (f'{items[selected][0]}  {items[selected][1]}' if moved else '')
         print('\r\033[2KSelect option: '+value,end='',flush=True)
@@ -130,7 +131,8 @@ def menu_choice(items, suggested):
         tty.setcbreak(0)
         draw()
         while True:
-            key=os.read(0,1)
+            key=pending or os.read(0,1)
+            pending=b''
             if not key or key==b'\x04': raise EOFError
             if key in (b'\r',b'\n'):
                 result=digits or (str(items[selected][0]) if moved else '')
@@ -147,9 +149,15 @@ def menu_choice(items, suggested):
             elif key==b'\x1b':
                 # Read only a known two-byte ANSI arrow sequence with a bounded wait.
                 seq=b''
-                for _ in range(2):
-                    if not select.select([0],[],[],.25)[0]:break
-                    seq+=os.read(0,1)
+                if select.select([0],[],[],.25)[0]:
+                    first=os.read(0,1)
+                    if first==b'[':
+                        if select.select([0],[],[],.25)[0]:
+                            seq=first+os.read(0,1)
+                    else:
+                        # Escape followed by a normal key is a cancellation plus
+                        # a new key, not part of an ANSI arrow sequence.
+                        pending=first
                 if seq in (b'[A',b'[D',b'[B',b'[C'):
                     selected=(selected+(-1 if seq in (b'[A',b'[D') else 1))%len(items)
                     digits='';moved=True
