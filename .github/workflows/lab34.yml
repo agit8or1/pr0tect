@@ -1,8 +1,7 @@
 name: Build 34 isolated development ISO
 on:
   push:
-    branches: [dev/rc1-operator-experience-33]
-    paths: [.github/workflows/lab34.yml]
+    branches: [dev/stage-iso-34]
 permissions:
   contents: read
   actions: read
