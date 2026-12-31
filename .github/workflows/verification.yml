@@ -45,6 +45,7 @@ jobs:
           export LAB_CHROMIUM="$(command -v google-chrome)"
           test -x "$LAB_CHROMIUM"
           python test_dashboard.py
+          python test_update34.py
           python test_import.py
           python test_offline.py
       - name: Exercise private setup, HTTPS rules and certificate replacement on loopback
