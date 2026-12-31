@@ -1,0 +1,50 @@
+name: Stage Build 30 verified development ISO
+on:
+  push:
+    branches: [dev/stage-iso-30]
+    paths:
+      - '.github/workflows/stage-build-30.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pr0tect-os-build-30
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/dev/stage-iso-30'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Reconstruct and verify the exact ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release download os-build-29 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-29.iso --dir "$RUNNER_TEMP"
+          printf '%s  %s\n' d02a665bb7c188583d9a31849a66d7eb0ea957846a9a600476e9a5e18e6c9693 "$RUNNER_TEMP/pr0tect-os-29.iso" | sha256sum -c
+          cat os/media30/part.* > "$RUNNER_TEMP/delta30-bundle.tar"
+          mkdir "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp"
+          tar -xf "$RUNNER_TEMP/delta30-bundle.tar" -C "$RUNNER_TEMP/build30-parts"
+          python3 os/media30/restore30.py "$RUNNER_TEMP/pr0tect-os-29.iso" "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp" "$RUNNER_TEMP/pr0tect-os-30.iso"
+          cd "$RUNNER_TEMP"
+          printf '%s  %s\n' 21f412c0cb157e1611479ac3e06d1d323192f561f2d85e630c10bbfc77fce6a3 pr0tect-os-30.iso > SHA256SUMS-30
+          sha256sum -c SHA256SUMS-30
+      - name: Stage actual ISO release attachment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create os-build-30 "$RUNNER_TEMP/pr0tect-os-30.iso" "$RUNNER_TEMP/SHA256SUMS-30" --repo "$GITHUB_REPOSITORY" --target b44cb3bc4a4e142e80b15d2f715bea5471746e67 --draft --prerelease --title "pr0tect OS Build 30 — guided setup and offline help" --notes "HOLD: Development image, not RC1. Includes network, DNS/DHCP and IP list wizards, context help and console option 16. Lab testing only. Temporary WAN recovery is an explicit console-only feature limited to one client. Full hardware, installation, security and VPN qualification remains pending. Fresh install only on disposable lab VM; see PR #22."
+          gh release view os-build-30 --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, (.assets[] | [.name,.size] | @tsv)'
+          mkdir "$RUNNER_TEMP/download-verification"
+          gh release download os-build-30 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-30.iso --dir "$RUNNER_TEMP/download-verification"
+          cd "$RUNNER_TEMP/download-verification"
+          sha256sum -c "$RUNNER_TEMP/SHA256SUMS-30"
