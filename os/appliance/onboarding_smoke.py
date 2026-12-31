@@ -72,6 +72,7 @@ with pexpect.spawn(q,opts,encoding='utf-8',timeout=180) as v:
   ans(v,'Management / LAN','')
   ans(v,'Management IPv4 (CIDR or address): ','10.0.2.15')
   ans(v,'Subnet mask or prefix [24] (q to cancel): ','')
+  ans(v,'Management gateway (Enter = local only','')
   ans(v,'Save private management profile','y')
   ans(v,'Press Enter to return to the menu: ','');v.expect_exact('Select option: ')
   assert 'MANAGEMENT ONLY' in v.before and '10.0.2.15/24' in v.before,v.before

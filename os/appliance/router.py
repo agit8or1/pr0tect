@@ -118,6 +118,48 @@ def address(s):
     return a
 
 
+def management_route(iface, gateway, sources):
+    """Validate explicit return paths; never create a default route."""
+    require(type(sources) is list and len(sources)<=8, 'Use at most eight trusted source CIDRs')
+    require(type(gateway) is str, 'Invalid management gateway')
+    if not gateway:
+        require(not sources, 'A gateway is required for routed clients')
+        return None, ()
+    g=ip.IPv4Address(gateway)
+    require(g in iface.network and g not in (iface.ip,iface.network.network_address,iface.network.broadcast_address),
+            'Management gateway must be a different on-link host')
+    allowed=PRIVATE+[ip.IPv4Network('100.64.0.0/10')]
+    remote=[]
+    for value in sources:
+        require(type(value) is str,'Expected trusted IPv4 CIDR')
+        n=ip.IPv4Network(value)
+        require(any(n.subnet_of(a) for a in allowed) and not n.overlaps(iface.network)
+                and not any(n.overlaps(x) for x in remote),
+                'Use distinct off-link private or VPN CGNAT source CIDRs')
+        remote.append(n)
+    require(remote,'Enter the trusted remote network or client /32')
+    return g,tuple(remote)
+
+
+def wan_admin_source(value):
+    require(type(value) is str,'Enter administrator source IPv4')
+    source=ip.IPv4Network(value if '/' in value else value+'/32')
+    require(source.prefixlen==32 and not (source.network_address.is_unspecified or
+            source.network_address.is_loopback or source.network_address.is_multicast or
+            source.network_address.is_link_local or source.network_address.is_reserved),
+            'WAN temporary access requires one usable administrator IPv4 (/32)')
+    return source
+
+
+def wan_management(mgmt):
+    return bool(mgmt and len(mgmt)>3 and mgmt[3]=='wan')
+
+
+def mgmt_sources(mgmt):
+    if wan_management(mgmt): return mgmt[2]
+    return (mgmt[1].network,)+(mgmt[2] if len(mgmt)>2 else ())
+
+
 def links(c):
     return [dict(nic=c['wan'],address=c['wanIP'],gateway=c['gateway'])]+c.get('backups',[])
 
@@ -152,7 +194,8 @@ def validate(c, nics, mgmt=None):
     require(c['macs']=={i:nics[i] for i in devices} and len({nics[i] for i in devices})==len(devices),
             'Interface identity changed')
     if mgmt:
-        m,addr=mgmt
+        require(not wan_management(mgmt),'Change network settings from private LAN or local console')
+        m,addr=mgmt[:2]
         parent=m.split('.')[0]
         require(parent not in devices[1:], 'Management cannot use a WAN or a WAN trunk')
         if m==l:
@@ -160,6 +203,10 @@ def validate(c, nics, mgmt=None):
         else:
             require(all(not x.overlaps(addr.network) for x in networks),'Management subnet overlaps data interface')
     edge.validate(c,networks,mgmt)
+    if mgmt and len(mgmt)>2:
+        for remote in mgmt[2]:
+            require(not any(remote.overlaps(x) for x in networks) and not any(remote.overlaps(address(z[1]).network) for z in edge.zones(c).values()),
+                    "Routed management sources overlap a configured network")
     routes=c.get('static',[])
     require(type(routes) is list and len(routes)<=32,'At most 32 static routes')
     seen=set()
@@ -171,7 +218,7 @@ def validate(c, nics, mgmt=None):
         dst=ip.IPv4Network(row['dest'])
         via=ip.IPv4Address(row['via'])
         require(dst not in seen and dst.prefixlen and all(not dst.overlaps(n) for n in networks)
-                and (not mgmt or not dst.overlaps(mgmt[1].network)), 'Overlapping or duplicate route')
+                and (not mgmt or all(not dst.overlaps(n) for n in mgmt_sources(mgmt))), 'Overlapping or duplicate route')
         require(via in networks[idx] and via not in (networks[idx].network_address,networks[idx].broadcast_address,
                 address(links(c)[idx-1]['address']).ip),'Static next hop must be on link')
         seen.add(dst)
@@ -219,10 +266,16 @@ def policy(c, mgmt, bootstrap=None, offline=False):
     for chain in ('input','output','forward'):
         lines.append(f'add chain inet protect {chain} {{ type filter hook {chain} priority 0; policy drop; }}')
     if mgmt:
-        n,a=mgmt
+        n,a=mgmt[:2]
         require(physical_name(n.split('.')[0]) and ('.' not in n or re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,14}\.[1-9][0-9]{0,3}',n)),'Invalid NIC')
-        rule('input',f'iifname "{n}" ip saddr {a.network} ip daddr {a.ip} tcp dport 8443 ct state new,established counter accept')
-        rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {a.network} tcp sport 8443 ct state established counter accept')
+        if wan_management(mgmt):
+            require(len(mgmt[2])==1 and wan_admin_source(str(mgmt[2][0]))==mgmt[2][0],'WAN recovery requires a single trusted client')
+        for source in mgmt_sources(mgmt):
+            rule('input',f'iifname "{n}" ip saddr {source} ip daddr {a.ip} tcp dport 8443 ct state new,established counter accept')
+            rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {source} tcp sport 8443 ct state established counter accept')
+            if not wan_management(mgmt):
+                rule('input',f'iifname "{n}" ip saddr {source} ip daddr {a.ip} icmp type echo-request limit rate 5/second counter accept')
+                rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {source} icmp type echo-reply ct state established counter accept')
     if bootstrap:
         edge.dhcp_rules(bootstrap,rule)
     if c:
@@ -448,7 +501,7 @@ class Router:
         platform=guest_agent.dmi()
         platform['agent']='Read-only agent running' if agent is not None and agent.poll() is None else 'Channel detected; agent unavailable' if guest_agent.channel() else 'No guest agent channel'
         return dict(storage=storage.status(),threat=threat.status(),platform=platform,hardware=hardware_inventory(),neighbors=sensor.inventory(self.live),software=Path('/software').read_text().splitlines(),edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
-                    mgmt=self.mgmt[0],address=str(self.mgmt[1]),wanPending=self.wan_pending,forward=FLAG.read_text().strip()=='1',
+                    mgmt=self.mgmt[0],address=str(self.mgmt[1]),managementSources=[str(n) for n in mgmt_sources(self.mgmt)],managementScope='wan-recovery' if wan_management(self.mgmt) else 'private',wanPending=self.wan_pending,forward=FLAG.read_text().strip()=='1',
                     remaining=max(0,int(self.until-time.monotonic()+0.99)),
                     routes=read('/usr/bin/ip','route'),policy=read('nft','-n','list','table','inet','protect'),
                     uptime=int(float(Path('/proc/uptime').read_text().split()[0])),

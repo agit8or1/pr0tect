@@ -107,7 +107,7 @@ class NetworkWizard(TestCase):
         with patch('builtins.input',return_value='0'),contextlib.redirect_stdout(io.StringIO()) as output:
             console.menu(25,'A',SimpleNamespace(live=None))
         import re
-        self.assertEqual([int(n) for n in re.findall(r'(?:^ {2,}| {3,})(\d+)  ',output.getvalue(),re.M)],list(range(15)))
+        self.assertEqual([int(n) for n in re.findall(r'(?:^ {2,}| {3,})(\d+)  ',output.getvalue(),re.M)],list(range(16)))
 
     def test_same_roles_preserves_existing_rules_and_defaults(self):
         c=dict(wan='eth0',lan='eth1',wanIP='192.0.2.10/24',gateway='192.0.2.1',lanIP='192.168.10.1/24',
@@ -141,9 +141,9 @@ class FirstRunRegression(TestCase):
         import router
         from types import SimpleNamespace
         net=SimpleNamespace(live=None,writable=contextlib.nullcontext)
-        with TemporaryDirectory() as d,patch.object(console,'MGMT',Path(d)/'management.json'),patch.object(router,'ports',return_value={'enp1s0':'52:54:00:00:00:01'}),patch.object(console.os,'sync'),patch('builtins.input',side_effect=['','192.168.22.37','','y']),contextlib.redirect_stdout(io.StringIO()):
+        with TemporaryDirectory() as d,patch.object(console,'MGMT',Path(d)/'management.json'),patch.object(router,'ports',return_value={'enp1s0':'52:54:00:00:00:01'}),patch.object(console.os,'sync'),patch('builtins.input',side_effect=['','192.168.22.37','','','y']),contextlib.redirect_stdout(io.StringIO()):
             self.assertTrue(console.setup(net,router))
-            self.assertEqual(console.management_profile(router),dict(nic='enp1s0',mac='52:54:00:00:00:01',address='192.168.22.37/24'))
+            self.assertEqual(console.management_profile(router),dict(nic='enp1s0',mac='52:54:00:00:00:01',address='192.168.22.37/24',gateway='',sources=[]))
             self.assertIsNone(net.live)
             with patch.object(router,'ports',return_value={'enp1s0':'52:54:00:00:00:02'}):
                 self.assertIsNone(console.management_profile(router))

@@ -128,6 +128,7 @@ def menu(version,slot,net,actor='admin',role='admin',idle=5):
         print(styled('  MANAGEMENT ONLY','1;32')+'   Routing OFF')
         print('  LAN  '+record['nic']+'   '+record['address'])
         print('  Web  https://'+record['address'].split('/')[0]+':8443  [3 to open]')
+        if record.get('gateway'): print('  Remote management via '+record['gateway']+' / '+', '.join(record['sources']))
     else:
         print(styled('  SETUP REQUIRED','1;33')+'   Routing OFF')
         print('  '+('One adapter: use private management; add a second for WAN/LAN.' if len(nics)==1 else 'Select 9 for guided setup.' if nics else 'No usable adapters. Select 1 for hardware diagnosis.'))
@@ -140,8 +141,8 @@ def menu(version,slot,net,actor='admin',role='admin',idle=5):
            (6,'Disable routing'),(7,'Change password'),(8,'Restart'),
            (9,'Guided network setup'),(10,'Enable admin MFA'),
            (11,'Read-only web access'),(12,'Promote standby'),
-           (13,'Add operator'),(14,'Retry WAN DHCP')]
-    items=[(i,t) for i,t in items if actor=='admin' or i not in (7,10,13)]
+           (13,'Add operator'),(14,'Retry WAN DHCP'),(15,'Temporary WAN web access')]
+    items=[(i,t) for i,t in items if actor=='admin' or i not in (7,10,13,15)]
     for offset in range(0,len(items),2):
         cells=[]
         for i,title in items[offset:offset+2]:
@@ -157,10 +158,11 @@ def management_profile(router):
     if not MGMT.exists(): return None
     try:
         c=json.loads(MGMT.read_text())
-        if set(c)!={'nic','mac','address'} or router.ports().get(c['nic'])!=c['mac']:
+        if set(c) not in ({'nic','mac','address'},{'nic','mac','address','gateway','sources'}) or router.ports().get(c['nic'])!=c['mac']:
             return None
         address=router.address(c['address'])
         if not any(address.network.subnet_of(p) for p in router.PRIVATE): return None
+        router.management_route(address,c.get('gateway',''),c.get('sources',[]))
         return c
     except (ValueError, TypeError, KeyError, OSError):
         return None
@@ -180,12 +182,26 @@ def setup_management(net,router):
     if not nic:return False
     address=ask_prefix('Management IPv4 (CIDR or address): ',private=True,default=saved.get('address','192.168.10.1/24'))
     if not address:return False
+    print('  Directly connected clients work without a gateway. For routed/VPN clients, set a gateway.')
+    while True:
+        gateway=input('Management gateway (Enter = local only'+('; current '+saved['gateway'] if saved.get('gateway') else '')+', q = cancel): ').strip()
+        if gateway.lower()=='q': return False
+        sources=[]
+        if gateway:
+            raw=input('Trusted remote client CIDRs (e.g. 10.20.30.0/24 or 10.20.30.50/32; q = cancel): ').strip()
+            if raw.lower()=='q': return False
+            sources=raw.replace(',',' ').split()
+        try:
+            g,remote=router.management_route(router.address(address),gateway,sources)
+            break
+        except ValueError as e: print('Invalid management route:',e)
     print(f'  {nic}  {nics[nic]}  {address}')
-    print('  DHCP server, WAN access and routing remain disabled.')
+    if g: print('  Gateway '+str(g)+' | trusted VPN/admin networks: '+', '.join(map(str,remote)))
+    print('  DHCP server, WAN access and IP forwarding remain disabled.')
     if not yes('Save private management profile'): return False
     with net.writable():
         temp=MGMT.with_suffix('.new')
-        temp.write_text(json.dumps(dict(nic=nic,mac=nics[nic],address=address)))
+        temp.write_text(json.dumps(dict(nic=nic,mac=nics[nic],address=address,gateway=str(g or ''),sources=list(map(str,remote)))))
         os.sync()
         temp.replace(MGMT)
         os.sync()

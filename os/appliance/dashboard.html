@@ -651,7 +651,7 @@ function networkOverview(s){
  const label=(id,up)=>$(id).className='nodeLabel'+(up?' ok':'');
  txt('wanNodeAddress',s.wanPending?'Awaiting DHCP':c?.wanIP||'Unassigned');txt('wanNodeDetails',c?c.wan+' · '+(c.advanced?.dhcpWAN?'DHCP':'Static')+' · '+(w?.state||'unknown'):'Choose an upstream adapter');
  txt('lanNodeAddress',c?.lanIP||'Unassigned');txt('lanNodeDetails',c?c.lan+' · Static · '+(l?.state||'unknown'):'Choose a private adapter');
- txt('adminNodeAddress',s.address||'Unavailable');txt('adminNodeDetails',s.mgmt?s.mgmt+' · Private HTTPS':'Private management');
+ txt('adminNodeAddress',s.address||'Unavailable');txt('adminNodeDetails',s.mgmt?s.mgmt+' · '+(s.managementScope==='wan-recovery'?'Temporary WAN HTTPS':'Private HTTPS'):'Private management');
  label('wanNodeLabel',w?.state==='up');label('lanNodeLabel',l?.state==='up');label('adminNodeLabel',m?.state==='up');
  $('networkOverview').hidden=false;
  $('overviewInterfaces').textContent=s.role==='viewer'?'View interfaces':'Configure interfaces';
@@ -661,7 +661,7 @@ function render(s,reset=false){
  const old=state;state=s;const c=s.config;networkOverview(s);
  if(!old||reset||!dirty&&revision!==s.revision)load();
  until=s.remaining?Date.now()+s.remaining*1000:0;$('trial').hidden=!until;$('preview').disabled=$('install').disabled=!!until;
- txt('management',(c?'':'Management-only: routing disabled. ')+ 'Management via '+s.mgmt+' · '+s.address+'. If sharing LAN, keep the same address and prefix. Use separate networks for all other ports.');
+ txt('management',(s.managementScope==='wan-recovery'?'Temporary WAN access. Network changes require local/private management. ':c?'':'Management-only: routing disabled. ')+ 'Management via '+s.mgmt+' · '+s.address+'. Trusted sources: '+(s.managementSources||[]).join(', ')+'.');
  txt('primary','Preferred WAN · '+(c?c.wan+' via '+c.gateway:'Configure in Interfaces')+'   /   Up to three backups in order below');
  txt('history',s.health?.history.join('\n')||'No recent gateway events');
  txt('wanLease',s.wanPending?'WAN DHCP pending · LAN only; retry from console':s.edge.lease==null?'':s.edge.lease?'WAN DHCP lease · '+s.edge.lease+' seconds remaining':'WAN lease lost · reapply from Interfaces');paintTraffic(s);txt('wgPublic',s.edge.vpn?'Public key · '+s.edge.vpn:'Tunnel off');txt('sensorReport',JSON.stringify(s.inspection,null,2));

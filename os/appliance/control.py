@@ -86,7 +86,7 @@ def receive(sock, size):
     return buf
 
 
-def session(parent,role,actor,deadline):
+def session(parent,role,actor,deadline,recovery=False):
     while time.monotonic()<deadline:
         if net.until and time.monotonic()>=net.until:
             net.rollback()
@@ -95,8 +95,8 @@ def session(parent,role,actor,deadline):
         parent.settimeout(5)
         size=int.from_bytes(receive(parent,4),'big')
         if size==0:
-            if role!='admin':
-                raise ValueError('Read-only session')
+            if role!='admin' or recovery:
+                raise ValueError('Updates require private management')
             if net.until:
                 raise ValueError('Resolve trial first')
             size=int.from_bytes(receive(parent,4),'big')
@@ -116,6 +116,8 @@ def session(parent,role,actor,deadline):
             if request['op']=='logout':
                 parent.sendall((2).to_bytes(4,'big')+b'{}')
                 return False
+            if recovery and request['op'] not in ('state','threat_lookup','ack','preferences','account'):
+                raise ValueError('Network changes require the local console or private management')
             result=operators.dispatch(net,alerts,actor,role,request,writable,deadline)
         except (ValueError,KeyError,TypeError,RecursionError,OSError,subprocess.SubprocessError) as e:
             result={'error':str(e)[:200]}
@@ -124,11 +126,15 @@ def session(parent,role,actor,deadline):
     return False
 
 
-def maintain(actor,role,lan_only):
+def maintain(actor,role,lan_only,wan_session=None):
     names = router.ports()
+    gateway,remote=None,()
     # The configured LAN is the normal management path; only explicitly
     # selected isolated management profiles are accepted without routing.
-    if net.live:
+    if wan_session:
+        nic,address=wan_session['nic'],wan_session['address']
+        gateway,remote=wan_session['gateway'],(wan_session['source'],)
+    elif net.live:
         nic=net.live['lan']
         address=net.live['lanIP']
     elif lan_only:
@@ -140,14 +146,15 @@ def maintain(actor,role,lan_only):
             profile=console.management_profile(router)
         if not profile: raise ValueError('Management NIC is no longer present')
         nic,address=profile['nic'],profile['address']
+        gateway,remote=router.management_route(router.address(address),profile.get('gateway',''),profile.get('sources',[]))
     base,sep,tag=nic.partition('.')
-    shared=bool(net.live and net.live['lan']==nic)
+    shared=bool(net.live and (net.live['lan']==nic or wan_session and net.live['wan']==nic))
     iface=router.address(address)
-    if not any(iface.network.subnet_of(ipaddress.ip_network(net))
+    if not wan_session and not any(iface.network.subnet_of(ipaddress.ip_network(net))
                for net in ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']):
         raise ValueError('Private subnet required')
-    if net.live:
-        router.validate(net.live,router.ports(),(nic,iface))
+    if net.live and not wan_session:
+        router.validate(net.live,router.ports(),(nic,iface,remote))
     ip = str(iface.ip)
     run('openssl', 'req', '-new', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256',
         '-noenc', '-subj', '/CN=pr0tect', '-days', '1', '-addext', 'subjectAltName=IP:' + ip,
@@ -158,12 +165,13 @@ def maintain(actor,role,lan_only):
     # instead of weakening MFA to password-only network authentication.
     verifier=console.DB.read_bytes() if actor=='admin' and not console.DB.with_suffix('.otp').exists() else None
     password = None if verifier else secrets.token_urlsafe(20)
-    minutes=operators.settings()['minutes']
+    minutes=60 if wan_session else operators.settings()['minutes']
     print(f'Verify fingerprint first. Maintenance expires in {minutes} minutes.')
     parent, child = socket.socketpair()
     created=False
     ok = False
     pid = None
+    installed_routes=[]
     try:
         if sep:
             run('/usr/bin/ip','link','add','link',base,'name',nic,'type','vlan','id',tag)
@@ -171,9 +179,20 @@ def maintain(actor,role,lan_only):
             run('ip','link','set',base,'up')
         if not shared:
             run('ip','addr','add',str(iface),'dev',nic)
-        net.mgmt=(nic,iface)
-        router.nft(net.live,net.mgmt,offline=net.wan_pending)
+        net.mgmt=(nic,iface,remote,'wan') if wan_session else (nic,iface,remote)
+        router.nft(net.live,net.mgmt,bootstrap={'wan':nic} if wan_session and not shared else None,offline=net.wan_pending)
         run('ip', 'link', 'set', nic, 'up')
+        for source in remote:
+            if wan_session and (shared or source.subnet_of(iface.network)): continue
+            router.ipcmd('route','add',str(source),'via',str(gateway),'dev',nic)
+            installed_routes.append(source)
+        # Report observed link and source scope, not merely an advertised URL.
+        row=next((r for r in router.interface_inventory() if r['name']==base),{})
+        print(f'Link {base}: {row.get("linkStatus","unknown")} | IPv4 {iface}',flush=True)
+        print('Allowed HTTPS source networks: '+', '.join(map(str,router.mgmt_sources(net.mgmt))),flush=True)
+        if wan_session: print('WAN recovery: one trusted source only; closes after 60 minutes. Network changes use local/private console.',flush=True)
+        elif gateway: print('Return routes via '+str(gateway)+' (no default route added).',flush=True)
+        else: print('Local subnet only. For VPN/routed clients, use option 9 to set a gateway.',flush=True)
         deadline=time.monotonic()+minutes*60
         alerts.event(actor+' opened '+role+' HTTPS')
         pid = os.fork()
@@ -186,7 +205,7 @@ def maintain(actor,role,lan_only):
             os._exit(0)
         child.close()
         signal.alarm(0)
-        ok=session(parent,role,actor,deadline)
+        ok=session(parent,role,actor,deadline,recovery=bool(wan_session))
     finally:
         signal.alarm(0)
         if pid:
@@ -203,15 +222,56 @@ def maintain(actor,role,lan_only):
             net.rollback()
         net.mgmt=None
         router.nft(net.live,None,offline=net.wan_pending)
+        for source in installed_routes:
+            try: router.ipcmd('route','del',str(source),'via',str(gateway),'dev',nic)
+            except subprocess.SubprocessError: print('Management route cleanup failed: '+str(source),flush=True)
         if created:
             run('/usr/bin/ip','link','del',nic)
-        if (not sep or created) and (not net.live or net.live['lan']!=base):
+        if (not sep or created) and not shared and (not net.live or net.live['lan']!=base):
             run('ip','link','set',base,'down')
             run('ip','addr','flush','dev',base)
         Path('/run/key').unlink(missing_ok=True)
     if ok:
         print('Trial staged. Restarting.', flush=True)
         run('reboot', '-f')
+
+
+def wan_maintain(actor):
+    """Explicit console-only, source-pinned WAN access; no persistent opening."""
+    console.section('TEMPORARY WAN ACCESS / 60 minutes')
+    if net.wan_pending:
+        raise ValueError('WAN lease pending. Retry DHCP with option 14 first.')
+    if net.live:
+        nic=net.live['wan']
+        address,gateway=net.live['wanIP'],net.live['gateway']
+    else:
+        nics=router.ports()
+        if not nics: raise ValueError('No detected network adapter')
+        nic=console.choose_nic(nics,'WAN / DHCP',default=next(iter(nics)) if len(nics)==1 else None)
+        if not nic: return
+    print('A temporary HTTPS listener is restricted to one administrator IPv4, not the entire WAN.')
+    source_text=input('Administrator source IPv4 as seen on WAN (q to cancel): ').strip()
+    if source_text.lower()=='q': return
+    source=router.wan_admin_source(source_text)
+    if not console.yes('Open WAN HTTPS for 60 minutes for '+str(source)): return
+    signal.alarm(0)
+    client=None
+    try:
+        if not net.live:
+            print('Acquiring WAN DHCP lease (up to 48 seconds)...',flush=True)
+            router.nft(None,None,bootstrap={'wan':nic})
+            client,lease=router.edge.acquire({'wan':nic})
+            address,gateway=lease['wanIP'],lease['gateway']
+        iface=router.address(address)
+        if source.network_address==iface.ip: raise ValueError('Administrator source cannot be the appliance IP')
+        maintain(actor,'admin',False,wan_session=dict(nic=nic,address=address,gateway=ipaddress.IPv4Address(gateway),source=source))
+    finally:
+        if not net.live:
+            router.lan.stop(client)
+            router.FLAG.write_text('0')
+            router.nft(None,None)
+            router.ipcmd('link','set',nic,'down')
+            router.ipcmd('addr','flush','dev',nic)
 
 
 def expired(*args):
@@ -265,7 +325,7 @@ while True:
             action=console.menu(VERSION,SLOT,net,actor,role,prefs['idle'])
             if role=='viewer' and action not in ('0','11'):
                 raise ValueError('Read-only user')
-            if actor!='admin' and action in ('7','10','13'):
+            if actor!='admin' and action in ('7','10','13','15'):
                 raise ValueError('Owner required')
             if action=='13':
                 alerts.event('Owner added '+operators.create(writable))
@@ -290,6 +350,9 @@ while True:
                     maintain(actor,'viewer' if action=='11' else 'admin',role=='viewer')
                 finally:
                     signal.alarm(0)
+                break
+            elif action=='15':
+                wan_maintain(actor)
                 break
             elif action=='4':
                 sys.exit(0)

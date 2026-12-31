@@ -14,7 +14,7 @@ This is a development checkpoint, not RC1 or production qualification. The ISO i
 
 - 62 source tests passed, including new tests for one-NIC management persistence, MAC mismatch rejection and owner web credential validation.
 - On QEMU/SeaBIOS, a disk extracted directly from the exact ISO matched the installer's expected SHA-256 `82432e17d139a71bfaf1abbf729d953c960d206b03f346ad8e7c1cb139deca31`. Booted this disk with one VirtIO NIC; hardware showed actual NIC/driver/controller/storage. Saved IPv4 /24, opened HTTPS, matched the TLS cert fingerprint, rejected incorrect password, accepted the enrolled owner password, and authenticated state confirmed the applied address, link carrier, single PCI NIC, no router configuration and forwarding off. Reboot and repeat HTTPS authentication both passed. This verifies the installed payload, not the unattended installer.
-- One BIOS full-ISO write attempt was interrupted by an external QEMU SIGKILL (not a pass or a diagnosed appliance error). A second sequential run was ended by the harness timeout at 77% (four minutes after write start); a longer-timeout test then completed successfully. From the actual ISO under QEMU/SeaBIOS, verified optical media SHA-256, wrote and flushed all 1,281 MiB, independently read back the disk in the guest, and independently hashed those same bytes on the host. Both hashes matched the expected disk SHA above. The longer TCG test took about 385 seconds from menu choice, including boot, scan, validation, write and verification. These are isolated-VM timings, not Proxmox or physical-hardware benchmarks. The verified candidate is a non-public native draft; this is not release promotion.
+- One BIOS full-ISO write attempt was interrupted by an external QEMU SIGKILL (not a pass or a diagnosed appliance error). A second sequential run was ended by the harness timeout at 77% (four minutes after write start); a longer-timeout test is in progress. Neither is a pass. The exact candidate is being staged as a non-public native draft; this is not release promotion.
 - No claim of bare-metal, Proxmox host configuration, all drivers, Secure Boot, new UEFI installer-path qualification or complete multi-NIC/forwarding/IPS requalification. Authentication with an enrolled MFA account is explicitly not password-only.
 
 ## How to use
@@ -31,4 +31,16 @@ Rendered directly from the actual serial output of the single-NIC test (not a VG
 
 [Exact native ISO staging workflow](https://github.com/agit8or1/pr0tect/actions/runs/52874062196).
 
-GitHub native release staging completed successfully, and a re-download of the actual ISO matched the expected SHA-256. [Maintainer draft asset](https://github.com/agit8or1/pr0tect/releases/tag/untagged-bdd97d30cb46fa109f80).
+## Mixed-adapter installed-disk verification
+On the BIOS-installed Build 28 disk the QEMU VirtIO and Intel E1000 NICs were
+detected with distinct driver and MAC details. An isolated Ethernet DHCP fixture
+provided a verified lease and gateway. Both DHCP and subsequent static WAN
+configuration were committed, actual interface IPv4 addresses validated through
+the authenticated HTTPS API, and forwarding state verified. An initial QEMU
+user-mode DHCP test did not yield a valid lease; the fallback retained private
+LAN and disabled forwarding. Controlled DHCP success does not certify all
+upstream DHCP implementations.
+
+A real Proxmox tester reported HTTPS timeouts from a routed VPN: the management
+profile only permits directly connected clients and lacks a return route.
+Build 29 addresses this with an explicit gateway and trusted remote CIDRs.
