@@ -16,11 +16,14 @@ static unsigned char buffer[1024 * 1024];
 static void progress(const char *label, uint64_t done, uint64_t total)
 {
     unsigned pct = (unsigned)(done * 100 / total);
+    const int terminal = isatty(STDERR_FILENO);
+    if (terminal) fputs("\r\033[2K", stderr);
     fprintf(stderr, "  %-16s [", label);
     for (unsigned i = 0; i < 20; ++i) fputc(i < pct / 5 ? '=' : '.', stderr);
-    fprintf(stderr, "] %3u%%  %" PRIu64 " / %" PRIu64 " MiB\n",
+    fprintf(stderr, "] %3u%%  %" PRIu64 " / %" PRIu64 " MiB%s",
             pct, (uint64_t)((done == total ? (done + (1ULL << 20) - 1) : done) >> 20),
-            (uint64_t)((total + (1ULL << 20) - 1) >> 20));
+            (uint64_t)((total + (1ULL << 20) - 1) >> 20),
+            terminal && done < total ? "" : "\n");
     fflush(stderr);
 }
 
@@ -40,7 +43,7 @@ int main(int argc, char **argv)
         ssize_t n;
         do { n = read(STDIN_FILENO, buffer, want); } while (n < 0 && errno == EINTR);
         if (n <= 0) {
-            fputs("  Image transfer stopped before the expected byte count.\n", stderr);
+            fputs("\n  Image transfer stopped before the expected byte count.\n", stderr);
             return 1;
         }
         ssize_t written = 0;
@@ -61,7 +64,7 @@ int main(int argc, char **argv)
     ssize_t extra;
     do { extra = read(STDIN_FILENO, buffer, 1); } while (extra < 0 && errno == EINTR);
     if (extra != 0) {
-        fputs("  Image transfer length mismatch.\n", stderr);
+        fputs("\n  Image transfer length mismatch.\n", stderr);
         return 1;
     }
     progress(argv[2], total, total);
