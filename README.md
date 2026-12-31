@@ -9,7 +9,7 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-[Public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 29 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-ed38d7367f8740d29849) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+**[Download latest development ISO — Build 36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247)** · [SHA256SUMS](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Build 36 test results](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/appliance/BUILD-36.md) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
@@ -19,13 +19,17 @@
 
 ## Install in a lab
 
-> **Maintainer lab checkpoint:** [Build 29 actual ISO attachment](https://github.com/agit8or1/pr0tect/releases/tag/untagged-ed38d7367f8740d29849) (454.8 MB, requires signed-in repository maintainer). [GitHub re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/52878212249) passed. Build 29 is a development draft, not RC1 or the public default. Tested routed VPN management and temporary single-source WAN DHCP recovery; see [draft PR #22](https://github.com/agit8or1/pr0tect/pull/22) for verification and limitations.
+### Latest development installer — Build 36
 
-**[Download the Build 25 installer ISO](https://agit8or1.github.io/pr0tect/)** (81.1 MiB)
+**[Download pr0tect-os-36.iso](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247)** (657.3 MiB) · [SHA256SUMS-36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Build 36 verification and limitations](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/appliance/BUILD-36.md) · [Independent GitHub re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53056335266)
 
-**Fresh install** — Open the [download page](https://agit8or1.github.io/pr0tect/), select **Download installer ISO**, then **Save pr0tect-os-25.iso** after SHA-256 verification. No Python, Git checkout or build tools required. The installer is reconstructed in the browser; a standalone GitHub release attachment is not published. For an isolated Proxmox VM, select SeaBIOS (legacy BIOS) or OVMF (UEFI), attach the ISO and put CD/DVD first. With OVMF use an EFI variables disk without pre-enrolled keys; this unsigned lab build does not support Secure Boot. After verified installation, detach the ISO and put the system disk first.
+SHA-256: `2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08`.
 
-**Fresh lab installation** — Build 25 retains the Build 21 lab update key, but the new dual-firmware disk layout is only written by a fresh installer; an update bundle cannot retrofit BIOS boot. Create a new blank lab disk and preserve any existing disk backup. Earlier builds used different trust keys. Archived Build 21 and Build 19/20 downloads remain available.
+This is the newest verified **unsigned development ISO**, not RC1 or a stable release. GitHub sign-in is required; the Actions download expires March 31, 2027. BIOS and non-Secure-Boot UEFI optical install, disk readback and boot, private HTTPS login and regression tests passed. No compatible signed .p0u is available; do not replace or upgrade an existing installation. Development source and evidence are on [the appliance development branch](https://github.com/agit8or1/pr0tect/tree/dev/rc1-operator-experience-33).
+
+**Fresh lab install** — Download the ISO and checksum, verify the SHA-256, and attach it to a disposable x86-64 Proxmox VM with a new blank disk. Select SeaBIOS or OVMF without Secure Boot, put CD/DVD first, and use isolated test networking. After the installer confirms verified installation, detach the ISO and boot from the system disk. Keep existing systems and disks intact.
+
+**Archived installers** — [Public Build 25](https://agit8or1.github.io/pr0tect/) · [Build 29 maintainer draft](https://github.com/agit8or1/pr0tect/releases/tag/untagged-ed38d7367f8740d29849). The historical Build 25 public download and stable update channel are unchanged.
 
 **Local setup** — Installer defaults to the local console and No for disk writes. After creating your admin passphrase, choose option **9**; select WAN and LAN by their stable NIC ID, exact interface name or MAC address. Option **1** shows the detected interfaces and current addresses. DHCP WAN without a usable lease leaves a basic configured private LAN usable, with forwarding off; option **14** retries the lease. Option **3** starts private HTTPS management.
 
