@@ -542,7 +542,7 @@ def operator_help(router):
             'Back up settings from Management before changes. Keep console access.',
             'An unconfirmed network trial rolls back after 120 seconds.',
             'Upload a compatible signed .p0u via private HTTPS. Check the trial boot.',
-            'Type KEEP only after verification. Recovery boots the stable slot.',
+            'Confirm trials in private HTTPS. Recovery boots the stable slot.',
             'Never use the installer as an in-place update. It erases its target.'])]
     while True:
         section('OFFLINE HELP')
