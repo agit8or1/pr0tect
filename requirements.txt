@@ -6,6 +6,6 @@ typing-extensions==4.16.0
 h11==0.16.0
 h2==4.4.1
 hpack==4.2.0
-hyperframe==6.1.0
+hyperframe==6.2.0
 qrcode==8.2
 # Managed gateway host dependencies: libmodsecurity3, modsecurity-crs, certbot.
