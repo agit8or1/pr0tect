@@ -9,13 +9,21 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-[Current public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 30 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-c7f236f1ac3ae56b44d0) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+[Download Build 31 ISO (lab)](https://github.com/agit8or1/pr0tect/actions/runs/52999867397/artifacts/18344103505) · [Current public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 30 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-c7f236f1ac3ae56b44d0) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
 [![Development dashboard with WAN, LAN and management addressing, live interface status and traffic charts](docs/images/os/overview-27.png)](docs/images/os/overview-27.png)
 
 *Build 27 development dashboard from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-27.png) · [Inspection and offline CVE catalog](docs/images/os/security-27.png). Build 27 is a verified native ISO **draft**, not the default public download or RC1.*
+
+## Latest downloadable development ISO
+
+**[Download pr0tect-os-31.iso (455.7 MB)](https://github.com/agit8or1/pr0tect/actions/runs/52999867397/artifacts/18344103505)** · [GitHub Actions run](https://github.com/agit8or1/pr0tect/actions/runs/52999867397) · [ZIP fallback with SHA-256 file](https://github.com/agit8or1/pr0tect/actions/runs/52999266631/artifacts/18344450651) · [Build 31 evidence and VPN guides](https://github.com/agit8or1/pr0tect/blob/dev/expanded-media-27/os/appliance/VPN-31.md)
+
+GitHub stores the actual ISO as an unarchived workflow artifact, not a text link or build script. Sign into GitHub to download. The raw artifact is available until March 31, 2027; ZIP fallback until January 30, 2027. Verify the ISO SHA-256: `7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654`.
+
+Build 31 passed fresh BIOS and UEFI installation, installed console authentication, 18 isolated VPN and blacklist ICMP checks and six routed TCP enforcement checks. Unsigned development media for isolated lab use only; Secure Boot and RC1 qualification remain pending. The older public Build 25 is still the default public release.
 
 ## Build 30 guided setup
 
