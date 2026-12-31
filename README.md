@@ -25,11 +25,11 @@ GitHub sign-in required. Temporary installer for blank lab disks only. No in-pla
 
 ## Latest downloadable development ISO
 
-**[Download pr0tect-os-31.iso (455.7 MB)](https://github.com/agit8or1/pr0tect/actions/runs/52999867397/artifacts/18344103505)** · [GitHub Actions run](https://github.com/agit8or1/pr0tect/actions/runs/52999867397) · [ZIP fallback with SHA-256 file](https://github.com/agit8or1/pr0tect/actions/runs/52999266631/artifacts/18344450651) · [Build 31 evidence and VPN guides](https://github.com/agit8or1/pr0tect/blob/dev/expanded-media-27/os/appliance/VPN-31.md)
+**[Download pr0tect-os-35.iso (572,391,424 bytes)](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354609304)** · [SHA-256 file](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354887390) · [Independent GitHub re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53026288879) · [Build 35 evidence and limitations](os/appliance/BUILD-35.md)
 
-GitHub stores the actual ISO as an unarchived workflow artifact, not a text link or build script. Sign into GitHub to download. The raw artifact is available until March 31, 2027; ZIP fallback until January 30, 2027. Verify the ISO SHA-256: `7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654`.
+SHA-256: `75cab431da50e2c1fa3636f3eb71ceb57e26b7a263da315a271d05f307b0a0cc`. GitHub sign-in required. This is an **unsigned development installer ISO** for a disposable blank lab disk only. It is not RC1, has no matching installable `.p0u`, and cannot update Builds 33–35 in place. Do not install it over an existing appliance. Builds 33–35 use an inaccessible previous signing authority; retain those installations. This artifact is the latest numbered ISO with recorded installation evidence; newer source-only work is not represented in the image. The artifact is time-limited by GitHub Actions retention.
 
-Build 31 passed fresh BIOS and UEFI installation, installed console authentication, 18 isolated VPN and blacklist ICMP checks and six routed TCP enforcement checks. Unsigned development media for isolated lab use only; Secure Boot and RC1 qualification remain pending. The older public Build 25 is still the default public release.
+The public Build 25 download remains a separate older public channel. This development pointer is intentionally on the development branch and does not change main or the public default.
 
 ## Build 30 guided setup
 
