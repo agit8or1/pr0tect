@@ -1,0 +1,50 @@
+name: Stage Build 29 verified development ISO
+on:
+  push:
+    branches: [dev/stage-iso-29]
+    paths:
+      - '.github/workflows/stage-build-29.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pr0tect-os-build-29
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/dev/stage-iso-29'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Reconstruct and verify the exact ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release download os-build-28 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-28.iso --dir "$RUNNER_TEMP"
+          printf '%s  %s\n' 6552aa87fbe92f5e4bb9039cfdadf0af7735395e38c9297fb221b3b40cc9b926 "$RUNNER_TEMP/pr0tect-os-28.iso" | sha256sum -c
+          cat os/media29/part.* > "$RUNNER_TEMP/delta29-bundle.tar"
+          mkdir "$RUNNER_TEMP/build29-parts" "$RUNNER_TEMP/build29-tmp"
+          tar -xf "$RUNNER_TEMP/delta29-bundle.tar" -C "$RUNNER_TEMP/build29-parts"
+          python3 os/media29/restore29.py "$RUNNER_TEMP/pr0tect-os-28.iso" "$RUNNER_TEMP/build29-parts" "$RUNNER_TEMP/build29-tmp" "$RUNNER_TEMP/pr0tect-os-29.iso"
+          cd "$RUNNER_TEMP"
+          printf '%s  %s\n' d02a665bb7c188583d9a31849a66d7eb0ea957846a9a600476e9a5e18e6c9693 pr0tect-os-29.iso > SHA256SUMS-29
+          sha256sum -c SHA256SUMS-29
+      - name: Stage actual ISO release attachment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create os-build-29 "$RUNNER_TEMP/pr0tect-os-29.iso" "$RUNNER_TEMP/SHA256SUMS-29" --repo "$GITHUB_REPOSITORY" --target 761ba896dc1b166caecd7e0f58339b097f71c399 --draft --prerelease --title "pr0tect OS Build 29 — routed management lab candidate" --notes "HOLD: Development image, not RC1. Routable private management tested using an isolated Ethernet gateway and source-pinned authenticated HTTPS. Temporary WAN recovery is an explicit console-only feature limited to one client. Full hardware, installation, security and VPN qualification remains pending. Fresh install only on disposable lab VM; see PR #22."
+          gh release view os-build-29 --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, (.assets[] | [.name,.size] | @tsv)'
+          mkdir "$RUNNER_TEMP/download-verification"
+          gh release download os-build-29 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-29.iso --dir "$RUNNER_TEMP/download-verification"
+          cd "$RUNNER_TEMP/download-verification"
+          sha256sum -c "$RUNNER_TEMP/SHA256SUMS-29"
