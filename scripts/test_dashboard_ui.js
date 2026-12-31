@@ -22,10 +22,23 @@ $('initial').textContent=JSON.stringify(initial);$('graph').clientWidth=658;$('g
 const context={document,window:{addEventListener(){},scrollTo(){}},console,setTimeout(){},clearTimeout(){},URL,Blob};
 // Expose the live service helpers only inside this test's VM.
 vm.runInNewContext(source.replace('function webHealth(r){',
- 'window.live={webCertificate,webProbeAdvice,webHealth,webTotals,webRulePanel,webScreenPanel,watchDifference};function webHealth(r){'),context);
+ 'window.live={webCertificate,webProbeAdvice,webHealth,webTotals,webRulePanel,webScreenPanel,watchDifference,webStartObservation};function webHealth(r){'),context);
 
 // Gateway snapshots use UTC. A review result has a check time but no running listener.
 const live=context.window.live;
+const pendingStart={routes:[],paused:{},failed:{}};
+const startRow={host:'site.example',listen:'8443',running:true};
+assert.equal(live.webStartObservation(pendingStart,'8443').retry,true);
+assert.match(live.webStartObservation(pendingStart,'8443').message,/earlier start may still finish/);
+const observed=live.webStartObservation({...pendingStart,routes:[startRow]},'8443');
+assert.equal(observed.retry,false);
+assert.match(observed.message,/Running service site.example uses gateway port 8443/);
+assert.match(observed.message,/does not identify which request created it/);
+assert.equal(live.webStartObservation({...pendingStart,routes:[startRow]},'8444').retry,true);
+assert.equal(live.webStartObservation({...pendingStart,routes:[{...startRow,running:false}]},'8443').retry,false);
+assert.match(live.webStartObservation({...pendingStart,paused:{fixture:startRow}},'8443').message,/Paused service/);
+assert.match(live.webStartObservation({...pendingStart,failed:{fixture:'Stopped'}},'8443').message,/There are stopped services/);
+assert.throws(()=>live.webStartObservation({routes:null},'8443'));
 const watchRow={running:true,instance:'first',received:3,delivered:2,blocked:1,errors:0};
 assert.equal(live.watchDifference(watchRow,null).state,'ready');
 assert.equal(live.watchDifference(null,watchRow).state,'inactive');

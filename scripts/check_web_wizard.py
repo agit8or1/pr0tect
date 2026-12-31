@@ -24,6 +24,7 @@ from pr0tect.management import Sessions
 from pr0tect.software import Software, table
 from pr0tect.certificates import _issue, _read
 from pr0tect.lab import rehearsal
+from pr0tect.transport import Refused
 import test_web_services as fixtures
 
 
@@ -249,8 +250,55 @@ class Wizard(fixtures.WebTests):
                     await expect(page.locator('#webReview')).to_be_visible()
                     await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
                     await page.set_viewport_size(dict(width=1280,height=800))
+                    # A transport refusal before apply reaches the gateway is
+                    # distinct from a lost acknowledgement after the commit.
+                    # Both must lead to a read-only check, not automatic retry.
+                    await page.route('**/api/web/apply', lambda route: route.abort())
                     await page.get_by_text('Start monitoring', exact=True).click()
-                    await expect(page.locator('#webMessage')).to_contain_text('Listener started')
+                    await expect(page.locator('#webMessage')).to_contain_text('Start unconfirmed')
+                    await expect(page.get_by_text('Check connection', exact=True)).to_be_hidden()
+                    for name in ('Host','Address','Listen','Port'):
+                        await expect(page.locator('#w'+name)).to_have_value(self.cfg[name.lower()])
+                    self.assertFalse(self.web.routes)
+                    await page.unroute('**/api/web/apply')
+                    calls = self.calls
+                    await page.get_by_text('Check saved services', exact=True).click()
+                    await expect(page.locator('#webStartMessage')).to_contain_text('No active or paused service')
+                    await expect(page.get_by_text('Check connection', exact=True)).to_be_visible()
+                    self.assertEqual(self.calls, calls)
+                    self.assertFalse(self.web.routes)
+                    await page.get_by_text('Check connection', exact=True).click()
+                    await expect(page.locator('#webReview')).to_contain_text('HTTP 200')
+                    self.assertFalse(self.web.routes)
+                    # Commit via the real authenticated request handler, then
+                    # replace its acknowledgement with a transport error.
+                    dispatch = app.route
+                    async def committed_without_ack(message):
+                        result = await dispatch(message)
+                        if message.head.target == b'/api/web/apply':
+                            self.assertEqual(len(self.web.routes), 1)
+                            raise Refused(503)
+                        return result
+                    with patch.object(app, 'route', side_effect=committed_without_ack):
+                        await page.get_by_text('Start monitoring', exact=True).click()
+                        await expect(page.locator('#webMessage')).to_contain_text('Start unconfirmed')
+                    await expect(page.get_by_text('Check connection', exact=True)).to_be_hidden()
+                    for name in ('Host','Address','Listen','Port'):
+                        await expect(page.locator('#w'+name)).to_have_value(self.cfg[name.lower()])
+                    self.assertEqual(len(self.web.routes), 1)
+                    calls = self.calls
+                    await page.route('**/api/web/status', lambda route: route.abort())
+                    await page.get_by_text('Check saved services', exact=True).click()
+                    await expect(page.locator('#webStartMessage')).to_contain_text('Current service status is unknown')
+                    await expect(page.get_by_text('Check connection', exact=True)).to_be_hidden()
+                    await expect(page.get_by_text('View saved services', exact=True)).to_be_hidden()
+                    await page.unroute('**/api/web/status')
+                    await page.get_by_text('Check saved services', exact=True).click()
+                    await expect(page.locator('#webStartMessage')).to_contain_text('Running service '+self.cfg['host'])
+                    await expect(page.get_by_text('Check connection', exact=True)).to_be_hidden()
+                    self.assertEqual(self.calls, calls)
+                    self.assertEqual(len(self.web.routes), 1)
+                    await page.get_by_text('View saved services', exact=True).click()
                     await expect(page.get_by_text('Destination responding', exact=True)).to_be_visible()
                     await expect(page.get_by_text('Destination check: HEAD /health', exact=False)).to_be_visible()
                     await expect(page.get_by_text('No client requests seen.', exact=False)).to_be_visible()

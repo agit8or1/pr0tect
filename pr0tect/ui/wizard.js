@@ -600,8 +600,13 @@ function webForm(){
  <p id="wProbe">Check connection verifies TLS and sends one HEAD request to the selected health path on the destination.</p>
  <p>It also checks whether the selected gateway port can be bound, without listening or reserving it. The port may become busy before you start.</p>
  <p>Once started, pr0tect repeats the destination check about once a minute without credentials or client traffic. Failed checks report a warning; they do not change forwarding or blocking.</p>
- <div class="wizActions">${button('web:home','Cancel')}${button('web:test','Check connection','primary')}</div></div>
- <div id="webReview" hidden></div><p id="webMessage" role="status"></p></section>`;
+ <div class="wizActions">${button('web:home','Cancel')}<span id="webTestAction">${button('web:test','Check connection','primary')}</span></div></div>
+ <div id="webReview" hidden></div><p id="webMessage" role="status"></p>
+ <div id="webStartCheck" hidden>
+ <h2>Check whether the service started</h2>
+ <p>The start response was not confirmed. Do not repeat Start or direct clients here until you check the saved services. Your entries are still in this form.</p>
+ <p id="webStartMessage" role="status"></p>
+ <div class="wizActions">${button('web:start-status','Check saved services','primary')}<span id="webStartView" hidden>${button('web:home','View saved services')}</span></div></div></section>`;
 }
 async function webFile(id,optional=false){
  const f=$(id).files[0];
@@ -621,8 +626,41 @@ function leaveWebReview(){
  const ticket=webTicket;webTicket=null;
  releaseWebReview(ticket).catch(()=>toast(webCancelWarning));
 }
+function webStartObservation(snapshot,port){
+ // A status snapshot is not an acknowledgement of a prior mutation, and
+ // stopped entries do not necessarily have structured port information.
+ if(!Array.isArray(snapshot.routes)||!snapshot.paused||!snapshot.failed)throw Error();
+ const active=snapshot.routes.find(row=>String(row.listen)===port);
+ const paused=Object.values(snapshot.paused).find(row=>String(row.listen)===port);
+ const row=active||paused;
+ if(row){
+  const state=paused?'Paused':row.running?'Running':'Stopped';
+  return {retry:false,message:state+' service '+row.host+' uses gateway port '+port+' in this snapshot. This does not identify which request created it. View saved services to review the destination and protection mode before verifying client traffic.'};
+ }
+ return {retry:true,message:'No active or paused service using gateway port '+port+' appears in this snapshot. '+(Object.keys(snapshot.failed).length?'There are stopped services: review them before starting again. ':'')+'The earlier start may still finish. If uncertain, wait for the original review to expire (within two minutes) and check again. Check connection only prepares a new review; it does not start a listener.'};
+}
+async function inspectUnconfirmedStart(){
+ const panel=$('webStartCheck'), notice=$('webStartMessage');
+ if(!panel||panel.hidden)return;
+ webBusy=true;
+ $('webTestAction').hidden=true;
+ $('webStartView').hidden=true;
+ notice.textContent='Reading saved services…';
+ try{
+  const snapshot=await customerRequest('web/status',JSON.stringify({}));
+  const observation=webStartObservation(snapshot,panel.dataset.port);
+  data.web=snapshot;
+  if(!panel.isConnected)return;
+  notice.textContent=observation.message;
+  $('webTestAction').hidden=!observation.retry;
+  $('webStartView').hidden=false;
+ }catch{
+  if(panel.isConnected)notice.textContent='Current service status is unknown. Check your management connection and choose Check saved services again. Do not repeat Start.';
+ }finally{webBusy=false;}
+}
 async function webAction(command,id){
  if(!data.web||webBusy)return;
+ if(command==='start-status'){await inspectUnconfirmedStart();return;}
  if(command==='watch'){openWebWatch(id);return;}
  if(command==='watch-refresh'||command==='watch-reset'){await refreshWebWatch(command==='watch-reset');return;}
  if(['new','home','back'].includes(command)){
@@ -661,6 +699,9 @@ async function webAction(command,id){
  if(command==='block'&&(!r||!confirm('Block requests outside this policy for '+r.host+'? '+webPolicy(r))))return;
  if(command==='monitor'&&(!r||!confirm('Stop blocking policy violations for '+r.host+'? Requests will still be checked.')))return;
  if(command==='test'){
+  // An unconfirmed start must be reviewed through a read-only status check
+  // before another preflight can be requested from this form.
+  if($('webTestAction').hidden)return;
   for(const field of $('webFields').querySelectorAll('[aria-invalid]')){
    field.removeAttribute('aria-invalid');field.removeAttribute('aria-describedby');
   }
@@ -739,6 +780,10 @@ async function webAction(command,id){
    }
    webTicket=result.ticket;
    const row=result.review;
+   $('webStartCheck').dataset.port=String(row.listen);
+   $('webStartCheck').hidden=true;
+   $('webStartView').hidden=true;
+   $('webStartMessage').textContent='';
    $('webFields').hidden=true;
    $('webReview').hidden=false;
    $('webReview').innerHTML=`<h2>Review · Server reached · HTTP ${row.checked}</h2>
@@ -764,7 +809,15 @@ async function webAction(command,id){
     command==='check'?'Server reached · HTTP '+result.routes.find(row=>row.id===id).checked:command==='apply'?'Listener started. Choose Verify client traffic to check your test connection.':'Services refreshed.';
   }
  }catch(e){
-  if(command==='apply'&&notice.isConnected){$('webFields').hidden=false;$('webReview').hidden=true;webTicket=null;}
+  if(command==='apply'&&notice.isConnected){
+   $('webFields').hidden=false;$('webReview').hidden=true;webTicket=null;
+   if(!e.rejected){
+    $('webTestAction').hidden=true;
+    $('webStartCheck').hidden=false;
+    $('webStartView').hidden=true;
+    $('webStartMessage').textContent='';
+   }
+  }
   if(!notice.isConnected)return;
   const field=e.input&&$(e.input);
   if(field){
@@ -775,7 +828,8 @@ async function webAction(command,id){
   notice.textContent=e.message==='Request refused'||e.name==='TimeoutError'||e.name==='TypeError'?'Could not confirm the result. Refresh services before retrying.':e.message;
   if(command==='test'||command==='apply'){
    notice.textContent=(command==='test'?'Connection check failed. ':e.rejected?'Listener did not start. ':'Start unconfirmed. ')+notice.textContent;
-   if(field||e.rejected)notice.textContent+=' Choose Check connection to retry.';
+   if(command==='apply'&&!e.rejected)notice.textContent='Start unconfirmed. Choose Check saved services below before trying again.';
+   else if(field||e.rejected)notice.textContent+=' Choose Check connection to retry.';
   }
   if(command==='destination'&&field)notice.textContent+=' Correct the setting and choose Check and save destination again.';
   if(command==='listener-port'&&field)notice.textContent+=' Correct the port and choose Check and save gateway port again.';

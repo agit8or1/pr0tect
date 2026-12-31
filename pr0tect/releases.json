@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.15",
+      "date": "2026-12-31",
+      "title": "Check saved services after an unconfirmed start",
+      "changes": [
+        "If a start response cannot be confirmed, retain the Add service fields and require a read-only status check before another connection review.",
+        "Show the observed gateway port state without assuming the original start succeeded or failed. Unknown status stays unknown; a connection check never restarts a listener."
+      ]
+    },
+    {
       "version": "0.1.0-dev.14",
       "date": "2026-12-31",
       "title": "Batch bounded upstream request writes",
