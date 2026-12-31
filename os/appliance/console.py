@@ -128,7 +128,10 @@ def menu(version,slot,net,actor='admin',role='admin',idle=5):
         print(styled('  MANAGEMENT ONLY','1;32')+'   Routing OFF')
         print('  LAN  '+record['nic']+'   '+record['address'])
         print('  Web  https://'+record['address'].split('/')[0]+':8443  [3 to open]')
-        if record.get('gateway'): print('  Remote management via '+record['gateway']+' / '+', '.join(record['sources']))
+        if record.get('gateway'):
+            automatic=list(map(str,router.private_management_sources(router.address(record['address']))))
+            scope='all private LAN / VPN networks' if record['sources']==automatic else ', '.join(record['sources'])
+            print('  Remote management via '+record['gateway']+' / '+scope)
     else:
         print(styled('  SETUP REQUIRED','1;33')+'   Routing OFF')
         print('  '+('One adapter: use private management; add a second for WAN/LAN.' if len(nics)==1 else 'Select 9 for guided setup.' if nics else 'No usable adapters. Select 1 for hardware diagnosis.'))
@@ -184,20 +187,28 @@ def setup_management(net,router):
     address=ask_prefix('Management IPv4 (CIDR or address): ',private=True,default=saved.get('address','192.168.10.1/24'))
     if not address:return False
     print('  Directly connected clients work without a gateway. For routed/VPN clients, set a gateway.')
+    iface=router.address(address)
+    previous_gateway=saved.get('gateway','')
     while True:
-        gateway=input('Management gateway (Enter = local only'+('; current '+saved['gateway'] if saved.get('gateway') else '')+', q = cancel): ').strip()
-        if gateway.lower()=='q': return False
-        sources=[]
-        if gateway:
-            raw=input('Trusted remote client CIDRs (e.g. 10.20.30.0/24 or 10.20.30.50/32; q = cancel): ').strip()
-            if raw.lower()=='q': return False
-            sources=raw.replace(',',' ').split()
+        prompt=('Management gateway ['+previous_gateway+'] (Enter = keep, - = local only, q = cancel): '
+                if previous_gateway else 'Management gateway (Enter = local only, q = cancel): ')
+        value=input(prompt).strip()
+        if value.lower()=='q': return False
+        gateway='' if value=='-' else value or previous_gateway
+        sources=list(map(str,router.private_management_sources(iface))) if gateway else []
         try:
-            g,remote=router.management_route(router.address(address),gateway,sources)
+            g,remote=router.management_route(iface,gateway,sources)
             break
         except ValueError as e: print('Invalid management route:',e)
     print(f'  {nic}  {nics[nic]}  {address}')
-    if g: print('  Gateway '+str(g)+' | trusted VPN/admin networks: '+', '.join(map(str,remote)))
+    if g:
+        print('  Gateway '+str(g)+' | all private LAN and VPN client networks')
+        print('  HTTPS and diagnostic ping only on this management adapter while option 3 is open.')
+        print('  Public source addresses are not included. Sign-in and existing MFA remain required for HTTPS.')
+        if saved.get('sources') and saved['sources']!=list(map(str,remote)):
+            print('  Saving replaces the previously restricted remote source list.')
+    else:
+        print('  Local subnet only. For routed clients, set the management gateway in this wizard.')
     print('  DHCP server, WAN access and IP forwarding remain disabled.')
     if not yes('Save private management profile'): return False
     with net.writable():
@@ -444,10 +455,10 @@ def operator_help(router):
             'One NIC is enough for management. Routing requires two distinct NICs.']),
         ('Reach HTTPS over a VPN',[
             'In single-NIC mode use 9. Enter the gateway on the appliance subnet.',
-            'Trust the VPN client address seen by this appliance, followed by /32.',
-            'If the VPN translates addresses, check the translated source first.',
+            'Private LAN and VPN client networks are included automatically.',
+            'If VPN translates addresses, check the source seen by the appliance; public sources are excluded.',
             'Confirm the VPN allows TCP 8443. Open option 3 and use its HTTPS URL.',
-            'Compare the SHA-256 fingerprint before entering the admin password.',
+            'Compare the SHA-256 fingerprint before entering credentials on the web sign-in page.',
             'With MFA use the session token shown after local authentication.']),
         ('Set up WAN and LAN',[
             'Use 1 to match MACs. Connect WAN upstream and LAN to an isolated link.',
@@ -459,6 +470,7 @@ def operator_help(router):
             'Admin down means unconfigured. No carrier means check the cable or VM.',
             'Check bridge, VLAN and MAC, then verify prefix and return route.',
             'Timeout: check the IP, source scope, routes and TCP 8443 upstream.',
+            'Select 3 before testing ping or HTTPS; try a directly connected client first.',
             'An expired session closes HTTPS. Reopen with 3 and verify fingerprint.',
             'Use 2 for routes and 5 for policy counters outside the web session.']),
         ('Temporary WAN access',[
