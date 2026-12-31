@@ -220,12 +220,6 @@ def test_rc1_operator_guidance():
         browser.close()
 
 
-if __name__=='__main__':
-    test_refresh()
-    test_overview()
-    test_management()
-    test_rc1_operator_guidance()
-    print('Dashboard refresh, layout and traffic checks passed')
 
 def test_security_controls_and_wan_recovery():
     with sync_playwright() as p:
@@ -275,6 +269,20 @@ def test_offline_wizards():
             window.fetch=async(url,r)=>{ops.push(JSON.parse(r.body).op);return {ok:true,json:async()=>fixture}}}""")
         page.set_content(Path(__file__).with_name('dashboard.html').read_text())
         page.evaluate('clearInterval(timer)')
+        page.evaluate('''()=>{Object.assign(fixture.nics[0],{rx_bytes:0,tx_bytes:0});
+          fixture.accounts=[{name:"admin",role:"admin",enabled:true,mfa:false}];render(fixture);
+          fixture.uptime+=4;fixture.nics[0].rx_bytes=500000;paint(fixture)}''')
+        assert page.is_visible('#factorJump')
+        page.evaluate("fixture.accounts[0].mfa=true;render(fixture)")
+        assert not page.is_visible('#factorJump')
+        assert '1.00 Mbps' in page.inner_text('#healthGrid')
+        assert 'Default route' not in page.inner_text('#healthGrid')
+        page.evaluate('fixture.nics[0].rx_bytes=1;paint(fixture)')
+        assert 'Waiting for second sample' in page.inner_text('#healthGrid')
+        page.click('#settingsSearch')
+        page.fill('#settingsQuery','threat intel')
+        assert 'Inspection' in page.inner_text('#settingsResults')
+        page.keyboard.press('Escape')
         page.click('#openHelp')
         assert page.evaluate("Object.keys(tabs).every(k=>manual[k])")
         page.fill('#helpSearch','single-NIC')
@@ -386,3 +394,13 @@ def test_operator_workspace():
         assert page.evaluate('ops')==['state']
         assert not errors,errors
         browser.close()
+
+if __name__=='__main__':
+    test_refresh()
+    test_overview()
+    test_management()
+    test_rc1_operator_guidance()
+    test_security_controls_and_wan_recovery()
+    test_offline_wizards()
+    test_operator_workspace()
+    print('Seven dashboard suites passed')
