@@ -1,0 +1,30 @@
+name: Build 31 raw lab ISO
+on:
+  push:
+    branches: [dev/stage-iso-31]
+    paths: ['.github/workflows/raw-build-31.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify-and-upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recover verified lab image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/rebuilt"
+          gh run download 52999266631 --repo "$GITHUB_REPOSITORY" --name pr0tect-os-31-lab --dir "$RUNNER_TEMP/rebuilt"
+          cd "$RUNNER_TEMP/rebuilt"
+          test "$(stat -c %s pr0tect-os-31.iso)" = 455661568
+          echo '7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654  pr0tect-os-31.iso' | sha256sum -c -
+      - name: Upload raw ISO (no ZIP)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ runner.temp }}/rebuilt/pr0tect-os-31.iso
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
