@@ -57,8 +57,7 @@ class LiveStatus(unittest.TestCase):
              patch.object(tunnels.sp,'run',side_effect=subprocess.TimeoutExpired('swanctl',2)):
             self.assertEqual(tunnels.live_status('ipsec',self.profile,True),
                              dict(peerState='unavailable',rx=None,tx=None))
-        with patch.object(tunnels.Path,'read_text',side_effect=['0','12']), \
-             patch.object(tunnels.OPENVPN_STATUS,'read_text',return_value=''), \
+        with patch.object(tunnels.Path,'read_text',side_effect=['0','12','']), \
              patch.object(tunnels.sp,'run') as command:
             self.assertEqual(tunnels.live_status('openvpn',{},True),
                              dict(peerState='unavailable',rx=0,tx=12))
