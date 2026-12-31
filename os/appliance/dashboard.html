@@ -883,7 +883,9 @@ function render(s,reset=false){
  for(const [name,key] of [['WireGuard','wireguard'],['IPsec / IKEv2','ipsec'],['OpenVPN','openvpn']]){
   const e=s.edge.vpnEngines?.[key],card=el('div'),label=el('small'),value=el('b');card.className='card';label.textContent=name;
   value.textContent=!e?'Unknown':e.running?'Running':e.configured?'Configured / unavailable':e.engine?'Engine installed · not configured':'Not installed';const cfg=s.config?.advanced?.[key==='wireguard'?'vpn':key],detail=el('small');
-  detail.textContent=!cfg?'':key==='wireguard'?cfg.address+' · UDP '+cfg.listen+' · '+cfg.peers.length+' peers':(cfg.role||'IKEv2')+' · '+cfg.endpoint+' · peer state unavailable';
+  const peerLabels={'established':'Authenticated IKE / installed child SA','ike-only':'IKE established / child SA not installed','not-observed':'Matching established SA not observed','stopped':'Engine stopped or interface absent','unavailable':'Peer authentication state unavailable'};
+  const totals=e&&[e.rx,e.tx].every(n=>Number.isFinite(n)&&n>=0)?' · Interface RX '+bytes(e.rx)+' / TX '+bytes(e.tx):' · Interface counters unavailable';
+  detail.textContent=!cfg?'':key==='wireguard'?cfg.address+' · UDP '+cfg.listen+' · '+cfg.peers.length+' peers':(cfg.role||'IKEv2')+' · '+cfg.endpoint+' · '+(peerLabels[e?.peerState]||peerLabels.unavailable)+totals;
   card.append(label,value,detail);$('vpnEngines').append(card);
  }
  txt('vpnPeerActivity',(s.edge.vpnPeers||[]).map(p=>p.publicKey.slice(0,12)+'…  '+(p.lastHandshake?new Date(p.lastHandshake*1000).toISOString():'Never connected')+'  RX '+bytes(p.rx)+'  TX '+bytes(p.tx)).join('\n')||'No observed tunnel handshakes');
