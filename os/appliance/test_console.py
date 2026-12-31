@@ -107,7 +107,7 @@ class NetworkWizard(TestCase):
         with patch('builtins.input',return_value='0'),contextlib.redirect_stdout(io.StringIO()) as output:
             console.menu(25,'A',SimpleNamespace(live=None))
         import re
-        self.assertEqual([int(n) for n in re.findall(r'(?:^ {2,}| {3,})(\d+)  ',output.getvalue(),re.M)],list(range(16)))
+        self.assertEqual([int(n) for n in re.findall(r'(?:^ {2,}| {3,})(\d+)  ',output.getvalue(),re.M)],list(range(17)))
 
     def test_same_roles_preserves_existing_rules_and_defaults(self):
         c=dict(wan='eth0',lan='eth1',wanIP='192.0.2.10/24',gateway='192.0.2.1',lanIP='192.168.10.1/24',
@@ -147,3 +147,12 @@ class FirstRunRegression(TestCase):
             self.assertIsNone(net.live)
             with patch.object(router,'ports',return_value={'enp1s0':'52:54:00:00:00:02'}):
                 self.assertIsNone(console.management_profile(router))
+
+
+class OperatorGuideTests(TestCase):
+    def test_read_only_help(self):
+        import router
+        with patch.object(console,'management_profile',return_value=dict(nic='eth0',address='192.168.22.37/24',gateway='192.168.22.1',sources=['10.50.0.2/32'])),patch('builtins.input',side_effect=['2','','']),contextlib.redirect_stdout(io.StringIO()) as out:
+            console.operator_help(router)
+        self.assertIn('10.50.0.2/32',out.getvalue())
+        self.assertIn('TCP 8443',out.getvalue())

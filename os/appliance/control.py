@@ -323,7 +323,7 @@ while True:
         while True:
             signal.alarm(prefs['idle']*60)
             action=console.menu(VERSION,SLOT,net,actor,role,prefs['idle'])
-            if role=='viewer' and action not in ('0','11'):
+            if role=='viewer' and action not in ('0','11','16'):
                 raise ValueError('Read-only user')
             if actor!='admin' and action in ('7','10','13','15'):
                 raise ValueError('Owner required')
@@ -351,6 +351,8 @@ while True:
                 finally:
                     signal.alarm(0)
                 break
+            elif action=='16':
+                console.operator_help(router)
             elif action=='15':
                 wan_maintain(actor)
                 break

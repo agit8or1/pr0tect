@@ -135,13 +135,14 @@ def menu(version,slot,net,actor='admin',role='admin',idle=5):
     print(styled('  '+'-'*72,'2;37'))
     if role=='viewer':
         print('   0  Log out                  11  View LAN dashboard')
+        print('  16  Setup & troubleshooting')
         return input('Select option: ').strip()
     items=[(0,'Log out'),(1,'Hardware & interfaces'),(2,'Routes'),
            (3,'Open web manager'),(4,'Power off'),(5,'Firewall status'),
            (6,'Disable routing'),(7,'Change password'),(8,'Restart'),
            (9,'Guided network setup'),(10,'Enable admin MFA'),
            (11,'Read-only web access'),(12,'Promote standby'),
-           (13,'Add operator'),(14,'Retry WAN DHCP'),(15,'Temporary WAN web access')]
+           (13,'Add operator'),(14,'Retry WAN DHCP'),(15,'Temporary WAN web access'),(16,'Setup & troubleshooting')]
     items=[(i,t) for i,t in items if actor=='admin' or i not in (7,10,13,15)]
     for offset in range(0,len(items),2):
         cells=[]
@@ -431,3 +432,59 @@ def factor(writable,enroll=False):
         os.sync()
         tmp.replace(path)
     return True
+
+
+def operator_help(router):
+    topics=[
+        ('Get online with one NIC',[
+            'Select 1 and match the MAC address to the trusted bridge or switch port.',
+            'Select 9. Pick the adapter by ID and enter a free private IP/prefix.',
+            'For same-subnet clients leave gateway blank. Otherwise see VPN help.',
+            'Save, then select 3. Leave the session open while using the browser.',
+            'One NIC is enough for management. Routing requires two distinct NICs.']),
+        ('Reach HTTPS over a VPN',[
+            'In single-NIC mode use 9. Enter the gateway on the appliance subnet.',
+            'Trust the VPN client address seen by this appliance, followed by /32.',
+            'If the VPN translates addresses, check the translated source first.',
+            'Confirm the VPN allows TCP 8443. Open option 3 and use its HTTPS URL.',
+            'Compare the SHA-256 fingerprint before entering the admin password.',
+            'With MFA use the session token shown after local authentication.']),
+        ('Set up WAN and LAN',[
+            'Use 1 to match MACs. Connect WAN upstream and LAN to an isolated link.',
+            'Select 9. Pick different NICs, then DHCP or static WAN with a gateway.',
+            'Use a distinct private LAN subnet. Avoid a second DHCP server.',
+            'Check both addresses before keeping the trial. Use 14 to retry DHCP.',
+            'Select 3 for LAN administration. Review rules before passing traffic.']),
+        ('Troubleshoot access',[
+            'Admin down means unconfigured. No carrier means check the cable or VM.',
+            'Check bridge, VLAN and MAC, then verify prefix and return route.',
+            'Timeout: check the IP, source scope, routes and TCP 8443 upstream.',
+            'An expired session closes HTTPS. Reopen with 3 and verify fingerprint.',
+            'Use 2 for routes and 5 for policy counters outside the web session.']),
+        ('Temporary WAN access',[
+            'Owner only: option 15 opens HTTPS to one source for up to 60 minutes.',
+            'An unconfigured adapter requests DHCP. Existing WAN uses its address.',
+            'Enter the exact client IPv4 seen by WAN. Sign out to close early.',
+            'Use private management for network changes and upgrade uploads.']),
+        ('Recovery and updates',[
+            'Back up settings from Management before changes. Keep console access.',
+            'An unconfirmed network trial rolls back after 120 seconds.',
+            'Upload a compatible signed .p0u via private HTTPS. Check the trial boot.',
+            'Type KEEP only after verification. Recovery boots the stable slot.',
+            'Never use the installer as an in-place update. It erases its target.'])]
+    while True:
+        section('OFFLINE HELP')
+        for i,(name,_) in enumerate(topics,1): print(f'  {i}  {name}')
+        choice=input('Topic number or Enter to return: ').strip()
+        if choice in ('','q','0'):return
+        if choice not in [str(i) for i in range(1,len(topics)+1)]:continue
+        title,lines=topics[int(choice)-1]
+        section(title)
+        for line in lines:print('  '+line)
+        if choice in ('1','2','4'):
+            profile=management_profile(router)
+            if profile:
+                print('  Saved profile:',profile['nic'],profile['address'])
+                print('  Gateway:',profile.get('gateway') or 'local clients only')
+                for source in profile.get('sources',[]):print('  Trusted remote:',source)
+        input('Press Enter for help topics: ')

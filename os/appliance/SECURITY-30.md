@@ -20,3 +20,18 @@
 Five local browser regressions also passed, including the new IP list
 round-trip, actual-engine status presentation, and WAN recovery control
 lockout. The browser uses stub API state; packet-path testing remains pending.
+
+## Guided setup and help
+
+Choose **Initial setup** for the Network, DNS & DHCP, and IP list wizards.
+Select adapters by name and MAC. The active management NIC is excluded
+from WAN choices. A single NIC opens the private management guide.
+The wizards copy settings into the existing draft. Review changes validates
+the full policy before a timed trial. Cancel discards wizard edits.
+
+Help opens a searchable offline operator guide with the current page first.
+Question-mark buttons explain fields with mouse, keyboard or touch. Console
+option 16 includes local troubleshooting and saved management return routes.
+No external scripts or online help service are required.
+
+67 Python unit tests passed. The dashboard suite uses a stub management API.

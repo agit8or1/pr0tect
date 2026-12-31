@@ -130,9 +130,10 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
  #overview .card{padding:13px;margin:0}
  #healthGrid canvas{height:94px}
 }
+dialog{color:var(--ink);background:var(--panel);border:var(--border);border-radius:16px;width:min(580px,94vw);max-height:88vh;padding:22px;overflow:auto}dialog::backdrop{background:#020818b8}dialog summary{cursor:pointer;color:var(--blue);font-weight:650}dialog details{padding:13px 0;border-bottom:var(--border)}dialog .bar{margin:12px 0}dialog label{margin:8px 0}.hintWrap{position:relative;min-width:0;padding-right:29px}.hintButton{position:absolute;right:0;top:5px;border-radius:50%;padding:0;width:25px;height:25px;min-height:0;color:var(--blue)}.hintWrap small{display:block;padding:8px;color:var(--ink);background:var(--tint);border-radius:7px}.hintWrap [hidden],.hintWrap[hidden]{display:none}#guideError{color:var(--amber)}#guideBody p{overflow-wrap:anywhere;white-space:pre-line}
 </style>
 <header><div class=brand><span>pr<em>0</em>tect OS</span><small>LAB</small></div>
-<div class=row><small id=identity></small><small>Build BUILD_VALUE · Slot SLOT_VALUE</small><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
+<div class=row><small id=identity></small><small>Build BUILD_VALUE · Slot SLOT_VALUE</small><button id=openHelp>Help</button><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
 <nav id=nav aria-label="Firewall management"></nav>
 <main><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Roll back</button><button class=primary id=keep>Keep changes</button></div></div></div>
 <div id=notice role=status></div><div class=titlebar><h1 id=heading>Overview</h1><div class=row><small id=sample></small><span id=fresh class=pill>Awaiting data</span></div></div>
@@ -152,6 +153,7 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
 <div class=grid><article><h2>Active routes</h2><pre id=routes></pre></article><article><h2>Recent changes</h2><pre id=recent></pre></article></div>
 </section>
 <section id=setup hidden>
+<article><h2>Guided configuration</h2><div class=row><button class=primary id=wizard-network>Network wizard</button><button id=wizard-services>DNS &amp; DHCP wizard</button><button id=wizard-reputation>IP list wizard</button></div></article>
 <article><div class=bar><h2 id=setupTitle>Initial setup</h2><span id=setupProgress class=pill></span></div>
 <p id=setupHelp></p><div class=row><button id=setupConfigure class=primary></button><button id=setupBack>Back</button><button id=setupNext>Next</button></div></article>
 <article><h2>Configuration checklist</h2><div id=setupChecks></div><h3>Physical adapter cabling</h3><div class=scroll><table><thead><tr><th>Device</th><th>MAC</th><th>Link</th><th>Draft role</th></tr></thead><tbody id=setupCabling></tbody></table></div><p>No configuration is applied automatically. Changes remain drafts until validated, reviewed and confirmed through the timed trial.</p></article>
@@ -284,7 +286,8 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
 <section id=updates hidden><article><h2>Signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. You must type KEEP at the console after the trial boot. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
 <section id=editor hidden><div class=bar><small>Network, service and firewall changes are reviewed together.</small><div class=row><button id=discard>Discard draft</button><button id=preview class=primary>Review changes</button></div></div>
 <article hidden id=review><h2>Review before applying</h2><p id=delta></p><p>Applying may interrupt existing connections. Confirm within 120 seconds or the previous policy returns.</p><pre id=compiled></pre><button id=apply class=primary>Apply for 120 seconds</button></article></section>
-</main><footer><span id=managementFooter>Management · TLS 1.3</span><span id=session></span></footer>
+</main><dialog id=helpDesk aria-labelledby=helpTitle><div class=bar><h2 id=helpTitle>Offline operator guide</h2><button id=closeHelp>Close</button></div><input type=search id=helpSearch aria-label="Search help" placeholder="Search guides and troubleshooting"><div id=helpResults></div></dialog>
+<dialog id=guide aria-labelledby=guideTitle><div class=bar><small id=guideCount></small><button id=guideCancel>Cancel</button></div><h2 id=guideTitle></h2><div id=guideBody></div><p id=guideError role=alert></p><div class=bar><button id=guidePrev>Back</button><button id=guideNext class=primary>Continue</button></div></dialog><footer><span id=managementFooter>Management · TLS 1.3</span><span id=session></span></footer>
 <script nonce="NONCE_VALUE">
 'use strict';
 const $=s=>document.getElementById(s), el=t=>document.createElement(t), txt=(k,v)=>$(k).textContent=v;
@@ -432,7 +435,7 @@ function line(kind,r={}){
  for(const [key,title,opts] of fields){
  const l=el('label');l.textContent=title;const x=el(opts?'select':'input');x.dataset.key=key;
  if(opts)for(const o of opts)x.add(new Option(o,o));else if(['external','internal','severity','tag','weight'].includes(key)){x.type='number';x.min=key==='severity'?0:1;x.max=65535}
- if(r[key]!=null)x.value=typeof r[key]==='boolean'?(r[key]?'yes':'no'):r[key];l.append(x);row.append(l)}
+ if(r[key]!=null)x.value=typeof r[key]==='boolean'?(r[key]?'yes':'no'):r[key];l.append(x);row.append(l);addHint(x,key)}
  const actions=el('div');actions.className='row';
  for(const [name,fn] of [['↑',()=>row.previousElementSibling?.before(row)],['↓',()=>row.nextElementSibling?.after(row)],['Remove',()=>row.remove()]]){
  const b=el('button');b.textContent=name;b.onclick=()=>{fn();changed()};actions.append(b)}
@@ -811,5 +814,146 @@ for(const [id,op] of [['keep','confirm'],['undo','rollback']])$(id).onclick=()=>
 $('install').onclick=()=>task(async()=>{const f=$('file').files[0];if(!f||!confirm('Install the signed image and restart now?'))return;
  $('install').disabled=true;txt('progress','Verifying package…');clearInterval(timer);
  const r=await fetch('/install',{method:'POST',headers:{'X-Token':'NONCE_VALUE'},body:f});txt('progress',await r.text())});
+const manual={
+ overview:'Install on a blank disk in an isolated VM. Choose local console for a screen and keyboard. Verify the disk model and size before approving erasure. After verification eject the ISO and boot the disk. Enroll admin with a 15–128 character passphrase. Compare live addresses, link state and forwarding here. Stale data means refresh before making changes.',
+ setup:'Use console 16 for offline troubleshooting. For one adapter, use console 9 to save private management. Use 3 to start HTTPS. For a router, match each NIC by MAC to its cable or hypervisor bridge. Choose WAN and LAN, then optionally set up DNS and DHCP. Add explicit allow rules for intended flows. Review the draft, apply the trial and verify connectivity before Keep changes. A trial expires after 120 seconds.',
+ network:'WAN connects upstream. LAN serves trusted devices. Use DHCP for an automatic WAN lease or enter an IPv4 address with prefix and an on-link gateway. LAN must be private and distinct from WAN. Keep the management address unchanged when sharing LAN. For VLANs match the 802.1Q tag on the switch trunk. If no lease arrives, inspect cabling and upstream DHCP, then use console 14.',
+ gateways:'Add a separate adapter, subnet and next hop for each backup. Static routes require a destination network and reachable next hop. Use one probe per uplink when configured. Check actual routes and test failover with new connections before relying on it.',
+ zones:'For WireGuard, choose a distinct tunnel subnet and UDP port. Add the remote public key and unique peer /32. Configure the peer with the appliance public key and endpoint. Add explicit VPN zone rules. Verify a recent handshake and increasing RX and TX counters. IPsec and OpenVPN configuration are unavailable in this build.',
+ services:'Enable LAN DNS with trusted resolvers before enabling LAN DHCP. Use an unused pool within LAN, excluding the gateway and reservations. Check for other DHCP servers. Renew a test client and confirm its address, gateway and DNS. Blocked DNS suffixes cover subdomains only for clients using this resolver.',
+ firewall:'Rules are ordered. Set the source zone, destination zone, source network, destination, protocol, port and action. Place exceptions before broader rules. Enable logging while testing. Unmatched forwarded traffic is denied. Use Diagnostics to confirm which rule matched.',
+ aliases:'Create named network or port groups and refer to them as @Name. Keep source members inside the selected zone. Check all references before deleting a group. Weekly schedules use UTC. Split overnight windows at midnight.',
+ nat:'Masquerading translates LAN sources to the outgoing WAN address. Without translation the upstream router needs a return route. Each port forward permits inbound traffic. Limit sources, choose the correct WAN and use a stable LAN target. Port 8443 is reserved.',
+ security:'Start IP reputation lists in Observe mode and review matches before blocking. Separate inbound sources and outbound destinations. DHCP and temporary WAN recovery are exempt. The offline CVE catalog provides reference data. Passive Suricata alerts require reviewed templates and monitored assets. Review a match before applying a temporary block.',
+ access:'Console 3 opens private HTTPS on port 8443. Verify the fingerprint and use the enrolled admin password or the session token shown after MFA. For routed VPN access in single-NIC mode use console 9, enter the local gateway and the source IP seen by the appliance with /32. Console 15 opens WAN recovery for one IPv4 for up to 60 minutes. Sign out to close early. Network changes and upgrades require private access. Export a backup with a separate passphrase. Test restores on matching ports. Keys, credentials and leases are excluded.',
+ people:'Use console 10 to enroll admin MFA. Check appliance time before pairing. Console 13 creates a named operator. Assign viewer for monitoring. Test another login before disabling an account. Keep local console access for recovery.',
+ prefs:'Set the appliance name, site, refresh interval, session duration, console idle lock and alert thresholds. Save settings and check the displayed values. Existing sessions keep their original expiration.',
+ devices:'Filter by observed neighbors and DHCP leases. Match a device by MAC and address. A stale neighbor can be offline. Static clients may have no DHCP lease.',
+ alerts:'Open an event to inspect the affected service and time. Acknowledge after review. Acknowledgment does not repair a service. Verify recovery in Overview and export event history before troubleshooting or restarting.',
+ diagnostics:'If HTTPS times out, check the session is open, NIC carrier, IP/prefix, bridge or VLAN, trusted source, return route and upstream access to TCP 8443. A password prompt indicates HTTPS is reachable. Inspect routes and policy counters. Packet logs show only logged matches.',
+ migrate:'Export a configuration backup from the source firewall. Review the import report, map ports by MAC, and check unsupported features manually. Verify rules, NAT and services in isolation before applying. Preserve the source configuration for rollback.',
+ updates:'Back up configuration and keep console access. Select a compatible signed .p0u bundle over private management. The inactive slot is verified before a trial restart. Confirm KEEP at the console only after checking the trial. If startup fails, boot the stable recovery entry. An installer ISO erases the target disk.'
+};
+const tips={wan:'Select the adapter facing your provider. The active management port cannot be WAN.',lan:'Select a separate trusted adapter. Match its MAC to the VM hardware.',wanAuto:'DHCP obtains the address and gateway from upstream. Leave static fields blank.',wanIP:'Use a host address with prefix, such as 192.0.2.10/24.',gateway:'Enter another host on the WAN subnet, such as 192.0.2.1.',lanIP:'Use a private host address with prefix. /24 is 255.255.255.0.',natEnabled:'Translate outgoing LAN addresses. This does not create allow rules.',dnsOn:'Listen for DNS queries on LAN. Required for the LAN DHCP server.',servers:'Comma-separated upstream resolver addresses outside LAN and management.',dhcpOn:'Enable only if this LAN has no other DHCP server.',firstIP:'First unused client IP inside LAN. Exclude the router.',lastIP:'Last client IP. Use at most 512 addresses.',leaseTime:'Lease duration in minutes, from 5 to 10080.',wgIP:'Choose a private tunnel subnet distinct from all local networks.',wgPort:'The UDP port peers connect to on the primary WAN.',dnsBlock:'Enter domain suffixes without URLs or wildcards.',ipBlockMode:'Observe records matches. Enforce drops matching packets.',ipBlockIngress:'IPv4 sources arriving on WAN. Use /32 for one address.',ipBlockEgress:'IPv4 destinations reached through WAN.',enabled:'Clearing routing also removes the saved network policy when confirmed.',source:'Use an IPv4 CIDR. /32 means one host.',dest:'Use a destination network or @alias.',external:'The incoming WAN port. 8443 is reserved.',internal:'The service port on the LAN host.',tag:'Use a VLAN ID from 1 to 4094.',public:'Paste only the remote WireGuard public key.'};
+function addHint(field,key){
+ const hint=tips[key];if(!hint||!field)return;
+ field.title=hint;
+ const label=field.closest('label');if(!label)return;
+ const wrap=el('div'),button=el('button'),note=el('small');
+ wrap.className='hintWrap';label.before(wrap);wrap.append(label,button,note);
+ button.type='button';button.className='hintButton';button.textContent='?';
+ button.setAttribute('aria-label','Help for '+(Array.from(label.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim()||key));
+ note.id='hint-'+(++hintNumber);note.hidden=true;note.textContent=hint;
+ field.setAttribute('aria-describedby',note.id);button.setAttribute('aria-controls',note.id);
+ function toggle(open){note.hidden=!open;button.setAttribute('aria-expanded',String(open))}
+ toggle(false);button.onclick=()=>toggle(note.hidden);
+ wrap.onkeydown=e=>{if(e.key==='Escape'&&!note.hidden){e.preventDefault();toggle(false);button.focus()}};
+}
+let hintNumber=0;
+for(const key of Object.keys(tips))addHint($(key),key);
+function searchManual(){
+ const q=$('helpSearch').value.trim().toLowerCase(),list=$('helpResults');list.replaceChildren();
+ const current=document.querySelector('nav .active')?.id.slice(2);
+ for(const key of [current,...Object.keys(manual).filter(k=>k!==current)]){
+  if(!manual[key]||!(tabs[key]+' '+manual[key]).toLowerCase().includes(q))continue;
+  const item=el('details'),title=el('summary'),body=el('p'),link=el('button');
+  title.textContent=tabs[key];body.textContent=manual[key];link.textContent='Open '+tabs[key];
+  link.onclick=()=>{$('helpDesk').close();$('go'+key).click()};
+  item.open=!!q||key===current;item.append(title,body,link);list.append(item)
+ }
+ if(!list.children.length)list.textContent='No matches. Try DHCP, VPN, gateway or rollback.'
+}
+$('helpSearch').oninput=searchManual;
+$('openHelp').onclick=()=>{$('helpSearch').value='';searchManual();$('helpDesk').showModal();$('helpSearch').focus()};
+$('closeHelp').onclick=()=>$('helpDesk').close();
+const flows={
+ network:[['Choose adapters','wan lan','Match the MAC addresses to your upstream and trusted networks.'],['WAN address','wanAuto wanIP gateway','Use DHCP or enter the static settings provided by your upstream network.'],['LAN address','lanIP natEnabled','Keep the current management address when sharing LAN. Routing starts with your existing rules. New configurations deny unmatched traffic.']],
+ services:[['LAN DNS','dnsOn servers','Enter trusted upstream resolvers. Existing DNS records are retained.'],['Client addressing','dhcpOn firstIP lastIP leaseTime','Check for another DHCP server first. Exclude the router and reserved addresses.']],
+ reputation:[['Choose a policy','ipBlockMode','Start with Observe to check matches before enforcing.'],['Choose addresses','ipBlockIngress ipBlockEgress','Enter one IPv4 address or CIDR per line. The lists apply to every WAN.']]
+};
+let flow,step,values,revisionAtStart;
+function guideAllowed(){return state&&state.role==='admin'&&state.managementScope!=='wan-recovery'&&!until&&!busy}
+function openFlow(name){
+ if(!guideAllowed()){txt('notice','Wait for refresh or trial completion and use a private administrator session.');return}
+ if(name==='network'&&state.nics.length<2){$('openHelp').click();$('helpSearch').value='single-NIC';searchManual();return}
+ if(name!=='network'&&!$('enabled').checked){txt('notice','Set up WAN and LAN in the network wizard first.');return}
+ flow=name;step=0;revisionAtStart=revision;values={};
+ for(const [,keys] of flows[flow])for(const key of keys.split(' ')){
+  const f=$(key);values[key]=f.type==='checkbox'?f.checked:f.value
+ }
+ if(flow==='network'&&!state.config&&!values.wanIP){values.wanAuto=true;if(!values.lan&&Array.from($('lan').options).some(o=>o.value===state.mgmt))values.lan=state.mgmt;if(!values.lanIP&&values.lan===state.mgmt)values.lanIP=state.address}
+ drawFlow();$('guide').showModal()
+}
+function drawFlow(){
+ const pages=flows[flow],page=pages[step],body=$('guideBody');body.replaceChildren();txt('guideError','');
+ txt('guideTitle',page?page[0]:'Review draft');txt('guideCount','Step '+(step+1)+' of '+(pages.length+1));
+ $('guidePrev').disabled=!step;txt('guideNext',page?'Continue':'Copy to draft');
+ if(!page){
+  for(const [key,value] of Object.entries(values)){const row=el('p');row.textContent=fieldName(key)+' · '+(typeof value==='boolean'?value?'On':'Off':value||'—');body.append(row)}
+  const msg=el('small');msg.textContent='Only the draft changes. Use Review changes to validate the complete configuration before applying.';body.append(msg);return
+ }
+ const description=el('p');description.textContent=page[2];body.append(description);
+ for(const key of page[1].split(' ')){
+  const f=$(key).cloneNode(true);f.id='guided-'+key;f.removeAttribute('aria-describedby');
+  const label=el('label');label.textContent=fieldName(key);label.append(f);body.append(label);
+  if(f.type==='checkbox')f.checked=values[key];else f.value=values[key];
+  f.oninput=()=>{values[key]=f.type==='checkbox'?f.checked:f.value.trim();visibility()};
+  addHint(f,key)
+ }
+ visibility()
+}
+function fieldName(key){return Array.from($(key).closest('label').childNodes).filter(x=>x.nodeType===3).map(x=>x.textContent).join('').trim()||key}
+function visibility(){
+ for(const key of ['wanIP','gateway','servers','firstIP','lastIP','leaseTime']){
+  const f=$('guided-'+key);if(f)f.closest('.hintWrap').hidden=key==='servers'?!values.dnsOn:key==='gateway'||key==='wanIP'?values.wanAuto:!values.dhcpOn
+ }
+}
+function wizardIP(text){
+ const octets=text.split('.');
+ if(octets.length!==4||octets.some(x=>! /^(0|[1-9][0-9]{0,2})$/.test(x)||Number(x)>255))return null;
+ return octets.reduce((n,x)=>n*256+Number(x),0)
+}
+function wizardSubnet(text){
+ const [host,bits,...more]=text.split('/'),ip=wizardIP(host);
+ if(more.length||ip===null||!bits||!/^([1-9]|[12][0-9]|30)$/.test(bits))return null;
+ const size=2**(32-Number(bits)),start=Math.floor(ip/size)*size,end=start+size-1;
+ return ip>start&&ip<end?{ip,start,end}:null
+}
+function guideCheck(){
+ const v=values;
+ if(flow==='network'){
+  if(!v.wan||!v.lan||v.wan===v.lan)return 'Choose two different adapters.';
+  const wan=wizardSubnet(v.wanIP),lan=wizardSubnet(v.lanIP),gw=wizardIP(v.gateway);
+  if(step>=1&&!v.wanAuto&&(!wan||gw===null||gw<=wan.start||gw>=wan.end||gw===wan.ip))return 'Enter a WAN host/prefix and a different gateway on that subnet or choose DHCP.';
+  if(step>=2&&!lan)return 'Enter a usable LAN host and prefix, such as 192.168.10.1/24.';
+  if(step>=2&&!v.wanAuto&&wan.start<=lan.end&&lan.start<=wan.end)return 'WAN and LAN networks overlap.';
+  if(step>=2&&![[167772160,184549375],[2886729728,2887778303],[3232235520,3232301055]].some(([a,b])=>lan.start>=a&&lan.end<=b))return 'LAN must use a private subnet.';
+  if(step>=2&&(!v.lanIP.includes('/')||v.lan===state.mgmt&&v.lanIP!==state.address))return 'Enter LAN IPv4/prefix and preserve the active management address.'
+ }else if(flow==='services'){
+  if(v.dnsOn&&(v.servers.split(',').length>3||v.servers.split(',').some(x=>wizardIP(x.trim())===null)))return 'Enter one to three comma-separated resolver IPv4 addresses.';
+  if(step&&v.dhcpOn&&v.dnsOn){
+   const lan=wizardSubnet($('lanIP').value),a=wizardIP(v.firstIP),b=wizardIP(v.lastIP);
+   if(!lan||a===null||b===null||a<=lan.start||b>=lan.end||a>b||b-a>=512||a<=lan.ip&&lan.ip<=b)return 'Choose up to 512 LAN addresses excluding the router, network and broadcast.';
+   if(!Number.isInteger(+v.leaseTime)||+v.leaseTime<5||+v.leaseTime>10080)return 'Lease time must be 5 to 10080 minutes.'
+  }
+  if(step&&v.dhcpOn&&(!v.dnsOn||!v.firstIP||!v.lastIP||!v.leaseTime))return 'Enable LAN DNS and enter the pool and lease time.'
+ }else if(step&&v.ipBlockMode&&!v.ipBlockIngress&&!v.ipBlockEgress)return 'Enter at least one address or network.';
+ return ''
+}
+$('guideNext').onclick=()=>{
+ const error=guideCheck();if(error){txt('guideError',error);return}
+ if(step<flows[flow].length){
+  if(flow==='network'&&step===1&&values.wanAuto)values.wanIP=values.gateway='';
+  step++;drawFlow();return
+ }
+ if(!guideAllowed()||revisionAtStart!==state.revision||flow==='network'&&![values.wan,values.lan].every(name=>state.nics.some(n=>n.name===name))){txt('guideError','Session or configuration changed. Close and reopen the wizard.');return}
+ for(const [key,value] of Object.entries(values)){const f=$(key);if(f.type==='checkbox')f.checked=value;else f.value=value}
+ if(flow==='network')$('enabled').checked=true;
+ changed();$('guide').close();show(flow==='reputation'?'security':flow);txt('notice','Draft updated. Review changes to validate before applying.');window.scrollTo(0,0)
+};
+$('guidePrev').onclick=()=>{if(step){step--;drawFlow()}};
+$('guideCancel').onclick=()=>$('guide').close();
+for(const name of Object.keys(flows))$('wizard-'+name).onclick=()=>openFlow(name);
+
 let timer=setInterval(refresh,8000);const ticker=setInterval(tick,1000);refresh()
 </script></html>

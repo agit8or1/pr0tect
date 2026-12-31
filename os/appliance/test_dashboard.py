@@ -258,3 +258,48 @@ def test_security_controls_and_wan_recovery():
         assert 'Temporary WAN recovery' in page.inner_text('#managementFooter')
         assert not errors,errors
         browser.close()
+
+def test_offline_wizards():
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=os.environ.get('LAB_CHROMIUM'))
+        page=browser.new_page(viewport={'width':390,'height':844})
+        page.set_default_timeout(3000)
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.evaluate("""()=>{window.ops=[];window.fixture={revision:1,uptime:10,role:'admin',mgmt:'eth0',address:'192.168.22.37/24',
+            nics:['eth0','eth1'].map(name=>({name,mac:'52:54:00:00:00:0'+name.slice(-1),state:'up'})),
+            inspection:{state:'Disabled'},services:{state:'Disabled',leases:[]},events:[],edge:{traffic:[]},mem:[]};
+            window.fetch=async(url,r)=>{ops.push(JSON.parse(r.body).op);return {ok:true,json:async()=>fixture}}}""")
+        page.set_content(Path(__file__).with_name('dashboard.html').read_text())
+        page.evaluate('clearInterval(timer)')
+        page.click('#openHelp')
+        assert page.evaluate("Object.keys(tabs).every(k=>manual[k])")
+        page.fill('#helpSearch','single-NIC')
+        assert 'console 9' in page.inner_text('#helpResults')
+        page.click('#closeHelp');page.click('#gosetup')
+        page.click('#wizard-network');page.click('#guideNext')
+        assert 'different adapters' in page.inner_text('#guideError')
+        page.select_option('#guided-wan','eth1');page.click('#guideNext')
+        assert page.is_checked('#guided-wanAuto') and not page.is_visible('#guided-gateway')
+        page.uncheck('#guided-wanAuto');page.click('#guideNext')
+        assert 'gateway' in page.inner_text('#guideError')
+        page.click('#guideCancel');assert not page.is_checked('#enabled')
+        page.click('#wizard-network');page.select_option('#guided-wan','eth1')
+        for _ in range(4):page.click('#guideNext')
+        assert page.evaluate("read().advanced.dhcpWAN && read().lanIP===fixture.address")
+        page.click('#gosetup');page.click('#wizard-services')
+        page.check('#guided-dnsOn');page.fill('#guided-servers','192.0.2.53');page.click('#guideNext')
+        page.check('#guided-dhcpOn');page.fill('#guided-firstIP','192.168.22.50');page.fill('#guided-lastIP','192.168.22.99')
+        page.click('#guideNext');page.click('#guideNext')
+        assert page.evaluate('read().dhcp.start')=='192.168.22.50'
+        page.click('#gosetup');page.click('#wizard-reputation')
+        page.select_option('#guided-ipBlockMode','log');page.click('#guideNext')
+        page.fill('#guided-ipBlockIngress','198.51.100.12/32');page.click('#guideNext');page.click('#guideNext')
+        assert page.evaluate('read().advanced.ipBlock.mode')=='log'
+        page.click('#gonetwork');page.locator('#wan').locator('xpath=../..').locator('button').click()
+        assert page.is_visible('#'+page.get_attribute('#wan','aria-describedby'))
+        page.evaluate("fixture.nics.pop();render(fixture)")
+        page.click('#gosetup');page.click('#wizard-network');assert page.is_visible('#helpDesk')
+        assert page.evaluate('ops')==['state']
+        assert not errors,errors
+        browser.close()
