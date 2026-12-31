@@ -9,7 +9,11 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-[Download Build 31 ISO (lab)](https://github.com/agit8or1/pr0tect/actions/runs/52999867397/artifacts/18344103505) · [Current public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 30 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-c7f236f1ac3ae56b44d0) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+**[Download Build 35 lab ISO](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354609304)** · [SHA-256](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354887390) · [Test results and limitations](os/appliance/BUILD-35.md)
+
+GitHub sign-in required. Temporary installer for blank lab disks only. No in-place update from Build 33 is available. [RC1 is on hold](os/RC1-SCOPE.md).
+
+[Older Build 31 ISO (lab)](https://github.com/agit8or1/pr0tect/actions/runs/52999867397/artifacts/18344103505) · [Current public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 30 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-c7f236f1ac3ae56b44d0) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
