@@ -1,0 +1,80 @@
+name: Verify Build 33 lab media
+on:
+  push:
+    branches: [dev/stage-iso-33]
+    paths:
+      - '.github/workflows/stage-build-33.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pr0tect-build-33-lab-media
+  cancel-in-progress: false
+jobs:
+  reconstruct:
+    if: github.ref == 'refs/heads/dev/stage-iso-33'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install reconstruction tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xdelta3 mtools
+      - name: Fetch SHA-pinned Build 31 lab archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/build31"
+          gh run download 52999266631 --repo "$GITHUB_REPOSITORY" --name pr0tect-os-31-lab --dir "$RUNNER_TEMP/build31"
+          cd "$RUNNER_TEMP/build31"
+          printf '%s  %s\n' 7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654 pr0tect-os-31.iso | sha256sum -c -
+      - name: Reconstruct and verify exact Build 32
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/build32"
+          cd "$RUNNER_TEMP/build32"
+          python3 "$GITHUB_WORKSPACE/os/media32/recover.py" "$RUNNER_TEMP/build31/pr0tect-os-31.iso"
+          printf '%s  %s\n' 24a0f639590f5ac8e66426b597fdde01c22db94844547162cae8e56a528b4dd0 pr0tect-os-32.iso > SHA256SUMS-32
+          sha256sum -c SHA256SUMS-32
+          test "$(stat -c %s pr0tect-os-32.iso)" = 455663616
+      - name: Reconstruct and verify exact Build 33
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/build33"
+          cd "$RUNNER_TEMP/build33"
+          python3 "$GITHUB_WORKSPACE/os/media33/recover.py" "$RUNNER_TEMP/build32/pr0tect-os-32.iso"
+          printf '%s  %s\n' 877068ae924eb247aa7bf4d0aba4fa4ecb90d412262f6907ebf1b0d016edf3f8 pr0tect-os-33.iso > SHA256SUMS-33
+          sha256sum -c SHA256SUMS-33
+          test "$(stat -c %s pr0tect-os-33.iso)" = 455686144
+      - name: Upload exact raw ISO, no ZIP wrapper
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ runner.temp }}/build33/pr0tect-os-33.iso
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+      - name: Upload checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: SHA256SUMS-33
+          path: ${{ runner.temp }}/build33/SHA256SUMS-33
+          retention-days: 90
+          if-no-files-found: error
+      - name: Verify real Build 33 VM screenshots
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/screenshots"
+          for name in installer-review installer-complete console-menu dashboard interfaces setup settings-search customize dashboard-light signin; do
+            base64 -d "os/media33/screenshots/$name.png.b64" > "$RUNNER_TEMP/screenshots/$name.png"
+          done
+          cd "$RUNNER_TEMP/screenshots"
+          printf '%s  %s\n' 5b6f729f5cabfc52e25c5b6548e8bcded4a23c632fd31d76bde3c3c21b3a30f4 installer-review.png 17ed99094d420b305c4bb113340342e3e5dd0947bce3610f3b327b275c01eaab installer-complete.png 83c577888af9403989746deb31367e654b4772462bc5074db1caa01bb9120eb2 console-menu.png 06d87972d3c4148b8717ce2995d8de9e7945889110381a3368144f8f87a8767c dashboard.png 53f695f4397f40120ef0df49744a930bcbed4f66e48abdf202da8568edb2346f interfaces.png 9ab18218ea6424adeeeeee42f718bb1a1614ba70b8453cfacf922ff4078b3271 setup.png b7fc6e7deed223902149be703cd5ea3c5c03cb05824b4c419d51cc3d36ef8d7a settings-search.png e2dc5c72bff1d77e422d4a5e8977e8c3c5b613a931b119a1b3e1051fb1cfc297 customize.png 1c9a833559c90e55584fe741ef47de26a87d167c015ea0ccfd2fb722f974ed67 dashboard-light.png d298e03d87d2aee39a392e86497d3b54a35abd9f4f933cbc234697e13ae8793b signin.png | sha256sum -c -
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr0tect-os-33-ui-screenshots
+          path: ${{ runner.temp }}/screenshots/*.png
+          retention-days: 30
+          if-no-files-found: error
