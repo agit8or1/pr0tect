@@ -318,3 +318,71 @@ def test_offline_wizards():
         assert page.evaluate('ops')==['state']
         assert not errors,errors
         browser.close()
+
+
+def test_operator_workspace():
+    """Keyboard search, widget ordering and persistence, and safe view-only UI."""
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=os.environ.get('LAB_CHROMIUM'))
+        page=browser.new_page(viewport={'width':1440,'height':900})
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.add_init_script("""window.ops=[];
+          window.fetch=async(url,req)=>{ops.push(JSON.parse(req.body).op);return {ok:true,json:async()=>({
+            revision:1,uptime:60,mgmt:'eth0',address:'10.0.2.15/24',role:'admin',forward:false,
+            nics:[{name:'eth0',mac:'52:54:00:00:00:01',state:'up'},{name:'eth1',mac:'52:54:00:00:00:02',state:'up'}],
+            edge:{traffic:[]},inspection:{state:'Disabled'},services:{state:'Disabled',leases:[]},
+            events:[],mem:[]})}}""")
+        page.goto(Path(__file__).with_name('dashboard.html').resolve().as_uri())
+        page.wait_for_selector('#onboard')
+        page.evaluate('clearInterval(timer)')
+        page.keyboard.press('Control+k')
+        assert page.is_visible('#settingsFinder')
+        page.fill('#settingsQuery','openvpn')
+        assert 'VPN' in page.inner_text('#settingsResults')
+        page.locator('#settingsResults button',has_text='VPN').click()
+        assert page.inner_text('#heading')=='VPN'
+        assert page.inner_text('#breadcrumb')=='Connectivity'
+        page.click('#settingsSearch')
+        page.fill('#settingsQuery','not_a_real_setting')
+        assert 'No matching' in page.inner_text('#settingsResults')
+        page.keyboard.press('Escape')
+        page.locator('#settingsFinder').wait_for(state='hidden')
+        page.click('#gooverview')
+        page.click('#customizeDashboard')
+        page.get_by_role('checkbox',name='WAN traffic graphs',exact=True).uncheck()
+        page.get_by_role('button',name='Move up Interface inventory',exact=True).click()
+        assert page.evaluate("Array.from(document.querySelectorAll('#dashboardWidgets>div')).map(n=>n.dataset.widget)")==['metrics','interfaces','traffic','activity']
+        page.click('#closeWidgets')
+        assert not page.is_visible('[data-widget=traffic]')
+        assert page.is_visible('#onboard') and page.is_visible('#networkOverview')
+        page.click('#theme')
+        assert page.evaluate("document.documentElement.classList.contains('light')")
+        assert page.evaluate("ops")==['state']
+        page.reload()
+        page.wait_for_selector('#onboard')
+        page.evaluate('clearInterval(timer)')
+        assert page.evaluate("document.documentElement.classList.contains('light')")
+        assert not page.is_visible('[data-widget=traffic]')
+        page.click('#customizeDashboard')
+        page.click('#resetWidgets')
+        page.click('#closeWidgets')
+        assert page.is_visible('[data-widget=traffic]')
+        assert page.evaluate("Array.from(document.querySelectorAll('#dashboardWidgets>div')).map(n=>n.dataset.widget)")==['metrics','traffic','interfaces','activity']
+        page.click('#gosetup')
+        page.locator('#setupStepList button').nth(2).click()
+        assert page.inner_text('#setupProgress')=='Step 3 of 4'
+        assert page.locator('#setupStepList button').nth(2).get_attribute('aria-current')=='step'
+        for width in (360,768,1024,1440):
+            page.set_viewport_size({'width':width,'height':900})
+            page.click('#settingsSearch');page.fill('#settingsQuery','dhcp')
+            assert page.locator('#settingsResults button').count()>0
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            page.keyboard.press('Escape')
+            page.click('#gooverview')
+            page.click('#customizeDashboard')
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            page.click('#closeWidgets')
+        assert page.evaluate('ops')==['state']
+        assert not errors,errors
+        browser.close()
