@@ -9,7 +9,7 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-[Current public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 27 draft (maintainers)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-a59848ca0dddb2e077c0) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+[Current public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 27 draft (maintainers)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-a59848ca0dddb2e077c0) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
