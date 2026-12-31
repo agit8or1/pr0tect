@@ -118,3 +118,22 @@ class ReputationTests(unittest.TestCase):
             self.a['ipBlock']=value
             with self.subTest(value=value),self.assertRaises(ValueError):
                 router.validate(self.c,self.nics)
+
+
+class WireGuardPeerTelemetry(unittest.TestCase):
+    peers = [dict(public='peerA',address='172.18.1.2'),dict(public='peerB',address='172.18.1.3')]
+    def test_configured_only_and_no_fabricated_counters(self):
+        result=edge.wireguard_peer_status(self.peers,'peerA 999\npeerB 0\nrogue 999','peerA 12 34\nrogue 1 2',1000)
+        self.assertEqual(result,[dict(publicKey='peerA',address='172.18.1.2',lastHandshake=999,rx=12,tx=34),
+                                 dict(publicKey='peerB',address='172.18.1.3',lastHandshake=0,rx=None,tx=None)])
+    def test_malformed_duplicate_future_and_overflow(self):
+        result=edge.wireguard_peer_status(self.peers,'peerA 999\npeerA 998\npeerB 1301',
+                                           'peerA -1 8\npeerB 18446744073709551616 0',1000)
+        for peer in result:
+            self.assertIsNone(peer['lastHandshake'])
+            self.assertIsNone(peer['rx'])
+            self.assertIsNone(peer['tx'])
+    def test_unavailable_keeps_configured_peers(self):
+        result=edge.wireguard_peer_status(self.peers,'','x'*65537,1000)
+        self.assertEqual(len(result),2)
+        self.assertTrue(all(p['lastHandshake'] is None and p['rx'] is None and p['tx'] is None for p in result))

@@ -375,6 +375,39 @@ def cleanup(c):
             cmd('link','del',dev,strict=False)
 
 
+def wireguard_peer_status(peers, handshakes, transfer, now):
+    """Bounded, configured-peer-only telemetry; missing values stay unknown."""
+    allowed = {p['public'] for p in peers}
+    def parse(output, columns, ceiling):
+        result = {}
+        if len(output) > 65536:
+            return result
+        duplicates = set()
+        for line in output.splitlines()[:128]:
+            fields = line.split()
+            if not fields or fields[0] not in allowed:
+                continue
+            key = fields[0]
+            if key in result:
+                duplicates.add(key)
+            values = fields[1:]
+            if len(values) != columns or any(not re.fullmatch(r'[0-9]{1,20}', v) for v in values):
+                duplicates.add(key)
+                continue
+            numbers = tuple(map(int, values))
+            if any(v > ceiling for v in numbers):
+                duplicates.add(key)
+                continue
+            result[key] = numbers
+        return {k: v for k, v in result.items() if k not in duplicates}
+    hs = parse(handshakes, 1, max(0, int(now)+300))
+    counts = parse(transfer, 2, 2**64-1)
+    return [dict(publicKey=p['public'], address=p['address'],
+                 lastHandshake=hs.get(p['public'], (None,))[0],
+                 rx=counts.get(p['public'], (None,None))[0],
+                 tx=counts.get(p['public'], (None,None))[1]) for p in peers]
+
+
 def report(c):
     logs=subprocess.check_output(['dmesg'],timeout=4).decode(errors='replace')
     data={'traffic':[s[:450] for s in logs.splitlines() if re.search(r'pr0tect-\d+-(accept|drop) ',s)][-50:],
@@ -393,14 +426,13 @@ def report(c):
         try:
             data['vpn']=subprocess.check_output(['wg','show','wg0','public-key'],text=True,timeout=4).strip()
             # Deliberately never use wg "dump" or "private-key", which may expose secrets.
-            hs=subprocess.check_output(['wg','show','wg0','latest-handshakes'],text=True,timeout=4).splitlines()
-            transfer=subprocess.check_output(['wg','show','wg0','transfer'],text=True,timeout=4).splitlines()
-            totals={fields[0]:tuple(map(int,fields[1:])) for line in transfer[:64] if len(fields:=line.split())==3 and all(x.isdecimal() for x in fields[1:])}
-            data['vpnPeers']=[dict(publicKey=k,lastHandshake=int(t),rx=totals.get(k,(0,0))[0],tx=totals.get(k,(0,0))[1]) for line in hs[:64]
-                              if len(fields:=line.split())==2 and (k:=fields[0]) and (t:=fields[1]).isdecimal()]
+            hs=subprocess.check_output(['wg','show','wg0','latest-handshakes'],text=True,timeout=4)
+            transfer=subprocess.check_output(['wg','show','wg0','transfer'],text=True,timeout=4)
+            data['vpnPeers']=wireguard_peer_status(c['advanced']['vpn']['peers'],hs,transfer,time.time())
             data['vpnEngines']['wireguard']['running']=True
         except (OSError,ValueError,subprocess.SubprocessError):
             data['vpnEngines']['wireguard']['running']=False
+            data['vpnPeers']=wireguard_peer_status(c['advanced']['vpn']['peers'],'','',time.time())
     if c and c.get('advanced',{}).get('dhcpWAN'):
         data['lease'] = 0
         try:

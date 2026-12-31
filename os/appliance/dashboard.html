@@ -888,7 +888,7 @@ function render(s,reset=false){
   detail.textContent=!cfg?'':key==='wireguard'?cfg.address+' · UDP '+cfg.listen+' · '+cfg.peers.length+' peers':(cfg.role||'IKEv2')+' · '+cfg.endpoint+' · '+(peerLabels[e?.peerState]||peerLabels.unavailable)+totals;
   card.append(label,value,detail);$('vpnEngines').append(card);
  }
- txt('vpnPeerActivity',(s.edge.vpnPeers||[]).map(p=>p.publicKey.slice(0,12)+'…  '+(p.lastHandshake?new Date(p.lastHandshake*1000).toISOString():'Never connected')+'  RX '+bytes(p.rx)+'  TX '+bytes(p.tx)).join('\n')||'No observed tunnel handshakes');
+ txt('vpnPeerActivity',(s.edge.vpnPeers||[]).map(p=>p.publicKey.slice(0,12)+'…  '+(p.address?p.address+'  ':'')+(p.lastHandshake===0?'No handshake recorded':Number.isFinite(p.lastHandshake)&&p.lastHandshake>0&&p.lastHandshake<=Date.now()/1000+300?new Date(p.lastHandshake*1000).toISOString():'Handshake unavailable')+'  RX '+(Number.isFinite(p.rx)?bytes(p.rx):'Unavailable')+'  TX '+(Number.isFinite(p.tx)?bytes(p.tx):'Unavailable')).join('\n')||'No peer activity available');
  txt('neighbors',(s.neighbors||[]).map(n=>[n.interface,n.host,n.mac,n.state].join('  ')).join('\n')||'No observed neighbors');
  txt('software',(s.software||[]).join('\n'));
  txt('storageStatus',s.storage?.state==='Mounted'?'Persistent data · '+Math.round(s.storage.free/1048576)+' MiB free / '+Math.round(s.storage.total/1048576)+' MiB':'Persistent data storage unavailable');
