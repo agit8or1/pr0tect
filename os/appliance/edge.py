@@ -388,12 +388,7 @@ def report(c):
         running=bool(configured and proc and proc.poll() is None and Path('/sys/class/net',device).exists())
         data['vpnEngines'][kind].update(configured=configured,running=running)
         if configured:
-            live=tunnels.live_status(kind,c['advanced'][kind],running)
-            data['vpnEngines'][kind].update(live)
-            if live.get('peerState') == 'established':
-                data.setdefault('vpnPeers',[]).append({'kind':kind,'endpoint':c['advanced'][kind]['endpoint'],
-                    'peerState':live['peerState'],'rx':live.get('peerRx',live.get('rx')),
-                    'tx':live.get('peerTx',live.get('tx'))})
+            data['vpnEngines'][kind].update(tunnels.live_status(kind,c['advanced'][kind],running))
     if data['vpnEngines']['wireguard']['configured']:
         try:
             data['vpn']=subprocess.check_output(['wg','show','wg0','public-key'],text=True,timeout=4).strip()
