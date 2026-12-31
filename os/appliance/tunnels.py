@@ -9,6 +9,7 @@ DEV={'openvpn':('OVPN','tun0'),'ipsec':('IPSEC','ipsec0')}
 KEY=Path('/boot/ovpn.key')
 CERT=Path('/boot/ovpn.crt')
 PSK=Path('/boot/ike.hex')
+OPENVPN_STATUS=Path('/run/pr0tect-openvpn.status')
 PROCS={}
 
 def run(*args):
@@ -83,6 +84,7 @@ def ovpn(v,local):
         '--tls-'+v['role'],'--tls-version-min','1.3','--peer-fingerprint',v['fingerprint'],
         '--cert',str(CERT),'--key',str(KEY),'--cipher','AES-256-GCM','--allow-compression','no',
         '--persist-key','--persist-tun','--ping','10','--ping-restart','60',
+        '--status',str(OPENVPN_STATUS),'5','--status-version','3',
         *(['--dh','none'] if v['role']=='server' else [])]
 
 def ike(v,local,secret):
@@ -193,6 +195,38 @@ def ipsec_peer_state(output, profile):
     return 'not-observed'
 
 
+
+def openvpn_peer_state(output, profile):
+    """Return counters only for the configured endpoint and assigned tunnel address."""
+    import csv
+    if len(output) > 65536:
+        return {'peerState': 'unavailable', 'peerRx': None, 'peerTx': None}
+    try:
+        rows = list(csv.reader(output.splitlines()))
+        if not any(row[:2] == ['HEADER', 'CLIENT_LIST'] for row in rows):
+            return {'peerState': 'unavailable', 'peerRx': None, 'peerTx': None}
+        _, expected_virtual = addresses(profile)
+        expected_endpoint = profile['endpoint'] + ':1194'
+        for row in rows:
+            if not row or row[0] != 'CLIENT_LIST':
+                continue
+            # OpenVPN status v3 columns: common name, real address, virtual
+            # IPv4, virtual IPv6, bytes received, bytes sent.
+            if len(row) < 7:
+                continue
+            if row[2] != expected_endpoint or row[3] != expected_virtual:
+                continue
+            if not row[5].isdecimal() or not row[6].isdecimal():
+                return {'peerState': 'unavailable', 'peerRx': None, 'peerTx': None}
+            rx, tx = int(row[5]), int(row[6])
+            if rx >= 2**64 or tx >= 2**64:
+                return {'peerState': 'unavailable', 'peerRx': None, 'peerTx': None}
+            return {'peerState': 'established', 'peerRx': rx, 'peerTx': tx}
+        return {'peerState': 'not-observed', 'peerRx': None, 'peerTx': None}
+    except (ValueError, csv.Error, IndexError):
+        return {'peerState': 'unavailable', 'peerRx': None, 'peerTx': None}
+
+
 def live_status(kind, profile, running):
     """Fresh local telemetry; no active probes, secrets or new listeners."""
     state = {'peerState': 'unavailable', 'rx': None, 'tx': None}
@@ -216,6 +250,10 @@ def live_status(kind, profile, running):
             state['peerState'] = ipsec_peer_state(response.stdout.decode('ascii', errors='strict'), profile)
         except (OSError, ValueError, sp.SubprocessError):
             pass
-    # OpenVPN fixed-peer mode does not expose a verified session status here.
-    # Interface totals are not proof of peer authentication or reachability.
+    elif kind == 'openvpn':
+        try:
+            state.update(openvpn_peer_state(OPENVPN_STATUS.read_text(), profile))
+        except (OSError, UnicodeError, ValueError):
+            pass
+    # Interface totals remain distinct from authenticated peer state.
     return state
