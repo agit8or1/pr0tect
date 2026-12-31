@@ -30,3 +30,5 @@ Rendered directly from the actual serial output of the single-NIC test (not a VG
 ![Build 28 console](../../docs/images/os/console-28.png)
 
 [Exact native ISO staging workflow](https://github.com/agit8or1/pr0tect/actions/runs/52874062196).
+
+GitHub native release staging completed successfully, and a re-download of the actual ISO matched the expected SHA-256. [Maintainer draft asset](https://github.com/agit8or1/pr0tect/releases/tag/untagged-bdd97d30cb46fa109f80).

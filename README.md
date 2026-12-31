@@ -9,13 +9,19 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-[Current public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 27 draft (maintainers)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-a59848ca0dddb2e077c0) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+[Current public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 28 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-bdd97d30cb46fa109f80) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
 [![Development dashboard with WAN, LAN and management addressing, live interface status and traffic charts](docs/images/os/overview-27.png)](docs/images/os/overview-27.png)
 
 *Build 27 development dashboard from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-27.png) · [Inspection and offline CVE catalog](docs/images/os/security-27.png). Build 27 is a verified native ISO **draft**, not the default public download or RC1.*
+
+## Build 28 development checkpoint
+
+**[Download the actual Build 28 ISO — maintainer draft](https://github.com/agit8or1/pr0tect/releases/tag/untagged-bdd97d30cb46fa109f80)** (454.8 MB; [verified GitHub re-download](https://github.com/agit8or1/pr0tect/actions/runs/52874062196)). Login as a repository maintainer. Not RC1; public Build 25 remains unchanged. [Build 28 evidence](os/appliance/ONBOARDING-28.md).
+
+![Build 28 console, rendered from tested serial output](docs/images/os/console-28.png)
 
 ## Install in a lab
 

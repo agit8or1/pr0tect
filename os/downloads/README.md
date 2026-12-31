@@ -2,7 +2,7 @@
 
 ## Build 28 (onboarding development checkpoint)
 
-Build 28 source and verification are in [draft PR #22](https://github.com/agit8or1/pr0tect/pull/22). [Build 28 evidence](../appliance/ONBOARDING-28.md) and [SHA-256](SHA256SUMS-28). The native Build 28 release attachment is not promoted until the actual installer requalification is complete; older downloads do not contain the fixes below.
+Build 28 source and verification are in [draft PR #22](https://github.com/agit8or1/pr0tect/pull/22). [Build 28 evidence](../appliance/ONBOARDING-28.md) and [SHA-256](SHA256SUMS-28). **[Native Build 28 draft ISO attachment](https://github.com/agit8or1/pr0tect/releases/tag/untagged-bdd97d30cb46fa109f80)** — 454,828,032 bytes. [GitHub downloaded it again and verified SHA-256](https://github.com/agit8or1/pr0tect/actions/runs/52874062196). Repository maintainer sign-in required. Older downloads do not contain the fixes. Keep the draft non-public pending installer/platform requalification.
 
 ## Build 27 (maintainer-accessible draft)
 
