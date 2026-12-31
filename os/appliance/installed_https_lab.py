@@ -1,0 +1,65 @@
+"""Standalone regression. Local host-only forwarded port, isolated guest, no physical disks."""
+import argparse, pexpect, secrets, ssl, http.client, hashlib, base64, re, json, shutil
+from pathlib import Path
+parser=argparse.ArgumentParser(description='Isolated Build 31 management HTTPS test; requires exact extracted disk payload and QEMU.')
+parser.add_argument('--disk',required=True,help='Fresh extracted installer disk payload (not a physical disk)')
+parser.add_argument('--firmware-dir',required=True,help='SeaBIOS/QEMU firmware directory')
+parser.add_argument('--workdir',required=True,help='New disposable test output directory')
+parser.add_argument('--port',type=int,default=18443)
+args=parser.parse_args()
+work=Path(args.workdir)
+work.mkdir(exist_ok=False)
+source=Path(args.disk)
+if not source.is_file(): raise ValueError('Expected a regular disk image file')
+with source.open('rb') as f:
+    if hashlib.file_digest(f,'sha256').hexdigest()!='a421d94b508fa5f9e13cd9beca34f877c7bf29a6cb3820195465eed5016ada67':
+        raise ValueError('Not the exact verified Build 31 payload')
+disk=str(work/'disposable.raw')
+shutil.copyfile(source,disk)
+with open(disk,'r+b') as f:f.truncate(2*1024**3)
+pw=secrets.token_urlsafe(18)
+opts=['-machine','pc,accel=tcg','-cpu','max','-m','2048','-smp','2','-display','none','-serial','stdio','-monitor','none','-drive',f'if=virtio,format=raw,file={disk}','-netdev',f'user,id=lan,restrict=on,hostfwd=tcp:127.0.0.1:{args.port}-10.0.2.15:8443','-device','virtio-net-pci,netdev=lan,mac=52:54:00:12:34:56,romfile=','-no-reboot','-L',args.firmware_dir]
+with pexpect.spawn('qemu-system-x86_64',opts,encoding='utf-8',codec_errors='replace',timeout=180) as v:
+    v.logfile_read=open(work/'serial.log','w',buffering=1)
+    v.expect_exact('serial 115200'); v.send('\x1b[B\r')
+    def send(q,a):v.expect_exact(q);v.sendline(a)
+    v.expect_exact('build 31 | slot A | stable A')
+    send('New password: ',pw);send('Confirm password: ',pw)
+    send('pr0tect login: ','admin');send('Password: ',pw)
+    send('Select option: ','9')
+    v.expect_exact('Management / LAN')
+    v.expect_exact(': ');v.sendline('1')
+    v.expect_exact('Management IPv4');v.expect_exact(': ');v.sendline('10.0.2.15/24')
+    v.expect_exact('Management gateway');v.expect_exact(': ');v.sendline('')
+    send('Save private management profile [y/N]: ','y')
+    v.expect_exact('Management settings saved.')
+    v.sendline('') # return to main menu if paused
+    send('Select option: ','3')
+    v.expect(r'sha256 Fingerprint=((?:[0-9A-F]{2}:){31}[0-9A-F]{2})')
+    fingerprint=v.match.group(1).replace(':','').lower()
+    v.expect_exact('https://10.0.2.15:8443/')
+    def request(method,path,auth=None,body=None,extra=None):
+        conn=http.client.HTTPSConnection('127.0.0.1',args.port,context=ssl._create_unverified_context(),timeout=30)
+        conn.connect()
+        assert hashlib.sha256(conn.sock.getpeercert(binary_form=True)).hexdigest()==fingerprint
+        headers={'Host':'10.0.2.15:8443'}
+        if auth is not None:headers['Authorization']='Basic '+base64.b64encode(('admin:'+auth).encode()).decode()
+        headers.update(extra or {})
+        conn.request(method,path,body,headers)
+        r=conn.getresponse();out=r.status,r.read().decode();conn.close();return out
+    assert request('GET','/')[0]==401
+    print('PASS anonymous request rejected',flush=True)
+    assert request('GET','/','wrong-test-password')[0]==401
+    print('PASS wrong password rejected',flush=True)
+    status,html=request('GET','/',pw)
+    assert status==200 and 'pr0tect' in html.lower()
+    print('PASS enrolled password opens real TLS dashboard with verified fingerprint',flush=True)
+    assert request('POST','/api',pw,json.dumps({'op':'state'}))[0]==403
+    print('PASS API rejects missing CSRF token',flush=True)
+    token=re.search(r"'X-Token':'([a-f0-9]{48})'",html)
+    assert token, 'Missing API CSRF token'
+    if token:
+        status,body=request('POST','/api',pw,json.dumps({'op':'state'}),{'Origin':'https://10.0.2.15:8443','X-Token':token.group(1),'Content-Type':'application/json'})
+        assert status==200 and isinstance(json.loads(body),dict) and 'error' not in json.loads(body)
+        print('State keys:', ', '.join(sorted(json.loads(body))),flush=True)
+        print('PASS live state endpoint',flush=True)
