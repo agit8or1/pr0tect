@@ -268,6 +268,9 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 @media(max-width:1000px){#headerActions{flex-wrap:wrap}#settingsSearch{min-width:124px}#settingsSearch small{display:none}#healthGrid canvas{height:115px}}
 @media(max-width:650px){#setupStepList{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboardActions small{display:none}#editor{position:static}.titlebar h1{font-size:24px}#metrics .card b{font-size:19px}#settingsResults button small{display:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+#sessionStrip{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0;font-size:.9rem}
+#factorJump{color:var(--amber);margin-left:auto}
+#networkTopology>div:has(.nodeLabel.ok){border-left:4px solid var(--green);background:linear-gradient(115deg,var(--tint),transparent)}
 </style>
 <header><div class=brand><span>pr<em>0</em>tect OS</span></div>
 <div id=headerInfo><span id=identity>Appliance management</span><small>Development build BUILD_VALUE · Slot SLOT_VALUE</small></div>
@@ -281,6 +284,7 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 <article id=onboard hidden><div class=bar><h2 id=onboardTitle>Set up your firewall</h2><button class=primary id=startSetup>Start setup</button></div><p id=onboardDetail>No routing has been committed. Start with interface assignments, then review services and firewall policy.</p></article>
 <article id=networkOverview hidden>
 <div class=bar><h2>Network overview</h2><div class=row><span id=routingStatus class=pill>Awaiting data</span><button id=overviewInterfaces>Configure interfaces</button></div></div>
+<div id=sessionStrip hidden><button id=accessJump>Management access</button><span id=accessScope></span><button id=factorJump hidden></button></div>
 <div id=networkTopology>
 <div><span id=wanNodeLabel class=nodeLabel>WAN / upstream</span><strong id=wanNodeAddress>Unassigned</strong><small id=wanNodeDetails>Choose an upstream adapter</small></div>
 <div><span id=lanNodeLabel class=nodeLabel>LAN / private</span><strong id=lanNodeAddress>Unassigned</strong><small id=lanNodeDetails>Choose a private adapter</small></div>
@@ -373,7 +377,7 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 <p>Choose option 3 on the local console. Verify the TLS fingerprint there before signing in. Access expires at the time shown on the console.</p></article>
 <div class=grid><article><h2>Shared LAN</h2><p>Enter the LAN device name. An existing LAN keeps its address. For first setup, enter the same private IPv4 address and prefix in Interfaces.</p></article>
 <article><h2>Optional interface</h2><p>Enter the unused port name and a separate private management subnet. Connect trusted administrators to that port.</p></article>
-<article><h2>Tagged VLAN</h2><p>Enter a device and VLAN ID like eth2.30. Tag that VLAN on the switch port and use a separate subnet. WAN ports cannot carry management.</p></article></div></section>
+<article><h2>Tagged VLAN</h2><p>Enter a device and VLAN ID like eth2.30. Tag that VLAN on the switch port and use a separate subnet. Regular management stays private. Temporary, source-restricted WAN recovery is a separate console operation.</p></article></div></section>
 <section id=services hidden>
 <article><div class=bar><h2>LAN DNS forwarder</h2><b id=serviceState></b></div>
 <label><input type=checkbox id=dnsOn> Enable DNS on the LAN address</label>
@@ -652,21 +656,25 @@ function paint(s){
  for(const [label,value] of [['Interface',s.mgmt],['Local address',s.address],['HTTPS port','8443'],['WAN access',s.managementScope==='wan-recovery'?'Temporary / source restricted':'Denied']]){
  const a=el('div'),t=el('small'),v=el('b');a.className='card';t.textContent=label;v.textContent=value;a.append(t,v);$('accessInfo').append(a)}
  $('healthGrid').replaceChildren();
+ const links=c?[{nic:c.wan,gateway:c.gateway},...c.backups||[]]:[{nic:s.mgmt}];
+ const current=new Set(links.map(link=>link.nic));
  if(!c){
-  series.clear();
-  const panel=el('article'),heading=el('h2'),start=el('button');
-  heading.textContent='WAN traffic';
-  const detail=el('p');detail.textContent='No uplink is configured. Traffic monitoring will appear here after a WAN is configured and live counters are available.';
-  start.textContent='View interfaces';start.onclick=()=>$('gonetwork').click();
-  panel.append(heading,detail,start);$('healthGrid').append(panel);return
+  const bar=el('div'),title=el('h2'),jump=el('button');
+  bar.className='bar';title.textContent='Management traffic';
+  jump.textContent='View interfaces';jump.onclick=()=>$('gonetwork').click();
+  bar.append(title,jump);$('healthGrid').append(bar)
  }
- const current=new Set([c.wan,...(c.backups||[]).map(b=>b.nic)]);
+ if(!c&&!s.nics.some(n=>n.name===s.mgmt)){
+  series.clear();
+  const detail=el('p');detail.textContent='Management interface telemetry unavailable.';
+  $('healthGrid').append(detail);return
+ }
  for(const nic of series.keys())if(!current.has(nic))series.delete(nic);
- [{nic:c.wan,gateway:c.gateway},...c.backups||[]].forEach(({nic,gateway},i)=>{
+ links.forEach(({nic,gateway},i)=>{
  const n=s.nics.find(n=>n.name===nic);if(!n)return;
  if(![s.uptime,n.rx_bytes,n.tx_bytes].every(Number.isFinite)){
   series.delete(nic);const panel=el('article'),title=el('h2'),detail=el('p');
-  title.textContent=(i?'Backup '+i:'Primary')+' / '+nic;detail.textContent='Traffic counters unavailable. Refresh and check the interface status.';
+  title.textContent=(!c?'Management':i?'Backup '+i:'Primary')+' / '+nic;detail.textContent='Traffic counters unavailable. Refresh and check the interface status.';
   panel.append(title,detail);$('healthGrid').append(panel);return
  }
  let list=series.get(nic)||[],last=list.at(-1);
@@ -677,11 +685,18 @@ function paint(s){
  const rate=k=>last?Math.max(0,n[k]-last[k])*8/(s.uptime-last.time)/1e6:0;
  list.push({...n,time:s.uptime,rx:rate('rx_bytes'),tx:rate('tx_bytes')});if(list.length>60)list.shift();series.set(nic,list)}
  const a=el('article'),bar=el('div'),label=el('b'),badge=el('span'),info=el('small'),chart=el('canvas'),legend=el('div');
- bar.className='bar';legend.className='bar';label.textContent=(i?'Backup '+i:'Primary')+'  /  '+nic;
+ bar.className='bar';legend.className='bar';label.textContent=(!c?'Management':i?'Backup '+i:'Primary')+'  /  '+nic;
+ if(!c){
+  badge.textContent=n.state==='up'?'Link up':n.state==='down'?'Link down':'Link unknown';
+  badge.className='pill '+(n.state==='up'?'ok':'warn');
+  info.textContent='Interface traffic · '+bytes(n.rx_bytes)+' received · '+bytes(n.tx_bytes)+' sent';
+  bar.append(label,badge)
+ }else{
  const good=h?.samples[i]>=2,active=h?h.eligible?h.eligible.includes(i):h.active===i:!c.backups?.length;
  badge.textContent=n.state!=='up'?(n.state==='down'?'Link down':'Link unknown'):!h&&c.backups?.length?'No telemetry':h&&h.samples[i]<=-3?'Unreachable':active?(h?.eligible?'Weighted':'Default route'):good?'Ready':'Checking';
  badge.className='pill '+(n.state==='up'&&(good||!h&&active)?'ok':'warn');
  bar.append(label,badge);info.textContent='Gateway  '+gateway+(h?'   ·   '+Math.abs(h.samples[i])+(h.samples[i]>0?' consecutive replies':' missed probes'):'');
+ }
  const palette=getComputedStyle(document.documentElement);
  chart.setAttribute('aria-hidden','true');
  chart.width=940;chart.height=180;const g=chart.getContext('2d'),peak=Math.max(.001,...list.flatMap(r=>[r.rx,r.tx]));
@@ -818,6 +833,8 @@ $('endSession').onclick=()=>{
  if(!confirm('Close HTTPS and roll back any unconfirmed network trial?'))return;
  task(async()=>{await call('logout');clearInterval(timer);clearInterval(ticker);document.body.textContent='Session closed. Reopen management at the console.'})
 };
+$('accessJump').onclick=()=>$('goaccess').click();
+$('factorJump').onclick=()=>$('gopeople').click();
 $('overviewInterfaces').onclick=()=>$('managePorts').click();
 function networkOverview(s){
  const c=s.config, w=s.nics.find(n=>n.name===c?.wan), l=s.nics.find(n=>n.name===c?.lan), m=s.nics.find(n=>n.name===s.mgmt);
@@ -829,6 +846,12 @@ function networkOverview(s){
  const forwarding=s.forward===true?'Forwarding enabled':s.forward===false?(c?'Forwarding stopped':'Management only'):'Forwarding unknown';
  txt('routingStatus',forwarding);$('routingStatus').className='pill '+(s.forward===true?'ok':s.forward===false&&!c?'':'warn');
  $('networkOverview').hidden=false;
+ $('sessionStrip').hidden=s.role!=='admin'||s.managementScope==='wan-recovery';
+ const countPasswords=(s.accounts||[]).filter(u=>u.enabled&&u.role==='admin'&&u.mfa===false).length;
+ $('factorJump').hidden=!countPasswords;
+ txt('factorJump',countPasswords+' password-only admin'+(countPasswords===1?'':'s')+' · Review MFA');
+ txt('accessScope',s.mgmt===c?.lan?'Shared LAN':!c?'Management only':'Management via '+s.mgmt);
+
  $('overviewInterfaces').textContent=s.role==='viewer'?'View interfaces':'Configure interfaces';
 }
 function render(s,reset=false){
@@ -1197,7 +1220,7 @@ applyWidgets();
 $('customizeDashboard').onclick=()=>{editWidgets();$('widgetDialog').showModal()};
 $('closeWidgets').onclick=()=>$('widgetDialog').close();
 $('resetWidgets').onclick=()=>{widgets=defaultWidgets();applyWidgets();saveDisplay('widgets',widgets);editWidgets()};
-const searchAliases={overview:'dashboard graph traffic status',setup:'wizard first run install onboarding',network:'wan lan static dhcp nic interface vlan ip address',gateways:'gateway route failover multi wan',zones:'vpn wireguard openvpn ipsec ikev2 tunnels',services:'dns dhcp reservations resolver leases',security:'suricata blacklist ip reputation ids inspection',firewall:'spi rules allow deny block policy',aliases:'ip networks port groups',nat:'port forwarding outbound masquerade',devices:'clients leases neighbors mac',alerts:'incident event notification',diagnostics:'logs packets counters hardware troubleshooting',people:'admin user totp password MFA',prefs:'settings name time refresh preferences',access:'backup recovery management https certificate',migrate:'import pfsense opnsense',updates:'upgrade firmware signed update'};
+const searchAliases={overview:'dashboard graph traffic status',setup:'wizard first run install onboarding',network:'wan lan static dhcp nic interface vlan ip address',gateways:'gateway route failover multi wan',zones:'vpn wireguard openvpn ipsec ikev2 tunnels',services:'dns dhcp reservations resolver leases',security:'threat intelligence feeds cve kev nvd ips suricata blacklist ip reputation ids inspection',firewall:'spi rules allow deny block policy',aliases:'ip networks port groups',nat:'port forwarding outbound masquerade',devices:'clients leases neighbors mac',alerts:'incident event notification',diagnostics:'logs packets counters hardware troubleshooting',people:'admin user totp password MFA',prefs:'settings name time refresh preferences',access:'backup recovery management https certificate shared lan tagged vlan binding wan access trusted sources',migrate:'import pfsense opnsense',updates:'upgrade firmware signed update'};
 function findSettings(){
  const q=$('settingsQuery').value.toLowerCase().trim().split(/\s+/).filter(Boolean),out=$('settingsResults');out.replaceChildren();
  for(const [group,keys] of Object.entries(groups))for(const key of keys){
