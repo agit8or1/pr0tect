@@ -37,9 +37,11 @@ static int scan(int fd, uint64_t offset, uint64_t bytes, int progress)
         done += want;
         if (progress && done % (64 * 1024 * 1024) == 0) {
             unsigned pct = (unsigned)(done * 100 / bytes);
+            if (isatty(STDOUT_FILENO)) fputs("\r\033[2K", stdout);
             printf("  Checking target  [");
             for (unsigned i = 0; i < 20; ++i) putchar(i < pct / 5 ? '=' : '.');
-            printf("] %3u%%  %" PRIu64 " / %" PRIu64 " MiB\n", pct, done >> 20, bytes >> 20);
+            printf("] %3u%%  %" PRIu64 " / %" PRIu64 " MiB%s", pct, done >> 20, bytes >> 20,
+                   isatty(STDOUT_FILENO) ? "" : "\n");
             fflush(stdout);
         }
     }
@@ -67,7 +69,8 @@ int main(int argc, char **argv)
     if (!result) result = scan(fd, size-tail, tail, 0);
     close(fd);
     if (result < 0) { fputs("  Disk read failed. No changes made.\n", stderr); return 2; }
-    if (result) { puts("  Existing data detected. No changes made."); return 1; }
+    if (result) { puts("\n  Existing data detected. No changes made."); return 1; }
+    if (isatty(STDOUT_FILENO)) fputs("\r\033[2K", stdout);
     puts("  Checking target  [====================] 100%  Overwrite range and disk tail are blank.");
     return 0;
 }
