@@ -1,9 +1,16 @@
 # Changelog
 
-## Build 34 development source • RC1 held
+## Build 35 development • RC1 held
 
-- Show management-only throughput from real interface counters and flag password-only administrators. Add management shortcuts and threat intelligence search synonyms. No listener or firewall changes.
-- Run all seven dashboard suites in the existing CI entry point. See [eleven-phase release requirements](os/RC1-SCOPE.md). No new ISO qualified by this source change.
+- Added WireGuard, OpenVPN and IPsec wizard shortcuts on VPN. View engine configuration, WireGuard handshakes, transfer totals and saved peers. Generate split-tunnel client settings without handling client private keys. The text export is a template. OpenVPN and IPsec still support fixed peers only.
+- A signed upgrade from 33 remains blocked until the matching offline signer is available. Preserve existing installations and backups.
+
+## Build 34 development • RC1 held
+
+- Show management-only throughput from real interface counters and flag password-only administrators. Add management shortcuts and threat intelligence search synonyms. Trial boots temporarily reopen private HTTPS for web confirmation, with no WAN trial listener.
+- Run all seven dashboard suites in the existing CI entry point. See [eleven-phase release requirements](os/RC1-SCOPE.md). The lab ISO passed UEFI installation and HTTPS smoke testing.
+
+- Check a fixed GitHub channel on demand alongside existing local uploads. Stable channel contents require a qualified signed release. Use private HTTPS to confirm a system trial. Existing MFA owners authenticate locally first. Failure to confirm triggers rollback.
 
 ## Build 27 expanded offline development draft — 2026-12-30
 
