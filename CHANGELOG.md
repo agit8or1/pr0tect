@@ -1,5 +1,10 @@
 # Changelog
 
+## Build 34 development source • RC1 held
+
+- Show management-only throughput from real interface counters and flag password-only administrators. Add management shortcuts and threat intelligence search synonyms. No listener or firewall changes.
+- Run all seven dashboard suites in the existing CI entry point. See [eleven-phase release requirements](os/RC1-SCOPE.md). No new ISO qualified by this source change.
+
 ## Build 27 expanded offline development draft — 2026-12-30
 
 - 450,215,936-byte standalone installer; expanded dependency-closed driver and firmware inventory, 768 MiB boot and fixed 512 MiB persistent data partitions.
