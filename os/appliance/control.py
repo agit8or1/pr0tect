@@ -86,6 +86,19 @@ def receive(sock, size):
     return buf
 
 
+def confirm_system(request,role,actor,recovery,deadline):
+    global stable
+    if (role!='admin' or actor!='admin' or recovery or SLOT==stable or net.until
+            or time.monotonic()>=deadline or request.get('config')!=[VERSION,SLOT]):
+        raise ValueError('Invalid trial confirmation')
+    with writable():
+        set_boot(SLOT)
+        if b'stable='+SLOT.encode()+b'\n' not in ENV.read_bytes():
+            raise OSError('Boot record readback failed')
+    stable=SLOT
+    alerts.event('Owner confirmed system build '+str(VERSION))
+
+
 def session(parent,role,actor,deadline,recovery=False):
     while time.monotonic()<deadline:
         if net.until and time.monotonic()>=net.until:
@@ -95,7 +108,7 @@ def session(parent,role,actor,deadline,recovery=False):
         parent.settimeout(5)
         size=int.from_bytes(receive(parent,4),'big')
         if size==0:
-            if role!='admin' or recovery:
+            if role!='admin' or recovery or SLOT!=stable:
                 raise ValueError('Updates require private management')
             if net.until:
                 raise ValueError('Resolve trial first')
@@ -118,7 +131,15 @@ def session(parent,role,actor,deadline,recovery=False):
                 return False
             if recovery and request['op'] not in ('state','threat_lookup','ack','preferences','account'):
                 raise ValueError('Network changes require the local console or private management')
+            if request['op']=='confirm_system':
+                confirm_system(request,role,actor,recovery,deadline)
+                request={'op':'state'}
+            elif SLOT!=stable and request['op']!='state':
+                raise ValueError('Confirm this system trial first')
             result=operators.dispatch(net,alerts,actor,role,request,writable,deadline)
+            if SLOT!=stable:
+                result['systemTrial']=[VERSION,SLOT]
+                result['trialSeconds']=max(0,int(deadline-time.monotonic()))
         except (ValueError,KeyError,TypeError,RecursionError,OSError,subprocess.SubprocessError) as e:
             result={'error':str(e)[:200]}
         data=json.dumps(result).encode()
@@ -141,6 +162,7 @@ def maintain(actor,role,lan_only,wan_session=None):
         raise ValueError('A configured LAN is required for viewer access')
     else:
         profile=console.management_profile(router)
+        if not profile and SLOT!=stable: raise ValueError("No private management profile")
         if not profile:
             if not console.setup_management(net,router): return
             profile=console.management_profile(router)
@@ -165,7 +187,7 @@ def maintain(actor,role,lan_only,wan_session=None):
     # instead of weakening MFA to password-only network authentication.
     verifier=console.DB.read_bytes() if actor=='admin' and not console.DB.with_suffix('.otp').exists() else None
     password = None if verifier else secrets.token_urlsafe(20)
-    minutes=60 if wan_session else operators.settings()['minutes']
+    minutes=5 if SLOT!=stable else 60 if wan_session else operators.settings()['minutes']
     print(f'Verify fingerprint first. Maintenance expires in {minutes} minutes.')
     parent, child = socket.socketpair()
     created=False
@@ -295,31 +317,26 @@ except OSError:
 print('Virtualization:',guest_agent.dmi()['platform'],'| Guest agent:', 'starting (read-only)' if net.guest else 'not connected',flush=True)
 stable = re.search(rb'\nstable=([AB])\n', ENV.read_bytes())[1].decode()
 print(f'pr0tect OS | lab build {VERSION} | slot {SLOT} | stable {stable}', flush=True)
-while True:
-    if SLOT != stable:
-        signal.alarm(240)
+if SLOT!=stable:
+    print('System trial. Confirm in private HTTPS within five minutes or the appliance rolls back.',flush=True)
     try:
-        prefs=operators.settings()
-        actor,role=console.login(writable,alerts,prefs['failures'],SLOT!=stable)
-    except (TimeoutError,EOFError):
-        run('reboot','-f')
-        sys.exit(1)
-    signal.alarm(0)
-    if SLOT != stable:
-        print('Trial boot. Confirm KEEP within 120 seconds or reboot to roll back.')
         signal.alarm(120)
-        try:
-            if input('Decision: ') != 'KEEP':
-                run('reboot','-f')
-                sys.exit(1)
-            signal.alarm(0)
-            with writable():
-                set_boot(SLOT)
-            stable=SLOT
-            print('Boot committed')
-        except (TimeoutError,EOFError):
+        if console.DB.with_suffix('.otp').exists():
+            actor,role=console.login(writable,alerts,operators.settings()['failures'],True)
+            if (actor,role)!=('admin','admin'):
+                raise ValueError('Owner required')
+        elif not console.DB.exists():
+            raise ValueError('No enrolled owner')
+        maintain('admin','admin',False)
+    finally:
+        signal.alarm(0)
+        if SLOT!=stable:
             run('reboot','-f')
             sys.exit(1)
+while True:
+    prefs=operators.settings()
+    actor,role=console.login(writable,alerts,prefs['failures'],False)
+    signal.alarm(0)
     try:
         while True:
             signal.alarm(prefs['idle']*60)
