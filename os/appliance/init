@@ -44,8 +44,9 @@ for m in /modules/*; do
   esac
 done
 [ ! -x /hardware-init.sh ] || /hardware-init.sh
+sleep 3
+[ ! -x /hardware-init.sh ] || /hardware-init.sh
 echo 1 >/proc/sys/kernel/modules_disabled
-sleep 5
 # Permit only one internal, non-removable whole disk. Never target USB media.
 if [ -f /disk.gz ]; then
   banner 'Offline installer'

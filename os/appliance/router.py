@@ -17,9 +17,43 @@ FILE = Path('/boot/router.json')
 PRIVATE = [ip.IPv4Network(x) for x in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')]
 
 
+def attr(path):
+    try: return path.read_text().strip()
+    except OSError: return None
+
+
+def physical_name(name):
+    # Restrict names passed to nft/ip; allow predictable kernel NIC names.
+    return re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,14}', name) is not None and name != 'lo'
+
+
 def ports():
-    return {p.name:(p/'address').read_text().strip() for p in SYS.iterdir()
-            if re.fullmatch('eth[0-9]+', p.name)}
+    return {p.name: mac for p in SYS.glob("*")
+            if physical_name(p.name) and (p/'device').exists()
+            and attr(p/'type') == '1'
+            and (mac := attr(p/'address')) and re.fullmatch(r'(?:[0-9a-f]{2}:){5}[0-9a-f]{2}',mac)}
+
+
+def hardware_inventory():
+    controllers=[]
+    for p in sorted(Path('/sys/bus/pci/devices').glob('*')):
+        cls=attr(p/'class')
+        if not cls or not cls.startswith('0x02'): continue
+        driver=p/'driver'
+        # Virtio NICs can sit below a transport rather than directly under PCI.
+        names=[n.name for n in SYS.glob("*") if (n/'device').exists()
+               and p.name in (n/'device').resolve().parts]
+        controllers.append(dict(pci=p.name,vendor=attr(p/'vendor'),device=attr(p/'device'),
+                                driver=driver.resolve().name if driver.exists() else None,
+                                interfaces=sorted(names)))
+    disks=[]
+    for p in sorted(Path('/sys/block').glob('*')):
+        if not (p/'device').exists() or p.name.startswith(('loop','ram','sr')): continue
+        size=attr(p/'size')
+        disks.append(dict(name=p.name,model=attr(p/'device/model'),bytes=int(size)*512 if size and size.isdecimal() else None))
+    return dict(controllers=controllers,disks=disks,platform=guest_agent.dmi(),
+                cpu=os.cpu_count(), memory=attr(Path('/proc/meminfo')).splitlines()[0])
+
 
 
 def interface_inventory():
@@ -46,7 +80,18 @@ def interface_inventory():
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         pass
     stats = ('rx_bytes', 'tx_bytes', 'rx_errors', 'tx_errors', 'rx_dropped', 'tx_dropped')
-    return [dict(name=name, mac=mac, state=attr(SYS/name/'operstate') or 'unknown',
+    def details(name):
+        path=SYS/name
+        flags=attr(path/'flags')
+        up=bool(int(flags,16)&1) if flags else False
+        carrier=number(path/'carrier') if up else None
+        device=path/'device'
+        driver=device/'driver'
+        return dict(adminUp=up,carrier=carrier,
+                    driver=driver.resolve().name if driver.exists() else None,
+                    state=attr(path/'operstate') or 'unknown',
+                    linkStatus=('Admin down' if not up else 'Link up' if carrier==1 else 'No carrier' if carrier==0 else attr(path/'operstate') or 'unknown'))
+    return [dict(name=name, mac=mac, **details(name),
                  ipv4=current.get(name), speed=number(SYS/name/'speed'),
                  duplex=attr(SYS/name/'duplex'), mtu=number(SYS/name/'mtu'),
                  **{k:number(SYS/name/'statistics'/k) for k in stats})
@@ -175,7 +220,7 @@ def policy(c, mgmt, bootstrap=None, offline=False):
         lines.append(f'add chain inet protect {chain} {{ type filter hook {chain} priority 0; policy drop; }}')
     if mgmt:
         n,a=mgmt
-        require(re.fullmatch(r'eth[0-9]+(?:[.][0-9]{1,4})?',n),'Invalid NIC')
+        require(physical_name(n.split('.')[0]) and ('.' not in n or re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,14}\.[1-9][0-9]{0,3}',n)),'Invalid NIC')
         rule('input',f'iifname "{n}" ip saddr {a.network} ip daddr {a.ip} tcp dport 8443 ct state new,established counter accept')
         rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {a.network} tcp sport 8443 ct state established counter accept')
     if bootstrap:
@@ -402,7 +447,7 @@ class Router:
         agent=getattr(self,'guest',None)
         platform=guest_agent.dmi()
         platform['agent']='Read-only agent running' if agent is not None and agent.poll() is None else 'Channel detected; agent unavailable' if guest_agent.channel() else 'No guest agent channel'
-        return dict(storage=storage.status(),threat=threat.status(),platform=platform,neighbors=sensor.inventory(self.live),software=Path('/software').read_text().splitlines(),edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
+        return dict(storage=storage.status(),threat=threat.status(),platform=platform,hardware=hardware_inventory(),neighbors=sensor.inventory(self.live),software=Path('/software').read_text().splitlines(),edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
                     mgmt=self.mgmt[0],address=str(self.mgmt[1]),wanPending=self.wan_pending,forward=FLAG.read_text().strip()=='1',
                     remaining=max(0,int(self.until-time.monotonic()+0.99)),
                     routes=read('/usr/bin/ip','route'),policy=read('nft','-n','list','table','inet','protect'),

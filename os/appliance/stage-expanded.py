@@ -14,7 +14,7 @@ SELECT = (
     'kernel/drivers/block/', 'kernel/drivers/virtio/', 'kernel/drivers/hv/',
     'kernel/drivers/usb/host/', 'kernel/drivers/usb/storage/',
     'kernel/drivers/hid/', 'kernel/drivers/char/virtio_console.',
-    'kernel/fs/ext4/', 'kernel/net/xfrm/', 'kernel/net/ipv4/esp4.',
+    'kernel/fs/ext4/', 'kernel/fs/isofs/', 'kernel/drivers/cdrom/', 'kernel/net/xfrm/', 'kernel/net/ipv4/esp4.',
     'kernel/net/ipv4/ah4.', 'kernel/net/ipv4/xfrm4_tunnel.',
     'kernel/net/netfilter/nfnetlink_queue.', 'kernel/net/netfilter/nft_queue.',
     'kernel/drivers/net/tun.', 'kernel/drivers/net/wireguard/',

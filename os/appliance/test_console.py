@@ -107,7 +107,7 @@ class NetworkWizard(TestCase):
         with patch('builtins.input',return_value='0'),contextlib.redirect_stdout(io.StringIO()) as output:
             console.menu(25,'A',SimpleNamespace(live=None))
         import re
-        self.assertEqual([int(n) for n in re.findall(r'^\s*(\d+)  ',output.getvalue(),re.M)],list(range(15)))
+        self.assertEqual([int(n) for n in re.findall(r'(?:^ {2,}| {3,})(\d+)  ',output.getvalue(),re.M)],list(range(15)))
 
     def test_same_roles_preserves_existing_rules_and_defaults(self):
         c=dict(wan='eth0',lan='eth1',wanIP='192.0.2.10/24',gateway='192.0.2.1',lanIP='192.168.10.1/24',
@@ -123,3 +123,27 @@ class NetworkWizard(TestCase):
             self.assertEqual(console.ask_prefix('LAN: ',private=True),'192.168.10.1/24')
         with patch('builtins.input',side_effect=['192.168.10.0/24','192.168.11.1/24']),contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(console.ask_prefix('LAN: ',private=True),'192.168.11.1/24')
+
+class FirstRunRegression(TestCase):
+    def test_owner_web_password(self):
+        import base64, ui
+        salt=b'a'*16; word='correct horse sample phrase'
+        verifier=salt+console.derive(word,salt)
+        basic=lambda name,password:'Basic '+base64.b64encode((name+':'+password).encode()).decode()
+        self.assertTrue(ui.credential_matches(basic('admin',word),'admin',None,verifier))
+        self.assertFalse(ui.credential_matches(basic('admin','bad password indeed'),'admin',None,verifier))
+        self.assertFalse(ui.credential_matches(basic('viewer',word),'admin',None,verifier))
+        self.assertFalse(ui.credential_matches('Basic !bad!','admin',None,verifier))
+        self.assertTrue(ui.credential_matches(basic('admin','token'),'admin','token'))
+        self.assertFalse(ui.credential_matches(basic('admin',word),'admin','token'))
+
+    def test_single_nic_management_persists_and_checks_mac(self):
+        import router
+        from types import SimpleNamespace
+        net=SimpleNamespace(live=None,writable=contextlib.nullcontext)
+        with TemporaryDirectory() as d,patch.object(console,'MGMT',Path(d)/'management.json'),patch.object(router,'ports',return_value={'enp1s0':'52:54:00:00:00:01'}),patch.object(console.os,'sync'),patch('builtins.input',side_effect=['','192.168.22.37','','y']),contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(console.setup(net,router))
+            self.assertEqual(console.management_profile(router),dict(nic='enp1s0',mac='52:54:00:00:00:01',address='192.168.22.37/24'))
+            self.assertIsNone(net.live)
+            with patch.object(router,'ports',return_value={'enp1s0':'52:54:00:00:00:02'}):
+                self.assertIsNone(console.management_profile(router))

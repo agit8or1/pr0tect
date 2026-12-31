@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 prefix=${PREFIX:-}
 extra=${EXPANDED_INPUTS:?verified expanded package directory}
-media_version=27
+media_version=28
 [[ -f "$extra/packages.json" ]] || { echo 'Missing expanded package manifest'; exit 1; }
 # Verify every additional package before staging its extracted bytes.
 python3 - "$extra" <<'VERIFY'
@@ -44,6 +44,11 @@ done
 python3 stage-expanded.py "$prefix" "$extra" "$r" "$k"
 install -m755 hardware-init.sh "$r/hardware-init.sh"
 cp -a "$r" "$work/installer"
+# Keep the bulk installation image outside the early boot RAM filesystem.
+install -m755 installer-init "$work/installer/init"
+install -m644 install-media.sh "$work/installer/install-media.sh"
+${CC:-cc} -O2 -static -Wall -Wextra -Werror -o "$work/installer/bin/image-meter" image-meter.c
+cp installer-init install-media.sh image-meter.c "$iso/source/"
 mkdir -p "$r/data"
 cp "$extra/packages.json" "$r/expanded-packages.json"
 cp "$extra/packages.json" "$iso/expanded-packages.json"
@@ -132,13 +137,13 @@ fi
 pack() { (cd "$1"; find . -print0 | sort -z | cpio -0 -o -H newc --owner=0:0 | gzip -1n > "$2"); }
 efi() {
  grub-mkstandalone -d "$grub/x86_64-efi" -O x86_64-efi --locales="" --fonts="" \
-   --install-modules="normal linux search search_fs_file iso9660 part_gpt part_msdos serial fat loadenv test" \
-   --modules="fat part_msdos part_gpt iso9660 search search_fs_file linux normal serial loadenv test" \
+   --install-modules="normal linux search search_fs_file iso9660 part_gpt part_msdos serial fat loadenv test echo" \
+   --modules="fat part_msdos part_gpt iso9660 search search_fs_file linux normal serial loadenv test echo" \
    -o "$2" "boot/grub/grub.cfg=$1"
 }
 bios() {
  local format=$1 config=$2 output=$3
- local modules="biosdisk normal linux search search_fs_file iso9660 part_gpt part_msdos serial fat loadenv test"
+ local modules="biosdisk normal linux search search_fs_file iso9660 part_gpt part_msdos serial fat loadenv test echo"
  grub-mkstandalone -d "$grub/i386-pc" -O "$format" --locales="" --fonts="" \
    --install-modules="$modules" --modules="$modules" -o "$output" "boot/grub/grub.cfg=$config"
 }
@@ -190,7 +195,9 @@ rm "$img" "$work/data.ext4"
 bios i386-pc disk.cfg "$work/core.img"
 python3 embed-bios.py "$work/disk" "$grub/i386-pc/boot.img" "$work/core.img"
 sha256sum <"$work/disk" >"$work/installer/disk.sha"
-gzip -1nc "$work/disk" >"$work/installer/disk.gz"
+gzip -1nc "$work/disk" >"$iso/boot/disk.gz"
+sha256sum <"$iso/boot/disk.gz" >"$work/installer/disk-media.sha"
+stat -c %s "$iso/boot/disk.gz" >"$work/installer/disk-media.bytes"
 pack "$work/installer" "$iso/boot/install"
 cp "$KERNEL" "$iso/boot/linux"
 efi install.cfg "$iso/EFI/BOOT/BOOTX64.EFI"

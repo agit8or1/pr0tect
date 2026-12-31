@@ -25,7 +25,8 @@ class RouterChecks(unittest.TestCase):
             path=Path(temp)
             nic=path/'eth1'
             (nic/'statistics').mkdir(parents=True)
-            for file,value in {'address':'00:10:20:30:40:51','operstate':'up','speed':'1000',
+            (nic/'device').mkdir()
+            for file,value in {'type':'1','flags':'0x1','carrier':'1','address':'00:10:20:30:40:51','operstate':'up','speed':'1000',
                                'duplex':'full','mtu':'1500','statistics/rx_errors':'4'}.items():
                 (nic/file).write_text(value)
             with patch.object(router,'SYS',path), patch('router.subprocess.check_output',

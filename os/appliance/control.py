@@ -126,22 +126,22 @@ def session(parent,role,actor,deadline):
 
 def maintain(actor,role,lan_only):
     names = router.ports()
-    choices=sorted(names)
-    for i,name in enumerate(choices,1):
-        print(f'{i:>2}. {name}  {names[name]}')
-    print('Choose LAN, an optional NIC or a tagged VLAN (eth2.30). Never connect management to WAN.')
-    if lan_only and not net.live:
+    # The configured LAN is the normal management path; only explicitly
+    # selected isolated management profiles are accepted without routing.
+    if net.live:
+        nic=net.live['lan']
+        address=net.live['lanIP']
+    elif lan_only:
         raise ValueError('A configured LAN is required for viewer access')
-    nic = net.live['lan'] if lan_only else input('Management NIC on isolated LAN: ').strip()
-    if not nic and net.live: nic=net.live['lan']
-    if nic.isascii() and nic.isdecimal() and len(nic)<4 and 1<=int(nic)<=len(choices): nic=choices[int(nic)-1]
+    else:
+        profile=console.management_profile(router)
+        if not profile:
+            if not console.setup_management(net,router): return
+            profile=console.management_profile(router)
+        if not profile: raise ValueError('Management NIC is no longer present')
+        nic,address=profile['nic'],profile['address']
     base,sep,tag=nic.partition('.')
-    if base not in names or (sep and not (re.fullmatch('[1-9][0-9]{0,3}',tag) and int(tag)<=4094)):
-        raise ValueError('Invalid NIC or VLAN')
-    shared=net.live and net.live['lan']==nic
-    address=net.live['lanIP'] if shared else console.ask_prefix('Private IPv4/prefix: ',private=True)
-    if address is None:
-        print('Management setup cancelled.');return
+    shared=bool(net.live and net.live['lan']==nic)
     iface=router.address(address)
     if not any(iface.network.subnet_of(ipaddress.ip_network(net))
                for net in ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']):
@@ -153,7 +153,11 @@ def maintain(actor,role,lan_only):
         '-noenc', '-subj', '/CN=pr0tect', '-days', '1', '-addext', 'subjectAltName=IP:' + ip,
         '-keyout', '/run/key', '-out', '/run/cert')
     run('openssl', 'x509', '-in', '/run/cert', '-noout', '-fingerprint', '-sha256')
-    password = secrets.token_urlsafe(20)
+    # Reuse the enrolled local owner password, not a printed temporary token.
+    # MFA-protected and delegated accounts retain the local-MFA-gated token
+    # instead of weakening MFA to password-only network authentication.
+    verifier=console.DB.read_bytes() if actor=='admin' and not console.DB.with_suffix('.otp').exists() else None
+    password = None if verifier else secrets.token_urlsafe(20)
     minutes=operators.settings()['minutes']
     print(f'Verify fingerprint first. Maintenance expires in {minutes} minutes.')
     parent, child = socket.socketpair()
@@ -176,7 +180,7 @@ def maintain(actor,role,lan_only):
         if not pid:
             parent.close()
             try:
-                ui.serve(ip, VERSION, SLOT, password, child,role,deadline)
+                ui.serve(ip, VERSION, SLOT, password, child,role,deadline,verifier=verifier)
             except Exception as exc:
                 print(type(exc).__name__, str(exc)[:100], flush=True)
             os._exit(0)
@@ -270,6 +274,7 @@ while True:
                 break
             if action=='1':
                 console.interface_status(router.interface_inventory(),net.live)
+                console.hardware_status(router)
                 input('Press Enter to return to the menu: ')
             elif action=='2':
                 run('/usr/bin/ip','route')

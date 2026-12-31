@@ -2,6 +2,8 @@
 import base64
 import ctypes
 import hmac
+import hashlib
+import binascii
 import http.server
 import os
 import secrets
@@ -20,7 +22,18 @@ def bind_management(sock, address):
     sock.bind(address)
 
 
-def serve(ip, version, slot, password, channel,role='admin',deadline=None):
+def credential_matches(header,role,password,verifier=None):
+    if verifier is None:
+        return hmac.compare_digest(b'Basic '+base64.b64encode((role+':'+password).encode()), header.encode())
+    try:
+        if len(verifier)!=48 or not header.startswith('Basic ') or len(header)>1024: return False
+        name,word=base64.b64decode(header[6:],validate=True).decode('utf-8').split(':',1)
+        if name!=role or not 15<=len(word)<=128: return False
+        return hmac.compare_digest(hashlib.pbkdf2_hmac('sha256',word.encode(),verifier[:16],600000),verifier[16:])
+    except (ValueError,UnicodeError,binascii.Error): return False
+
+
+def serve(ip, version, slot, password, channel,role='admin',deadline=None,verifier=None):
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_3
     tls.load_cert_chain('/run/cert', '/run/key')
@@ -30,7 +43,9 @@ def serve(ip, version, slot, password, channel,role='admin',deadline=None):
     os.setgid(65534)
     os.setuid(65534)
     token = secrets.token_hex(24)
-    auth = b'Basic ' + base64.b64encode((role+':' + password).encode())
+    # Cache only a keyed digest of a verified header; never retain plaintext.
+    auth_key=secrets.token_bytes(32)
+    accepted=None
     if deadline is None:
         deadline = time.monotonic() + 1800
     page=Path('/dashboard.html').read_text().replace('/* MIGRATION */',Path('/migration.js').read_text()).replace('NONCE_VALUE',token).replace('BUILD_VALUE',str(version)).replace('SLOT_VALUE',slot)
@@ -82,10 +97,16 @@ def serve(ip, version, slot, password, channel,role='admin',deadline=None):
             if self.headers.get('Host') != ip + ':8443':
                 self.reply(403, 'Invalid host')
                 return False
-            if not hmac.compare_digest(auth, self.headers.get('Authorization', '').encode()):
-                self.server.failures += 1
-                self.reply(401, 'Console password required')
-                return False
+            nonlocal accepted
+            header=self.headers.get('Authorization','')
+            digest=hmac.digest(auth_key,header.encode(),'sha256')
+            if accepted is None or not hmac.compare_digest(accepted,digest):
+                if credential_matches(header,role,password,verifier):
+                    accepted=digest
+                else:
+                    self.server.failures += 1
+                    self.reply(401, 'Administrator password required')
+                    return False
             return True
 
         def do_GET(self):
@@ -120,7 +141,10 @@ def serve(ip, version, slot, password, channel,role='admin',deadline=None):
 
     with Server((ip, 8443), Handler) as server:
         # Announce credentials only when the restricted listener is ready.
-        print('https://' + ip + ':8443/', role, password, flush=True)
+        if verifier:
+            print('https://' + ip + ':8443/  |  Username: '+role+'  |  Use your existing administrator password.',flush=True)
+        else:
+            print('https://' + ip + ':8443/', role, password, '(MFA-gated session token)', flush=True)
         server.timeout = 1
         while time.monotonic() < deadline and server.failures < 8 and not server.completed:
             server.handle_request()

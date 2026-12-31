@@ -269,7 +269,7 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
 <p>Enter three or more reviewed examples. A three-nearest-neighbor classifier compares severity (0–10), exposure and known exploitation. Votes never enable a rule.</p><div id=training></div></article>
 <article><h2>Live IDS status and recent alerts</h2><pre id=sensorReport></pre><h2>Temporary IPS</h2><p>Review matching inbound service alerts. Blocking affects this source, LAN destination and TCP port on every WAN for two minutes. A connection attempt alone does not prove abuse.</p><div id=guards></div><button id=unguard>Clear temporary blocks</button>
 <details><summary>Observed LAN and VLAN neighbors</summary><pre id=neighbors></pre></details>
-<article><h2>Virtualization and guest agent</h2><p id=platformStatus></p><p id=storageStatus></p><p>Read-only QEMU guest discovery is available only over the named VirtIO serial channel. Guest shutdown, shell, file and freeze RPCs are not enabled.</p></article><details><summary>Appliance software</summary><pre id=software></pre></details></article></section>
+<article><h2>Virtualization and guest agent</h2><p id=platformStatus></p><p id=storageStatus></p><pre id=hardwareDetails></pre><p>Read-only QEMU guest discovery is available only over the named VirtIO serial channel. Guest shutdown, shell, file and freeze RPCs are not enabled.</p></article><details><summary>Appliance software</summary><pre id=software></pre></details></article></section>
 <section id=firewall hidden><article><div class=bar><h2>Zone rules</h2><button id=add>+ Add rule</button></div>
 <p>Egress matches the routed WAN. First match wins. Unmatched traffic is dropped. Use LAN, VPN or a VLAN name as source zone. Target WAN or another zone. Leave schedule empty for always. Ports support @Group. Enter a source subnet and a destination CIDR or @Alias. Use /32 for one host. Leave the port empty for any destination port.</p><div id=rules></div></article></section>
 <section id=nat hidden><article><h2>Outbound translation</h2><label><input type=checkbox id=natEnabled> Masquerade LAN traffic behind the WAN address</label><p>When off, upstream routers need a return route to the LAN.</p></article>
@@ -353,7 +353,7 @@ const setupSteps=[
  ['Validate and apply','Use the normal review step. Check generated rules, test from isolated peers, then keep changes before the trial expires.','network']
 ];
 function paintSetup(){
- const [title,help,tab]=setupSteps[setupStep];txt('setupTitle',title);txt('setupHelp',help);
+ const [title,help,tab]=setupSteps[setupStep];txt('setupTitle',title);txt('setupHelp',state.nics.length<2?'Management-only mode. Add a second physical or virtual network adapter for separate WAN and LAN. Routing is disabled.':help);
  txt('setupProgress','Step '+(setupStep+1)+' of '+setupSteps.length);
  txt('setupConfigure',setupStep===3?'Open review controls':'Open '+tabs[tab]);
  $('setupBack').disabled=setupStep===0;$('setupNext').disabled=setupStep===setupSteps.length-1;
@@ -362,9 +362,9 @@ function paintSetup(){
  for(const [label,ok] of rows){const row=el('p');row.textContent=(ok?'✓ ':'— ')+label;row.className=ok?'ok':'';checks.append(row)}
  const cabling=$('setupCabling');cabling.replaceChildren();
  for(const nic of state.nics){const tr=el('tr');const selected=[nic.name===$('wan').value?'WAN':'',nic.name===$('lan').value?'LAN':'',nic.name===state.mgmt?'Management':''].filter(Boolean).join(' + ');
-  for(const value of [nic.name,nic.mac||'Unavailable',nic.state||'Unknown',selected||'Unassigned']){const td=el('td');td.textContent=value;tr.append(td)}cabling.append(tr)
+  for(const value of [nic.name,nic.mac||'Unavailable',nic.linkStatus||nic.state||'Unknown',selected||'Unassigned']){const td=el('td');td.textContent=value;tr.append(td)}cabling.append(tr)
  }
- $('setupConfigure').disabled=state.role==='viewer';
+ $('setupConfigure').disabled=state.role==='viewer'||state.nics.length<2;
 }
 $('startSetup').onclick=()=>$('gosetup').click();
 $('setupBack').onclick=()=>{if(setupStep>0)setupStep--;paintSetup()};
@@ -661,7 +661,7 @@ function render(s,reset=false){
  const old=state;state=s;const c=s.config;networkOverview(s);
  if(!old||reset||!dirty&&revision!==s.revision)load();
  until=s.remaining?Date.now()+s.remaining*1000:0;$('trial').hidden=!until;$('preview').disabled=$('install').disabled=!!until;
- txt('management','Management via '+s.mgmt+' · '+s.address+'. If sharing LAN, keep the same address and prefix. Use separate networks for all other ports.');
+ txt('management',(c?'':'Management-only: routing disabled. ')+ 'Management via '+s.mgmt+' · '+s.address+'. If sharing LAN, keep the same address and prefix. Use separate networks for all other ports.');
  txt('primary','Preferred WAN · '+(c?c.wan+' via '+c.gateway:'Configure in Interfaces')+'   /   Up to three backups in order below');
  txt('history',s.health?.history.join('\n')||'No recent gateway events');
  txt('wanLease',s.wanPending?'WAN DHCP pending · LAN only; retry from console':s.edge.lease==null?'':s.edge.lease?'WAN DHCP lease · '+s.edge.lease+' seconds remaining':'WAN lease lost · reapply from Interfaces');paintTraffic(s);txt('wgPublic',s.edge.vpn?'Public key · '+s.edge.vpn:'Tunnel off');txt('sensorReport',JSON.stringify(s.inspection,null,2));
@@ -669,6 +669,7 @@ function render(s,reset=false){
  txt('software',(s.software||[]).join('\n'));
  txt('storageStatus',s.storage?.state==='Mounted'?'Persistent data · '+Math.round(s.storage.free/1048576)+' MiB free / '+Math.round(s.storage.total/1048576)+' MiB':'Persistent data storage unavailable');
  const t=s.threat;txt('threatStatus',t?.nvdCount?('NVD '+t.nvdYear+' · '+t.nvdCount+' records · '+t.nvdModified+' | CISA KEV · '+t.kevCount+' entries · '+t.kevReleased):'Offline catalog unavailable');
+ txt('hardwareDetails',s.hardware?[s.hardware.cpu+' logical CPU(s) · '+s.hardware.memory,...(s.hardware.controllers||[]).map(c=>c.pci+' · '+c.vendor+':'+c.device+' · '+(c.driver||'NO DRIVER')+' · '+(c.interfaces.join(', ')||'NO INTERFACE')),...(s.hardware.disks||[]).map(d=>d.name+' · '+(d.model||'Storage')+' · '+bytes(d.bytes))].join('\n'):'Hardware inventory unavailable');
  txt('platformStatus',s.platform?[s.platform.platform,s.platform.vendor,s.platform.model,s.platform.agent].filter(Boolean).join(' · '):'Platform details unavailable');
  $('guards').replaceChildren();
  for(const g of s.inspection.guards||[]){
@@ -692,7 +693,7 @@ function render(s,reset=false){
  $('ports').replaceChildren();for(const n of s.nics){
  const backup=c?.backups?.find(r=>r.nic===n.name);
  const role=n.name===c?.lan?(n.name===s.mgmt?'LAN + admin':'LAN'):n.name===s.mgmt?'Management':n.name===c?.wan?'WAN':backup?'Backup WAN':s.mgmt.startsWith(n.name+'.')?'VLAN parent':'Unused';
- const tr=el('tr');for(const val of [role,n.name,Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':n.name===s.mgmt?s.address:role==='WAN'?(s.wanPending?'—':c.wanIP):n.name===c?.lan?c.lanIP:backup?.address||'—',n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
+ const tr=el('tr');for(const val of [role,n.name,Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':n.name===s.mgmt?s.address:role==='WAN'?(s.wanPending?'—':c.wanIP):n.name===c?.lan?c.lanIP:backup?.address||'—',n.linkStatus||n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
  paintAdapters(s);paintDevices(s);$('onboard').hidden=!!s.config||s.role==='viewer';if(!$('setup').hidden)paintSetup();operations(s);tick()}
 function paintAdapters(s){
  const c=s.config,body=$('adapterInventory');body.replaceChildren();
@@ -708,7 +709,7 @@ function paintAdapters(s){
   if(s.mgmt.startsWith(n.name+'.'))roles.push('Management VLAN parent');
   if(n.name===c?.lan&&c?.advanced?.vlans?.length)roles.push('VLAN trunk');
   const row=el('tr');
-  for(const val of [n.name,roles.join(' + ')||'Unassigned',Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':'—',n.state,
+  for(const val of [n.name,roles.join(' + ')||'Unassigned',Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':'—',n.linkStatus||n.state,
     Number.isFinite(n.speed)&&n.speed>0?n.speed+' Mbps / '+(n.duplex||'unknown'):'—',count(n.mtu),
     count(n.rx_errors)+' / '+count(n.rx_dropped),count(n.tx_errors)+' / '+count(n.tx_dropped),n.mac]){
    const cell=el('td');cell.textContent=val??'—';if(val==='up')cell.className='ok';else if(val==='down')cell.className='warn';row.append(cell)

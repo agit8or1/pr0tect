@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import ipaddress
+import json
 import hmac
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import termios
 import time
 
 DB = Path('/boot/admin.bin')
+MGMT = Path('/boot/management.json')
 # Fixed format: 16 byte salt followed by a 32 byte password verifier.
 
 
@@ -109,38 +111,86 @@ def section(label):
 
 
 def menu(version,slot,net,actor='admin',role='admin',idle=5):
+    import router
     if os.isatty(1):
         print('\033[2J\033[H',end='')
-    print(styled('  pr0tect OS','1;36')+f'   /   FIREWALL CONSOLE     Build {version}   Slot {slot}')
-    print(styled('-'*74,'2;37') if os.isatty(1) else '-'*74)
-    print(f'  {actor} ({role})   |   Session locks after {idle} minutes')
+    nics=router.ports()
+    record=management_profile(router)
+    print(styled('  PR0TECT','1;36')+'   |   Firewall appliance'+f'                 Build {version} / {slot}')
+    print(styled('  '+'='*72,'2;37'))
+    print(f'  {actor}  /  {role}         {len(nics)} network adapter(s) detected')
     if net.live:
-        wan=net.live;mode='DHCP' if wan.get('advanced',{}).get('dhcpWAN') else 'Static'
-        pending=getattr(net,'wan_pending',False)
-        print(styled('  WAN','1;36')+f'  {wan["wan"]:<10} '+('Awaiting DHCP lease' if pending else f'{wan["wanIP"]:<20} {mode}'))
-        print(styled('  LAN','1;36')+f'  {wan["lan"]:<10} {wan["lanIP"]:<20} Static')
-        print(f'  Gateway: '+('Unavailable | Forwarding OFF' if pending else wan["gateway"]+' | Routing profile: active'))
+        c=net.live
+        print('  WAN  '+c['wan']+'   '+('DHCP pending; routing OFF' if getattr(net,'wan_pending',False) else c['wanIP']))
+        print('  LAN  '+c['lan']+'   '+c['lanIP'])
+        print('  Web  https://'+c['lanIP'].split('/')[0]+':8443  [3 to open]')
+    elif record:
+        print(styled('  MANAGEMENT ONLY','1;32')+'   Routing OFF')
+        print('  LAN  '+record['nic']+'   '+record['address'])
+        print('  Web  https://'+record['address'].split('/')[0]+':8443  [3 to open]')
     else:
-        print(styled('  Setup required','1;33')+'   WAN and LAN unassigned; routing disabled.')
-    print('  Web console: '+('https://'+wan['lanIP'].split('/')[0]+':8443 (start with 3)' if net.live else 'Configure LAN with 9'))
-    print(styled('-'*74,'2;37') if os.isatty(1) else '-'*74)
+        print(styled('  SETUP REQUIRED','1;33')+'   Routing OFF')
+        print('  '+('One adapter: use private management; add a second for WAN/LAN.' if len(nics)==1 else 'Select 9 for guided setup.' if nics else 'No usable adapters. Select 1 for hardware diagnosis.'))
+    print(styled('  '+'-'*72,'2;37'))
     if role=='viewer':
-        print('   0  Log out\n  11  View LAN dashboard')
+        print('   0  Log out                  11  View LAN dashboard')
         return input('Select option: ').strip()
-    items=[
-        (0,'Log out'),(1,'Interface status / MAC addresses'),(2,'Routing table'),
-        (3,'Start private web management'),(4,'Power off'),
-        (5,'Firewall rules / counters'),(6,'Disable routing / clear policy'),
-        (7,'Change owner passphrase'),(8,'Restart'),
-        (9,'Configure interfaces and IPv4'),(10,'Enroll admin authenticator'),
-        (11,'Start read-only web management'),(12,'Promote staged standby'),
-        (13,'Add named user with MFA'),(14,'Retry WAN DHCP')]
-    for index,label in items:
-        if actor!='admin' and index in (7,10,13):continue
-        print(f'  {index:>2}  {label}')
-    print(styled('  Start here: 9  Assign WAN/LAN  /  3  Open web console','1;36') if not net.live else '')
+    items=[(0,'Log out'),(1,'Hardware & interfaces'),(2,'Routes'),
+           (3,'Open web manager'),(4,'Power off'),(5,'Firewall status'),
+           (6,'Disable routing'),(7,'Change password'),(8,'Restart'),
+           (9,'Guided network setup'),(10,'Enable admin MFA'),
+           (11,'Read-only web access'),(12,'Promote standby'),
+           (13,'Add operator'),(14,'Retry WAN DHCP')]
+    items=[(i,t) for i,t in items if actor=='admin' or i not in (7,10,13)]
+    for offset in range(0,len(items),2):
+        cells=[]
+        for i,title in items[offset:offset+2]:
+            label=f'{i:>2}  {title:<26}'
+            cells.append(styled(label,'1;36') if i in (3,9) else label)
+        print('  '+'   '.join(cells))
+    print(styled('  '+'-'*72,'2;37'))
+    print('  '+('Next: 9 Guided setup   |   1 Hardware' if not net.live and not record else 'Use 3 for web management.')+f'  |  Lock {idle} min')
     return input('Select option: ').strip()
 
+
+def management_profile(router):
+    if not MGMT.exists(): return None
+    try:
+        c=json.loads(MGMT.read_text())
+        if set(c)!={'nic','mac','address'} or router.ports().get(c['nic'])!=c['mac']:
+            return None
+        address=router.address(c['address'])
+        if not any(address.network.subnet_of(p) for p in router.PRIVATE): return None
+        return c
+    except (ValueError, TypeError, KeyError, OSError):
+        return None
+
+
+def setup_management(net,router):
+    nics=router.ports()
+    if not nics:
+        print('No usable NICs. Select hardware inventory (1); check VM adapters and drivers.')
+        return False
+    if net.live:
+        raise ValueError('Use the configured LAN or clear routing before management-only setup.')
+    section('PRIVATE MANAGEMENT / No WAN or forwarding')
+    print('Connect the selected adapter to a trusted private network, not the Internet.')
+    saved=management_profile(router) or {}
+    nic=choose_nic(nics,'Management / LAN',default=saved.get('nic') or (next(iter(nics)) if len(nics)==1 else None))
+    if not nic:return False
+    address=ask_prefix('Management IPv4 (CIDR or address): ',private=True,default=saved.get('address','192.168.10.1/24'))
+    if not address:return False
+    print(f'  {nic}  {nics[nic]}  {address}')
+    print('  DHCP server, WAN access and routing remain disabled.')
+    if not yes('Save private management profile'): return False
+    with net.writable():
+        temp=MGMT.with_suffix('.new')
+        temp.write_text(json.dumps(dict(nic=nic,mac=nics[nic],address=address)))
+        os.sync()
+        temp.replace(MGMT)
+        os.sync()
+    print('Management settings saved. Select 3 to open HTTPS using the administrator password.')
+    return True
 
 def yes(prompt):
     return input(prompt+' [y/N]: ').strip().lower() in ('y','yes')
@@ -156,10 +206,22 @@ def interface_status(inventory,current=None):
     print('  ID  Device      MAC address         Role         Link / IPv4')
     for i,name in enumerate(adapter_order(rows),1):
         row=rows[name]
-        role=next((label.upper() for label in ('wan','lan') if current and current[label]==name),'Unused')
-        print(f'  {i:>2}  {name:<10}  {row["mac"]:<17}   {role:<10}   {row.get("state","unknown")}')
-        print('      IPv4: '+(', '.join(row.get('ipv4') or []) or 'Not assigned'))
+        role=next((label.upper() for label in ('wan','lan') if current and current.get(label)==name),'Unused')
+        print(f'  {i:>2}  {name:<10}  {row["mac"]:<17}   {role:<10}   {row.get("linkStatus",row.get("state","unknown"))}')
+        print('      IPv4: '+(', '.join(row.get('ipv4') or []) or 'Not assigned')+'  |  Driver: '+(row.get('driver') or 'Unknown'))
     print('  Adapter IDs match the WAN/LAN setup wizard.')
+    print('  Admin down = not configured; no carrier = cable or virtual link unavailable.')
+
+
+def hardware_status(router):
+    h=router.hardware_inventory()
+    section('HARDWARE / Detected controllers')
+    print(f"  {h['platform']['platform']} | {h['cpu']} vCPU | {h['memory']}")
+    for c in h['controllers']:
+        print(f"  PCI {c['pci']}  {c['vendor']}:{c['device']}  "+(c['driver'] or 'NO DRIVER')+"  "+(', '.join(c['interfaces']) or 'NO NETWORK INTERFACE'))
+    for d in h['disks']:
+        print(f"  Disk {d['name']}  {d['model'] or 'Storage'}  {(d['bytes'] or 0)//(1024**3)} GiB")
+
 
 
 def choose_nic(nics,prompt,exclude=None,default=None):
@@ -190,8 +252,8 @@ def ask_prefix(prompt,private=False,exclude=None,default=None):
         try:
             if '/' not in value:
                 ipaddress.IPv4Address(value)
-                mask=input('Subnet mask or prefix (e.g. 255.255.255.0 or 24): ').strip().lstrip('/')
-                if not mask: return None
+                mask=input('Subnet mask or prefix [24] (q to cancel): ').strip().lstrip('/') or '24'
+                if mask.lower()=='q': return None
                 value+='/'+mask
             iface=ipaddress.IPv4Interface(value)
             if not 1<=iface.network.prefixlen<=30 or iface.ip in (iface.network.network_address,iface.network.broadcast_address) or iface.ip.is_loopback or iface.ip.is_multicast or iface.ip.is_reserved or iface.ip.is_unspecified:
@@ -246,7 +308,7 @@ def collect_network(nics,existing=None):
         if gateway is None: return None
     section('NETWORK SETUP  /  3 of 4    LAN and DHCP')
     print('Use a fixed private router address (e.g. 192.168.10.1/24).')
-    lanip=ask_prefix('LAN IPv4 address or CIDR: ',private=True,exclude=ipaddress.IPv4Interface(wanip).network,default=existing.get('lanIP') if same_roles else None)
+    lanip=ask_prefix('LAN IPv4 address or CIDR: ',private=True,exclude=ipaddress.IPv4Interface(wanip).network,default=existing.get('lanIP') if same_roles else '192.168.10.1/24')
     if lanip is None: return None
     c=copy.deepcopy(existing) if same_roles else dict(nat=True,rules=[],forwards=[],macs={},advanced={})
     c.update(wan=wan,lan=lan,wanIP=wanip,gateway=gateway,lanIP=lanip)
@@ -291,8 +353,8 @@ def collect_network(nics,existing=None):
 def setup(net,router):
     nics=router.ports()
     if len(nics)<2:
-        print('Connect at least two distinct adapters for WAN and LAN.')
-        return
+        print('Routing requires two physical adapters. Configure private management instead.')
+        return setup_management(net,router)
     c=collect_network(nics,net.live)
     if c is None: print('Setup cancelled.');return
     router.validate(c,nics)
