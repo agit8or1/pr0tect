@@ -17,6 +17,7 @@ SELECT = (
     'kernel/fs/ext4/', 'kernel/fs/isofs/', 'kernel/drivers/cdrom/', 'kernel/net/xfrm/', 'kernel/net/ipv4/esp4.',
     'kernel/net/ipv4/ah4.', 'kernel/net/ipv4/xfrm4_tunnel.',
     'kernel/net/netfilter/nfnetlink_queue.', 'kernel/net/netfilter/nft_queue.',
+    'kernel/crypto/gcm.', 'kernel/crypto/ghash-generic.', 'kernel/crypto/seqiv.', 'kernel/arch/x86/crypto/aesni-intel.',
     'kernel/drivers/net/tun.', 'kernel/drivers/net/wireguard/',
 )
 def select_modules(source):

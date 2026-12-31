@@ -11,7 +11,7 @@ for dev in /sys/bus/pci/devices/*; do
     esac
 done
 # Some attached network and storage devices are not PCI functions themselves.
-for m in virtio_console virtio_mmio ext4 nfnetlink_queue nft_queue tun esp4 ah4; do
+for m in virtio_console virtio_mmio ext4 nfnetlink_queue nft_queue tun xfrm_user xfrm_interface ghash_generic gcm seqiv aesni_intel esp4 ah4; do
     probe "$m" || true
 done
 # USB probes are resolved only against the staged wired-NIC, HID and storage

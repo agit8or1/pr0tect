@@ -296,6 +296,18 @@ def test_offline_wizards():
         page.select_option('#guided-ipBlockMode','log');page.click('#guideNext')
         page.fill('#guided-ipBlockIngress','198.51.100.12/32');page.click('#guideNext');page.click('#guideNext')
         assert page.evaluate('read().advanced.ipBlock.mode')=='log'
+        for name,fields in [('wireguard',[{'wgIP':'172.18.3.1/24'},{'peerIP':'172.18.3.2','peerKey':'B'*43+'='}]),
+                            ('openvpn',[{'ovHost':'192.0.2.10'},{'ovIP':'172.18.1.1/30','ovPin':':'.join(['AC']*32)}]),
+                            ('ipsec',[{'ikeHost':'192.0.2.11'},{'ikeIP':'172.18.2.1/30'}])]:
+            page.click('#gosetup');page.click('#wizard-'+name)
+            page.click('#guideNext');assert page.inner_text('#guideError')
+            for inputs in fields:
+                for key,val in inputs.items():page.fill('#guided-'+key,val)
+                page.click('#guideNext');assert not page.inner_text('#guideError')
+            page.click('#guideNext')
+        draft=page.evaluate('read().advanced')
+        assert draft['vpn']['peers'][0]['address']=='172.18.3.2'
+        assert draft['openvpn']['role']=='client' and draft['ipsec']['address']=='172.18.2.1/30'
         page.click('#gonetwork');page.locator('#wan').locator('xpath=../..').locator('button').click()
         assert page.is_visible('#'+page.get_attribute('#wan','aria-describedby'))
         page.evaluate("fixture.nics.pop();render(fixture)")

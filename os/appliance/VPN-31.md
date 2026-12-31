@@ -1,0 +1,36 @@
+# Build 31 · VPN lab guide
+
+Install on a clean disposable VM. Keep the console open. This development image reuses the verified Build 30 kernel, bootloaders, offline feeds and lab update trust root. It adds OpenVPN and its pinned libraries, IPsec kernel transforms, a fixed-peer supervisor, VPN wizards and packet tests. No supported in-place upgrade or RC designation.
+
+## Before connecting
+
+Assign WAN and LAN on console 9. Open private management on 3, verify the displayed fingerprint and sign in with the console administrator password. Choose Initial setup. Each wizard copies values to a draft. Use Review changes, inspect the generated rules and test before keeping the trial. Keep a separate private administration path. Disabling a profile requires removing rules that reference its zone.
+
+## WireGuard
+
+1. Generate the peer key pair on the remote device and keep its private key there.
+2. In the WireGuard wizard use 172.18.3.1/24 and UDP 51820. Paste only the remote public key. Enter 172.18.3.2 without a prefix for the peer. Repeat with unique addresses for additional peers.
+3. Apply, then copy the displayed router public key to the remote. Configure the remote endpoint as the WAN address and port, its own address as 172.18.3.2/32 and AllowedIPs for the router tunnel IP and only required destinations.
+4. Initiate traffic from the remote. Check latest handshake, RX and TX. The firewall zone is VPN. Delete the peer to revoke it.
+
+## OpenVPN
+
+1. Use one directly reachable fixed WAN peer per side. Both use UDP 1194, without port translation. Use console 17 then 1 on each appliance. Exchange SHA-256 fingerprints over an authenticated channel. Record certificate expiration.
+2. Choose OpenVPN wizard on both sides. Select server on A and client on B. Enter the opposite WAN address and opposite certificate fingerprint. Use 172.18.1.1/30 on A and 172.18.1.2/30 on B.
+3. Check clocks, review and apply on both. Use OVPN for rules. The profile uses pinned TLS certificates, TLS 1.3 minimum and AES-256-GCM. Certificate lifetime is 365 days. Automatic renewal and multi-user remote access are outside this build.
+
+## IPsec / IKEv2
+
+1. Generate a unique 32-byte random key on a trusted administration machine using `openssl rand -hex 32`. Use console 17 then 2 to set the same 64 hex digits on each side. Never put the key in a web form or support ticket. Key changes take effect on reapply or restart and are independent of network rollback.
+2. Use the IPsec wizard. Enter the other WAN address. Use 172.18.2.1/30 and 172.18.2.2/30. These tunnel addresses also identify the peers. Allow UDP 500 and 4500 and ESP between the WAN hosts.
+3. Apply and use IPSEC for rules. IKE uses AES-256-GCM, PRF SHA-256 and ECP256. The route-based XFRM device uses interface ID 31. Selectors cover IPv4, while device routes and policy restrict traffic to the point-to-point profile.
+
+## Access and recovery
+
+A running process does not prove connectivity. Test from a peer with diagnostics. Send an echo to the opposite tunnel address and check counters. In Firewall, permit only an intended peer /32 to a specific LAN service and test both an allowed and a denied destination. Example for a WireGuard client: VPN to LAN, source 172.18.3.2/32, destination 192.168.3.10/32, TCP 443. The LAN host must route replies through the appliance. The two fixed-peer profiles do not advertise remote LANs or implement arbitrary site-to-site subnet routing, multi-WAN, roaming or a client pool.
+
+If blocked, check endpoint addresses, role, certificate pin, key, and the route back. Check Security for WAN blacklist events before changing rules. Observe counts matching packets. Block drops matching packets before VPN exceptions. Keep console access and allow a failed trial to roll back. Credentials live on the boot volume. Protect the disk and backups. A reinstall requires fresh credentials.
+
+## Evidence and limits
+
+In a disposable guest, packet_lab.py ran with iproute2 first, a test veth module, /var/run linked to /run and module loading locked after discovery. Two separate network namespaces applied router.policy to the actual engines. Each tunnel passed baseline and observe probes, dropped inbound and outbound blocked probes, and recovered after clearing the list. This is 18 checks. The WireGuard initiating endpoint is set by the test peer. These are ICMP checks on the tunnel interfaces. They do not qualify routed LAN traffic, key rotation, long-running rekeys, failure recovery, external client interoperability or production deployment. Browser tests use a stub API.

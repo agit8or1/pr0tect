@@ -433,7 +433,7 @@ class Router:
                     # Do not activate advanced policy on an incomplete WAN.
                     a=c.get('advanced',{})
                     if c.get('backups') or c.get('static') or any(a.get(k) for k in
-                        ('vlans','vpn','paths','probes','weights','inspect')):
+                        ('vlans','vpn','openvpn','ipsec','paths','probes','weights','inspect')):
                         raise
                     self.wan_pending=True
                     ipcmd('link','set',c['wan'],'down')

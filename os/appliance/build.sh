@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 prefix=${PREFIX:-}
 extra=${EXPANDED_INPUTS:?verified expanded package directory}
-media_version=30
+media_version=31
 [[ -f "$extra/packages.json" ]] || { echo 'Missing expanded package manifest'; exit 1; }
 # Verify every additional package before staging its extracted bytes.
 python3 - "$extra" <<'VERIFY'
@@ -79,13 +79,13 @@ echo 'ids:x:65532:' >> "$r/etc/group"
 install -m755 lease.py "$r/lease.py"
 install -m755 wan-hook "$r/wan-hook"
 install -m644 dashboard.html migration.js "$r/"
-cp software guest_agent.py isolate.py edge.py sensor.py lan.py uplink.py incidents.py operators.py console.py control.py ui.py router.py storage.py feed.py threat.py "$r/"
+cp tunnels.py software guest_agent.py isolate.py edge.py sensor.py lan.py uplink.py incidents.py operators.py console.py control.py ui.py router.py storage.py feed.py threat.py "$r/"
 cp "$prefix/usr/bin/"{openssl,python3.13} "$r/usr/bin/"
 for lib in libcap-ng.so.0 libevent-2.1.so.7 libevent_core-2.1.so.7 libevent_pthreads-2.1.so.7 libfdt.so.1 libgcc_s.so.1 libhiredis.so.1.1.0 libhs.so.5 libpython3.13.so.1.0 libnghttp2.so.14 libprotobuf-c.so.1 libhwloc.so.15 libudev.so.1 libunwind.so.8 librte_argparse.so.26 liblz4.so.1 libmagic.so.1 libmaxminddb.so.0 libnet.so.9 libnetfilter_log.so.1 libnetfilter_queue.so.1 libnuma.so.1 libpcap.so.0.8 librte_bus_pci.so.26 librte_bus_vdev.so.26 librte_eal.so.26 librte_ethdev.so.26 librte_hash.so.26 librte_ip_frag.so.26 librte_kvargs.so.26 librte_log.so.26 librte_mbuf.so.26 librte_mempool.so.26 librte_meter.so.26 librte_net.so.26 librte_net_bond.so.26 librte_pci.so.26 librte_rcu.so.26 librte_ring.so.26 librte_sched.so.26 librte_telemetry.so.26 libstdc++.so.6 libxdp.so.1 libxxhash.so.0 libyaml-0.so.2 libdbus-1.so.3 libidn2.so.0 libnetfilter_conntrack.so.3 libnettle.so.8 libhogweed.so.6 libsystemd.so.0 libunistring.so.5 libnfnetlink.so.0 libc.so.6 libm.so.6 libz.so.1 libexpat.so.1 ld-linux-x86-64.so.2 libssl.so.3 libcrypto.so.3 libzstd.so.1 libbz2.so.1.0 liblzma.so.5 libffi.so.8 libnftables.so.1 libedit.so.2 libmnl.so.0 libnftnl.so.11 libxtables.so.12 libjansson.so.4 libgmp.so.10 libtinfo.so.6 libbsd.so.0 libmd.so.0 libselinux.so.1 libbpf.so.1 libelf.so.1 libcap.so.2 libpcre2-8.so.0; do
  cp -L "$prefix/usr/lib/x86_64-linux-gnu/$lib" "$r/usr/lib/x86_64-linux-gnu/"
 done
-# Offline tools; IPsec tooling is installed but not activated or exposed.
-for name in ethtool conntrack swanctl e2fsck resize2fs; do
+# Offline tools and VPN engines
+for name in ethtool conntrack openvpn swanctl e2fsck resize2fs; do
     cp "$extra/root/usr/sbin/$name" "$r/usr/bin/"
 done
 cp "$extra/root/usr/bin/tcpdump" "$r/usr/bin/"
@@ -94,7 +94,7 @@ cp -a "$extra/root/usr/lib/ipsec" "$r/usr/lib/"
 cp -a "$extra/root/etc/strongswan.conf" "$extra/root/etc/strongswan.d" "$r/etc/"
 mkdir -p "$r/etc/swanctl"
 cp -a "$extra/root/etc/swanctl/." "$r/etc/swanctl/"
-for lib in libblkid.so.1 libcom_err.so.2 libe2p.so.2 libext2fs.so.2 libip4tc.so.2 libss.so.2 libuuid.so.1; do
+for lib in liblzo2.so.2 libpkcs11-helper.so.1 libnl-genl-3.so.200 libnl-3.so.200 libblkid.so.1 libcom_err.so.2 libe2p.so.2 libext2fs.so.2 libip4tc.so.2 libss.so.2 libuuid.so.1; do
     cp -L "$extra/root/usr/lib/x86_64-linux-gnu/$lib" "$r/usr/lib/x86_64-linux-gnu/"
 done
 cp -L "$prefix/usr/lib/x86_64-linux-gnu/libsqlite3.so.0" "$r/usr/lib/x86_64-linux-gnu/"

@@ -13,6 +13,7 @@ import lease
 import isolate
 import sys
 import sensor
+import tunnels
 
 IP='/usr/bin/ip'
 KEY=Path('/boot/wg.key')
@@ -50,6 +51,8 @@ def zones(c):
         z[v['name']]=(c['lan']+'.'+str(v['tag']),v['address'])
     if 'vpn' in a:
         z['VPN']=('wg0',a['vpn']['address'])
+    for kind,(zone,device) in tunnels.DEV.items():
+        if kind in a:z[zone]=(device,a[kind]['address'])
     return z
 
 
@@ -112,7 +115,7 @@ def reputation(c,rule,lines,links):
 
 def validate(c,networks,mgmt):
     a=c.get('advanced',{})
-    check(type(a) is dict and not set(a)-set('vlans vpn ports schedules paths weights dhcpWAN inspect records probes dnsBlock ipBlock'.split()),'Unknown advanced setting')
+    check(type(a) is dict and not set(a)-set('vlans vpn openvpn ipsec ports schedules paths weights dhcpWAN inspect records probes dnsBlock ipBlock'.split()),'Unknown advanced setting')
     check(type(a.get('dhcpWAN',False)) is bool,'Invalid WAN mode')
     reputation_entries(a)
     domains=set()
@@ -132,7 +135,7 @@ def validate(c,networks,mgmt):
               'Invalid or conflicting DNS block suffix')
     check(len(set(blocked))==len(blocked) and (not blocked or c.get('dns')), 'DNS blocking requires a DNS upstream and unique suffixes')
     tags=set()
-    used={'LAN','WAN','VPN'}
+    used={'LAN','WAN','VPN','OVPN','IPSEC'}
     for v in rows(a,'vlans',16):
         obj(v,'tag address name relay')
         tag=number(v['tag'],1,4094)
@@ -166,6 +169,7 @@ def validate(c,networks,mgmt):
                   and x not in (local.ip,local.network.network_address,local.network.broadcast_address),'Duplicate or invalid peer')
             keys.add(raw)
             ips.add(x)
+    tunnels.validate(c)
     for name,(dev,value) in zones(c).items():
         if name=='LAN':
             continue
@@ -245,9 +249,14 @@ def match(c,r):
 
 
 def firewall(c,rule,links):
+    tunnels.firewall(c,rule)
     a=c.get('advanced',{})
     if 'vpn' in a:
         v=a['vpn']
+        addr=ip.IPv4Interface(v['address'])
+        rule('forward',f'oifname != "wg0" ip daddr {addr.network} counter drop')
+        rule('input',f'iifname "wg0" ip saddr {addr.network} ip daddr {addr.ip} icmp type {{ echo-request, echo-reply }} limit rate 5/second counter accept')
+        rule('output',f'oifname "wg0" ip saddr {addr.ip} ip daddr {addr.network} icmp type {{ echo-request, echo-reply }} limit rate 5/second counter accept')
         rule('input',f"""iifname "{c['wan']}" ip daddr {ip.IPv4Interface(c['wanIP']).ip} udp dport {v['listen']} counter accept""")
         rule('output',f"""oifname "{c['wan']}" udp sport {v['listen']} counter accept""")
     for v in a.get('vlans',[]):
@@ -293,6 +302,7 @@ def cmd(*args,strict=True):
 
 
 def configure(c,writable,links):
+    tunnels.start(c)
     a=c.get('advanced',{})
     for v in a.get('vlans',[]):
         dev=zones(c)[v['name']][0]
@@ -340,6 +350,7 @@ def configure(c,writable,links):
 
 
 def cleanup(c):
+    tunnels.stop()
     if not c:
         return
     a=c.get('advanced',{})
@@ -371,6 +382,10 @@ def report(c):
     data['vpnEngines']={'wireguard':{'engine':Path('/usr/bin/wg').exists(),'configured':bool(c and 'vpn' in c.get('advanced',{}))},
                        'ipsec':{'engine':Path('/usr/lib/ipsec/charon').exists(),'configured':False},
                        'openvpn':{'engine':any(Path(n).exists() for n in ('/usr/bin/openvpn','/usr/sbin/openvpn')),'configured':False}}
+    for kind,(_,device) in tunnels.DEV.items():
+        proc=tunnels.PROCS.get(kind)
+        data['vpnEngines'][kind].update(configured=bool(c and kind in c.get('advanced',{})),
+            running=bool(proc and proc.poll() is None and Path('/sys/class/net',device).exists()))
     if data['vpnEngines']['wireguard']['configured']:
         try:
             data['vpn']=subprocess.check_output(['wg','show','wg0','public-key'],text=True,timeout=4).strip()

@@ -142,8 +142,8 @@ def menu(version,slot,net,actor='admin',role='admin',idle=5):
            (6,'Disable routing'),(7,'Change password'),(8,'Restart'),
            (9,'Guided network setup'),(10,'Enable admin MFA'),
            (11,'Read-only web access'),(12,'Promote standby'),
-           (13,'Add operator'),(14,'Retry WAN DHCP'),(15,'Temporary WAN web access'),(16,'Setup & troubleshooting')]
-    items=[(i,t) for i,t in items if actor=='admin' or i not in (7,10,13,15)]
+           (13,'Add operator'),(14,'Retry WAN DHCP'),(15,'Temporary WAN web access'),(16,'Setup & troubleshooting'),(17,'VPN credentials')]
+    items=[(i,t) for i,t in items if actor=='admin' or i not in (7,10,13,15,17)]
     for offset in range(0,len(items),2):
         cells=[]
         for i,title in items[offset:offset+2]:

@@ -107,7 +107,7 @@ class NetworkWizard(TestCase):
         with patch('builtins.input',return_value='0'),contextlib.redirect_stdout(io.StringIO()) as output:
             console.menu(25,'A',SimpleNamespace(live=None))
         import re
-        self.assertEqual([int(n) for n in re.findall(r'(?:^ {2,}| {3,})(\d+)  ',output.getvalue(),re.M)],list(range(17)))
+        self.assertEqual([int(n) for n in re.findall(r'(?:^ {2,}| {3,})(\d+)  ',output.getvalue(),re.M)],list(range(18)))
 
     def test_same_roles_preserves_existing_rules_and_defaults(self):
         c=dict(wan='eth0',lan='eth1',wanIP='192.0.2.10/24',gateway='192.0.2.1',lanIP='192.168.10.1/24',
