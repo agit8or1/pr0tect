@@ -102,7 +102,7 @@ def make_handler(authority, page, token, channel, role, password, deadline, veri
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('Referrer-Policy', 'same-origin')
             self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; "
-                             "script-src " + ("'nonce-" + token + "'" if data is page else "'none'") + "; connect-src 'self'; frame-ancestors 'none'; "
+                             "script-src " + ("'nonce-" + token + "'" if data is page else "'none'") + "; connect-src 'self'" + (" https://raw.githubusercontent.com/agit8or1/pr0tect/main/os/channel/" if data is page and role=='admin' else "") + "; frame-ancestors 'none'; "
                              "base-uri 'none'; form-action 'self'")
             if cookie is not None:
                 self.send_header('Set-Cookie', cookie_name+'='+cookie+'; Path=/; Secure; HttpOnly; SameSite=Strict'+('; Max-Age=0' if not cookie else ''))
