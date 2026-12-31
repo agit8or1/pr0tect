@@ -231,14 +231,51 @@ footer{font-size:12px;padding:12px 25px;gap:8px}
  #networkOverview .bar{padding:13px 12px 0}
  #healthGrid{gap:12px}
 }
+
+/* RC1 workspace: navigation search, scannable status, and operator-owned layout. */
+:root{--base:#101722;--rail:#111c2b;--panel:#182536;--field:#111c2a;--line:#304154;--ink:#f0f5fb;--muted:#a8b9cc;--green:#5adbc3;--blue:#a1c9ff;--tint:#1b403e}
+:root.light{--base:#f0f4f9;--rail:#fafcfe;--panel:#fff;--field:#f3f6fb;--line:#cbd7e4;--ink:#142539;--muted:#53677d;--green:#007b68;--blue:#245ea7;--tint:#ddf1eb}
+header{min-height:68px;gap:14px;padding:10px 24px}
+.brand{font-size:22px}#headerInfo{flex:1}#headerActions{gap:6px}
+#settingsSearch{display:flex;align-items:center;gap:9px;min-width:158px;color:var(--muted);text-align:left}
+#settingsSearch small{font-size:10px;margin-left:auto;color:var(--muted);border:var(--border);padding:1px 5px;border-radius:4px}
+#breadcrumb{font-size:12px;color:var(--muted);font-weight:550;margin:0 0 3px}
+.titlebar{padding-bottom:15px;margin-bottom:17px}
+h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spacing:1px}
+#dashboardActions{margin:0 0 12px}
+#dashboardActions h2{margin:0}#dashboardActions small{font-size:12px}
+#dashboardWidgets{display:flex;flex-direction:column;gap:16px}
+#dashboardWidgets>div{min-width:0}#dashboardWidgets article,#dashboardWidgets #metrics,#dashboardWidgets #healthGrid{margin-bottom:0}
+#dashboardWidgets #metrics .card{background:var(--panel);border-radius:10px}
+#metrics .card b{font-size:23px}
+#healthGrid canvas{height:148px}
+#networkTopology>div{border-top:2px solid var(--line)}#networkTopology>div:has(.nodeLabel.ok){border-top-color:var(--green)}
+#settingsResults,#widgetOptions{display:grid;gap:8px;margin:12px 0}
+#settingsResults button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:13px;background:var(--field)}
+#settingsResults button span{flex:1}#settingsResults button small{font-size:11px}
+#widgetOptions .widgetRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;border:var(--border);padding:9px;border-radius:8px}
+#widgetOptions label{color:var(--ink);display:flex;gap:9px;align-items:center}
+#widgetOptions button{min-width:35px;padding:5px 9px}
+#setupStepList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 18px}
+#setupStepList button{white-space:normal;text-align:left;font-size:12px;line-height:1.3;padding:12px}
+#setupStepList button[aria-current=step]{border-color:var(--green);background:var(--tint);color:var(--green)}
+#setupStepList button span{display:block;margin-bottom:4px;color:var(--muted);font-size:11px}
+#draftState{font-size:12px;color:var(--amber);font-weight:650}
+#editor{position:sticky;bottom:8px;z-index:1;background:var(--rail);padding:12px;border:var(--border);border-radius:9px;box-shadow:0 3px 18px #0003}
+#editor .bar{margin:0}
+#guideProgress{width:100%;height:6px;accent-color:var(--green);display:block;margin:3px 0 15px}
+@media(min-width:1001px){body{grid-template-columns:224px minmax(0,1fr);background:linear-gradient(to right,var(--rail) 0 224px,var(--base) 224px)}nav{top:68px;max-height:calc(100vh - 68px)}main{padding-top:21px}}
+@media(max-width:1000px){#headerActions{flex-wrap:wrap}#settingsSearch{min-width:124px}#settingsSearch small{display:none}#healthGrid canvas{height:115px}}
+@media(max-width:650px){#setupStepList{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboardActions small{display:none}#editor{position:static}.titlebar h1{font-size:24px}#metrics .card b{font-size:19px}#settingsResults button small{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 <header><div class=brand><span>pr<em>0</em>tect OS</span></div>
 <div id=headerInfo><span id=identity>Appliance management</span><small>Development build BUILD_VALUE · Slot SLOT_VALUE</small></div>
-<div class=row id=headerActions><button id=openHelp>Help</button><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
+<div class=row id=headerActions><button id=settingsSearch><span>Search settings</span><small>Ctrl K</small></button><button id=openHelp>Help</button><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
 <div id=mobileNav><label for=jumpTo>Go to</label><select id=jumpTo aria-label="Go to page"></select></div>
 <nav id=nav aria-label="Firewall management"></nav>
 <main><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Roll back</button><button class=primary id=keep>Keep changes</button></div></div></div>
-<div id=notice role=status></div><div class=titlebar><h1 id=heading>Overview</h1><div class=row><small id=sample></small><span id=fresh class=pill title="Dashboard data freshness, not internet reachability">Awaiting data</span></div></div>
+<div id=notice role=status></div><div class=titlebar><div><p id=breadcrumb>Monitor</p><h1 id=heading>Overview</h1></div><div class=row><small id=sample></small><span id=fresh class=pill title="Dashboard data freshness, not internet reachability">Awaiting data</span></div></div>
 <button id=alarm aria-live=polite hidden></button>
 <section id=overview>
 <article id=onboard hidden><div class=bar><h2 id=onboardTitle>Set up your firewall</h2><button class=primary id=startSetup>Start setup</button></div><p id=onboardDetail>No routing has been committed. Start with interface assignments, then review services and firewall policy.</p></article>
@@ -250,14 +287,14 @@ footer{font-size:12px;padding:12px 25px;gap:8px}
 <div><span id=adminNodeLabel class=nodeLabel>Management / HTTPS</span><strong id=adminNodeAddress>Unavailable</strong><small id=adminNodeDetails>Private management</small></div>
 </div></article>
 <div class=bar id=summaryBar hidden><div class=row><progress id=ram max=100 aria-label="Memory usage"></progress><span id=ramText></span></div><span id=serviceBrief></span><span id=idsBrief></span><button id=statusLink></button></div>
-<p id=wanLease></p><div class=tiles id=metrics></div>
-<div class=grid id=healthGrid></div><article><div class=bar><h2>Interfaces</h2><div class=row><small id=linkCount></small><button id=managePorts>Manage interfaces</button></div></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article>
-<div class=grid><article><h2>Active routes</h2><pre id=routes></pre></article><article><h2>Recent changes</h2><pre id=recent></pre></article></div>
+<p id=wanLease></p><div class=bar id=dashboardActions><div><h2>Live telemetry</h2><small>Current appliance data, not a simulated display</small></div><button id=customizeDashboard>Customize dashboard</button></div><div id=dashboardWidgets><div data-widget=metrics><div class=tiles id=metrics></div></div>
+<div data-widget=traffic><div class=grid id=healthGrid></div></div><div data-widget=interfaces><article><div class=bar><h2>Interfaces</h2><div class=row><small id=linkCount></small><button id=managePorts>Manage interfaces</button></div></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article></div>
+<div data-widget=activity class=grid><article><h2>Active routes</h2><pre id=routes></pre></article><article><h2>Recent changes</h2><pre id=recent></pre></article></div></div>
 </section>
 <section id=setup hidden>
 <article><h2>Guided configuration</h2><div class=row><button class=primary id=wizard-network>Network wizard</button><button id=wizard-services>DNS &amp; DHCP wizard</button><button id=wizard-wireguard>WireGuard wizard</button><button id=wizard-openvpn>OpenVPN wizard</button><button id=wizard-ipsec>IPsec wizard</button><button id=wizard-reputation>IP list wizard</button></div></article>
 <article><div class=bar><h2 id=setupTitle>Initial setup</h2><span id=setupProgress class=pill></span></div>
-<p id=setupHelp></p><div class=row><button id=setupConfigure class=primary></button><button id=setupBack>Back</button><button id=setupNext>Next</button></div></article>
+<div id=setupStepList aria-label="Setup steps"></div><p id=setupHelp></p><div class=row><button id=setupConfigure class=primary></button><button id=setupBack>Back</button><button id=setupNext>Next</button></div></article>
 <article><h2>Configuration checklist</h2><div id=setupChecks></div><h3>Physical adapter cabling</h3><div class=scroll><table><thead><tr><th>Device</th><th>MAC</th><th>Link</th><th>Draft role</th></tr></thead><tbody id=setupCabling></tbody></table></div><p>No configuration is applied automatically. Changes remain drafts until validated, reviewed and confirmed through the timed trial.</p></article>
 </section>
 <section id=devices hidden><article><div class=bar><h2>Observed devices</h2><span class=pill id=deviceCount></span></div>
@@ -393,10 +430,12 @@ footer{font-size:12px;padding:12px 25px;gap:8px}
 <section id=diagnostics hidden><article><h2>Logged traffic · recent packets</h2><p>Enable logging per rule. Rate limited to five packets per second per compiled rule. The kernel provides the latest 50 matching events; this is not a persistent audit trail.</p>
 <div class=row><label>Filter packets<input id=trafficSearch type=search placeholder="Source, destination, interface or rule"></label><label>Action<select id=trafficAction><option value=all>All actions</option><option value=accept>Accept</option><option value=drop>Drop</option></select></label><label>Order<select id=trafficOrder><option value=newest>Newest first</option><option value=oldest>Oldest first</option></select></label><small id=trafficCount></small></div><div class=scroll><table><thead><tr><th>Rule</th><th>Action</th><th>Ingress → egress</th><th>Protocol</th><th>Source</th><th>Destination</th></tr></thead><tbody id=packetRows></tbody></table></div><details><summary>Raw matching log entries</summary><pre id=traffic></pre></details></article><article><h2>Live nftables policy and packet counters</h2><p>Rule counters reset when the policy is reloaded.</p><pre id=policy></pre></article><article><h2>Memory</h2><pre id=mem></pre></article><article><h2>Configuration events · current boot</h2><pre id=events></pre></article></section>
 <section id=updates hidden><article><h2>Signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. You must type KEEP at the console after the trial boot. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
-<section id=editor hidden><div class=bar><small>Network, service and firewall changes are reviewed together.</small><div class=row><button id=discard>Discard draft</button><button id=preview class=primary>Review changes</button></div></div>
+<section id=editor hidden><div class=bar><small id=draftState>Network, service and firewall changes are reviewed together.</small><div class=row><button id=discard>Discard draft</button><button id=preview class=primary>Review changes</button></div></div>
 <article hidden id=review><h2>Review before applying</h2><p id=delta></p><p>Applying may interrupt existing connections. Confirm within 120 seconds or the previous policy returns.</p><pre id=compiled></pre><button id=apply class=primary>Apply for 120 seconds</button></article></section>
-</main><dialog id=helpDesk aria-labelledby=helpTitle><div class=bar><h2 id=helpTitle>Offline operator guide</h2><button id=closeHelp>Close</button></div><input type=search id=helpSearch aria-label="Search help" placeholder="Search guides and troubleshooting"><div id=helpResults></div></dialog>
-<dialog id=guide aria-labelledby=guideTitle><div class=bar><small id=guideCount></small><button id=guideCancel>Cancel</button></div><h2 id=guideTitle></h2><div id=guideBody></div><p id=guideError role=alert></p><div class=bar><button id=guidePrev>Back</button><button id=guideNext class=primary>Continue</button></div></dialog><footer><span id=managementFooter>Management · TLS 1.3</span><span id=session></span></footer>
+</main>
+<dialog id=settingsFinder aria-labelledby=settingsFinderTitle><div class=bar><h2 id=settingsFinderTitle>Find a setting</h2><button id=closeFinder>Close</button></div><input type=search id=settingsQuery aria-label="Search settings" placeholder="Try WAN, DHCP, aliases, OpenVPN…" autocomplete=off><div id=settingsResults></div></dialog>
+<dialog id=widgetDialog aria-labelledby=widgetTitle><div class=bar><h2 id=widgetTitle>Customize dashboard</h2><button id=closeWidgets>Done</button></div><p>Show or reorder telemetry widgets. Setup, network status and active alerts always stay visible.</p><div id=widgetOptions></div><button id=resetWidgets>Restore default layout</button></dialog><dialog id=helpDesk aria-labelledby=helpTitle><div class=bar><h2 id=helpTitle>Offline operator guide</h2><button id=closeHelp>Close</button></div><input type=search id=helpSearch aria-label="Search help" placeholder="Search guides and troubleshooting"><div id=helpResults></div></dialog>
+<dialog id=guide aria-labelledby=guideTitle><div class=bar><small id=guideCount></small><button id=guideCancel>Cancel</button></div><progress id=guideProgress aria-label="Wizard progress" max=1 value=0></progress><h2 id=guideTitle></h2><div id=guideBody></div><p id=guideError role=alert></p><div class=bar><button id=guidePrev>Back</button><button id=guideNext class=primary>Continue</button></div></dialog><footer><span id=managementFooter>Management · TLS 1.3</span><span id=session></span></footer>
 <script nonce="NONCE_VALUE">
 'use strict';
 const $=s=>document.getElementById(s), el=t=>document.createElement(t), txt=(k,v)=>$(k).textContent=v;
@@ -438,7 +477,7 @@ function show(id){
   b.classList.toggle('active',key===id);
   if(key===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
  }
- txt('heading',tabs[id]);$('jumpTo').value=id;
+ txt('heading',tabs[id]);$('jumpTo').value=id;txt('breadcrumb',Object.keys(groups).find(group=>groups[group].includes(id))||'Management');
  if(id==='setup'&&state)paintSetup();
  $('editor').hidden=!['network','gateways','zones','security','services','aliases','firewall','nat'].includes(id)
 }
@@ -459,10 +498,13 @@ for(const [group,keys] of Object.entries(groups)){
 }
 $('theme').onclick=()=>{
  const light=document.documentElement.classList.toggle('light');
- txt('theme',light?'Dark mode':'Light mode');
+ saveDisplay('theme',light?'light':'dark');txt('theme',light?'Dark mode':'Light mode');
  if(state)paint(state)
 };
 $('jumpTo').onchange=()=>{$('go'+$('jumpTo').value).click()};
+function readDisplay(key){try{return JSON.parse(localStorage.getItem('pr0tect-display-'+key))}catch{return null}}
+function saveDisplay(key,value){try{localStorage.setItem('pr0tect-display-'+key,JSON.stringify(value))}catch{}}
+if(readDisplay('theme')==='light'){document.documentElement.classList.add('light');txt('theme','Dark mode')}
 show('overview');
 for(const [button,tab] of Object.entries({managePorts:'network',moreGateways:'gateways',moreServices:'services',moreAccess:'access',moreVPN:'zones'}))$(button).onclick=()=>$('go'+tab).click();
 
@@ -475,6 +517,8 @@ const setupSteps=[
 function paintSetup(){
  const [title,help,tab]=setupSteps[setupStep];txt('setupTitle',title);txt('setupHelp',state.nics.length<2?'Management-only mode. Add a second physical or virtual network adapter for separate WAN and LAN. Routing is disabled.':help);
  txt('setupProgress','Step '+(setupStep+1)+' of '+setupSteps.length);
+ const rail=$('setupStepList');rail.replaceChildren();
+ setupSteps.forEach(([name],i)=>{const b=el('button'),n=el('span');n.textContent='Step '+(i+1);b.append(n,name);if(i===setupStep)b.setAttribute('aria-current','step');b.onclick=()=>{setupStep=i;paintSetup()};rail.append(b)});
  txt('setupConfigure',setupStep===3?'Open review controls':'Open '+tabs[tab]);
  $('setupBack').disabled=setupStep===0;$('setupNext').disabled=setupStep===setupSteps.length-1;
  const checks=$('setupChecks');checks.replaceChildren();
@@ -532,7 +576,7 @@ async function call(op,config){
  const r=await fetch('/api',{method:'POST',headers:{'X-Token':'NONCE_VALUE'},body:JSON.stringify({op,config,revision})});
  if(!r.ok)throw Error('Session unavailable. Reopen the dashboard from the console.');
  const j=await r.json();if(j.error)throw Error(j.error);return j}
-function changed(){dirty=true;draft=undefined;$('review').hidden=true}
+function changed(){dirty=true;draft=undefined;$('review').hidden=true;txt('draftState','Unsaved configuration · review before applying')}
 function line(kind,r={}){
  const f=kind==='forwards', row=el('div');row.className='rule';
  const choices=state.nics.map(n=>n.name).filter(n=>n!==state.mgmt.split('.')[0]);
@@ -572,7 +616,7 @@ function load(){
  $('inspectOn').checked=!!a.inspect;$('approveIDs').value=(i.approved||[]).join(', ');$('protocolRules').value=(i.protocols||[]).join(', ');
  const blocks={records:a.records,vlans:a.vlans,peers:v.peers,weights:Object.entries(a.weights||{}).map(([nic,weight])=>({nic,weight})),paths:a.paths,portGroups:Object.entries(a.ports||{}).map(([name,values])=>({name,values:values.join(', ')})),schedules:Object.entries(a.schedules||{}).map(([name,row])=>({name,...row,days:row.days.join(',')})),assets:i.assets,catalog:i.catalog,training:i.training};
  for(const [k,items] of Object.entries(blocks)){$(k).replaceChildren();for(const item of items||[])line(k,item)}
- changed();dirty=false}
+ changed();dirty=false;txt('draftState','No unsaved configuration')}
 function read(){
  if(!$('enabled').checked)return null;
  const c={nat:$('natEnabled').checked,macs:{}};
@@ -1047,7 +1091,7 @@ function openFlow(name){
 }
 function drawFlow(){
  const pages=flows[flow],page=pages[step],body=$('guideBody');body.replaceChildren();txt('guideError','');
- txt('guideTitle',page?page[0]:'Review draft');txt('guideCount','Step '+(step+1)+' of '+(pages.length+1));
+ txt('guideTitle',page?page[0]:'Review draft');txt('guideCount','Step '+(step+1)+' of '+(pages.length+1));$('guideProgress').max=pages.length+1;$('guideProgress').value=step+1;
  $('guidePrev').disabled=!step;txt('guideNext',page?'Continue':'Copy to draft');
  if(!page){
   for(const [key,value] of Object.entries(values)){const row=el('p');row.textContent=fieldName(key)+' · '+(typeof value==='boolean'?value?'On':'Off':value||'—');body.append(row)}
@@ -1127,6 +1171,46 @@ $('guideNext').onclick=()=>{
 $('guidePrev').onclick=()=>{if(step){step--;drawFlow()}};
 $('guideCancel').onclick=()=>$('guide').close();
 for(const name of Object.keys(flows))$('wizard-'+name).onclick=()=>openFlow(name);
+
+
+const widgetLabels={metrics:'System metrics',traffic:'WAN traffic graphs',interfaces:'Interface inventory',activity:'Routes and recent changes'};
+function defaultWidgets(){return Object.keys(widgetLabels).map(id=>({id,visible:true}))}
+function validWidgets(value){
+ return Array.isArray(value)&&value.length===4&&new Set(value.map(w=>w?.id)).size===4&&value.every(w=>w&&Object.hasOwn(widgetLabels,w.id)&&typeof w.visible==='boolean')
+}
+let widgets=readDisplay('widgets');if(!validWidgets(widgets))widgets=defaultWidgets();
+const widgetNodes=new Map([...$('dashboardWidgets').children].map(node=>[node.dataset.widget,node]));
+function applyWidgets(){for(const w of widgets){const node=widgetNodes.get(w.id);node.hidden=!w.visible;$('dashboardWidgets').append(node)}}
+function editWidgets(){
+ const container=$('widgetOptions');container.replaceChildren();
+ widgets.forEach((w,i)=>{
+  const row=el('div'),label=el('label'),check=el('input');row.className='widgetRow';check.type='checkbox';check.checked=w.visible;
+  check.onchange=()=>{w.visible=check.checked;applyWidgets();saveDisplay('widgets',widgets)};
+  label.append(check,widgetLabels[w.id]);row.append(label);
+  for(const [delta,name] of [[-1,'Move up'],[1,'Move down']]){
+   const b=el('button');b.textContent=delta<0?'↑':'↓';b.setAttribute('aria-label',name+' '+widgetLabels[w.id]);b.disabled=i+delta<0||i+delta>=widgets.length;
+   b.onclick=()=>{[widgets[i],widgets[i+delta]]=[widgets[i+delta],widgets[i]];applyWidgets();saveDisplay('widgets',widgets);editWidgets();const r=container.children[i+delta];r.querySelector('input').focus()};row.append(b)
+  }container.append(row)
+ })
+}
+applyWidgets();
+$('customizeDashboard').onclick=()=>{editWidgets();$('widgetDialog').showModal()};
+$('closeWidgets').onclick=()=>$('widgetDialog').close();
+$('resetWidgets').onclick=()=>{widgets=defaultWidgets();applyWidgets();saveDisplay('widgets',widgets);editWidgets()};
+const searchAliases={overview:'dashboard graph traffic status',setup:'wizard first run install onboarding',network:'wan lan static dhcp nic interface vlan ip address',gateways:'gateway route failover multi wan',zones:'vpn wireguard openvpn ipsec ikev2 tunnels',services:'dns dhcp reservations resolver leases',security:'suricata blacklist ip reputation ids inspection',firewall:'spi rules allow deny block policy',aliases:'ip networks port groups',nat:'port forwarding outbound masquerade',devices:'clients leases neighbors mac',alerts:'incident event notification',diagnostics:'logs packets counters hardware troubleshooting',people:'admin user totp password MFA',prefs:'settings name time refresh preferences',access:'backup recovery management https certificate',migrate:'import pfsense opnsense',updates:'upgrade firmware signed update'};
+function findSettings(){
+ const q=$('settingsQuery').value.toLowerCase().trim().split(/\s+/).filter(Boolean),out=$('settingsResults');out.replaceChildren();
+ for(const [group,keys] of Object.entries(groups))for(const key of keys){
+  if(!q.every(word=>(tabs[key]+' '+group+' '+(searchAliases[key]||'')+' '+(manual[key]||'')).toLowerCase().includes(word)))continue;
+  const button=el('button'),label=el('span'),area=el('small');label.textContent=tabs[key];area.textContent=group;button.append(icon(key),label,area);
+  button.onclick=()=>{$('settingsFinder').close();$('go'+key).click();$('heading').setAttribute('tabindex','-1');$('heading').focus()};out.append(button)
+ }if(!out.children.length){const p=el('p');p.textContent='No matching setting. Try a shorter search.';out.append(p)}
+}
+function openFinder(){if(document.querySelector('dialog[open]'))return;$('settingsQuery').value='';findSettings();$('settingsFinder').showModal();$('settingsQuery').focus()}
+$('settingsSearch').onclick=openFinder;$('closeFinder').onclick=()=>$('settingsFinder').close();$('settingsQuery').oninput=findSettings;
+$('settingsFinder').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('settingsFinder').close()}});
+$('settingsQuery').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('settingsResults').querySelector('button')?.click()}else if(e.key==='ArrowDown'){$('settingsResults').querySelector('button')?.focus();e.preventDefault()}};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){e.preventDefault();openFinder()}});
 
 let timer=setInterval(refresh,8000);const ticker=setInterval(tick,1000);refresh()
 </script></html>
