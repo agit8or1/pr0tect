@@ -34,3 +34,10 @@ If blocked, check endpoint addresses, role, certificate pin, key, and the route 
 ## Evidence and limits
 
 In a disposable guest, packet_lab.py ran with iproute2 first, a test veth module, /var/run linked to /run and module loading locked after discovery. Two separate network namespaces applied router.policy to the actual engines. Each tunnel passed baseline and observe probes, dropped inbound and outbound blocked probes, and recovered after clearing the list. This is 18 checks. The WireGuard initiating endpoint is set by the test peer. These are ICMP checks on the tunnel interfaces. They do not qualify routed LAN traffic, key rotation, long-running rekeys, failure recovery, external client interoperability or production deployment. Browser tests use a stub API.
+
+## Verified Build 31 development installer
+
+- Size: 455,661,568 bytes; SHA-256 `7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654`.
+- Fresh QEMU legacy-BIOS install verified its disk payload. Booted the installed disk, enrolled and signed in with its administrator account, and generated an OpenVPN certificate through console 17.
+- 17 local Python unit tests and six browser regressions passed. The isolated guest produced 18 successful VPN policy checks. Reassembly from verified Build 30 media yielded the identical SHA-256.
+- UEFI El Torito entry is present; fresh UEFI boot, actual routed LAN service traffic, independent security review and release CI remain outstanding. Build 31 is a lab image only.
