@@ -15,6 +15,8 @@ import threading
 import time
 
 import router
+import sensor
+import lan
 
 WAN = '10.2.0.2'
 LAN = '192.168.3.2'
@@ -185,6 +187,47 @@ def main():
         policy(c)
         probe('no NAT preserves source', 'lan','tcp',WAN,8100,True,LAN)
         c['nat']=True
+        if '--inspection' in sys.argv:
+            inspect = copy.deepcopy(c)
+            inspect['forwards']=[
+                dict(proto='tcp',source='10.2.0.0/24',external=9100,host=LAN,internal=8102),
+                dict(proto='tcp',source='10.2.0.0/24',external=9101,host=LAN,internal=8103)]
+            inspect['advanced']['inspect']={
+                'assets':[dict(host=LAN,product='lab-service')],
+                'catalog':[dict(id='lab-template',product='lab-service',port=8102,severity=7,exposed=True,exploited=False)],
+                'training':[dict(severity=7,exposed=True,exploited=False,recommend=True) for _ in range(3)],
+                'approved':['lab-template'],'protocols':[]}
+            policy(inspect)
+            ids=sensor.start(inspect)
+            try:
+                assert sensor.report(inspect,ids)['state']=='Running'
+                probe('IDS benign alternate service','wan','tcp',WAN_GATE,9101,True,WAN,source=WAN,service_port=8103)
+                assert not sensor.report(inspect,ids)['guards']
+                probe('passive IDS service connection','wan','tcp',WAN_GATE,9100,True,WAN,source=WAN,service_port=8102)
+                for _ in range(50):
+                    candidates=sensor.report(inspect,ids)['guards']
+                    if candidates:
+                        break
+                    time.sleep(.2)
+                else:
+                    raise AssertionError('No real IDS proposal')
+                proposal=next(p for p in candidates if p['source']==WAN and p['destination']==LAN and p['port']==8102)
+                print('PASS actual passive Suricata alert and scoped guard proposal',flush=True)
+                try:
+                    sensor.guard(inspect,ids,dict(proposal,source='10.2.0.3'))
+                except ValueError:
+                    print('PASS changed proposal rejected',flush=True)
+                else:
+                    raise AssertionError('Unobserved source guard accepted')
+                sensor.guard(inspect,ids,proposal)
+                probe('approved temporary guard blocks matched flow','wan','tcp',WAN_GATE,9100,False,source=WAN)
+                probe('approved guard leaves alternate port','wan','tcp',WAN_GATE,9101,True,WAN,source=WAN,service_port=8103)
+                probe('approved guard leaves different source','wan','tcp',WAN_GATE,9100,True,'10.2.0.3',source='10.2.0.3',service_port=8102)
+                cmd('nft','flush','set','inet','protect','guarded')
+                probe('clearing guard restores connection','wan','tcp',WAN_GATE,9100,True,WAN,source=WAN,service_port=8102)
+                print('INSPECTION LAB PASSED',flush=True)
+            finally:
+                lan.stop(ids)
         policy(c,offline=True)
         probe('offline mode fail closed', 'lan','tcp',WAN,8100,False)
         policy(c)
