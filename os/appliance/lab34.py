@@ -7,6 +7,9 @@ from pathlib import Path
 
 src = Path(__file__).resolve().parent
 base = Path(sys.argv[1]).resolve()
+version = int((src/'build.sh').read_text().split('\nmedia_version=')[1].splitlines()[0])
+if version < 34:
+    raise ValueError('Development version must follow the base')
 
 def digest(name):
     with open(name,'rb') as stream:
@@ -56,7 +59,7 @@ Path('disk.gz').unlink()
 fat='disk.raw@@1048576'
 run('mcopy','-i',fat,'::/A/initrd','slot.gz')
 files={key:(src/key).read_bytes() for key in ('dashboard.html','console.py','control.py','ui.py')}
-revise('slot.gz','new.gz',dict(files,version=b'34\n'))
+revise('slot.gz','new.gz',dict(files,version=f'{version}\n'.encode()))
 run('mcopy','-o','-i',fat,'new.gz','::/A/initrd')
 run('mcopy','-i',fat,'::/A/initrd','check.gz')
 if digest('check.gz')!=digest('new.gz'):
@@ -66,7 +69,7 @@ with open('disk.gz','xb') as out:
 revise('install','install34',{'disk.sha':(digest('disk.raw')+'  -\n').encode(),
     'disk-media.sha':(digest('disk.gz')+'  -\n').encode(),
     'disk-media.bytes':str(Path('disk.gz').stat().st_size).encode()+b'\n'})
-iso='pr0tect-os-34.iso'
+iso=f'pr0tect-os-{version}.iso'
 run('xorriso','-indev',base,'-outdev',iso,'-map','disk.gz','/boot/disk.gz','-map','install34','/boot/install','-boot_image','any','replay','-commit','-end')
 run('xorriso','-indev',iso,'-compare','disk.gz','/boot/disk.gz','-compare','install34','/boot/install')
-Path('SHA256SUMS-34').write_text(digest(iso)+'  '+iso+'\n')
+Path(f'SHA256SUMS-{version}').write_text(digest(iso)+'  '+iso+'\n')
