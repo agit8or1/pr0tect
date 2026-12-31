@@ -1,0 +1,200 @@
+name: Build 36 unsigned development ISO
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/lab36.yml]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: pr0tect-unsigned-build36
+  cancel-in-progress: false
+jobs:
+  lab:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify source and update regressions
+        working-directory: os/appliance
+        run: |
+          set -euo pipefail
+          test "$(sed -n 's/^media_version=//p' build.sh)" = 36
+          python3 -m py_compile tunnels.py edge.py ui.py
+          python3 -m unittest -v test_tunnels test_edge test_paired_update
+      - name: Install isolated lab tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mtools xorriso qemu-system-x86 seabios python3-pexpect ovmf
+      - name: Fetch and verify exact Build 35 archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/unsigned36"
+          cd "$RUNNER_TEMP/unsigned36"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18354609304/zip" > download
+          python3 - <<'PY'
+          import shutil,zipfile
+          if zipfile.is_zipfile('download'):
+              with zipfile.ZipFile('download') as z:
+                  assert z.namelist()==['pr0tect-os-35.iso']
+                  assert z.infolist()[0].file_size==572391424
+                  with z.open('pr0tect-os-35.iso') as src,open('base.iso','xb') as out:
+                      shutil.copyfileobj(src,out)
+          else:
+              shutil.move('download','base.iso')
+          PY
+          echo '75cab431da50e2c1fa3636f3eb71ceb57e26b7a263da315a271d05f307b0a0cc  base.iso' | sha256sum -c -
+          rm -f download
+      - name: Derive ISO without a signer or update package
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/unsigned36"
+          python3 - <<'PY'
+          import gzip,hashlib,os,subprocess as sp
+          from pathlib import Path
+
+          src=Path(os.environ['GITHUB_WORKSPACE'])/'os/appliance'
+          def digest(path):
+              with open(path,'rb') as f:
+                  return hashlib.file_digest(f,'sha256').hexdigest()
+          def run(*args):
+              sp.run(args,check=True)
+
+          # Preserve every untouched cpio header and data entry, including trust.pem.
+          def entries(path):
+              with gzip.open(path,'rb') as f:
+                  seen=set()
+                  while True:
+                      h=f.read(110)
+                      if len(h)!=110 or h[:6]!=b'070701':
+                          raise ValueError('invalid newc header')
+                      n=int(h[94:102],16)
+                      size=int(h[54:62],16)
+                      if not 1<=n<=4096:
+                          raise ValueError('invalid name size')
+                      name=f.read(n)
+                      if len(name)!=n or name[-1:]!=b'\0':
+                          raise ValueError('invalid name')
+                      f.read(-(110+n)%4)
+                      data=f.read(size)
+                      if len(data)!=size:
+                          raise ValueError('truncated entry')
+                      f.read(-size%4)
+                      key=name[:-1].decode().removeprefix('./')
+                      if key in seen:
+                          raise ValueError('duplicate archive entry')
+                      seen.add(key)
+                      yield key,h,name,data
+                      if key=='TRAILER!!!':
+                          if f.read().strip(b'\0'):
+                              raise ValueError('unexpected archive tail')
+                          return
+
+          def manifest(path):
+              return {k:(h,hashlib.sha256(data).hexdigest()) for k,h,_,data in entries(path)}
+
+          def revise(source,target,changes):
+              changes=dict(changes)
+              with open(target,'xb') as dest,gzip.GzipFile(filename='',fileobj=dest,mode='wb',compresslevel=1,mtime=0) as out:
+                  for k,h,name,data in entries(source):
+                      if k in changes:
+                          # Only replace existing regular files.
+                          if int(h[14:22],16)&0o170000 != 0o100000:
+                              raise ValueError('replacement is not a regular file')
+                          data=changes.pop(k)
+                          h=h[:54]+b'%08x'%len(data)+h[62:]
+                      out.write(h+name+bytes(-(110+len(name))%4))
+                      out.write(data+bytes(-len(data)%4))
+                  out.write(bytes(-out.tell()%512))
+              if changes:
+                  raise ValueError('missing required archive entries')
+
+          run('xorriso','-osirrox','on','-indev','base.iso','-extract','/boot/disk.gz','base.disk.gz','-extract','/boot/install','base.install')
+          with gzip.open('base.disk.gz','rb') as f,open('disk.raw','xb') as out:
+              while block:=f.read(1048576):
+                  if block.count(0)==len(block):
+                      out.seek(len(block),1)
+                  else:
+                      out.write(block)
+              out.truncate()
+          Path('base.disk.gz').unlink()
+          fat='disk.raw@@1048576'
+          run('mcopy','-i',fat,'::/A/initrd','base.initrd')
+          base_info=manifest('base.initrd')
+          assert base_info['version'][1]==hashlib.sha256(b'35\n').hexdigest()
+          assert 'trust.pem' in base_info
+          # Include all six operator/runtime files from the current source checkout,
+          # not merely the latest diff. No trust or verifier change is staged.
+          names=('dashboard.html','console.py','control.py','ui.py','edge.py','tunnels.py')
+          changes={name:(src/name).read_bytes() for name in names}
+          changes['version']=b'36\n'
+          revise('base.initrd','new.initrd',changes)
+          run('mcopy','-o','-i',fat,'new.initrd','::/A/initrd')
+          run('mcopy','-i',fat,'::/A/initrd','readback.initrd')
+          assert digest('new.initrd')==digest('readback.initrd')
+          after=manifest('readback.initrd')
+          assert base_info.keys()==after.keys()
+          for name,value in base_info.items():
+              if name in changes:
+                  assert after[name][1]==hashlib.sha256(changes[name]).hexdigest(),name
+                  assert after[name][0][:54]+after[name][0][62:]==value[0][:54]+value[0][62:],name
+              else:
+                  assert after[name]==value,name
+          print('PASS embedded source, version and every untouched entry including trust.pem',flush=True)
+          with open('disk.gz','xb') as out:
+              sp.run(['gzip','-1nc','disk.raw'],stdout=out,check=True)
+          installer_changes={
+              'disk.sha':(digest('disk.raw')+'  -\n').encode(),
+              'disk-media.sha':(digest('disk.gz')+'  -\n').encode(),
+              'disk-media.bytes':(str(Path('disk.gz').stat().st_size)+'\n').encode(),
+          }
+          revise('base.install','new.install',installer_changes)
+          iso='pr0tect-os-36.iso'
+          run('xorriso','-indev','base.iso','-outdev',iso,'-map','disk.gz','/boot/disk.gz','-map','new.install','/boot/install','-boot_image','any','replay','-commit','-end')
+          run('xorriso','-osirrox','on','-indev',iso,'-extract','/boot/disk.gz','final.disk.gz','-extract','/boot/install','final.install')
+          assert digest('final.disk.gz')==digest('disk.gz')
+          assert digest('final.install')==digest('new.install')
+          Path('SHA256SUMS-36').write_text(digest(iso)+'  '+iso+'\n')
+          print('PASS final ISO readback',Path(iso).stat().st_size,Path('SHA256SUMS-36').read_text(),flush=True)
+          # Keep only the deliverable and checksum before running the VMs.
+          for name in ('base.iso','base.install','disk.raw','base.initrd','new.initrd','readback.initrd','disk.gz','new.install','final.disk.gz','final.install'):
+              Path(name).unlink()
+          PY
+          sha256sum -c SHA256SUMS-36
+          test -z "$(find . -maxdepth 1 -name '*.p0u' -print)"
+      - name: Verify actual isolated optical install and HTTPS on both firmware modes
+        run: |
+          set -euo pipefail
+          sed -e 's/build 33/build 36/g' -e "s/=='33'/=='36'/g" os/appliance/installed33.py > "$RUNNER_TEMP/check36.py"
+          cd "$RUNNER_TEMP/unsigned36"
+          for mode in bios uefi; do
+            /usr/bin/python3 ../check36.py --mode "$mode" --iso pr0tect-os-36.iso --sha "$(cut -d' ' -f1 SHA256SUMS-36)" --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir "vm-$mode" --port 18443
+            rm -rf "vm-$mode"
+          done
+          sha256sum -c SHA256SUMS-36
+      - name: Verify browser-based update and confirmation regressions
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/python" -m pip install --require-hashes --only-binary=:all: -r .github/locks/test.txt
+          "$RUNNER_TEMP/browser/bin/python" -m playwright install --with-deps chromium
+          cd os/appliance
+          "$RUNNER_TEMP/browser/bin/python" -m unittest -v test_update34
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ runner.temp }}/unsigned36/pr0tect-os-36.iso
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ runner.temp }}/unsigned36/SHA256SUMS-36
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
