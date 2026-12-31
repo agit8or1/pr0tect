@@ -343,3 +343,7 @@ The separate [before](capacity-smoke-20261231-before.jsonl) and [after](capacity
 | After | HTTP/2 | 0.304 | 0.137 | 0.747 | 3.743 |
 
 Each interval measured 260.0 req/s in-window and drained. This is a sequential short shared-host comparison, not a controlled causal speedup or a sustained target result. The prior misses remain recorded. The batching test demonstrates fewer calls at the writer API boundary, not a guaranteed number of network packets or a latency improvement. Keep P6-05 open.
+
+The maximum reported average CPU over the four gateway samples was 6.04% before and 6.63% after (four assigned CPUs); maximum peak RSS was 210.96 MiB before and 210.01 MiB after. These values are below the short-run ceilings and do not demonstrate reduced CPU or memory cost from batching.
+
+The separate [process-isolated recovery rehearsal](recovery-isolated-20261231.jsonl) and [assessment](recovery-isolated-assessment-20261231.json) matched the current source and rules, and both short-run budgets were met. All 2,602 audit observations per protocol were accounted for with no unintended inspection gaps or audit loss. HTTP/1.1 measured 260.0/260.0 req/s in-window/drained, 70.657 ms rollback; HTTP/2 measured 258.0/259.019 req/s, 8.304 ms rollback, and 20 responses after the measurement window. CPU was 17.5%/20.57% and peak RSS 132.25/136.79 MiB. The dedicated machines, sustained trials and full host recovery remain unverified.

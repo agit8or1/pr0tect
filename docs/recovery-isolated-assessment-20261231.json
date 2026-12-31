@@ -1,0 +1,37 @@
+{
+  "scope": "local-loopback",
+  "observed_at": "2026-12-31T13:16:36Z",
+  "source_sha256": "4f3ff343ea7591cc6b778789f6aa0a9f419a2b3608ccef59de046bc50f385933",
+  "rules": "9a9ddd5075fe5d7298a8e8e2d3fd9003bc10db499caaf1d9f7c308e8f51e3ccd",
+  "source_match": true,
+  "verdict": "MEASURED BUDGETS MET",
+  "target_lab_verified": false,
+  "trials": [
+    {
+      "protocol": "http/1.1",
+      "in_window_rate": 260.0,
+      "drained_rate": 260.0,
+      "late": 0,
+      "rollback_ms": 70.657,
+      "cpu_percent": 17.5,
+      "peak_mib": 132.25,
+      "observed": 2602,
+      "connections": 199,
+      "misses": []
+    },
+    {
+      "protocol": "h2",
+      "in_window_rate": 258.0,
+      "drained_rate": 259.019,
+      "late": 20,
+      "rollback_ms": 8.304,
+      "cpu_percent": 20.57,
+      "peak_mib": 136.78515625,
+      "observed": 2602,
+      "connections": 199,
+      "misses": []
+    }
+  ],
+  "findings": [],
+  "limitation": "Shared host; dedicated gateway, separate target machines, sustained trials and full host recovery remain unverified."
+}
