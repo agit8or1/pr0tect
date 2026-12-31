@@ -1,7 +1,7 @@
 name: Project verification
 on:
   push:
-    branches: [main, development, codex/p1-service-inventory]
+    branches: [main, development, codex/p1-service-inventory, dev/expanded-media-27]
   pull_request:
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ jobs:
         run: |
           python -m unittest discover -s os/downloads -p 'test_download*.py'
           python -m unittest discover -s os -p 'test_preview.py'
-          (cd os/appliance && python -m unittest test_console test_operators test_edge test_isolation test_production test_router test_installer test_guest_agent test_expanded)
+          (cd os/appliance && python -m unittest test_console test_operators test_edge test_isolation test_production test_router test_installer test_guest_agent test_expanded test_ui test_tunnels test_sensor_startup)
 
   live-wizard:
     runs-on: ubuntu-24.04
@@ -45,6 +45,7 @@ jobs:
           export LAB_CHROMIUM="$(command -v google-chrome)"
           test -x "$LAB_CHROMIUM"
           python test_dashboard.py
+          python -c "from test_dashboard import test_security_controls_and_wan_recovery, test_offline_wizards; test_security_controls_and_wan_recovery(); test_offline_wizards()"
           python test_import.py
           python test_offline.py
       - name: Exercise private setup, HTTPS rules and certificate replacement on loopback
