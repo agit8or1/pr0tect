@@ -16,10 +16,24 @@ exec <"$terminal" >"$terminal" 2>&1
 stty sane || true
 # Local VGA and serial both use the same high-contrast ANSI interface.
 banner() {
-  printf '\033[2J\033[H\033[1;36m  pr0tect OS\033[0m  /  %s\n' "$1"
-  printf '  ------------------------------------------------------------------\n'
+  printf '\033[2J\033[H\033[1;36m  pr0tect OS\033[0m   |   %s\n' "$1"
+  printf '  ========================================================================\n'
 }
-step() { printf '\n\033[1;36m  %s\033[0m  %s\n' "$1" "$2"; }
+step() {
+  case "$1" in
+    '1 / 5'|'2 / 5'|'3 / 5'|'4 / 5'|'5 / 5')
+      banner 'APPLIANCE INSTALLER'
+      printf '  '
+      for n in 1 2 3 4 5; do
+        if [ "$n" -le "${1%% *}" ]; then printf '\033[1;36m[%s]\033[0m  ' "$n"; else printf '[%s]  ' "$n"; fi
+      done
+      printf '  %s\n\n' "$1"
+      printf '  \033[1;36m%s\033[0m\n' "$2"
+      printf '  ------------------------------------------------------------------------\n'
+      ;;
+    *) printf '\n\033[1;36m  %s\033[0m  %s\n' "$1" "$2";;
+  esac
+}
 umask 077
 ulimit -c 0
 echo 0 >/proc/sys/net/ipv4/ip_forward
@@ -60,7 +74,6 @@ sleep 5
 [ ! -x /hardware-init.sh ] || /hardware-init.sh
 echo 1 >/proc/sys/kernel/modules_disabled
 # Permit only one internal, non-removable whole disk. Never target USB media.
-  banner 'Offline installer'
   step '1 / 5' 'Identify hardware and installation target'
   printf 'Console: %s | firmware: ' "$terminal"
   if [ -d /sys/firmware/efi ]; then echo UEFI; else echo 'Legacy BIOS'; fi
@@ -91,6 +104,7 @@ if [ "$count" != 1 ]; then
   echo "Connect exactly one supported internal disk."
 else
   step '2 / 5' 'Check target eligibility'
+  printf '  Target: %s | %s GiB\n' "$disk" "$((size/2097152))"
   echo 'Scanning first 1281 MiB and last 64 KiB; no writes yet.' 
   if [ -b "$disk" ] &&
      [ "$size" -ge 4194304 ] && [ "$(cat /sys/block/$name/queue/logical_block_size)" = 512 ] &&
@@ -101,6 +115,7 @@ else
     echo "Target $disk | $size sectors | approximately $gib GiB"
     echo 'No partition detected. Overwrite range and disk tail checked.'
     step '3 / 5' 'Locate and verify installation media'
+    printf '  Target: %s | %s GiB | Blank overwrite area verified\n' "$disk" "$gib"
     . /install-media.sh
     set -o pipefail
     if ! find_install_media; then
@@ -111,7 +126,10 @@ else
          [ "$media_hash" != "$(cat /disk-media.sha)" ]; then
       echo 'INSTALL CANCELLED - media integrity check failed. No disk writes were made.'
     else
-    step '4 / 5' 'Review and authorize installation' 
+    step '4 / 5' 'Review and authorize installation'
+    printf '  Installation source: verified ISO payload\n  Target: %s | %s GiB\n  Boot mode: ' "$disk" "$gib"
+    if [ -d /sys/firmware/efi ]; then echo UEFI; else echo 'Legacy BIOS'; fi
+    printf '  Target overwrite area and tail: blank; no partitions detected.\n'
     if confirm_install "$disk" "$gib"; then
       # Recheck the target after consent; a changing device is never accepted.
       if [ ! -b "$disk" ] || [ -e "$part" ] || [ -e "$data_part" ] ||
@@ -120,6 +138,7 @@ else
         echo 'INSTALL CANCELLED - target changed'; poweroff -f; sleep 10000
       fi
       step '5 / 5' 'Write boot image and verify integrity'
+      printf '  Installing to %s (%s GiB)\n' "$disk" "$gib"
       echo 'Streaming verified image. Do not power off.'
       if gzip -dc "$payload" | image-meter 1343225856 'Writing image' |
            dd of="$disk" bs=1M conv=fsync status=none; then
@@ -127,7 +146,8 @@ else
         if target_hash=$(dd if="$disk" bs=1M count=1281 iflag=fullblock status=none |
              image-meter 1343225856 'Verifying disk' | sha256sum) &&
            [ "$target_hash" = "$(cat /disk.sha)" ]; then
-        printf '\n\033[1;32m  Installation verified.\033[0m\n'
+        banner 'INSTALLATION COMPLETE'
+        printf '\n\033[1;32m  Installation verified.\033[0m\n  All five stages completed; disk readback matched the source.\n'
         printf '  Remove the ISO and boot from the installed disk.\n  Next: create a local administrator and assign WAN/LAN.\n'
         else echo "INSTALL FAILED - disk integrity check failed; discard target"; fi
       else echo "INSTALL FAILED - image write failed; discard target"; fi
@@ -140,7 +160,7 @@ else
     echo "No installation writes were made."
   fi
 fi
-echo "Press Enter to power off"
+printf '\n  Press Enter to power off\n'
 read -r reply
 poweroff -f
 sleep 10000
