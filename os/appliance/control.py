@@ -193,6 +193,7 @@ def maintain(actor,role,lan_only,wan_session=None):
         if wan_session: print('WAN recovery: one trusted source only; closes after 60 minutes. Network changes use local/private console.',flush=True)
         elif gateway: print('Return routes via '+str(gateway)+' (no default route added).',flush=True)
         else: print('Local subnet only. For VPN/routed clients, use option 9 to set a gateway.',flush=True)
+        if not wan_session: print('Ping and HTTPS are allowed during this session. If ping fails, test from the same subnet, then check upstream routing and TCP 8443.',flush=True)
         deadline=time.monotonic()+minutes*60
         alerts.event(actor+' opened '+role+' HTTPS')
         pid = os.fork()
