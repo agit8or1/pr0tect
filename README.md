@@ -9,7 +9,7 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-[Current public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 29 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-ed38d7367f8740d29849) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+[Current public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 30 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-c7f236f1ac3ae56b44d0) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
@@ -17,11 +17,16 @@
 
 *Build 27 development dashboard from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-27.png) · [Inspection and offline CVE catalog](docs/images/os/security-27.png). Build 27 is a verified native ISO **draft**, not the default public download or RC1.*
 
+## Build 30 guided setup
+
+[Download Build 30 from GitHub Assets](https://github.com/agit8or1/pr0tect/releases/tag/untagged-c7f236f1ac3ae56b44d0) · [Verified re-download](https://github.com/agit8or1/pr0tect/actions/runs/52880854661) · [Operator notes](os/appliance/SECURITY-30.md)
+
+Maintainer draft, 454,852,608 bytes. Select **Initial setup** for the network, DNS/DHCP and IP list wizards. Select **Help** for the searchable offline guide or console **16** for troubleshooting before browser access. The embedded disk passed a BIOS guest test for console help and routed HTTPS. 67 unit and six browser tests passed. Full installer and packet filtering qualification remain pending.
+
 ## Build 29 development checkpoint
 
 **[Download the actual Build 29 ISO — maintainer draft](https://github.com/agit8or1/pr0tect/releases/tag/untagged-ed38d7367f8740d29849)** (454.8 MB; [verified GitHub re-download](https://github.com/agit8or1/pr0tect/actions/runs/52878212249)). Routed VPN HTTPS authentication and one-NIC DHCP temporary WAN recovery passed isolated guest tests. See [management setup and evidence](os/appliance/MANAGEMENT-29.md). Public Build 25 remains unchanged. Not RC1.
 
-Current source work for Build 30 adds [IP reputation control and VPN status](os/appliance/SECURITY-30.md); those changes are not in the Build 29 download. See the [full firewall security roadmap](os/appliance/SECURITY-ROADMAP.md).
 
 ## Build 28 development checkpoint
 
