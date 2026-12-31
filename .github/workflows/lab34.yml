@@ -1,4 +1,4 @@
-name: Build 34 isolated development ISO
+name: Build 35 isolated development ISO
 on:
   push:
     branches: [dev/rc1-operator-experience-33]
@@ -28,25 +28,25 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          mkdir b32 b33 b34
+          mkdir b32 b33 b35
           echo '7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654  base31/pr0tect-os-31.iso' | sha256sum -c -
           (cd b32 && python3 "$GITHUB_WORKSPACE/base/os/media32/recover.py" ../base31/pr0tect-os-31.iso)
           (cd b33 && python3 "$GITHUB_WORKSPACE/base/os/media33/recover.py" ../b32/pr0tect-os-32.iso)
-          (cd b34 && python3 "$GITHUB_WORKSPACE/os/appliance/lab34.py" ../b33/pr0tect-os-33.iso && sha256sum -c SHA256SUMS-34)
+          (cd b35 && python3 "$GITHUB_WORKSPACE/os/appliance/lab34.py" ../b33/pr0tect-os-33.iso && sha256sum -c SHA256SUMS-35)
       - name: Verify isolated UEFI installation and authenticated HTTPS
         run: |
           set -euo pipefail
-          sed -e 's/build 33/build 34/g' -e "s/=='33'/=='34'/g" os/appliance/installed33.py > "$RUNNER_TEMP/check34.py"
-          cd "$RUNNER_TEMP/b34"
-          /usr/bin/python3 ../check34.py --mode uefi --iso pr0tect-os-34.iso --sha "$(cut -d' ' -f1 SHA256SUMS-34)" --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir vm --port 18443
+          sed -e 's/build 33/build 35/g' -e "s/=='33'/=='35'/g" os/appliance/installed33.py > "$RUNNER_TEMP/check35.py"
+          cd "$RUNNER_TEMP/b35"
+          /usr/bin/python3 ../check35.py --mode uefi --iso pr0tect-os-35.iso --sha "$(cut -d' ' -f1 SHA256SUMS-35)" --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir vm --port 18443
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          path: ${{ runner.temp }}/b34/pr0tect-os-34.iso
+          path: ${{ runner.temp }}/b35/pr0tect-os-35.iso
           archive: false
           retention-days: 90
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: SHA256SUMS-34
-          path: ${{ runner.temp }}/b34/SHA256SUMS-34
+          name: SHA256SUMS-35
+          path: ${{ runner.temp }}/b35/SHA256SUMS-35
           if-no-files-found: error
