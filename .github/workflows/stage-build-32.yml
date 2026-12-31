@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: pr0tect-build-32-lab-media
   cancel-in-progress: false
@@ -21,16 +22,14 @@ jobs:
           persist-credentials: false
       - name: Install reconstruction tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xdelta3 mtools
-      - name: Fetch pinned prior development ISO
+      - name: Fetch SHA-pinned Build 31 lab archive
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download os-build-30 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-30.iso --dir "$RUNNER_TEMP"
-      - name: Reconstruct and verify Build 31
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/build31"
+          gh run download 52999867397 --repo "$GITHUB_REPOSITORY" --name pr0tect-os-31.iso --dir "$RUNNER_TEMP/build31"
           cd "$RUNNER_TEMP/build31"
-          python3 "$GITHUB_WORKSPACE/os/media31/recover.py" "$RUNNER_TEMP/pr0tect-os-30.iso"
           printf '%s  %s\n' 7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654 pr0tect-os-31.iso | sha256sum -c -
       - name: Reconstruct and verify exact Build 32
         run: |
@@ -49,4 +48,20 @@ jobs:
             ${{ runner.temp }}/build32/SHA256SUMS-32
           retention-days: 30
           compression-level: 0
+          if-no-files-found: error
+
+      - name: Verify actual Build 32 UI captures
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/screenshots"
+          for name in signin dashboard interfaces; do
+            base64 -d "os/media32/screenshots/$name.png.b64" > "$RUNNER_TEMP/screenshots/$name.png"
+          done
+          cd "$RUNNER_TEMP/screenshots"
+          printf '%s  %s\n' d298e03d87d2aee39a392e86497d3b54a35abd9f4f933cbc234697e13ae8793b signin.png 06349a65831251f610aeb110309eae8e9e680d17e418764da749375e5b8008ae dashboard.png ec73b3666dbaec2ea18007548fc1c8bc398c37c8af22373766d32c116828dd70 interfaces.png | sha256sum -c -
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr0tect-os-32-ui-screenshots
+          path: ${{ runner.temp }}/screenshots/*.png
+          retention-days: 30
           if-no-files-found: error
