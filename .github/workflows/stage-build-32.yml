@@ -1,0 +1,52 @@
+name: Verify Build 32 lab media
+on:
+  push:
+    branches: [dev/stage-iso-32]
+    paths:
+      - '.github/workflows/stage-build-32.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pr0tect-build-32-lab-media
+  cancel-in-progress: false
+jobs:
+  reconstruct:
+    if: github.ref == 'refs/heads/dev/stage-iso-32'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install reconstruction tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xdelta3 mtools
+      - name: Fetch pinned prior development ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download os-build-30 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-30.iso --dir "$RUNNER_TEMP"
+      - name: Reconstruct and verify Build 31
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/build31"
+          cd "$RUNNER_TEMP/build31"
+          python3 "$GITHUB_WORKSPACE/os/media31/recover.py" "$RUNNER_TEMP/pr0tect-os-30.iso"
+          printf '%s  %s\n' 7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654 pr0tect-os-31.iso | sha256sum -c -
+      - name: Reconstruct and verify exact Build 32
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/build32"
+          cd "$RUNNER_TEMP/build32"
+          python3 "$GITHUB_WORKSPACE/os/media32/recover.py" "$RUNNER_TEMP/build31/pr0tect-os-31.iso"
+          printf '%s  %s\n' 24a0f639590f5ac8e66426b597fdde01c22db94844547162cae8e56a528b4dd0 pr0tect-os-32.iso > SHA256SUMS-32
+          sha256sum -c SHA256SUMS-32
+          test "$(stat -c %s pr0tect-os-32.iso)" = 455663616
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pr0tect-os-32-lab
+          path: |
+            ${{ runner.temp }}/build32/pr0tect-os-32.iso
+            ${{ runner.temp }}/build32/SHA256SUMS-32
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
