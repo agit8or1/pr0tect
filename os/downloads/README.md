@@ -1,5 +1,9 @@
 # Download pr0tect OS — lab development
 
+## Build 28 (onboarding development checkpoint)
+
+Build 28 source and verification are in [draft PR #22](https://github.com/agit8or1/pr0tect/pull/22). [Build 28 evidence](../appliance/ONBOARDING-28.md) and [SHA-256](SHA256SUMS-28). The native Build 28 release attachment is not promoted until the actual installer requalification is complete; older downloads do not contain the fixes below.
+
 ## Build 27 (maintainer-accessible draft)
 
 **[Actual Build 27 ISO attachment](https://github.com/agit8or1/pr0tect/releases/tag/untagged-a59848ca0dddb2e077c0)** — 450,215,936 bytes (429.36 MiB), with [SHA256SUMS-27](SHA256SUMS-27). The native release upload was re-downloaded and verified by [GitHub Actions](https://github.com/agit8or1/pr0tect/actions/runs/52864546130). This is a non-public draft, not RC1. Modern x86-64 CPU required for verified Suricata operation; QEMU default qemu64 fails IDS. Fresh installation on a new disposable blank disk only; select SeaBIOS or OVMF with Secure Boot disabled, modern CPU, two NICs, 3–4 GiB RAM and 8 GiB disk recommended. No earlier-key upgrade. [Actual validation evidence](../appliance/EXPANDED-27.md).
