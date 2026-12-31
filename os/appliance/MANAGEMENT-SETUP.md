@@ -70,3 +70,26 @@ preview artifact showing the login and desktop/mobile dashboard, using only
 a synthetic management-only appliance state. No Proxmox/QEMU boot, real routed traffic,
 independent review, new media or production qualification is claimed by this
 change. All new evidence uses synthetic fixtures.
+
+## Next lab ISO
+
+The appliance-management development branch has a read-only GitHub Actions
+candidate workflow. It verifies the exact pinned Build 30 baseline (or
+reconstructs those identical bytes from pinned Build 29 and the committed
+delta), updates the five reviewed management files and lab build marker in
+the boot slot, verifies the installer and embedded disk checksums and keeps
+both existing BIOS and UEFI boot paths. It never signs a new update bundle
+or creates/promotes a GitHub release.
+
+The workflow requires a fresh, disposable QEMU install and verified boot
+under each firmware with restricted user-mode networking. The single-NIC
+exercise corrects an invalid management gateway, checks TLS against the
+console fingerprint, signs in through the HTML form after a failed attempt,
+checks API authorization and private-only management scope, logs out, and
+checks saved password and network configuration after reboot. No credentials
+or guest console logs are attached. The ISO, SHA256SUMS, source manifest and
+verification summary are uploaded as a short-lived CI artifact only if all
+those steps pass. A failed or unavailable baseline download blocks the
+candidate; it must not weaken the baseline hash or require release-write access.
+This is not a production build, an appliance upgrade, new Proxmox or physical
+hardware evidence, VPN qualification, or authorization to install.

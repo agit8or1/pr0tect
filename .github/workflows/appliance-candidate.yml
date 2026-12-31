@@ -1,0 +1,71 @@
+name: Appliance management lab candidate
+on:
+  push:
+    branches: [codex/appliance-management-setup]
+    paths:
+      - 'os/appliance/**'
+      - '.github/workflows/appliance-candidate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: pr0tect-management-candidate
+  cancel-in-progress: true
+
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/codex/appliance-management-setup'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      LC_ALL: C
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install isolated media test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorriso mtools qemu-system-x86 ovmf python3-pexpect
+          /usr/bin/python3 -m unittest discover -s os/appliance -p test_candidate.py
+      - name: Obtain the exact pinned Build 30 baseline (read only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          if ! gh release download os-build-30 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-30.iso --dir "$RUNNER_TEMP"; then
+            echo 'Build 30 unavailable with read-only access; try the pinned Build 29 reconstruction.'
+            rm -f "$RUNNER_TEMP/pr0tect-os-30.iso"
+            gh release download os-build-29 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-29.iso --dir "$RUNNER_TEMP"
+            printf '%s  %s\n' d02a665bb7c188583d9a31849a66d7eb0ea957846a9a600476e9a5e18e6c9693 "$RUNNER_TEMP/pr0tect-os-29.iso" | sha256sum -c
+            cat os/media30/part.* > "$RUNNER_TEMP/delta30-bundle.tar"
+            mkdir "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp"
+            tar -xf "$RUNNER_TEMP/delta30-bundle.tar" -C "$RUNNER_TEMP/build30-parts"
+            /usr/bin/python3 os/media30/restore30.py "$RUNNER_TEMP/pr0tect-os-29.iso" "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp" "$RUNNER_TEMP/pr0tect-os-30.iso"
+            rm -rf "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp" "$RUNNER_TEMP/delta30-bundle.tar" "$RUNNER_TEMP/pr0tect-os-29.iso"
+          fi
+          printf '%s  %s\n' 21f412c0cb157e1611479ac3e06d1d323192f561f2d85e630c10bbfc77fce6a3 "$RUNNER_TEMP/pr0tect-os-30.iso" | sha256sum -c
+      - name: Build and read back exact development media
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/bin/python3 os/appliance/build_candidate.py "$RUNNER_TEMP/pr0tect-os-30.iso" "$RUNNER_TEMP/pr0tect-management-candidate" "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/pr0tect-management-candidate"
+          sha256sum -c SHA256SUMS
+      - name: Fresh BIOS and UEFI install, login and reboot (disposable guests only)
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/bin/python3 os/appliance/candidate_smoke.py "$RUNNER_TEMP/pr0tect-management-candidate"
+          cd "$RUNNER_TEMP/pr0tect-management-candidate"
+          sha256sum -c SHA256SUMS
+      - name: Save verified lab candidate and its evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pr0tect-management-lab-candidate
+          path: ${{ runner.temp }}/pr0tect-management-candidate/
+          if-no-files-found: error
+          retention-days: 7
