@@ -1,0 +1,52 @@
+name: Build 34 isolated development ISO
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/lab34.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 14de2330b617eec2109b72c087800e087aefbf90
+          path: base
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xdelta3 mtools xorriso qemu-system-x86 seabios python3-pexpect ovmf
+      - name: Fetch prior lab media
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 52999266631 --repo "$GITHUB_REPOSITORY" --name pr0tect-os-31-lab --dir "$RUNNER_TEMP/base31"
+      - name: Reconstruct verified media and derive development image
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir b32 b33 b34
+          echo '7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654  base31/pr0tect-os-31.iso' | sha256sum -c -
+          (cd b32 && python3 "$GITHUB_WORKSPACE/base/os/media32/recover.py" ../base31/pr0tect-os-31.iso)
+          (cd b33 && python3 "$GITHUB_WORKSPACE/base/os/media33/recover.py" ../b32/pr0tect-os-32.iso)
+          (cd b34 && python3 "$GITHUB_WORKSPACE/os/appliance/lab34.py" ../b33/pr0tect-os-33.iso && sha256sum -c SHA256SUMS-34)
+      - name: Verify isolated UEFI installation and authenticated HTTPS
+        run: |
+          set -euo pipefail
+          sed -e 's/build 33/build 34/g' -e "s/=='33'/=='34'/g" os/appliance/installed33.py > "$RUNNER_TEMP/check34.py"
+          cd "$RUNNER_TEMP/b34"
+          /usr/bin/python3 ../check34.py --mode uefi --iso pr0tect-os-34.iso --sha "$(cut -d' ' -f1 SHA256SUMS-34)" --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir vm --port 18443
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ runner.temp }}/b34/pr0tect-os-34.iso
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: SHA256SUMS-34
+          path: ${{ runner.temp }}/b34/SHA256SUMS-34
+          if-no-files-found: error
