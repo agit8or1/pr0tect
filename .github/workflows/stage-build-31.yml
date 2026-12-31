@@ -14,17 +14,58 @@ jobs:
   reconstruct:
     if: github.ref == 'refs/heads/dev/stage-iso-31'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - name: Install reconstruction tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xdelta3 mtools
-      - name: Fetch previously verified development ISO
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download os-build-30 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-30.iso --dir "$RUNNER_TEMP"
+      - name: Recover pinned source media from Git
+        shell: bash
+        run: |
+          set -euo pipefail
+          media="$RUNNER_TEMP/pr0tect-media"
+          git init "$media"
+          git -C "$media" remote add origin https://github.com/agit8or1/pr0tect.git
+          git -C "$media" fetch --depth=1 origin d177d9f1717e9fceac94d41cdd127f9fffb589b7
+          test "$(git -C "$media" rev-parse FETCH_HEAD)" = d177d9f1717e9fceac94d41cdd127f9fffb589b7
+          old="$RUNNER_TEMP/pr0tect-os-27.iso"
+          : > "$old"
+          for i in $(seq 0 107); do
+            printf -v part '%03d' "$i"
+            git -C "$media" show "FETCH_HEAD:os/media/pr0tect-os-27.iso.$part" >> "$old"
+          done
+          git -C "$media" fetch --depth=1 origin 472113d005fc84c1f8501aaf717eeb4c5848a00f
+          test "$(git -C "$media" rev-parse FETCH_HEAD)" = 472113d005fc84c1f8501aaf717eeb4c5848a00f
+          git -C "$media" archive FETCH_HEAD os/media28 | tar -xf -
+          cat os/media28/r2/part.* > "$RUNNER_TEMP/media-delta.gz"
+          cat os/media28/build28/part.* > "$RUNNER_TEMP/delta28-bundle.tar"
+          python3 os/media28/reconstruct.py "$old" "$RUNNER_TEMP/media-delta.gz" os/media28/media-delta.json "$RUNNER_TEMP/base-r2.iso"
+          mkdir "$RUNNER_TEMP/build28-parts" "$RUNNER_TEMP/build28-tmp"
+          tar -xf "$RUNNER_TEMP/delta28-bundle.tar" -C "$RUNNER_TEMP/build28-parts"
+          python3 os/media28/restore28.py "$RUNNER_TEMP/base-r2.iso" "$RUNNER_TEMP/build28-parts" "$RUNNER_TEMP/build28-tmp" "$RUNNER_TEMP/pr0tect-os-28.iso"
+          printf '%s  %s\n' 6552aa87fbe92f5e4bb9039cfdadf0af7735395e38c9297fb221b3b40cc9b926 "$RUNNER_TEMP/pr0tect-os-28.iso" | sha256sum -c
+          rm -rf "$RUNNER_TEMP/build28-parts" "$RUNNER_TEMP/build28-tmp" "$RUNNER_TEMP/delta28-bundle.tar" "$RUNNER_TEMP/pr0tect-os-27.iso"
+          rm -f "$RUNNER_TEMP/base-r2.iso" "$RUNNER_TEMP/media-delta.gz"
+          git -C "$media" fetch --depth=1 origin e5773f935a8f1190aa255ae401eeb23f19949248
+          test "$(git -C "$media" rev-parse FETCH_HEAD)" = e5773f935a8f1190aa255ae401eeb23f19949248
+          git -C "$media" archive FETCH_HEAD os/media29 | tar -xf -
+          cat os/media29/part.* > "$RUNNER_TEMP/delta29-bundle.tar"
+          mkdir "$RUNNER_TEMP/build29-parts" "$RUNNER_TEMP/build29-tmp"
+          tar -xf "$RUNNER_TEMP/delta29-bundle.tar" -C "$RUNNER_TEMP/build29-parts"
+          python3 os/media29/restore29.py "$RUNNER_TEMP/pr0tect-os-28.iso" "$RUNNER_TEMP/build29-parts" "$RUNNER_TEMP/build29-tmp" "$RUNNER_TEMP/pr0tect-os-29.iso"
+          printf '%s  %s\n' d02a665bb7c188583d9a31849a66d7eb0ea957846a9a600476e9a5e18e6c9693 "$RUNNER_TEMP/pr0tect-os-29.iso" | sha256sum -c
+          rm -rf "$RUNNER_TEMP/build29-parts" "$RUNNER_TEMP/build29-tmp" "$RUNNER_TEMP/delta29-bundle.tar" "$RUNNER_TEMP/pr0tect-os-28.iso"
+          git -C "$media" fetch --depth=1 origin a13f17ccc3f5b01ecdb272004f58709eacba7683
+          test "$(git -C "$media" rev-parse FETCH_HEAD)" = a13f17ccc3f5b01ecdb272004f58709eacba7683
+          git -C "$media" archive FETCH_HEAD os/media30 | tar -xf -
+          cat os/media30/part.* > "$RUNNER_TEMP/delta30-bundle.tar"
+          mkdir "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp"
+          tar -xf "$RUNNER_TEMP/delta30-bundle.tar" -C "$RUNNER_TEMP/build30-parts"
+          python3 os/media30/restore30.py "$RUNNER_TEMP/pr0tect-os-29.iso" "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp" "$RUNNER_TEMP/pr0tect-os-30.iso"
+          printf '%s  %s\n' 21f412c0cb157e1611479ac3e06d1d323192f561f2d85e630c10bbfc77fce6a3 "$RUNNER_TEMP/pr0tect-os-30.iso" | sha256sum -c
+          rm -rf "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp" "$RUNNER_TEMP/delta30-bundle.tar" "$RUNNER_TEMP/pr0tect-os-29.iso"
       - name: Reconstruct and verify media
         run: |
           set -euo pipefail
