@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/build31"
-          gh run download 52999867397 --repo "$GITHUB_REPOSITORY" --name pr0tect-os-31.iso --dir "$RUNNER_TEMP/build31"
+          gh run download 52999266631 --repo "$GITHUB_REPOSITORY" --name pr0tect-os-31-lab --dir "$RUNNER_TEMP/build31"
           cd "$RUNNER_TEMP/build31"
           printf '%s  %s\n' 7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654 pr0tect-os-31.iso | sha256sum -c -
       - name: Reconstruct and verify exact Build 32
@@ -40,16 +40,20 @@ jobs:
           printf '%s  %s\n' 24a0f639590f5ac8e66426b597fdde01c22db94844547162cae8e56a528b4dd0 pr0tect-os-32.iso > SHA256SUMS-32
           sha256sum -c SHA256SUMS-32
           test "$(stat -c %s pr0tect-os-32.iso)" = 455663616
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - name: Upload exact raw ISO, no ZIP wrapper
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pr0tect-os-32-lab
-          path: |
-            ${{ runner.temp }}/build32/pr0tect-os-32.iso
-            ${{ runner.temp }}/build32/SHA256SUMS-32
-          retention-days: 30
-          compression-level: 0
+          path: ${{ runner.temp }}/build32/pr0tect-os-32.iso
+          archive: false
+          retention-days: 90
           if-no-files-found: error
-
+      - name: Upload checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: SHA256SUMS-32
+          path: ${{ runner.temp }}/build32/SHA256SUMS-32
+          retention-days: 90
+          if-no-files-found: error
       - name: Verify actual Build 32 UI captures
         run: |
           set -euo pipefail
