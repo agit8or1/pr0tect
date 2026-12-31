@@ -44,11 +44,18 @@ jobs:
         run: |
           export LAB_CHROMIUM="$(command -v google-chrome)"
           test -x "$LAB_CHROMIUM"
-          python test_ui_browser.py
+          PR0TECT_UI_PREVIEW_DIR="$RUNNER_TEMP/pr0tect-ui-preview" python test_ui_browser.py
           python test_dashboard.py
           python -c "from test_dashboard import test_offline_wizards; test_offline_wizards()"
           python test_import.py
           python test_offline.py
+      - name: Save synthetic appliance UI previews
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: appliance-ui-preview
+          path: ${{ runner.temp }}/pr0tect-ui-preview/*.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Exercise private setup, HTTPS rules and certificate replacement on loopback
         run: |
           umask 077

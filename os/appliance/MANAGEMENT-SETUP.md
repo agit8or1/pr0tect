@@ -65,6 +65,8 @@ Local source regression tests exercise the generated route/rule policy, saved
 profile, real loopback HTTPS handler, incorrect-password retry, cookie and
 logout behavior, expiry, origin/CSRF rejection, read-only and attempt limits.
 The Chromium login and wizard exercise is included in CI; the local executor
-has no usable Chromium binary. No Proxmox/QEMU boot, real routed traffic,
+has no usable Chromium binary. The browser job also creates a short-lived
+preview artifact showing the login and desktop/mobile dashboard, using only
+a synthetic management-only appliance state. No Proxmox/QEMU boot, real routed traffic,
 independent review, new media or production qualification is claimed by this
 change. All new evidence uses synthetic fixtures.

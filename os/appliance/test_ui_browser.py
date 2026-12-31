@@ -1,6 +1,7 @@
 """Real Chromium navigation, form submissions and management dashboard over loopback TLS."""
 import json
 import os
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 from test_ui import fixture
 
@@ -27,6 +28,12 @@ def test_login():
         assert page.title()=='Sign in · pr0tect OS'
         assert page.input_value('#username')=='admin'
         assert not page.is_visible('#nav')
+        previews=os.environ.get('PR0TECT_UI_PREVIEW_DIR')
+        if previews:
+            target=Path(previews);target.mkdir(parents=True,exist_ok=True)
+            page.set_viewport_size({'width':1440,'height':900})
+            page.screenshot(path=target/'sign-in.png',full_page=True)
+            page.set_viewport_size({'width':390,'height':844})
         page.click('summary')
         assert 'certificate fingerprint' in page.inner_text('details')
         page.fill('#password','incorrect test password')
@@ -54,6 +61,11 @@ def test_login():
         assert 'automatically' in page.locator('#'+page.get_attribute('#optminutes','aria-describedby')).inner_text()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         assert not errors, errors
+        if previews:
+            page.select_option('#jumpTo','overview')
+            page.screenshot(path=target/'dashboard-mobile.png',full_page=True)
+            page.set_viewport_size({'width':1440,'height':900})
+            page.screenshot(path=target/'dashboard-desktop.png',full_page=True)
         browser.close()
 
 
