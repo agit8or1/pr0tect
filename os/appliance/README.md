@@ -1,6 +1,14 @@
 # pr0tect OS · Isolated lab development
 
-## Build 32 — current isolated lab candidate (NOT RC1)
+## Build 36 — latest verified development ISO (NOT RC1)
+
+**[Download pr0tect-os-36.iso](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247)** (689,242,112 bytes; 657.3 MiB) · [SHA256SUMS-36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53056335266)
+
+SHA-256: `2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08`. GitHub sign-in required; expires March 31, 2027. Unsigned development installer, **fresh disposable blank lab disk only**. No compatible signed .p0u; do not overwrite existing installations. Not RC1 or the main public release.
+
+[Exact build evidence and limitations](BUILD-36.md). Fresh optical installation and authenticated HTTPS passed in isolated BIOS and non-Secure-Boot UEFI VMs. The separate readback run verified the published ISO and source. Use SeaBIOS or OVMF without pre-enrolled keys on a disposable isolated VM; use a blank disk, no production traffic or secrets. Do not reinstall an existing appliance to obtain update compatibility.
+
+## Build 32 — historical isolated lab candidate (NOT RC1)
 
 - [Actual raw Build 32 ISO](https://github.com/agit8or1/pr0tect/actions/runs/53009278334/artifacts/18348541327) · 455,663,616 bytes (434.6 MiB) · GitHub sign-in required; temporary Actions retention, not a permanent release.
 - [Verified checksum archive](https://github.com/agit8or1/pr0tect/actions/runs/53009278334/artifacts/18347968373) · SHA-256 `24a0f639590f5ac8e66426b597fdde01c22db94844547162cae8e56a528b4dd0`.

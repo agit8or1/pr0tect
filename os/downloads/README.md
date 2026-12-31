@@ -1,5 +1,13 @@
 # Download pr0tect OS — lab development
 
+## Build 36 — latest verified development ISO
+
+**[Download pr0tect-os-36.iso](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247)** (689,242,112 bytes; 657.3 MiB) · [SHA256SUMS-36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53056335266)
+
+SHA-256: `2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08`. GitHub sign-in required; expires March 31, 2027. Unsigned development installer, **fresh disposable blank lab disk only**. No compatible signed .p0u; do not overwrite existing installations. Not RC1 or the main public release.
+
+[Build evidence](../appliance/BUILD-36.md). [Historical Build 35 download](../appliance/BUILD-35.md). Older public and maintainer draft downloads are retained below.
+
 ## Build 28 (onboarding development checkpoint)
 
 Build 28 source and verification are in [draft PR #22](https://github.com/agit8or1/pr0tect/pull/22). [Build 28 evidence](../appliance/ONBOARDING-28.md) and [SHA-256](SHA256SUMS-28). **[Native Build 28 draft ISO attachment](https://github.com/agit8or1/pr0tect/releases/tag/untagged-bdd97d30cb46fa109f80)** — 454,828,032 bytes. [GitHub downloaded it again and verified SHA-256](https://github.com/agit8or1/pr0tect/actions/runs/52874062196). Repository maintainer sign-in required. Older downloads do not contain the fixes. Keep the draft non-public pending installer/platform requalification.

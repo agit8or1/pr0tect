@@ -9,9 +9,9 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-**Upgrade warning.** Builds 33–35 cannot receive packages from the replacement signing authority. Keep existing installations intact. [Signing setup and release requirements](os/appliance/SIGNING.md)
+**Upgrade warning.** Builds 33–36 retain an inaccessible signing authority. Keep existing installations intact. [Signing setup and release requirements](os/appliance/SIGNING.md)
 
-**[Archived Build 35 lab ISO](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354609304)** · [SHA-256](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354887390) · [Test results and limitations](os/appliance/BUILD-35.md)
+**[Latest development ISO — Build 36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247)** · [SHA-256](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Test results and limitations](os/appliance/BUILD-36.md)
 
 GitHub sign-in required. Temporary installer for blank lab disks only. No in-place update from Build 33 is available. [RC1 is on hold](os/RC1-SCOPE.md).
 
@@ -23,13 +23,15 @@ GitHub sign-in required. Temporary installer for blank lab disks only. No in-pla
 
 *Build 27 development dashboard from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-27.png) · [Inspection and offline CVE catalog](docs/images/os/security-27.png). Build 27 is a verified native ISO **draft**, not the default public download or RC1.*
 
-## Latest downloadable development ISO
+## Latest downloadable development ISO — Build 36
 
-**[Download pr0tect-os-35.iso (572,391,424 bytes)](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354609304)** · [SHA-256 file](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354887390) · [Independent GitHub re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53026288879) · [Build 35 evidence and limitations](os/appliance/BUILD-35.md)
+**[Download pr0tect-os-36.iso](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247)** (689,242,112 bytes; 657.3 MiB) · [SHA256SUMS-36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53056335266)
 
-SHA-256: `75cab431da50e2c1fa3636f3eb71ceb57e26b7a263da315a271d05f307b0a0cc`. GitHub sign-in required. This is an **unsigned development installer ISO** for a disposable blank lab disk only. It is not RC1, has no matching installable `.p0u`, and cannot update Builds 33–35 in place. Do not install it over an existing appliance. Builds 33–35 use an inaccessible previous signing authority; retain those installations. This artifact is the latest numbered ISO with recorded installation evidence; newer source-only work is not represented in the image. The artifact is time-limited by GitHub Actions retention.
+SHA-256: `2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08`. GitHub sign-in required; expires March 31, 2027. Unsigned development installer, **fresh disposable blank lab disk only**. No compatible signed .p0u; do not overwrite existing installations. Not RC1 or the main public release.
 
-The public Build 25 download remains a separate older public channel. This development pointer is intentionally on the development branch and does not change main or the public default.
+[Exact source and build evidence](os/appliance/BUILD-36.md). BIOS and UEFI optical install, disk boot/readback, private HTTPS and regression checks passed, followed by a separate GitHub download and verification of the exact binary, six runtime source files and inherited public key. Signing remains deferred until RC qualification. The older public Build 25 channel remains separate and main is unchanged.
+
+**Archived Build 35:** [ISO](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354609304) · [Checksum](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354887390) · [Evidence](os/appliance/BUILD-35.md).
 
 ## Build 30 guided setup
 

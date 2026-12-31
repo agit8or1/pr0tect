@@ -1,5 +1,9 @@
 # RC1 readiness and implementation backlog
 
+## Build 36 qualification checkpoint — 2026-12-31
+
+**Latest verified isolated development ISO; RC1 remains on hold.** [Raw ISO](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247) · [SHA256SUMS](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Independent GitHub readback](https://github.com/agit8or1/pr0tect/actions/runs/53056335266) · [Exact evidence and limitations](appliance/BUILD-36.md). 18 source/fixture tests, two browser/confirmation fixture tests, both firmware optical installs, disk readback/boot, authenticated HTTPS and guest-agent discovery passed. No actual signed upgrade, live VPN/forwarding acceptance on this image, full VGA/physical hardware, or RC qualification claimed. The owner defers signing until RC; unsigned ISO distribution does not alter signature verification or update-channel trust. All eleven phases remain open.
+
 ## Build 32 qualification checkpoint — 2026-12-31
 
 **Current lab candidate; RC1 remains gated.** Exact 455,663,616-byte raw ISO SHA-256 `24a0f639590f5ac8e66426b597fdde01c22db94844547162cae8e56a528b4dd0` uploaded and verified by GitHub [run 53009278334](https://github.com/agit8or1/pr0tect/actions/runs/53009278334); [raw image](https://github.com/agit8or1/pr0tect/actions/runs/53009278334/artifacts/18348541327), [screenshots](https://github.com/agit8or1/pr0tect/actions/runs/53009278334/artifacts/18348356891), [detailed evidence](appliance/BUILD-32.md). The GitHub Actions files require sign-in and expire. No permanent release attachment or main change.

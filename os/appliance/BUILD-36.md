@@ -5,7 +5,7 @@ Source/build checkpoint: [d2573cd5c72a9a4b2ff3d22d17b4ce188b1dcf2c](https://gith
 - [Raw ISO artifact](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247): 689,242,112 bytes.
 - [SHA256SUMS-36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623): `2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08`.
 - GitHub sign-in required; Actions retention expires March 31, 2027. No permanent public release attachment.
-- [Independent GitHub readback](https://github.com/agit8or1/pr0tect/actions/runs/53056335266): pending at time of this record. Do not mark complete until its actual conclusion and logs are verified.
+- [Independent GitHub readback](https://github.com/agit8or1/pr0tect/actions/runs/53056335266): passed on December 31, 2026. The separate run re-downloaded both ISO files and the checksum, checked exact lengths and SHA-256, compared all six source files against the pinned build checkout, confirmed version 36 and byte-for-byte inherited trust. DER public-key SHA-256: `cb51236208b3d13b76f8764426157749ef0648bc0705861c0e4b9b9e898ee593`.
 
 ## Actual completed checks
 
