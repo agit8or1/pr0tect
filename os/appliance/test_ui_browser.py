@@ -65,6 +65,7 @@ def test_login():
             page.select_option('#jumpTo','overview')
             page.screenshot(path=target/'dashboard-mobile.png',full_page=True)
             page.set_viewport_size({'width':1440,'height':900})
+            assert page.evaluate("document.querySelector('#goupdates').getBoundingClientRect().bottom<=document.querySelector('#nav').getBoundingClientRect().bottom")
             page.screenshot(path=target/'dashboard-desktop.png',full_page=True)
         browser.close()
 

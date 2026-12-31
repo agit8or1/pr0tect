@@ -195,7 +195,13 @@ button:disabled{opacity:.55}
 #setupChecks p.ok{background:var(--tint)}
 #notice,#trial{padding:14px 16px;border-radius:9px}
 footer{font-size:12px;padding:12px 25px;gap:8px}
-@media(min-width:1001px){body{grid-template-columns:236px minmax(0,1fr)}header{position:sticky;top:0;z-index:4}nav{top:76px;max-height:calc(100vh - 76px);min-height:0}}
+@media(min-width:1001px){
+ body{grid-template-columns:236px minmax(0,1fr);background:linear-gradient(to right,var(--rail) 0 236px,var(--base) 236px)}
+ header{position:sticky;top:0;z-index:4}
+ nav{top:76px;max-height:calc(100vh - 76px);min-height:0;padding:8px 13px 15px}
+ nav small{padding:12px 10px 5px}
+ nav button{min-height:32px;padding:5px 10px;margin:1px 0}
+}
 @media(max-width:1170px){main{padding:22px 20px}#headerActions{gap:5px}#headerActions button{padding:7px 9px}}
 @media(max-width:1000px){
  header{position:static;align-items:center;padding:13px 16px;gap:10px}
@@ -232,7 +238,7 @@ footer{font-size:12px;padding:12px 25px;gap:8px}
 <div id=mobileNav><label for=jumpTo>Go to</label><select id=jumpTo aria-label="Go to page"></select></div>
 <nav id=nav aria-label="Firewall management"></nav>
 <main><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Roll back</button><button class=primary id=keep>Keep changes</button></div></div></div>
-<div id=notice role=status></div><div class=titlebar><h1 id=heading>Overview</h1><div class=row><small id=sample></small><span id=fresh class=pill>Awaiting data</span></div></div>
+<div id=notice role=status></div><div class=titlebar><h1 id=heading>Overview</h1><div class=row><small id=sample></small><span id=fresh class=pill title="Dashboard data freshness, not internet reachability">Awaiting data</span></div></div>
 <button id=alarm aria-live=polite hidden></button>
 <section id=overview>
 <article id=onboard hidden><div class=bar><h2 id=onboardTitle>Set up your firewall</h2><button class=primary id=startSetup>Start setup</button></div><p id=onboardDetail>No routing has been committed. Start with interface assignments, then review services and firewall policy.</p></article>
