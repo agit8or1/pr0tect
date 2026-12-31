@@ -167,14 +167,18 @@ async def forward(message, origin, tls, *, verified=None, session=None, authoriz
             headers.append((b'connection', b'close'))
         if message.body or values(head.headers, b'content-length') or values(head.headers, b'transfer-encoding'):
             headers.append((b'content-length', str(len(message.body)).encode()))
+        # All supported request bodies are already bounded and buffered.
+        # Serialize framing before sending any bytes; avoid separate TLS
+        # transport calls for header, body and empty end-of-message buffers.
+        chunks = [conn.send(h11.Request(method=head.method, target=head.target, headers=headers))]
+        if message.body:
+            chunks.append(conn.send(h11.Data(data=message.body)))
+        chunks.append(conn.send(h11.EndOfMessage()))
         # Revalidate after any await for a new origin connection, immediately
         # before the first write, even for a previously admitted client.
         if authorize:
             await authorize()
-        writer.write(conn.send(h11.Request(method=head.method, target=head.target, headers=headers)))
-        if message.body:
-            writer.write(conn.send(h11.Data(data=message.body)))
-        writer.write(conn.send(h11.EndOfMessage()))
+        writer.writelines([chunk for chunk in chunks if chunk])
         await writer.drain()
         for _ in range(5):
             response = await _head(reader, conn, 502)

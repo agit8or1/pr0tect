@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.14",
+      "date": "2026-12-31",
+      "title": "Batch bounded upstream request writes",
+      "changes": [
+        "Serialize the complete bounded HTTP/1.1 destination request before writing it, and submit its nonempty buffers together for HTTP and HTTPS destinations.",
+        "Preserve origin authentication, request filtering, reauthorization immediately before forwarding, per-client reuse, and inspection and audit policy. Performance budgets remain subject to measurement."
+      ]
+    },
+    {
       "version": "0.1.0-dev.13",
       "date": "2026-12-29",
       "title": "Choose a destination health path",
