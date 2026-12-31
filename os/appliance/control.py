@@ -361,7 +361,8 @@ while True:
                 wan_maintain(actor)
                 break
             elif action=='4':
-                sys.exit(0)
+                if console.yes('Power off this appliance'):
+                    sys.exit(0)
             elif action=='5':
                 run('nft','-n','list','table','inet','protect')
                 input('Press Enter to return to the menu: ')
@@ -392,6 +393,8 @@ while True:
                     print('Network setup failed:',str(exc)[:240])
                     print('Check adapter assignment, subnet, gateway and upstream DHCP, then retry.')
                 input('Press Enter to return to the menu: ')
+    except TimeoutError:
+        print('Console locked after inactivity.')
     except (OSError, EOFError, ValueError, subprocess.SubprocessError, struct.error) as exc:
         print('Session ended:',exc)
     finally:
