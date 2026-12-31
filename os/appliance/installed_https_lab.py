@@ -1,5 +1,5 @@
 """Standalone regression. Local host-only forwarded port, isolated guest, no physical disks."""
-import argparse, pexpect, secrets, ssl, http.client, hashlib, base64, re, json, shutil
+import argparse, pexpect, secrets, ssl, http.client, hashlib, base64, re, json, shutil, struct, subprocess
 from pathlib import Path
 parser=argparse.ArgumentParser(description='Isolated Build 31 management HTTPS test; requires exact extracted disk payload and QEMU.')
 parser.add_argument('--disk',required=True,help='Fresh extracted installer disk payload (not a physical disk)')
@@ -7,6 +7,7 @@ parser.add_argument('--firmware-dir',required=True,help='SeaBIOS/QEMU firmware d
 parser.add_argument('--workdir',required=True,help='New disposable test output directory')
 parser.add_argument('--port',type=int,default=18443)
 parser.add_argument('--chromium',help='Optional local Chromium executable for live UI tests')
+parser.add_argument('--reject-update',action='store_true',help='Verify untrusted update is rejected without slot changes')
 args=parser.parse_args()
 work=Path(args.workdir)
 work.mkdir(exist_ok=False)
@@ -82,3 +83,40 @@ with pexpect.spawn('qemu-system-x86_64',opts,encoding='utf-8',codec_errors='repl
             assert not errors,errors
             print('PASS real browser dashboard API, network tab and NIC display',flush=True)
             browser.close()
+
+    if args.reject_update:
+        # Valid header/length/payload digest, invalid signature. The fixture
+        # contains no executable kernel or initrd; never try it on a live system.
+        payload=b'XY'
+        header=struct.pack('>8sQII32s',b'PR0TOS01',32,1,1,hashlib.sha256(payload).digest())
+        bundle=header+bytes(64)+payload
+        extra={'Origin':'https://10.0.2.15:8443','X-Token':token.group(1),'Content-Type':'application/octet-stream'}
+        assert request('POST','/install',pw,bundle)[0]==403
+        print('PASS update rejects missing CSRF and origin',flush=True)
+        status,body=request('POST','/install',pw,bundle,extra)
+        assert status==400 and 'Rejected' in body, (status,body)
+        print('PASS invalid signature rejected by real update supervisor',flush=True)
+        v.expect_exact('Session ended:')
+        send('pr0tect login: ','admin');send('Password: ',pw)
+        send('Select option: ','4')
+        send('Press Enter to power off','')
+        v.expect(pexpect.EOF)
+
+if args.reject_update:
+    def mtype(image,path):
+        return subprocess.check_output(['mtype','-i',str(image)+'@@1048576',path],timeout=30)
+    assert mtype(disk,'::/protect.env')==mtype(source,'::/protect.env')
+    for name in ('linux','initrd'):
+        for image in (source,disk):
+            result=subprocess.run(['mtype','-i',str(image)+'@@1048576','::/B/'+name],
+                                   capture_output=True,timeout=30)
+            assert result.returncode!=0, 'Unexpected inactive slot image'
+        def hash_image(image):
+            extract=work/'check-slot'
+            subprocess.run(['mcopy','-o','-i',str(image)+'@@1048576','::/A/'+name,str(extract)],check=True,timeout=30)
+            with extract.open('rb') as f:
+                digest=hashlib.file_digest(f,'sha256').hexdigest()
+            extract.unlink()
+            return digest
+        assert hash_image(source)==hash_image(disk), 'Stable slot modified'
+    print('PASS stable kernel/initrd and boot record unchanged, inactive slot empty',flush=True)
