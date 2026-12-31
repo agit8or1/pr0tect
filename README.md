@@ -9,7 +9,9 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-**[Download Build 35 lab ISO](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354609304)** · [SHA-256](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354887390) · [Test results and limitations](os/appliance/BUILD-35.md)
+**Upgrade warning.** Builds 33–35 cannot receive packages from the replacement signing authority. Keep existing installations intact. [Signing setup and release requirements](os/appliance/SIGNING.md)
+
+**[Archived Build 35 lab ISO](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354609304)** · [SHA-256](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354887390) · [Test results and limitations](os/appliance/BUILD-35.md)
 
 GitHub sign-in required. Temporary installer for blank lab disks only. No in-place update from Build 33 is available. [RC1 is on hold](os/RC1-SCOPE.md).
 

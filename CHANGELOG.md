@@ -1,5 +1,9 @@
 # Changelog
 
+## Build 36 source • awaiting signing enrollment
+
+- Require a pinned lab authority, create a paired signed .p0u from installer slot readback and check it before distribution. Add a separate development channel alongside stable GitHub retrieval. No owner-signed build has been issued.
+
 ## Build 35 development • RC1 held
 
 - Added WireGuard, OpenVPN and IPsec wizard shortcuts on VPN. View engine configuration, WireGuard handshakes, transfer totals and saved peers. Generate split-tunnel client settings without handling client private keys. The text export is a template. OpenVPN and IPsec still support fixed peers only.

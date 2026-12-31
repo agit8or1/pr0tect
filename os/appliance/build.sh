@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 prefix=${PREFIX:-}
 extra=${EXPANDED_INPUTS:?verified expanded package directory}
-media_version=35
+media_version=36
 [[ -f "$extra/packages.json" ]] || { echo 'Missing expanded package manifest'; exit 1; }
 # Verify every additional package before staging its extracted bytes.
 python3 - "$extra" <<'VERIFY'
@@ -130,6 +130,10 @@ umask "$host_mask"
 export OPENSSL_CONF=/dev/null
 openssl pkey -in "${SIGNING_KEY:?external Ed25519 signing key}" -pubout -out "$r/trust.pem"
 case ${PROFILE:-lab} in lab|production) ;; *) exit 1 ;; esac
+if [[ ${PROFILE:-lab} == lab ]]; then
+ pin=$(openssl pkey -pubin -in "$r/trust.pem" -outform DER | sha256sum | cut -d" " -f1)
+ [[ "$pin" == "${PROTECT_SIGNING_PIN:?pinned signing authority required}" ]] || exit 1
+fi
 if [[ ${PROFILE:-lab} == production ]]; then
  pin=$(openssl pkey -pubin -in "$r/trust.pem" -outform DER | sha256sum | cut -d" " -f1)
  [[ $pin != e57700455236279b57d0e1ac65910f86c74549f39d5215d47461686844989c31 && $pin == "${PRODUCTION_PIN:?approved DER SHA256 required}" ]] || exit 1
@@ -158,6 +162,7 @@ a,b=map(lambda x:pathlib.Path(x).read_bytes(),(k,i))
 pathlib.Path(h).write_bytes(struct.pack('>8sQII32s',b'PR0TOS01',int(v),len(a),len(b),hashlib.sha256(a+b).digest()))
 PY
  openssl pkeyutl -sign -rawin -inkey "$SIGNING_KEY" -in "$work/header" -out "$work/sig"
+ openssl pkeyutl -verify -pubin -inkey "$r/trust.pem" -rawin -in "$work/header" -sigfile "$work/sig"
  cat "$work/header" "$work/sig" "$KERNEL" "$work/initrd" >"$out/pr0tect-$1.p0u"
 }
 if [ -n "${UPDATE_VERSION:-}" ]; then bundle "$UPDATE_VERSION"; exit 0; fi

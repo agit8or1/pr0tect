@@ -1,13 +1,28 @@
-name: Build 35 isolated development ISO
+name: Paired development ISO and signed update
 on:
   push:
     branches: [dev/rc1-operator-experience-33]
-    paths: [.github/workflows/lab34.yml]
+    paths: [os/appliance/lab-signing.pin, os/appliance/build.sh]
+  workflow_dispatch:
+concurrency:
+  group: pr0tect-signed-development
+  cancel-in-progress: false
 permissions:
   contents: read
   actions: read
 jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require enrolled lab authority before opening a signing environment
+        env:
+          PIN: ${{ vars.PROTECT_LAB_ENROLLED }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/dev/rc1-operator-experience-33 ]]
+          [[ "$PIN" =~ ^[a-f0-9]{64}$ ]] || { echo 'No lab signer. Run enroll_signer.sh on the trusted owner workstation.'; exit 1; }
   lab:
+    needs: preflight
+    environment: pr0tect-lab-signing
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -28,25 +43,87 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          mkdir b32 b33 b35
+          mkdir b32 b33 paired
           echo '7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654  base31/pr0tect-os-31.iso' | sha256sum -c -
           (cd b32 && python3 "$GITHUB_WORKSPACE/base/os/media32/recover.py" ../base31/pr0tect-os-31.iso)
           (cd b33 && python3 "$GITHUB_WORKSPACE/base/os/media33/recover.py" ../b32/pr0tect-os-32.iso)
-          (cd b35 && python3 "$GITHUB_WORKSPACE/os/appliance/lab34.py" ../b33/pr0tect-os-33.iso && sha256sum -c SHA256SUMS-35)
+          v=$(sed -n 's/^media_version=//p' "$GITHUB_WORKSPACE/os/appliance/build.sh")
+          [[ "$v" =~ ^[0-9]+$ ]]
+          echo "BUILD=$v" >> "$GITHUB_ENV"
+      - name: Sign exact installer payload with approved authority
+        env:
+          LAB_KEY: ${{ secrets.PROTECT_LAB_KEY }}
+          PROTECT_SIGNING_PIN: ${{ vars.PROTECT_SIGNING_PIN }}
+          EXPECTED_PIN: ${{ vars.PROTECT_LAB_ENROLLED }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$LAB_KEY"
+          test "$(cat os/appliance/lab-signing.pin)" = "$EXPECTED_PIN"
+          test "$PROTECT_SIGNING_PIN" = "$EXPECTED_PIN"
+          export SIGNING_KEY="$(mktemp /dev/shm/signing-XXXXXXXX)"
+          trap 'rm -f "$SIGNING_KEY"' EXIT
+          printf '%s\n' "$LAB_KEY" > "$SIGNING_KEY"
+          unset LAB_KEY
+          cd "$RUNNER_TEMP/paired"
+          python3 "$GITHUB_WORKSPACE/os/appliance/lab34.py" ../b33/pr0tect-os-33.iso
+          sha256sum -c "SHA256SUMS-$BUILD"
       - name: Verify isolated UEFI installation and authenticated HTTPS
         run: |
           set -euo pipefail
-          sed -e 's/build 33/build 35/g' -e "s/=='33'/=='35'/g" os/appliance/installed33.py > "$RUNNER_TEMP/check35.py"
-          cd "$RUNNER_TEMP/b35"
-          /usr/bin/python3 ../check35.py --mode uefi --iso pr0tect-os-35.iso --sha "$(cut -d' ' -f1 SHA256SUMS-35)" --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir vm --port 18443
+          sed -e "s/build 33/build $BUILD/g" -e "s/=='33'/=='$BUILD'/g" os/appliance/installed33.py > "$RUNNER_TEMP/check.py"
+          cd "$RUNNER_TEMP/paired"
+          /usr/bin/python3 ../check.py --mode uefi --iso "pr0tect-os-$BUILD.iso" --sha "$(head -1 "SHA256SUMS-$BUILD" | cut -d' ' -f1)" --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir vm --port 18443
+          python3 "$GITHUB_WORKSPACE/os/appliance/prepare_channel.py" "pr0tect-$BUILD.p0u" release-public.pem channel
+          sha256sum -c "SHA256SUMS-$BUILD"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          path: ${{ runner.temp }}/b35/pr0tect-os-35.iso
+          path: ${{ runner.temp }}/paired/pr0tect-${{ env.BUILD }}.p0u
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ runner.temp }}/paired/pr0tect-os-${{ env.BUILD }}.iso
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ runner.temp }}/paired/SHA256SUMS-${{ env.BUILD }}
           archive: false
           retention-days: 90
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: SHA256SUMS-35
-          path: ${{ runner.temp }}/b35/SHA256SUMS-35
+          name: verified-channel
+          path: ${{ runner.temp }}/paired/channel/
           if-no-files-found: error
+  channel:
+    needs: lab
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Publish verified parts and manifest in one fast-forward commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name verified-channel --dir incoming
+          gh auth setup-git
+          git init -b pr0tect-lab-channel channel
+          cd channel
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          if git ls-remote --exit-code --heads origin pr0tect-lab-channel; then
+            git fetch --depth 1 origin pr0tect-lab-channel
+            git merge --ff-only FETCH_HEAD
+            test "$(jq -r .build ../incoming/stable.json)" -gt "$(jq -r .build os/channel/stable.json)"
+          fi
+          mkdir -p os/channel
+          cp -r ../incoming/. os/channel/
+          git add os/channel
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Verified development update for $GITHUB_SHA"
+          git push origin HEAD:refs/heads/pr0tect-lab-channel

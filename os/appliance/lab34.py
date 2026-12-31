@@ -1,5 +1,7 @@
 """Derive development media from verified 33. Run in an empty temporary directory."""
 import gzip
+import os
+from paired_update import authority, pair
 import hashlib
 import subprocess as sp
 import sys
@@ -8,7 +10,9 @@ from pathlib import Path
 src = Path(__file__).resolve().parent
 base = Path(sys.argv[1]).resolve()
 version = int((src/'build.sh').read_text().split('\nmedia_version=')[1].splitlines()[0])
-if version < 34:
+key = Path(os.environ['SIGNING_KEY']).resolve(strict=True)
+public = authority(key, os.environ['PROTECT_SIGNING_PIN'])
+if version < 36:
     raise ValueError('Development version must follow the base')
 
 def digest(name):
@@ -59,11 +63,14 @@ Path('disk.gz').unlink()
 fat='disk.raw@@1048576'
 run('mcopy','-i',fat,'::/A/initrd','slot.gz')
 files={key:(src/key).read_bytes() for key in ('dashboard.html','console.py','control.py','ui.py')}
-revise('slot.gz','new.gz',dict(files,version=f'{version}\n'.encode()))
+revise('slot.gz','new.gz',dict(files,**{'trust.pem':public},version=f'{version}\n'.encode()))
 run('mcopy','-o','-i',fat,'new.gz','::/A/initrd')
 run('mcopy','-i',fat,'::/A/initrd','check.gz')
 if digest('check.gz')!=digest('new.gz'):
     raise ValueError('slot readback failed')
+run('mcopy','-i',fat,'::/A/linux','kernel')
+package = pair(Path('kernel'),Path('check.gz'),version,public,key,Path('.'))
+Path('release-public.pem').write_bytes(public)
 with open('disk.gz','xb') as out:
     sp.run(['gzip','-1nc','disk.raw'],stdout=out,check=True)
 revise('install','install34',{'disk.sha':(digest('disk.raw')+'  -\n').encode(),
@@ -72,4 +79,4 @@ revise('install','install34',{'disk.sha':(digest('disk.raw')+'  -\n').encode(),
 iso=f'pr0tect-os-{version}.iso'
 run('xorriso','-indev',base,'-outdev',iso,'-map','disk.gz','/boot/disk.gz','-map','install34','/boot/install','-boot_image','any','replay','-commit','-end')
 run('xorriso','-indev',iso,'-compare','disk.gz','/boot/disk.gz','-compare','install34','/boot/install')
-Path(f'SHA256SUMS-{version}').write_text(digest(iso)+'  '+iso+'\n')
+Path(f'SHA256SUMS-{version}').write_text(digest(iso)+'  '+iso+'\n'+digest(package)+'  '+package.name+'\n')

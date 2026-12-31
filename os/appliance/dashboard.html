@@ -447,7 +447,7 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 <article><div class=bar><h2>WAN → LAN port forwards</h2><button id=addForward>+ Add mapping</button></div><p>Each mapping permits inbound traffic from the specified source CIDR. Restrict sources to trusted hosts. TCP/UDP 8443 is reserved. Use mappings only where replies route back through the same WAN.</p><div id=forwards></div></article></section>
 <section id=diagnostics hidden><article><h2>Logged traffic · recent packets</h2><p>Enable logging per rule. Rate limited to five packets per second per compiled rule. The kernel provides the latest 50 matching events; this is not a persistent audit trail.</p>
 <div class=row><label>Filter packets<input id=trafficSearch type=search placeholder="Source, destination, interface or rule"></label><label>Action<select id=trafficAction><option value=all>All actions</option><option value=accept>Accept</option><option value=drop>Drop</option></select></label><label>Order<select id=trafficOrder><option value=newest>Newest first</option><option value=oldest>Oldest first</option></select></label><small id=trafficCount></small></div><div class=scroll><table><thead><tr><th>Rule</th><th>Action</th><th>Ingress → egress</th><th>Protocol</th><th>Source</th><th>Destination</th></tr></thead><tbody id=packetRows></tbody></table></div><details><summary>Raw matching log entries</summary><pre id=traffic></pre></details></article><article><h2>Live nftables policy and packet counters</h2><p>Rule counters reset when the policy is reloaded.</p><pre id=policy></pre></article><article><h2>Memory</h2><pre id=mem></pre></article><article><h2>Configuration events · current boot</h2><pre id=events></pre></article></section>
-<section id=updates hidden><article><h2>GitHub · Stable channel</h2><p>Your browser downloads the update directly from the pr0tect repository. The appliance verifies its signature before restarting.</p><button id=githubUpdate disabled>Check GitHub for updates</button><p role=status id=githubStatus></p></article><article><h2>Signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. Reconnect to private HTTPS and confirm the build within five minutes of trial startup or it rolls back. MFA owners still authenticate locally. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
+<section id=updates hidden><article><h2>GitHub updates</h2><p>Your browser downloads the update directly from the pr0tect repository. The appliance verifies its signature before restarting.</p><label>Update channel<select id=updateChannel><option value=stable>Stable</option><option value=development>Development · lab only</option></select></label><button id=githubUpdate disabled>Check GitHub for updates</button><p role=status id=githubStatus></p></article><article><h2>Signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. Reconnect to private HTTPS and confirm the build within five minutes of trial startup or it rolls back. MFA owners still authenticate locally. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
 <section id=editor hidden><div class=bar><small id=draftState>Network, service and firewall changes are reviewed together.</small><div class=row><button id=discard>Discard draft</button><button id=preview class=primary>Review changes</button></div></div>
 <article hidden id=review><h2>Review before applying</h2><p id=delta></p><p>Applying may interrupt existing connections. Confirm within 120 seconds or the previous policy returns.</p><pre id=compiled></pre><button id=apply class=primary>Apply for 120 seconds</button></article></section>
 </main>
@@ -1024,12 +1024,12 @@ draft=c;txt('delta',c?c.lan+' '+c.lanIP+' → '+c.wan+' '+c.wanIP+' via '+c.gate
 txt('compiled',(c?JSON.stringify({config:c,inspection:p.inspection},null,2)+'\n':'')+p.policy);$('review').hidden=false;$('review').scrollIntoView()});
 $('apply').onclick=()=>task(async()=>{if(draft===undefined||JSON.stringify(draft)!==JSON.stringify(read()))throw Error('Review the current draft first.');render(await call('apply',draft),true);show('overview');scrollTo(0,0)});
 for(const [id,op] of [['keep','confirm'],['undo','rollback']])$(id).onclick=()=>{const expected=revision;return task(async()=>{if(!until||revision!==expected)throw Error('Trial changed or expired. Review live settings.');render(await call(op),true)})};
-const channelRoot='https://raw.githubusercontent.com/agit8or1/pr0tect/main/os/channel/';
+const channelRoots={stable:'https://raw.githubusercontent.com/agit8or1/pr0tect/main/os/channel/',development:'https://raw.githubusercontent.com/agit8or1/pr0tect/pr0tect-lab-channel/os/channel/'};
 const chunkSize=16*1024*1024;
 function privateUpdate(){
  return state?.role==='admin'&&state.managementScope==='private'&&!state.systemTrial&&!until
 }
-async function githubBytes(name,max){
+async function githubBytes(channelRoot,name,max){
  const response=await fetch(channelRoot+name,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(90000)});
  if(!response.ok)throw Error('GitHub update unavailable ('+response.status+'). Local upload remains available.');
  const reader=response.body.getReader(),parts=[];let size=0;
@@ -1042,17 +1042,18 @@ async function githubBytes(name,max){
 }
 async function githubUpdate(){
  if(!privateUpdate())throw Error('Use private administrator access outside a trial.');
- const info=$('githubStatus');info.textContent='Checking GitHub…';
+ const selector=$('updateChannel'),channel=selector.value==='development'?'development':'stable',root=channelRoots[channel];
+ const info=$('githubStatus');info.textContent='Checking GitHub…';selector.disabled=true;
  try{
-  const {build,size,sha256}=JSON.parse(new TextDecoder().decode(await githubBytes('stable.json',4096)));
+  const {build,size,sha256}=JSON.parse(new TextDecoder().decode(await githubBytes(root,'stable.json',4096)));
   if(!Number.isSafeInteger(build)||build<1||!Number.isSafeInteger(size)||size<121||size>268435456||typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256))throw Error('Invalid GitHub update metadata');
-  if(build<=Number('BUILD_VALUE')){info.textContent='No newer stable build.';return}
-  info.textContent='Build '+build+' · '+Math.ceil(size/1048576)+' MiB';
+  if(build<=Number('BUILD_VALUE')){info.textContent='No newer '+channel+' build.';return}
+  info.textContent=channel+' build '+build+' · '+Math.ceil(size/1048576)+' MiB';
   if(!confirm('Download '+info.textContent+' from GitHub for verification?'))return;
   const parts=[];
   for(let offset=0;offset<size;offset+=chunkSize){
    const count=Math.min(chunkSize,size-offset);
-   const part=await githubBytes(sha256+'/'+parts.length+'.part',count);
+   const part=await githubBytes(root,sha256+'/'+parts.length+'.part',count);
    if(part.length!==count)throw Error('Incomplete GitHub update');
    parts.push(part);info.textContent='Downloaded '+Math.round((offset+count)*100/size)+'%';
   }
@@ -1061,7 +1062,7 @@ async function githubUpdate(){
   if(hash!==sha256||new DataView(parts[0].buffer).getBigUint64(8)!==BigInt(build))throw Error('GitHub update integrity check failed');
   info.textContent='Build '+build+' · SHA-256 '+hash+' · signature verification required';
   if(privateUpdate())await installPackage(file)
- }catch(e){info.textContent='Update stopped. Check the published channel and connection.';throw e}
+ }catch(e){info.textContent='Update stopped. Check the published channel and connection.';throw e}finally{selector.disabled=false}
 }
 $('githubUpdate').onclick=()=>task(githubUpdate);
 $('commitSystem').onclick=()=>task(async()=>{

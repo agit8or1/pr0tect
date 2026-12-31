@@ -63,10 +63,15 @@ class UpdateTests(unittest.TestCase):
             page.click('#goupdates')
             page.click('#githubUpdate')
             page.wait_for_function("document.getElementById('progress').textContent==='Fixture upload received'")
+            root=root.replace('/main/', '/pr0tect-lab-channel/')
+            page.select_option('#updateChannel','development')
+            page.evaluate('githubUpdate()')
+            self.assertIn(root+'stable.json',calls)
+            self.assertIn(root+manifest['sha256']+'/0.part',calls)
             manifest['sha256']='0'*64
             page.evaluate('githubUpdate().catch(e=>e.message)')
             self.assertIn('stopped',page.inner_text('#githubStatus'))
-            self.assertEqual(calls.count('https://lab.invalid/install'),1)
+            self.assertEqual(calls.count('https://lab.invalid/install'),2)
             browser.close()
 
 if __name__=='__main__':
