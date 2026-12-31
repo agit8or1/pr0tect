@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 prefix=${PREFIX:-}
 extra=${EXPANDED_INPUTS:?verified expanded package directory}
-media_version=32
+media_version=33
 [[ -f "$extra/packages.json" ]] || { echo 'Missing expanded package manifest'; exit 1; }
 # Verify every additional package before staging its extracted bytes.
 python3 - "$extra" <<'VERIFY'
@@ -48,7 +48,7 @@ cp -a "$r" "$work/installer"
 install -m755 installer-init "$work/installer/init"
 install -m644 install-media.sh "$work/installer/install-media.sh"
 ${CC:-cc} -O2 -static -Wall -Wextra -Werror -o "$work/installer/bin/image-meter" image-meter.c
-cp installer-init install-media.sh image-meter.c "$iso/source/"
+cp installer-init install-confirm.sh install-media.sh image-meter.c "$iso/source/"
 mkdir -p "$r/data"
 cp "$extra/packages.json" "$r/expanded-packages.json"
 cp "$extra/packages.json" "$iso/expanded-packages.json"
