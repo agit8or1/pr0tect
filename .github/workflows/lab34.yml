@@ -14,12 +14,17 @@ jobs:
   preflight:
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Require enrolled lab authority before opening a signing environment
         env:
           PIN: ${{ vars.PROTECT_LAB_ENROLLED }}
         run: |
           [[ "$GITHUB_REF" == refs/heads/dev/rc1-operator-experience-33 ]]
           [[ "$PIN" =~ ^[a-f0-9]{64}$ ]] || { echo 'No lab signer. Run enroll_signer.sh on the trusted owner workstation.'; exit 1; }
+          test -f os/appliance/lab-signing.pin && test ! -L os/appliance/lab-signing.pin
+          test "$(cat os/appliance/lab-signing.pin)" = "$PIN" || { echo 'Committed lab fingerprint does not match enrollment.'; exit 1; }
   lab:
     needs: preflight
     environment: pr0tect-lab-signing
