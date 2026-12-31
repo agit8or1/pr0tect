@@ -69,6 +69,9 @@ def test_overview():
         assert page.evaluate("bytes(2**30)")=='1.0 GiB'
         page.evaluate("fixture.uptime+=8;fixture.nics[0].rx_bytes=8000000;render(fixture)")
         assert '8.00 Mbps' in page.inner_text('#healthGrid')
+        page.evaluate("fixture.nics[1].rx_bytes=null;render(fixture)")
+        assert 'Traffic counters unavailable' in page.inner_text('#healthGrid')
+        page.evaluate("fixture.nics[1].rx_bytes=0;render(fixture)")
         assert page.inner_text('#wanNodeAddress')=='192.168.44.2/24'
         assert 'Static' in page.inner_text('#wanNodeDetails')
         assert page.inner_text('#lanNodeAddress')=='10.44.10.1/24'
