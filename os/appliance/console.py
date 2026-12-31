@@ -7,6 +7,8 @@ import hmac
 import os
 from pathlib import Path
 import secrets
+import select
+import tty
 import signal
 import termios
 import time
@@ -110,52 +112,101 @@ def section(label):
     print(styled('-'*68,'2;37') if os.isatty(1) else '-'*68)
 
 
+def menu_choice(items, suggested):
+    """Keep numbered input compatible with serial and scripted consoles.
+    Arrow navigation is opt-in; Enter by itself never invokes an action.
+    """
+    allowed={str(i):label for i,label in items}
+    if not (os.isatty(0) and os.isatty(1)):
+        return input('Select option: ').strip()
+    old=termios.tcgetattr(0)
+    selected=next((i for i,(number,_) in enumerate(items) if number==suggested),0)
+    digits=''
+    moved=False
+    def draw():
+        value=digits or (f'{items[selected][0]}  {items[selected][1]}' if moved else '')
+        print('\r\033[2KSelect option: '+value,end='',flush=True)
+    try:
+        tty.setcbreak(0)
+        draw()
+        while True:
+            key=os.read(0,1)
+            if not key or key==b'\x04': raise EOFError
+            if key in (b'\r',b'\n'):
+                result=digits or (str(items[selected][0]) if moved else '')
+                print()
+                if not result or result in allowed:return result
+                print('Choose a displayed menu number.')
+                digits='';moved=False
+            elif key in (b'\x7f',b'\x08'):
+                digits=digits[:-1];moved=False
+            elif key in (b'q',b'Q'):
+                print();return '0'
+            elif key in b'0123456789' and len(digits)<2:
+                digits+=key.decode();moved=False
+            elif key==b'\x1b':
+                # Read only a known two-byte ANSI arrow sequence with a bounded wait.
+                seq=b''
+                for _ in range(2):
+                    if not select.select([0],[],[],.25)[0]:break
+                    seq+=os.read(0,1)
+                if seq in (b'[A',b'[D',b'[B',b'[C'):
+                    selected=(selected+(-1 if seq in (b'[A',b'[D') else 1))%len(items)
+                    digits='';moved=True
+                else:
+                    digits='';moved=False
+            draw()
+    finally:
+        termios.tcsetattr(0,termios.TCSANOW,old)
+
+
 def menu(version,slot,net,actor='admin',role='admin',idle=5):
     import router
     if os.isatty(1):
         print('\033[2J\033[H',end='')
     nics=router.ports()
     record=management_profile(router)
-    print(styled('  PR0TECT','1;36')+'   |   Firewall appliance'+f'                 Build {version} / {slot}')
-    print(styled('  '+'='*72,'2;37'))
-    print(f'  {actor}  /  {role}         {len(nics)} network adapter(s) detected')
+    print(styled('  pr0tect OS','1;36')+'  |  APPLIANCE CONSOLE'+f'             Build {version} / {slot}')
+    print(styled('  '+'='*74,'2;37'))
+    print(f'  {actor[:24]} / {role}   |   {len(nics)} adapter(s)   |   Auto-lock {idle} min')
     if net.live:
         c=net.live
-        print('  WAN  '+c['wan']+'   '+('DHCP pending; routing OFF' if getattr(net,'wan_pending',False) else c['wanIP']))
-        print('  LAN  '+c['lan']+'   '+c['lanIP'])
-        print('  Web  https://'+c['lanIP'].split('/')[0]+':8443  [3 to open]')
+        status='WAN DHCP pending / no forwarding' if getattr(net,'wan_pending',False) else 'Routing configured'
+        print('  '+styled(status,'1;33' if getattr(net,'wan_pending',False) else '1;32'))
+        print('  WAN  '+c['wan']+'  '+('DHCP pending' if getattr(net,'wan_pending',False) else c['wanIP']))
+        print('  LAN  '+c['lan']+'  '+c['lanIP'])
+        print('  Web  https://'+c['lanIP'].split('/')[0]+':8443  (open with 3)')
     elif record:
-        print(styled('  MANAGEMENT ONLY','1;32')+'   Routing OFF')
-        print('  LAN  '+record['nic']+'   '+record['address'])
-        print('  Web  https://'+record['address'].split('/')[0]+':8443  [3 to open]')
-        if record.get('gateway'):
-            automatic=list(map(str,router.private_management_sources(router.address(record['address']))))
-            scope='all private LAN / VPN networks' if record['sources']==automatic else ', '.join(record['sources'])
-            print('  Remote management via '+record['gateway']+' / '+scope)
+        print('  '+styled('Management only','1;32')+'  |  Routing disabled')
+        print('  LAN  '+record['nic']+'  '+record['address'])
+        print('  Web  https://'+record['address'].split('/')[0]+':8443  (open with 3)')
+        print('  Access  '+('Private routed clients via '+record['gateway'] if record.get('gateway') else 'Directly connected clients'))
     else:
-        print(styled('  SETUP REQUIRED','1;33')+'   Routing OFF')
-        print('  '+('One adapter: use private management; add a second for WAN/LAN.' if len(nics)==1 else 'Select 9 for guided setup.' if nics else 'No usable adapters. Select 1 for hardware diagnosis.'))
-    print(styled('  '+'-'*72,'2;37'))
-    if role=='viewer':
-        print('   0  Log out                  11  View LAN dashboard')
-        print('  16  Setup & troubleshooting')
-        return input('Select option: ').strip()
+        print('  '+styled('Setup required','1;33')+'  |  Routing disabled')
+        print('  '+('One adapter: private management only.' if len(nics)==1 else 'Select 9 to configure WAN and LAN.' if nics else 'No usable adapters; select 1 for hardware details.'))
+        print('  '+('Add a second adapter for routing.' if len(nics)==1 else 'Web management is not yet configured.'))
+    print(styled('  '+'-'*74,'2;37'))
     items=[(0,'Log out'),(1,'Hardware & interfaces'),(2,'Routes'),
            (3,'Open web manager'),(4,'Power off'),(5,'Firewall status'),
            (6,'Disable routing'),(7,'Change password'),(8,'Restart'),
            (9,'Guided network setup'),(10,'Enable admin MFA'),
            (11,'Read-only web access'),(12,'Promote standby'),
-           (13,'Add operator'),(14,'Retry WAN DHCP'),(15,'Temporary WAN web access'),(16,'Setup & troubleshooting'),(17,'VPN credentials')]
-    items=[(i,t) for i,t in items if actor=='admin' or i not in (7,10,13,15,17)]
-    for offset in range(0,len(items),2):
+           (13,'Add operator'),(14,'Retry WAN DHCP'),(15,'Temporary WAN web access'),
+           (16,'Setup & troubleshooting'),(17,'VPN credentials')]
+    items=[(i,t) for i,t in items if (role!='viewer' or i in (0,11,16)) and (actor=='admin' or i not in (7,10,13,15,17))]
+    suggested=11 if role=='viewer' else 3 if net.live or record else 9
+    try: width=(os.get_terminal_size(1).columns or 80) if os.isatty(1) else 80
+    except OSError: width=80
+    columns=2 if width>=76 else 1
+    for offset in range(0,len(items),columns):
         cells=[]
-        for i,title in items[offset:offset+2]:
-            label=f'{i:>2}  {title:<26}'
-            cells.append(styled(label,'1;36') if i in (3,9) else label)
+        for i,title in items[offset:offset+columns]:
+            label=f'{i:>2}  {title:<28}'
+            cells.append(styled(label,'1;36') if i==suggested else label)
         print('  '+'   '.join(cells))
-    print(styled('  '+'-'*72,'2;37'))
-    print('  '+('Next: 9 Guided setup   |   1 Hardware' if not net.live and not record else 'Use 3 for web management.')+f'  |  Lock {idle} min')
-    return input('Select option: ').strip()
+    print(styled('  '+'-'*74,'2;37'))
+    print('  '+f'Recommended: {suggested} '+dict(items)[suggested]+'  |  Number or arrow keys + Enter')
+    return menu_choice(items,suggested)
 
 
 def management_profile(router):
@@ -322,7 +373,8 @@ def collect_network(nics,existing=None):
     print('  1. DHCP (obtain address and gateway from upstream)\n  2. Static IPv4 (enter address, prefix and gateway)')
     default_mode='2' if same_roles and not existing.get('advanced',{}).get('dhcpWAN') else '1'
     while True:
-        mode=input(f'WAN mode [{default_mode}]: ').strip() or default_mode
+        mode=input(f'WAN mode [{default_mode}] (q to cancel): ').strip() or default_mode
+        if mode.lower()=='q': return None
         if mode in ('1','2'): break
         print('Choose 1 for DHCP or 2 for static IPv4.')
     # The normal router preview uses this documentation-only placeholder for DHCP.
@@ -362,7 +414,7 @@ def collect_network(nics,existing=None):
         while True:
             old_dns=', '.join(c.get('dns',[]))
             dns=input('Trusted upstream DNS server IP(s), comma separated: '+('['+old_dns+'] ' if old_dns else '')).strip() or old_dns
-            if not dns: return None
+            if not dns or dns.lower()=='q': return None
             try:
                 servers=[ipaddress.IPv4Address(x.strip()) for x in dns.split(',')]
                 if not 1<=len(servers)<=3 or len(set(servers))!=len(servers) or any(a.is_unspecified or a.is_loopback or a.is_multicast or a.is_link_local or a.is_reserved or a in address.network for a in servers): raise ValueError
