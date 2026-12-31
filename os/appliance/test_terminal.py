@@ -42,3 +42,4 @@ class KeyboardTests(unittest.TestCase):
     def test_blank_no_action(self): self.run_menu([b'\r'],'')
     def test_invalid_then_valid(self): self.run_menu([b'99\r',b'3\r'],'3')
     def test_quit(self): self.run_menu([b'q'],'0')
+    def test_escape_then_number(self): self.run_menu([b'\x1b[B',b'\x1b9\r'],'9')
