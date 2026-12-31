@@ -93,3 +93,12 @@ those steps pass. A failed or unavailable baseline download blocks the
 candidate; it must not weaken the baseline hash or require release-write access.
 This is not a production build, an appliance upgrade, new Proxmox or physical
 hardware evidence, VPN qualification, or authorization to install.
+
+The runner can also consume a retained, read-accessible repository artifact
+named `pr0tect-build30-verified-archive` containing the exact
+`pr0tect-os-30.iso`. The baseline SHA-256 and length are verified regardless
+of its source; a stale or renamed artifact cannot bypass the hash check.
+The first candidate CI attempt could read neither draft release (Build 29
+or Build 30). Without a readable retained archive or one of those exact
+baseline assets, the install gate remains blocked. Do not promote a draft
+release or grant the candidate workflow release-write privileges to fix it.

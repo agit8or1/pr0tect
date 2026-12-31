@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: pr0tect-management-candidate
   cancel-in-progress: true
@@ -37,15 +38,27 @@ jobs:
           set -euo pipefail
           umask 077
           if ! gh release download os-build-30 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-30.iso --dir "$RUNNER_TEMP"; then
-            echo 'Build 30 unavailable with read-only access; try the pinned Build 29 reconstruction.'
+            echo 'Build 30 release unavailable with read-only access; look for a retained verified archive from this repository.'
             rm -f "$RUNNER_TEMP/pr0tect-os-30.iso"
-            gh release download os-build-29 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-29.iso --dir "$RUNNER_TEMP"
-            printf '%s  %s\n' d02a665bb7c188583d9a31849a66d7eb0ea957846a9a600476e9a5e18e6c9693 "$RUNNER_TEMP/pr0tect-os-29.iso" | sha256sum -c
-            cat os/media30/part.* > "$RUNNER_TEMP/delta30-bundle.tar"
-            mkdir "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp"
-            tar -xf "$RUNNER_TEMP/delta30-bundle.tar" -C "$RUNNER_TEMP/build30-parts"
-            /usr/bin/python3 os/media30/restore30.py "$RUNNER_TEMP/pr0tect-os-29.iso" "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp" "$RUNNER_TEMP/pr0tect-os-30.iso"
-            rm -rf "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp" "$RUNNER_TEMP/delta30-bundle.tar" "$RUNNER_TEMP/pr0tect-os-29.iso"
+            archive_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=pr0tect-build30-verified-archive&per_page=100" --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+            if [ -n "$archive_run" ]; then
+              mkdir "$RUNNER_TEMP/baseline-archive"
+              gh run download "$archive_run" --repo "$GITHUB_REPOSITORY" --name pr0tect-build30-verified-archive --dir "$RUNNER_TEMP/baseline-archive"
+              test -f "$RUNNER_TEMP/baseline-archive/pr0tect-os-30.iso"
+              mv "$RUNNER_TEMP/baseline-archive/pr0tect-os-30.iso" "$RUNNER_TEMP/pr0tect-os-30.iso"
+            else
+              echo 'No retained archive; try the pinned Build 29 reconstruction.'
+              if ! gh release download os-build-29 --repo "$GITHUB_REPOSITORY" --pattern pr0tect-os-29.iso --dir "$RUNNER_TEMP"; then
+                echo 'Blocked: provide the exact Build 30 ISO as a read-accessible repository artifact or make one pinned baseline available to the isolated CI runner. No release-write permission is required.'
+                exit 1
+              fi
+              printf '%s  %s\n' d02a665bb7c188583d9a31849a66d7eb0ea957846a9a600476e9a5e18e6c9693 "$RUNNER_TEMP/pr0tect-os-29.iso" | sha256sum -c
+              cat os/media30/part.* > "$RUNNER_TEMP/delta30-bundle.tar"
+              mkdir "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp"
+              tar -xf "$RUNNER_TEMP/delta30-bundle.tar" -C "$RUNNER_TEMP/build30-parts"
+              /usr/bin/python3 os/media30/restore30.py "$RUNNER_TEMP/pr0tect-os-29.iso" "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp" "$RUNNER_TEMP/pr0tect-os-30.iso"
+              rm -rf "$RUNNER_TEMP/build30-parts" "$RUNNER_TEMP/build30-tmp" "$RUNNER_TEMP/delta30-bundle.tar" "$RUNNER_TEMP/pr0tect-os-29.iso"
+            fi
           fi
           printf '%s  %s\n' 21f412c0cb157e1611479ac3e06d1d323192f561f2d85e630c10bbfc77fce6a3 "$RUNNER_TEMP/pr0tect-os-30.iso" | sha256sum -c
       - name: Build and read back exact development media
