@@ -292,7 +292,7 @@ def test_offline_wizards():
         page.set_default_timeout(3000)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
-        page.evaluate("""()=>{window.ops=[];window.fixture={revision:1,uptime:10,role:'admin',mgmt:'eth0',address:'192.168.22.37/24',
+        page.evaluate("""()=>{window.ops=[];window.fixture={revision:1,uptime:10,role:'admin',managementScope:'private',mgmt:'eth0',address:'192.168.22.37/24',
             nics:['eth0','eth1'].map(name=>({name,mac:'52:54:00:00:00:0'+name.slice(-1),state:'up'})),
             inspection:{state:'Disabled'},services:{state:'Disabled',leases:[]},events:[],edge:{traffic:[]},mem:[]};
             window.fetch=async(url,r)=>{ops.push(JSON.parse(r.body).op);return {ok:true,json:async()=>fixture}}}""")
@@ -318,6 +318,10 @@ def test_offline_wizards():
         page.fill('#helpSearch','single-NIC')
         assert 'console 9' in page.inner_text('#helpResults')
         page.click('#closeHelp');go(page,'setup')
+        page.evaluate("fixture.managementScope='wan-recovery';render(fixture)")
+        page.click('#wizard-network');assert not page.is_visible('#guide')
+        assert 'private administrator' in page.inner_text('#notice')
+        page.evaluate("fixture.managementScope='private';render(fixture)")
         page.click('#wizard-network');page.click('#guideNext')
         assert 'different adapters' in page.inner_text('#guideError')
         page.select_option('#guided-wan','eth1');page.click('#guideNext')

@@ -4,6 +4,8 @@ on:
     branches: [dev/rc1-operator-experience-33]
     paths:
       - 'os/appliance/dashboard.html'
+      - 'os/appliance/test_dashboard.py'
+      - 'os/appliance/test_task_views.py'
       - 'os/appliance/test_safe_review.py'
       - 'os/appliance/test_safe_review.js'
       - '.github/workflows/safe-review39.yml'
