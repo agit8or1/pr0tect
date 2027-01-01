@@ -7,7 +7,7 @@ import threat
 
 FIXTURE={
  'revision':1,'uptime':120,'mgmt':'eth0','address':'192.168.10.1/24','managementScope':'private',
- 'role':'admin','forward':True,'nics':[{'name':'eth0','mac':'52:54:00:00:00:01','state':'up','rx_bytes':8000000,'tx_bytes':2000000},{'name':'eth1','mac':'52:54:00:00:00:02','state':'up','rx_bytes':14000000,'tx_bytes':3300000}],
+ 'role':'admin','updateTrust':{'sha256':'a'*64},'forward':True,'nics':[{'name':'eth0','mac':'52:54:00:00:00:01','state':'up','rx_bytes':8000000,'tx_bytes':2000000},{'name':'eth1','mac':'52:54:00:00:00:02','state':'up','rx_bytes':14000000,'tx_bytes':3300000}],
  'config':{'wan':'eth1','lan':'eth0','wanIP':'192.0.2.2/24','gateway':'192.0.2.1','lanIP':'192.168.10.1/24','nat':True,'rules':[],'forwards':[],
            'advanced':{'ipBlock':{'mode':'block','ingress':['198.51.100.0/24'],'egress':[]}}},
  'edge':{'traffic':[],'reputationEvents':['p0rep-ingress-log IN=eth1 SRC=198.51.100.10 DST=192.0.2.2 PROTO=TCP','p0rep-egress-block OUT=eth1 SRC=192.168.10.2 DST=203.0.113.5 PROTO=UDP','unrelated entry']},
@@ -116,7 +116,7 @@ class BrowserTest(unittest.TestCase):
             assert page.evaluate('read().advanced.ipBlock')=={'mode':'log','ingress':['198.51.100.0/24'],'egress':['203.0.113.11/32']}
             assert page.evaluate('fixture.config.advanced.ipBlock.mode')=='block'
             assert page.evaluate('ops')==['state']
-            page.click('#goupdates');page.click('#githubUpdate')
+            page.click('#goupdates');assert page.inner_text('#updateTrustFingerprint')=='a'*64;page.click('#githubUpdate')
             page.wait_for_function("document.querySelector('#githubStatus').textContent.includes('No signed stable update channel')")
             assert page.evaluate('downloadCalls.length')==2 and page.evaluate('ops')==['state']
             assert 'ISO cannot be used' in page.inner_text('#githubStatus')
