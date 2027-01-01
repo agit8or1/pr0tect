@@ -1674,11 +1674,20 @@ function wizardPrivateSubnet(n){
 function wizardUnicastPeer(n){
  return n!==null&&n!==0&&n<3758096384&&Math.floor(n/16777216)!==127&&Math.floor(n/65536)!==43518
 }
+function wizardForwardConflict(ports){
+ return Array.from($('forwards').children).some(row=>ports.includes(Number(row.querySelector('[data-key="external"]')?.value)))
+}
 function guideCheck(){
  const v=values;
  if(flow==='wireguard'){
   const n=wizardSubnet(v.wgIP),p=wizardIP(v.peerIP);
   if(!wizardPrivateSubnet(n)||!Number.isInteger(+v.wgPort)||+v.wgPort<1||+v.wgPort>65535)return 'Use a private tunnel host/prefix and a UDP port from 1 to 65535.';
+  const port=Number(v.wgPort);
+  if([53,67,68,8443].includes(port)||wizardForwardConflict([port])||$('ovOn').checked&&port===1194||$('ikeOn').checked&&[500,4500].includes(port))return 'Choose another UDP port: this port is reserved or used by an existing mapping or tunnel.';
+  for(const row of $('peers').children){
+   const address=wizardIP(row.querySelector('[data-key="address"]')?.value.trim()||'');
+   if(address===null||address<=n.start||address>=n.end||address===n.ip)return 'The new tunnel subnet would invalidate an existing peer. Edit the existing peer or keep its subnet.';
+  }
   if(step&&(!/^[A-Za-z0-9+/]{43}=$/.test(v.peerKey)||p===null||p<=n.start||p>=n.end||p===n.ip))return 'Enter the public key and a separate peer host in this subnet.';
   if(step){
    for(const row of $('peers').children){
@@ -1688,6 +1697,9 @@ function guideCheck(){
    }
   }
  }else if(flow==='openvpn'||flow==='ipsec'){
+  const ports=flow==='openvpn'?[1194]:[500,4500];
+  if($('backups').children.length||$('paths').children.length)return 'Fixed-peer tunnels require a single WAN without policy routes. Review Network routes before configuring this tunnel.';
+  if(wizardForwardConflict(ports)||$('wgEnabled').checked&&ports.includes(Number($('wgPort').value)))return 'A required UDP port is already used by a mapping or WireGuard. Resolve that conflict before configuring this tunnel.';
   const peer=wizardIP(v.ovHost||v.ikeHost||''),wan=wizardIP($('wanIP').value.split('/')[0]);
   if(!wizardUnicastPeer(peer)||peer===wan)return 'Enter a distinct remote unicast WAN IPv4 address.';
   const addr=v.ovIP||v.ikeIP||'',n=wizardSubnet(addr);
