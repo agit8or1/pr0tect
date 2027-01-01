@@ -1570,9 +1570,9 @@ const flows={
  reputation:[['Choose a policy','ipBlockMode','Start with Observe to check matches before enforcing.'],['Choose addresses','ipBlockIngress ipBlockEgress','Enter one IPv4 address or CIDR per line. The lists apply to every WAN.']]
 };
 let flow,step,values,revisionAtStart;
-function guideAllowed(){return state&&state.role==='admin'&&state.managementScope!=='wan-recovery'&&!until&&!busy}
+function guideAllowed(){return state&&state.role==='admin'&&state.managementScope==='private'&&!state.systemTrial&&!state.remaining&&!until&&!busy}
 function openFlow(name){
- if(!guideAllowed()){txt('notice','Wait for refresh or trial completion and use a private administrator session.');return}
+ if(!guideAllowed()){txt('notice','Use a private administrator session and finish any network or firmware trial before opening a wizard.');return}
  if(name==='network'&&state.nics.length<2){$('openHelp').click();$('helpSearch').value='single-NIC';searchManual();return}
  if(name!=='network'&&!$('enabled').checked){txt('notice','Set up WAN and LAN in the network wizard first.');return}
  flow=name;step=0;revisionAtStart=revision;values={};
@@ -1670,6 +1670,13 @@ function guideCheck(){
   const n=wizardSubnet(v.wgIP),p=wizardIP(v.peerIP);
   if(!n||!Number.isInteger(+v.wgPort)||+v.wgPort<1||+v.wgPort>65535)return 'Check the address, prefix and port.';
   if(step&&(!/^[A-Za-z0-9+/]{43}=$/.test(v.peerKey)||p===null||p<=n.start||p>=n.end||p===n.ip))return 'Enter the public key and a separate peer host in this subnet.';
+  if(step){
+   for(const row of $('peers').children){
+    if(row.querySelector('[data-key="public"]')?.value.trim()===v.peerKey)return 'This public key is already in the peer draft. Edit the existing peer instead.';
+    const address=wizardIP(row.querySelector('[data-key="address"]')?.value.trim()||'');
+    if(address===p)return 'This tunnel address is already assigned in the peer draft. Choose another host.';
+   }
+  }
  }else if(flow==='openvpn'||flow==='ipsec'){
   if(wizardIP(v.ovHost||v.ikeHost||'')===null)return 'Enter the remote WAN IPv4 address.';
   const addr=v.ovIP||v.ikeIP||'';
