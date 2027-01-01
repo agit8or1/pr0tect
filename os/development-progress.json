@@ -1,0 +1,455 @@
+{
+  "schema": 1,
+  "asOf": "2027-01-01",
+  "qualifiedBuild": 40,
+  "imageChecks": {
+    "passed": 8,
+    "total": 8,
+    "evidence": "appliance/BUILD-40.md"
+  },
+  "historicalGateway": {
+    "verified": 95,
+    "total": 103,
+    "asOf": "2026-12-15",
+    "evidence": "../docs/TEST_READINESS.md"
+  },
+  "phases": [
+    {
+      "id": "P01",
+      "title": "Management and networking",
+      "tasks": [
+        {
+          "id": "P01-01",
+          "title": "Private HTTPS login, certificate fingerprint, TLS 1.2/1.3 and legacy rejection",
+          "state": "verified",
+          "next": "Maintain exact-image regression; actual Windows clients are separate gates.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53162988380"
+        },
+        {
+          "id": "P01-02",
+          "title": "Windows 10/11 Schannel, Edge and Chrome from permitted routed networks",
+          "state": "blocked",
+          "next": "Build 40 Windows 10 TLS 1.2 headers and small response arrived, but full login stalled on a reduced-MTU route. Routed source tests reproduced the timeout and both scoped PMTU feedback and MSS correction restored complete authenticated HTTPS. Build 41 installed-image and actual Windows 10/11 browser verification remain pending.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53182010056"
+        },
+        {
+          "id": "P01-03",
+          "title": "Dual-NIC DHCP/static setup, rollback and cold-boot persistence",
+          "state": "verified",
+          "next": "Maintain both BIOS and UEFI regression.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997672"
+        },
+        {
+          "id": "P01-04",
+          "title": "Management binding and access policy",
+          "state": "partial",
+          "next": "Complete shared/dedicated/VLAN/VPN listeners, aliases/CIDRs, explicit WAN MFA/expiry, SSH controls, lockout diagnostics and audit.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P01-05",
+          "title": "Advanced interfaces",
+          "state": "open",
+          "next": "Implement OPT, interface groups/descriptions, IPv6/PD, PPPoE, MTU/MSS/MAC, arbitrary VLAN parents, bridges, LACP, VIP, per-zone services and live graph/error evidence.",
+          "evidence": "RC1-SCOPE.md"
+        }
+      ]
+    },
+    {
+      "id": "P02",
+      "title": "Installer, console and operator UI",
+      "tasks": [
+        {
+          "id": "P02-01",
+          "title": "Optical installation and slot/disk readback",
+          "state": "verified",
+          "next": "Keep BIOS and non-Secure-Boot UEFI evidence current.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53162988380"
+        },
+        {
+          "id": "P02-02",
+          "title": "Installer consent, nonblank disk refusal and cancellation",
+          "state": "verified",
+          "next": "Maintain eight exact-image safety cases.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997701"
+        },
+        {
+          "id": "P02-03",
+          "title": "Default VGA console, enrollment and keyboard/menu navigation",
+          "state": "verified",
+          "next": "Maintain both firmware paths and clean shutdown.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997751"
+        },
+        {
+          "id": "P02-04",
+          "title": "Dashboard and navigation",
+          "state": "partial",
+          "next": "Complete accessible sidebar, search, recents, breadcrumbs, per-user layouts, NOC views, drilldowns, filters and responsive workflow.",
+          "evidence": "appliance/BUILD-40.md"
+        },
+        {
+          "id": "P02-05",
+          "title": "First-run and service configuration wizards",
+          "state": "partial",
+          "next": "Complete coherent console/web guided setup, destination verification, retry, tooltips and all VPN/service flows; conduct human usability review.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P02-06",
+          "title": "Real telemetry and operator incident workflow",
+          "state": "partial",
+          "next": "Complete uptime, temperature, storage, CPU/RAM, WAN latency/jitter/loss, topology, talkers, apps, devices, evidence-linked threats and unknown/stale states.",
+          "evidence": "ROADMAP.md"
+        },
+        {
+          "id": "P02-07",
+          "title": "Accessibility and task-based UI acceptance",
+          "state": "open",
+          "next": "Test keyboard, screen readers, 200% zoom, 390/1366/1920 widths, both themes, alert-to-policy drilldown and recovery.",
+          "evidence": "RC1.md"
+        }
+      ]
+    },
+    {
+      "id": "P03",
+      "title": "Firewall, NAT and policy",
+      "tasks": [
+        {
+          "id": "P03-01",
+          "title": "IPv4 default-deny, NAT and blacklist observe/block/restore packets",
+          "state": "verified",
+          "next": "Maintain independent endpoint receipts and exact-image regression.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997730"
+        },
+        {
+          "id": "P03-02",
+          "title": "Rules and aliases",
+          "state": "partial",
+          "next": "Complete floating/interface rules, reorder/clone/move/bulk, labels, FQDN/URL/port aliases, negation, schedules, policy routing, state limits and counters.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P03-03",
+          "title": "NAT and multi-WAN routing",
+          "state": "partial",
+          "next": "Complete outbound modes, linked forwards, 1:1, reflection, static ports, SNAT/DNAT, gateway groups and multi-WAN behavior.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P03-04",
+          "title": "Policy evidence and IPv6 parity",
+          "state": "open",
+          "next": "Persistent rule identities/revisions, shadow/conflict diagnostics, packet explanation, retained diffs and independent IPv6 allowed/denied flows.",
+          "evidence": "RC1-SCOPE.md"
+        }
+      ]
+    },
+    {
+      "id": "P04",
+      "title": "Suricata and threat intelligence",
+      "tasks": [
+        {
+          "id": "P04-01",
+          "title": "Offline source catalog and reviewed protection UI",
+          "state": "partial",
+          "next": "Complete live source health, categories, sync/failure/expiry, real policy enforcement and operator evidence.",
+          "evidence": "appliance/BUILD-40.md"
+        },
+        {
+          "id": "P04-02",
+          "title": "Suricata IDS/inline IPS",
+          "state": "partial",
+          "next": "Complete per-interface IPS, presets and custom ET/local sources, SID controls, variables, suppression, thresholds, performance, versioned updates and benign/false-positive tests.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P04-03",
+          "title": "Threat feed ingestion and scheduled synchronization",
+          "state": "open",
+          "next": "Complete authenticated/manual/scheduled feeds, credentials, licensing, dedup, freshness, expiry, exceptions and last-good restore for requested providers and custom sources.",
+          "evidence": "RC1-SCOPE.md"
+        },
+        {
+          "id": "P04-04",
+          "title": "GeoIP and reputation enforcement",
+          "state": "partial",
+          "next": "Build40 verified blacklist packets; add GeoIP country map/list, v4/v6 direction/interface enforcement, observed coverage and safe restore.",
+          "evidence": "appliance/BUILD-40.md"
+        }
+      ]
+    },
+    {
+      "id": "P05",
+      "title": "Monitoring, diagnostics and reporting",
+      "tasks": [
+        {
+          "id": "P05-01",
+          "title": "Private source report import and persistence",
+          "state": "verified",
+          "next": "Maintain viewer/origin denial, conflict handling and cold-boot persistence.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997934"
+        },
+        {
+          "id": "P05-02",
+          "title": "Continuous monitoring and persistent events",
+          "state": "partial",
+          "next": "Implement independent sampling, retention, searchable event/audit store, dedup, severity and escalation.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P05-03",
+          "title": "Reports and notifications",
+          "state": "open",
+          "next": "CSV/JSON/PDF schedules; SMTP, syslog, SNMP, optional authenticated webhooks/Teams/Slack/Discord. Keep others optional and test delivery safely.",
+          "evidence": "RC1-SCOPE.md"
+        },
+        {
+          "id": "P05-04",
+          "title": "Network diagnostics and support bundle",
+          "state": "partial",
+          "next": "Complete bounded ping, trace, DNS, capture, states, routes, neighbors, bandwidth, service control and redacted export.",
+          "evidence": "RC1.md"
+        }
+      ]
+    },
+    {
+      "id": "P06",
+      "title": "DNS and DHCP",
+      "tasks": [
+        {
+          "id": "P06-01",
+          "title": "Basic LAN DNS/DHCP and lease visibility",
+          "state": "partial",
+          "next": "Complete independent resolver, per-interface pools, reservations, options, relay/PXE, lease history and conflict tests.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P06-02",
+          "title": "DNS filtering and secure resolution",
+          "state": "partial",
+          "next": "Complete DNSSEC, DoT/DoH, conditional/reverse/override policies, DNSBL, cache/logging, feed freshness and upstream latency.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P06-03",
+          "title": "IPv6 DHCP and router advertisements",
+          "state": "open",
+          "next": "Implement DHCPv6, RA, PD and dual-stack allowed/denied tests.",
+          "evidence": "RC1-SCOPE.md"
+        }
+      ]
+    },
+    {
+      "id": "P07",
+      "title": "Inventory, CVEs and adaptive protection",
+      "tasks": [
+        {
+          "id": "P07-01",
+          "title": "Offline CVE reference and selective inspection",
+          "state": "partial",
+          "next": "Complete device/service/software discovery, inventory age, KEV/exposure matching, confidence and unknown coverage.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P07-02",
+          "title": "Virtual patch lifecycle",
+          "state": "open",
+          "next": "Complete preview, approvals, versioning, validation, false-positive handling, retirement, rollback and real controlled enforcement.",
+          "evidence": "RC1-SCOPE.md"
+        },
+        {
+          "id": "P07-03",
+          "title": "Optional AI-assisted review",
+          "state": "open",
+          "next": "Provider/model limits, scheduled/on-demand evidence-linked recommendations, bounded approvals, coverage and cost; forwarding independent of AI.",
+          "evidence": "RC1-SCOPE.md"
+        }
+      ]
+    },
+    {
+      "id": "P08",
+      "title": "VPN, accounts and certificates",
+      "tasks": [
+        {
+          "id": "P08-01",
+          "title": "WireGuard profiles and peer status",
+          "state": "partial",
+          "next": "Complete multiple site/remote instances, split/full routing, QR and config download, permissions, live peer stats, reconnect/revocation tests.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P08-02",
+          "title": "OpenVPN and IPsec",
+          "state": "partial",
+          "next": "Complete wizards, interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance.",
+          "evidence": "RC1-SCOPE.md"
+        },
+        {
+          "id": "P08-03",
+          "title": "Authentication and operator security",
+          "state": "partial",
+          "next": "Complete web RBAC, TOTP recovery, FIDO2, LDAP/RADIUS/Entra optional, API tokens, session management and lockout tests.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P08-04",
+          "title": "Certificate and system administration",
+          "state": "open",
+          "next": "Import/generate CA/certs, ACME auto-renewal, rotation, timezone/NTP, scheduler, storage, services and power/reset controls.",
+          "evidence": "RC1-SCOPE.md"
+        }
+      ]
+    },
+    {
+      "id": "P09",
+      "title": "Updates, backup, failsafe and OS hardening",
+      "tasks": [
+        {
+          "id": "P09-01",
+          "title": "Invalid update signature leaves installed slots unchanged",
+          "state": "verified",
+          "next": "Maintain negative update test; this does not establish positive signed upgrades.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997689"
+        },
+        {
+          "id": "P09-02",
+          "title": "GitHub and local update workflow",
+          "state": "partial",
+          "next": "Complete authenticated discovery, channels, progress, scheduling, prebackup, compatibility, notes and history; test actual success and failure.",
+          "evidence": "appliance/BUILD-40.md"
+        },
+        {
+          "id": "P09-03",
+          "title": "Signing continuity and authenticated upgrade/rollback",
+          "state": "blocked",
+          "next": "Owner-controlled signing authority, compatible signed .p0u, positive GitHub/local A/B upgrade, retained settings/MFA and rollback. Signing deferred until RC qualification.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P09-04",
+          "title": "Encrypted backups and migration",
+          "state": "partial",
+          "next": "Scheduled off-device backups, full identity-aware restore, NIC remapping, pfSense/OPNsense mapping/diffs and isolated restore verification.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P09-05",
+          "title": "Failsafe boot",
+          "state": "partial",
+          "next": "Last-known-good A/B image/config, watchdog, bounded trials, corrupt image/power-loss tests and console rescue for BIOS/UEFI.",
+          "evidence": "ROADMAP.md"
+        },
+        {
+          "id": "P09-06",
+          "title": "Failsafe configuration",
+          "state": "partial",
+          "next": "Normalized diff, stale revision rejection, connectivity checks, timed trial, audit and power-interruption recovery without unauthorized forwarding.",
+          "evidence": "ROADMAP.md"
+        },
+        {
+          "id": "P09-07",
+          "title": "OS hardening and software supply chain",
+          "state": "open",
+          "next": "Minimize privileges/packages/services, provision locked keys, SBOM, vulnerability remediation, integrity and package/provenance verification.",
+          "evidence": "ROADMAP.md"
+        }
+      ]
+    },
+    {
+      "id": "P10",
+      "title": "Gateway protection and optional integration",
+      "tasks": [
+        {
+          "id": "P10-01",
+          "title": "Reverse proxy and service wizard",
+          "state": "open",
+          "next": "Real web/nonweb forwarding, destination checks, certificates, health, traffic and enforcement visibility with isolated fixtures.",
+          "evidence": "RC1-SCOPE.md"
+        },
+        {
+          "id": "P10-02",
+          "title": "WAF and optional TLS inspection",
+          "state": "partial",
+          "next": "Complete policy/rule coverage, safe authorized TLS inspection, false positives, performance, certificate lifecycle and bypass controls.",
+          "evidence": "RC1-SCOPE.md"
+        },
+        {
+          "id": "P10-03",
+          "title": "Honeypots and defensive response",
+          "state": "open",
+          "next": "Isolated decoys, approved defensive actions, emergency stop, anomaly detection and app controls; no mock production telemetry.",
+          "evidence": "RC1-SCOPE.md"
+        },
+        {
+          "id": "P10-04",
+          "title": "Traffic shaping and QoS",
+          "state": "open",
+          "next": "Per-interface/zone/application shaping, priorities, fairness, saturation and latency evidence.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P10-05",
+          "title": "Optional fleet and MSP integrations",
+          "state": "open",
+          "next": "Private scoped enrollment, standalone tests, optional OPNMGR/ClientSt0r/rem0te and reporting/posture; no external product required.",
+          "evidence": "RC1-SCOPE.md"
+        }
+      ]
+    },
+    {
+      "id": "P11",
+      "title": "Availability and release qualification",
+      "tasks": [
+        {
+          "id": "P11-01",
+          "title": "Independent exact-image artifact re-download and trust comparison",
+          "state": "verified",
+          "next": "Maintain exact binary hash, embedded source verification and inherited trust.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997682"
+        },
+        {
+          "id": "P11-02",
+          "title": "High availability and failover",
+          "state": "partial",
+          "next": "Complete sync, quorum/fencing, split-brain, VIP/state replication, automatic failback and disaster recovery.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P11-03",
+          "title": "Performance, soak and interoperability",
+          "state": "open",
+          "next": "Dedicated multi-NIC throughput/latency, IDS/QoS/IPv6, sustained load, ISP failover, storage exhaustion and interop evidence.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P11-04",
+          "title": "Physical hardware, Secure Boot and independent review",
+          "state": "blocked",
+          "next": "Physical test systems, signed boot qualification, independent security assessor and artifact provenance; no self-approval.",
+          "evidence": "RC1.md"
+        },
+        {
+          "id": "P11-05",
+          "title": "Permanent Build 40/public ISO publication",
+          "state": "blocked",
+          "next": "GitHub release-create HTTP 403. Resolve authorized publishing access and re-download verification; keep Build 38 permanent fallback.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53174363745"
+        },
+        {
+          "id": "P11-06",
+          "title": "Public front-page download and tracker",
+          "state": "blocked",
+          "next": "README-only PR #26 has failing secret scan; independent disposition and applicable checks required. Do not bypass or merge with failed checks.",
+          "evidence": "https://github.com/agit8or1/pr0tect/pull/26"
+        },
+        {
+          "id": "P11-07",
+          "title": "Final RC1 and release acceptance",
+          "state": "open",
+          "next": "All 11 phases and exit gates, two verified builds, production signing, support/recovery docs, maintainer approval and user installation authorization.",
+          "evidence": "RC1.md"
+        }
+      ]
+    }
+  ]
+}

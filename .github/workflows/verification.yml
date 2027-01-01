@@ -24,7 +24,7 @@ jobs:
         run: |
           python -m unittest discover -s os/downloads -p 'test_download*.py'
           python -m unittest discover -s os -p 'test_preview.py'
-          (cd os/appliance && python -m unittest test_console test_operators test_edge test_isolation test_production test_router test_installer test_guest_agent)
+          (cd os/appliance && python -m unittest test_console test_operators test_edge test_isolation test_production test_router test_installer test_guest_agent test_expanded)
 
   live-wizard:
     runs-on: ubuntu-24.04
@@ -45,6 +45,8 @@ jobs:
           export LAB_CHROMIUM="$(command -v google-chrome)"
           test -x "$LAB_CHROMIUM"
           python test_dashboard.py
+          python test_update34.py
+          python test_paired_update.py
           python test_import.py
           python test_offline.py
       - name: Exercise private setup, HTTPS rules and certificate replacement on loopback

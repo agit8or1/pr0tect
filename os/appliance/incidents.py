@@ -1,19 +1,31 @@
 """Local management alerts. Keep open conditions separate from bounded history."""
 import time
+import storage
 
 
 class Incidents:
-    def __init__(self):
+    def __init__(self, path=None):
         self.active = {}
-        self.history = []
-        self.serial = 0
+        self.path = path
+        self.history = storage.read_history(path) if path else []
+        self.serial = max((item["id"] for item in self.history),default=0)
+        self.persistence_error = False
         self.last_ids = None
 
     def event(self, message, level='info'):
         self.serial += 1
-        item = dict(id=self.serial, at=int(time.time()), level=level, message=message, ack=None)
+        item = dict(id=self.serial, at=int(time.time()), level=level, message=message[:500], ack=None)
         self.history = [item] + self.history[:63]
+        self.save()
         return item
+
+    def save(self):
+        if self.path:
+            try:
+                storage.write_history(self.path,self.history)
+                self.persistence_error=False
+            except (OSError,ValueError):
+                self.persistence_error=True
 
     def acknowledge(self, number, actor):
         for item in [*self.active.values(), *self.history]:
@@ -63,4 +75,4 @@ class Incidents:
         if sightings and sightings[-1] != self.last_ids:
             self.last_ids = sightings[-1]
             self.event('Suricata · ' + sightings[-1][-1], 'warning')
-        return dict(open=list(self.active.values()), history=self.history, memory=usage)
+        return dict(open=list(self.active.values()), history=self.history, memory=usage,persistenceError=self.persistence_error)

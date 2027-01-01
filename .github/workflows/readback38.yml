@@ -1,0 +1,73 @@
+name: Independent Build 38 GitHub readback
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/readback38.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  readback:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0d8c46d5a04f92911ec3c2af81713966461eacaa
+          persist-credentials: false
+      - name: Re-download the published binary, checksum and prior trust baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18383704509/zip" > candidate.download
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18384266630/zip" > checksum.download
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18381182765/zip" > baseline.download
+          python3 - <<'PY'
+          import shutil,zipfile
+          from pathlib import Path
+          for source,name,size in [
+              ('candidate.download','pr0tect-os-38.iso',922943488),
+              ('checksum.download','SHA256SUMS-38',84),
+              ('baseline.download','pr0tect-os-37.iso',806092800)]:
+              if zipfile.is_zipfile(source):
+                  with zipfile.ZipFile(source) as z:
+                      assert z.namelist()==[name]
+                      assert z.infolist()[0].file_size==size
+                      with z.open(name) as src,open(name,'xb') as out:
+                          shutil.copyfileobj(src,out)
+                  Path(source).unlink()
+              else:
+                  shutil.move(source,name)
+              assert Path(name).stat().st_size==size
+          assert Path('SHA256SUMS-38').read_text()=='aef172fc453cf57f6dde7934d569380051bf0a902248e22968a8bbd944ff016d  pr0tect-os-38.iso\n'
+          PY
+          sha256sum -c SHA256SUMS-38
+          echo '9a2f3c8094fe7780b003a0910da1b09c10c4ab1b1d1ec8e71171398a0b0835b6  pr0tect-os-37.iso' | sha256sum -c -
+          echo 'PASS independently downloaded both ISO binaries and checksum'
+      - name: Verify candidate embedded source and unchanged update trust
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorriso mtools cpio
+          cd "$RUNNER_TEMP"
+          for version in 37 38; do
+            mkdir "b$version"
+            cd "b$version"
+            xorriso -osirrox on -indev "../pr0tect-os-$version.iso" -extract /boot/disk.gz disk.gz
+            gzip -dc disk.gz > disk.raw
+            mcopy -i disk.raw@@1048576 ::/A/initrd initrd
+            gzip -dc initrd | cpio --no-absolute-filenames -id trust.pem version dashboard.html threat.py operators.py
+            test "$(cat version)" = "$version"
+            rm disk.raw disk.gz initrd
+            cd ..
+          done
+          cmp b37/trust.pem b38/trust.pem
+          for item in dashboard.html threat.py operators.py; do
+            cmp "b38/$item" "$GITHUB_WORKSPACE/os/appliance/$item"
+          done
+          openssl pkey -pubin -in b38/trust.pem -outform DER | sha256sum
+          echo 'PASS exact version, three source files, inherited trust unchanged'

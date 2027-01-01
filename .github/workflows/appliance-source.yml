@@ -1,0 +1,26 @@
+name: Appliance source regression (no signing)
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths:
+      - 'os/appliance/**'
+      - '.github/workflows/appliance-source.yml'
+  pull_request:
+    paths:
+      - 'os/appliance/**'
+      - '.github/workflows/appliance-source.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify source syntax and isolated tunnel/management regressions
+        working-directory: os/appliance
+        run: |
+          python3 -m py_compile tunnels.py edge.py lab34.py test_tunnels.py
+          python3 -m unittest -v test_tunnels test_edge test_ui

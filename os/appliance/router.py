@@ -1,4 +1,5 @@
-"""Build 17 IPv4 router. Only the supervisor applies generated commands."""
+"""IPv4 router. Only the supervisor applies generated commands."""
+import storage, threat
 import ipaddress as ip
 import json
 import os
@@ -14,11 +15,46 @@ SYS = Path('/sys/class/net')
 FLAG = Path('/proc/sys/net/ipv4/ip_forward')
 FILE = Path('/boot/router.json')
 PRIVATE = [ip.IPv4Network(x) for x in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')]
+MANAGEMENT_PRIVATE = (*PRIVATE, ip.IPv4Network('100.64.0.0/10'))
+
+
+def attr(path):
+    try: return path.read_text().strip()
+    except OSError: return None
+
+
+def physical_name(name):
+    # Restrict names passed to nft/ip; allow predictable kernel NIC names.
+    return re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,14}', name) is not None and name != 'lo'
 
 
 def ports():
-    return {p.name:(p/'address').read_text().strip() for p in SYS.iterdir()
-            if re.fullmatch('eth[0-9]+', p.name)}
+    return {p.name: mac for p in SYS.glob("*")
+            if physical_name(p.name) and (p/'device').exists()
+            and attr(p/'type') == '1'
+            and (mac := attr(p/'address')) and re.fullmatch(r'(?:[0-9a-f]{2}:){5}[0-9a-f]{2}',mac)}
+
+
+def hardware_inventory():
+    controllers=[]
+    for p in sorted(Path('/sys/bus/pci/devices').glob('*')):
+        cls=attr(p/'class')
+        if not cls or not cls.startswith('0x02'): continue
+        driver=p/'driver'
+        # Virtio NICs can sit below a transport rather than directly under PCI.
+        names=[n.name for n in SYS.glob("*") if (n/'device').exists()
+               and p.name in (n/'device').resolve().parts]
+        controllers.append(dict(pci=p.name,vendor=attr(p/'vendor'),device=attr(p/'device'),
+                                driver=driver.resolve().name if driver.exists() else None,
+                                interfaces=sorted(names)))
+    disks=[]
+    for p in sorted(Path('/sys/block').glob('*')):
+        if not (p/'device').exists() or p.name.startswith(('loop','ram','sr')): continue
+        size=attr(p/'size')
+        disks.append(dict(name=p.name,model=attr(p/'device/model'),bytes=int(size)*512 if size and size.isdecimal() else None))
+    return dict(controllers=controllers,disks=disks,platform=guest_agent.dmi(),
+                cpu=os.cpu_count(), memory=attr(Path('/proc/meminfo')).splitlines()[0])
+
 
 
 def interface_inventory():
@@ -45,7 +81,18 @@ def interface_inventory():
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         pass
     stats = ('rx_bytes', 'tx_bytes', 'rx_errors', 'tx_errors', 'rx_dropped', 'tx_dropped')
-    return [dict(name=name, mac=mac, state=attr(SYS/name/'operstate') or 'unknown',
+    def details(name):
+        path=SYS/name
+        flags=attr(path/'flags')
+        up=bool(int(flags,16)&1) if flags else False
+        carrier=number(path/'carrier') if up else None
+        device=path/'device'
+        driver=device/'driver'
+        return dict(adminUp=up,carrier=carrier,
+                    driver=driver.resolve().name if driver.exists() else None,
+                    state=attr(path/'operstate') or 'unknown',
+                    linkStatus=('Admin down' if not up else 'Link up' if carrier==1 else 'No carrier' if carrier==0 else attr(path/'operstate') or 'unknown'))
+    return [dict(name=name, mac=mac, **details(name),
                  ipv4=current.get(name), speed=number(SYS/name/'speed'),
                  duplex=attr(SYS/name/'duplex'), mtu=number(SYS/name/'mtu'),
                  **{k:number(SYS/name/'statistics'/k) for k in stats})
@@ -70,6 +117,67 @@ def address(s):
             and not (a.ip.is_loopback or a.ip.is_multicast or a.ip.is_reserved or a.ip.is_unspecified),
             'Invalid interface address')
     return a
+
+
+def private_management_sources(iface):
+    """All private/VPN networks minus the directly connected management subnet."""
+    require(any(iface.network.subnet_of(n) for n in PRIVATE), 'Use a private management subnet')
+    return tuple(sorted(part for block in MANAGEMENT_PRIVATE for part in
+                        (block.address_exclude(iface.network) if iface.network.subnet_of(block) else (block,))))
+
+
+def management_route(iface, gateway, sources):
+    """Validate return paths; never create a default route or accept a public CIDR."""
+    require(type(sources) is list and all(type(value) is str for value in sources),
+            'Invalid management source networks')
+    # Legacy profiles remain deliberately restricted to their saved sources.
+    # Only the exact deterministic automatic private scope may exceed eight
+    # entries (subtraction of a /30 from a /8 requires multiple prefixes).
+    auto=private_management_sources(iface)
+    require(len(sources)<=8 or sources==list(map(str,auto)), 'Invalid management source networks')
+    require(type(gateway) is str, 'Invalid management gateway')
+    if not gateway:
+        require(not sources, 'A gateway is required for routed clients')
+        return None, ()
+    g=ip.IPv4Address(gateway)
+    require(g in iface.network and g not in (iface.ip,iface.network.network_address,iface.network.broadcast_address),
+            'Management gateway must be a different on-link host')
+    allowed=MANAGEMENT_PRIVATE
+    remote=[]
+    for value in sources:
+        require(type(value) is str,'Expected trusted IPv4 CIDR')
+        n=ip.IPv4Network(value)
+        require(any(n.subnet_of(a) for a in allowed) and not n.overlaps(iface.network)
+                and not any(n.overlaps(x) for x in remote),
+                'Use distinct off-link private or VPN CGNAT source CIDRs')
+        remote.append(n)
+    require(remote,'Routed management requires private source networks; save again in guided setup')
+    return g,tuple(remote)
+
+
+def wan_admin_source(value):
+    require(type(value) is str,'Enter administrator source IPv4')
+    source=ip.IPv4Network(value if '/' in value else value+'/32')
+    require(source.prefixlen==32 and not (source.network_address.is_unspecified or
+            source.network_address.is_loopback or source.network_address.is_multicast or
+            source.network_address.is_link_local or source.network_address.is_reserved),
+            'WAN temporary access requires one usable administrator IPv4 (/32)')
+    return source
+
+
+def wan_management(mgmt):
+    return bool(mgmt and len(mgmt)>3 and mgmt[3]=='wan')
+
+
+def mgmt_sources(mgmt):
+    if wan_management(mgmt): return mgmt[2]
+    remote=mgmt[2] if len(mgmt)>2 else ()
+    if remote and remote==private_management_sources(mgmt[1]):
+        # The automatic scope plus the local subnet covers these four ranges.
+        # Render a compact equivalent ingress/egress rule set. Return routes
+        # still exclude the on-link subnet to avoid diverting local traffic.
+        return MANAGEMENT_PRIVATE
+    return (mgmt[1].network,)+remote
 
 
 def links(c):
@@ -106,7 +214,8 @@ def validate(c, nics, mgmt=None):
     require(c['macs']=={i:nics[i] for i in devices} and len({nics[i] for i in devices})==len(devices),
             'Interface identity changed')
     if mgmt:
-        m,addr=mgmt
+        require(not wan_management(mgmt),'Change network settings from private LAN or local console')
+        m,addr=mgmt[:2]
         parent=m.split('.')[0]
         require(parent not in devices[1:], 'Management cannot use a WAN or a WAN trunk')
         if m==l:
@@ -114,6 +223,10 @@ def validate(c, nics, mgmt=None):
         else:
             require(all(not x.overlaps(addr.network) for x in networks),'Management subnet overlaps data interface')
     edge.validate(c,networks,mgmt)
+    if mgmt and len(mgmt)>2:
+        for remote in mgmt[2]:
+            require(not any(remote.overlaps(x) for x in networks) and not any(remote.overlaps(address(z[1]).network) for z in edge.zones(c).values()),
+                    "Routed management sources overlap a configured network. Use the local console for interface changes.")
     routes=c.get('static',[])
     require(type(routes) is list and len(routes)<=32,'At most 32 static routes')
     seen=set()
@@ -125,7 +238,7 @@ def validate(c, nics, mgmt=None):
         dst=ip.IPv4Network(row['dest'])
         via=ip.IPv4Address(row['via'])
         require(dst not in seen and dst.prefixlen and all(not dst.overlaps(n) for n in networks)
-                and (not mgmt or not dst.overlaps(mgmt[1].network)), 'Overlapping or duplicate route')
+                and (not mgmt or all(not dst.overlaps(n) for n in mgmt_sources(mgmt))), 'Overlapping or duplicate route')
         require(via in networks[idx] and via not in (networks[idx].network_address,networks[idx].broadcast_address,
                 address(links(c)[idx-1]['address']).ip),'Static next hop must be on link')
         seen.add(dst)
@@ -173,13 +286,26 @@ def policy(c, mgmt, bootstrap=None, offline=False):
     for chain in ('input','output','forward'):
         lines.append(f'add chain inet protect {chain} {{ type filter hook {chain} priority 0; policy drop; }}')
     if mgmt:
-        n,a=mgmt
-        require(re.fullmatch(r'eth[0-9]+(?:[.][0-9]{1,4})?',n),'Invalid NIC')
-        rule('input',f'iifname "{n}" ip saddr {a.network} ip daddr {a.ip} tcp dport 8443 ct state new,established counter accept')
-        rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {a.network} tcp sport 8443 ct state established counter accept')
+        n,a=mgmt[:2]
+        require(physical_name(n.split('.')[0]) and ('.' not in n or re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,14}\.[1-9][0-9]{0,3}',n)),'Invalid NIC')
+        if wan_management(mgmt):
+            require(len(mgmt[2])==1 and wan_admin_source(str(mgmt[2][0]))==mgmt[2][0],'WAN recovery requires a single trusted client')
+        for source in mgmt_sources(mgmt):
+            rule('input',f'iifname "{n}" ip saddr {source} ip daddr {a.ip} tcp dport 8443 ct state new,established counter accept')
+            rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {source} tcp sport 8443 ct state established counter accept')
+            # A router on the path may report a smaller MTU from a different
+            # address than the client. Allow only conntrack-related IPv4 PTB
+            # for this exact authorized management flow, not general ICMP.
+            rule('input',f'iifname "{n}" ip daddr {a.ip} icmp type destination-unreachable icmp code 4 ct state related ct protocol tcp ct original ip saddr {source} ct original ip daddr {a.ip} ct original proto-dst 8443 counter accept')
+            if not wan_management(mgmt):
+                rule('input',f'iifname "{n}" ip saddr {source} ip daddr {a.ip} icmp type echo-request limit rate 5/second counter accept')
+                rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {source} icmp type echo-reply ct state established counter accept')
     if bootstrap:
         edge.dhcp_rules(bootstrap,rule)
     if c:
+        if not offline:
+            if c.get('advanced',{}).get('dhcpWAN'): edge.dhcp_rules(c,rule)
+            edge.reputation(c,rule,lines,links(c))
         lan.policy(c,rule)
         if offline:
             rule('forward','counter drop')
@@ -331,7 +457,7 @@ class Router:
                     # Do not activate advanced policy on an incomplete WAN.
                     a=c.get('advanced',{})
                     if c.get('backups') or c.get('static') or any(a.get(k) for k in
-                        ('vlans','vpn','paths','probes','weights','inspect')):
+                        ('vlans','vpn','openvpn','ipsec','paths','probes','weights','inspect')):
                         raise
                     self.wan_pending=True
                     ipcmd('link','set',c['wan'],'down')
@@ -401,8 +527,8 @@ class Router:
         agent=getattr(self,'guest',None)
         platform=guest_agent.dmi()
         platform['agent']='Read-only agent running' if agent is not None and agent.poll() is None else 'Channel detected; agent unavailable' if guest_agent.channel() else 'No guest agent channel'
-        return dict(platform=platform,neighbors=sensor.inventory(self.live),software=Path('/software').read_text().splitlines(),edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
-                    mgmt=self.mgmt[0],address=str(self.mgmt[1]),wanPending=self.wan_pending,forward=FLAG.read_text().strip()=='1',
+        return dict(storage=storage.status(),threat=threat.status(),platform=platform,hardware=hardware_inventory(),neighbors=sensor.inventory(self.live),software=Path('/software').read_text().splitlines(),edge=edge.report(self.live),inspection=sensor.report(self.live,self.ids),services=lan.status(self.service,self.live),health=health(),config=self.live,revision=self.revision,events=self.events,nics=devices,
+                    mgmt=self.mgmt[0],address=str(self.mgmt[1]),managementSources=[str(n) for n in mgmt_sources(self.mgmt)],managementScope='wan-recovery' if wan_management(self.mgmt) else 'private',wanPending=self.wan_pending,forward=FLAG.read_text().strip()=='1',
                     remaining=max(0,int(self.until-time.monotonic()+0.99)),
                     routes=read('/usr/bin/ip','route'),policy=read('nft','-n','list','table','inet','protect'),
                     uptime=int(float(Path('/proc/uptime').read_text().split()[0])),

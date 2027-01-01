@@ -91,3 +91,49 @@ class EdgeTests(unittest.TestCase):
         x['catalog'][0]['id']='bad";'
         with self.assertRaises(ValueError):
             router.validate(self.c,self.nics)
+
+class ReputationTests(unittest.TestCase):
+    setUp=EdgeTests.setUp
+    def test_reputation_rule_order_and_scope(self):
+        self.a['ipBlock']=dict(mode='block',ingress=['198.51.100.0/24'],egress=['203.0.113.10/32'])
+        router.validate(self.c,self.nics)
+        p=router.policy(self.c,None)
+        self.assertIn('add set inet protect rep_ingress',p)
+        self.assertIn('iifname "eth1" ip saddr @rep_ingress counter drop',p)
+        self.assertIn('oifname "eth1" ip daddr @rep_egress counter drop',p)
+        self.assertNotIn('iifname "eth2" ip saddr @rep_ingress',p)
+        self.assertLess(p.index('@rep_ingress counter drop'),p.index('ct state established,related counter accept'))
+        self.a['ipBlock']['mode']='log'
+        p=router.policy(self.c,None)
+        self.assertIn('p0rep-ingress-log',p)
+        self.assertNotIn('@rep_ingress counter drop',p)
+        self.assertNotIn('rep_ingress',router.policy(self.c,None,offline=True))
+
+    def test_invalid_reputation(self):
+        for value in ({'mode':'garbage','ingress':['192.0.2.0/24'],'egress':[]},
+                      {'mode':'block','ingress':['0.0.0.0/0'],'egress':[]},
+                      {'mode':'block','ingress':['0.0.0.0/1','128.0.0.0/1'],'egress':[]},
+                      {'mode':'block','ingress':['192.0.2.0/24;accept'],'egress':[]},
+                      {'mode':'block','ingress':[],'egress':[]}):
+            self.a['ipBlock']=value
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                router.validate(self.c,self.nics)
+
+
+class WireGuardPeerTelemetry(unittest.TestCase):
+    peers = [dict(public='peerA',address='172.18.1.2'),dict(public='peerB',address='172.18.1.3')]
+    def test_configured_only_and_no_fabricated_counters(self):
+        result=edge.wireguard_peer_status(self.peers,'peerA 999\npeerB 0\nrogue 999','peerA 12 34\nrogue 1 2',1000)
+        self.assertEqual(result,[dict(publicKey='peerA',address='172.18.1.2',lastHandshake=999,rx=12,tx=34),
+                                 dict(publicKey='peerB',address='172.18.1.3',lastHandshake=0,rx=None,tx=None)])
+    def test_malformed_duplicate_future_and_overflow(self):
+        result=edge.wireguard_peer_status(self.peers,'peerA 999\npeerA 998\npeerB 1301',
+                                           'peerA -1 8\npeerB 18446744073709551616 0',1000)
+        for peer in result:
+            self.assertIsNone(peer['lastHandshake'])
+            self.assertIsNone(peer['rx'])
+            self.assertIsNone(peer['tx'])
+    def test_unavailable_keeps_configured_peers(self):
+        result=edge.wireguard_peer_status(self.peers,'','x'*65537,1000)
+        self.assertEqual(len(result),2)
+        self.assertTrue(all(p['lastHandshake'] is None and p['rx'] is None and p['tx'] is None for p in result))

@@ -1,5 +1,56 @@
 # pr0tect OS · Isolated lab development
 
+## Management HTTPS compatibility (Build 40)
+
+The management listener supports TLS 1.3 and modern TLS 1.2 with ephemeral ECDHE and AES-GCM. TLS 1.0, TLS 1.1 and TLS 1.2 CBC suites are rejected. Windows 10's Schannel does not support TLS 1.3, so older TLS-1.3-only builds can fail before the sign-in page with `SEC_E_ILLEGAL_MESSAGE`. Use the complete `https://<management-address>:8443/` URL displayed by console option 3 and verify the certificate fingerprint before entering credentials. A successful TCP test only establishes port reachability; TLS and sign-in must also succeed. The console prints up to three handshake failure reasons per session without recording client addresses or payloads. On modern clients, a reset can also indicate an intermediary or listener issue; the Windows 10 explanation does not establish the cause for Windows 11. Build 40 includes this change. Existing installed images are unchanged; WAN access rules, certificate validation and update signature checks remain intact. Actual Windows client qualification remains open.
+
+### Routed management response timeout — development correction
+
+A Windows 10 target client completed TLS 1.2 and received HTTP 200 headers, but the login body timed out. A small HTTP 404 response arrived in full; IPv4 DF probes succeeded at 1,400 bytes and reported fragmentation at 1,500 bytes. This establishes a reduced path MTU and is consistent with a management-path PMTU blackhole, not a failed TLS negotiation. The exact dropping hop is not established.
+
+The next candidate source limits the dedicated Linux IPv4 management listener's TCP MSS to 1,200 bytes before listen, permits only conntrack-related ICMP fragmentation-needed feedback matching an authorized TCP 8443 management flow, and retains existing management source scope, authentication, TLS, forwarding and update trust. This is not a global interface MTU change. [Routed namespace regression](https://github.com/agit8or1/pr0tect/actions/runs/53181824565) initial run failed on test-only nftables syntax; [corrected routed regression](https://github.com/agit8or1/pr0tect/actions/runs/53182010056) passed all 26 tests and verified both recovery mechanisms. [Build 41 candidate](BUILD-41.md) is pending exact installed-image qualification. Actual Windows desktop and installed-image evidence remain required. Build 40 is unchanged. If diagnosing an existing deployment, use a small unauthenticated HTTPS request and DF pings from the client, or test on the same management LAN; never enter credentials while certificate verification is bypassed.
+
+## Build 40 — latest qualified development ISO (NOT RC1)
+
+**[Download pr0tect-os-40.iso](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411891732)** · [SHA256SUMS-40](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411448564) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53164997682)
+
+Size: 1,039,859,712 bytes (991.7 MiB). SHA-256: `4d736bf839c5bb17592a3c12162095e1f4b1259f396868eab1832a48c75c87d9`. GitHub sign-in required; artifacts expire April 1, 2027 UTC. All eight exact-image qualification workflows passed. [Permanent publication](https://github.com/agit8or1/pr0tect/actions/runs/53174363745) failed at GitHub release creation (HTTP 403); no permission or signing bypass attempted. Build 38 remains the last permanent public prerelease. Unsigned development installer for **isolated disposable blank lab disks only**. No compatible signed .p0u; preserve existing installations. Not RC1 or production.
+
+[Exact source and test evidence](BUILD-40.md). Both BIOS and non-Secure-Boot UEFI passed installation, real TLS 1.2 and 1.3 HTTPS, rejection of legacy/CBC-only negotiation, desktop/mobile Chromium, dual-NIC DHCP/static rollback and cold boot, actual default-deny/NAT/blacklist traffic, VGA keyboard navigation, invalid update signature rejection, report authorization/persistence, and eight disk-safety cases. Windows 10/11 native-client testing remains an open RC1 gate. No appliance or main branch change.
+
+## Build 38 — last permanent public development prerelease (NOT RC1)
+
+**[Download pr0tect-os-38.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/pr0tect-os-38.iso)** (922,943,488 bytes; 880.2 MiB) · [SHA256SUMS-38](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/SHA256SUMS-38) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53101485393)
+
+SHA-256: `aef172fc453cf57f6dde7934d569380051bf0a902248e22968a8bbd944ff016d`. Permanent GitHub development prerelease assets; the original Actions artifacts expire April 1, 2027 UTC. Unsigned development installer, **fresh disposable blank lab disk only**. No compatible signed .p0u; do not overwrite existing installations. Not RC1 or the stable release.
+
+[Exact source and test evidence](BUILD-38.md). Both BIOS and non-Secure-Boot UEFI passed optical install, disk readback, authenticated HTTPS and installed desktop/mobile browser checks, default VGA keyboard flow and clean shutdown, dual-NIC DHCP/static rollback and cold boot, actual IPv4 NAT/default-deny/reputation packet receipts, invalid update signature rejection with unchanged slots, private intelligence report persistence and viewer denial, and all eight serial installer cancellation/nonblank disk safety cases. [Final VGA qualification](https://github.com/agit8or1/pr0tect/actions/runs/53107734689). The independently downloaded image matches the pinned [source 0d8c46d](https://github.com/agit8or1/pr0tect/commit/0d8c46d5a04f92911ec3c2af81713966461eacaa) and inherited trust. This is derived media, not a clean full-source rebuild. Appliance-managed feed synchronization, live GeoIP/IPS, full VPN interoperability, operator redesign and remaining RC1 gates are open. [Actual installed browser screenshots](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18384510823).
+
+**Archived Build 37:** [ISO](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765) · [Checksum](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Evidence](BUILD-37.md).
+
+**Archived Build 36:** [ISO](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247) · [Checksum](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Evidence](BUILD-36.md).
+
+![Installed Build 37 Threat intelligence](../../docs/images/os/intelligence-37.png)
+
+## Build 32 — historical isolated lab candidate (NOT RC1)
+
+- [Actual raw Build 32 ISO](https://github.com/agit8or1/pr0tect/actions/runs/53009278334/artifacts/18348541327) · 455,663,616 bytes (434.6 MiB) · GitHub sign-in required; temporary Actions retention, not a permanent release.
+- [Verified checksum archive](https://github.com/agit8or1/pr0tect/actions/runs/53009278334/artifacts/18347968373) · SHA-256 `24a0f639590f5ac8e66426b597fdde01c22db94844547162cae8e56a528b4dd0`.
+- [Screenshots from the installed Build 32 VM](https://github.com/agit8or1/pr0tect/actions/runs/53009278334/artifacts/18348356891): dedicated sign-in screen, overview and detected interfaces.
+- [Build 32 verification and limitations](BUILD-32.md) · [RC1 readiness](../RC1.md).
+
+Build 32 combines the revised login, dashboard and help/tooltips with retained WireGuard, OpenVPN and IKEv2 wizards. Single-NIC setup allows private management using the enrolled password (or local-MFA-gated token); an on-link gateway enables automatic private/VPN source scope without a public default route. Public sources remain blocked. Use the local console to transition to routing when the automatic source ranges overlap proposed connected networks. Two NICs are required for routing. BIOS and non-Secure-Boot OVMF install/boot and real HTTPS sign-in were verified. Keep production installation on hold: no secure-boot/physical hardware, signed production upgrade, full interop/load, IPv6/HA or independent security qualification.
+
+The older build sections below are historical. This candidate is **not** the main public release; no production release or main download has been changed.
+
+## Build 27 expanded offline media (under verification)
+
+This development ISO contains a 768 MiB A/B boot volume and a 512 MiB ext4 data volume, broad wired Ethernet/storage/virtualization driver support, firmware, diagnostics, opt-in Suricata protocol event rules, DNS suffix blocking, the existing WireGuard engine, and packaged but inactive IPsec tooling. It includes the 2026 NVD annual database and historical CISA KEV catalog; the web Security page supports exact CVE lookup without internet access. Threat data is reference-only; existing service alerts and temporary approved block logic remain limited and no autonomous exploit verdict is enabled.
+
+Use an isolated modern x86-64 VM with 3 GiB RAM (the tested TCG CPU model is `max`; default qemu64 fails Suricata with an illegal instruction. In Proxmox, test CPU type host on compatible hardware; other CPU models are not qualified), at least 2 GiB blank disk (8 GiB recommended), two NICs, and SeaBIOS or OVMF without Secure Boot. The fixed-size data volume does not yet expand into the remaining disk. Build 27 has a new lab key and requires a fresh installation. Do not apply Build 27 as an update to older media. Production signing, full historical CVE coverage, signed independent feed updates, active IPsec, inline IPS, IPv6, physical hardware compatibility, full traffic logging, growth and rollback coverage are not complete.
+
+The prepare-expanded.py helper retrieves exact reviewed package pins and the NVD/KEV snapshot. If an upstream feed changes, it stops rather than silently building a different snapshot. The additional packages are listed in expanded-packages.lock.json; snapshot counts and digests are in threat-snapshot-27.json. Run the helper with a new nonexistent destination, supply it to build.sh via EXPANDED_INPUTS, and retain the pinned base packages, compiler and local patched DHCP binaries. Use a distinct lab signing key; never commit private keys.
+
 ## Build 25 installation and interface management
 
 Start with the [Build 25 ISO download](../downloads/README.md). Use a new blank lab disk; Build 25 shares the Build 21 lab update key, but BIOS boot requires a fresh installer because updates do not change the bootloader. Earlier Build 19/20 images use different keys. Keep a powered-off backup of any existing installation. The image is unsigned, local state is plaintext, and independent release qualification remains outstanding.
@@ -282,7 +333,13 @@ Verify probing during simultaneous upstream loss and recovery. Monitor supervisi
 
 ## Update safety
 
-The supervisor checks Ed25519 signatures, size, version and digest. It writes the inactive kernel and initramfs and verifies readback before a trial restart. On first upgrade from an older lab image, enroll the local password. Complete login within four minutes of trial start, then enter KEEP within 120 seconds. Declining reboots to the stable slot. If boot hangs, reset the VM or machine. There is no hardware watchdog. Both slots share a FAT volume and one loader. Boot files and the password database can be modified by someone with raw disk access. Builds before 7 lack the login gate. Older firmware may reject a saved multi-WAN configuration. Save your settings separately before upgrading. Preserve a trusted offline backup. Secure Boot, encrypted state, independent audit and production signing are outstanding.
+The supervisor checks Ed25519 signatures, size, version and digest. It writes the inactive kernel and initramfs and verifies readback before a trial restart. From build 34, use the enrolled owner account and reconnect to private HTTPS after trial startup. Verify the fingerprint and connectivity, then click **Confirm system update** during the five-minute window. MFA owners still authenticate locally to unlock their temporary HTTPS token. A missing private profile, logout before confirmation or session timeout rolls the appliance back. Older builds may still prompt for console confirmation. If boot hangs, reset the VM or machine. There is no hardware watchdog. Both slots share a FAT volume and one loader. Boot files and the password database can be modified by someone with raw disk access. Builds before 7 lack the login gate. Older firmware may reject a saved multi-WAN configuration. Save your settings separately before upgrading. Preserve a trusted offline backup. Secure Boot, encrypted state, independent audit and production signing are outstanding.
+
+### GitHub channel and local files
+
+Use **Updates → Check GitHub for updates** on builds 34 and later. This is an explicit administrator action. The management browser must reach the fixed raw GitHub path on main. No GitHub account token, session cookie or referrer is sent. The stable channel requires a published manifest and compatible signed package. Until one is available the page reports an unavailable channel. Uploading an existing compatible signed .p0u remains supported. An installer ISO cannot be uploaded as an update.
+
+For the inherited build 33 lab trust cohort only, lab_bundle.py prepares a detached header from a reviewed kernel, initrd, build number and trusted public key. The authorized offline signer must independently check source, version and component hashes before signing. Supply its response with --signature to verify and assemble the package. Never commit signing keys. prepare_channel.py checks a completed signed package against the enrolled public key before writing a new staging directory with digest-addressed parts and stable.json. Publish reviewed parts before the manifest under os/channel on main only after all release gates pass. Never publish a lab package on the stable channel.
 
 ## Rebuild
 

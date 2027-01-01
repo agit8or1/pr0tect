@@ -1,0 +1,32 @@
+name: Publish verified development ISO
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths:
+      - os/downloads/development-release.json
+      - os/downloads/publish_development_iso.py
+      - os/downloads/test_publish_development_iso.py
+      - .github/workflows/publish-development-iso.yml
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: pr0tect-development-iso-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test publication safety
+        working-directory: os/downloads
+        run: python3 -m unittest -v test_publish_development_iso.py
+      - name: Verify exact qualification and publish prerelease assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 os/downloads/publish_development_iso.py os/downloads/development-release.json

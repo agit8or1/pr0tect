@@ -1,0 +1,87 @@
+name: Build 36 installed browser acceptance
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/browser36.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installed-browser:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d2573cd5c72a9a4b2ff3d22d17b4ce188b1dcf2c
+          persist-credentials: false
+      - name: Install isolated VM and locked browser tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf python3-pexpect python3-venv
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/python" -m pip install --require-hashes --only-binary=:all: -r .github/locks/test.txt
+          "$RUNNER_TEMP/browser/bin/python" -m playwright install --with-deps chromium
+      - name: Download and verify the previously published exact ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/browser36"
+          cd "$RUNNER_TEMP/browser36"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18365023247/zip" > download
+          python3 - <<'PY'
+          import shutil,zipfile
+          from pathlib import Path
+          if zipfile.is_zipfile('download'):
+              with zipfile.ZipFile('download') as z:
+                  assert z.namelist()==['pr0tect-os-36.iso']
+                  assert z.infolist()[0].file_size==689242112
+                  with z.open('pr0tect-os-36.iso') as src,open('pr0tect-os-36.iso','xb') as out:
+                      shutil.copyfileobj(src,out)
+              Path('download').unlink()
+          else:
+              shutil.move('download','pr0tect-os-36.iso')
+          assert Path('pr0tect-os-36.iso').stat().st_size==689242112
+          PY
+          echo '2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08  pr0tect-os-36.iso' | sha256sum -c -
+      - name: Install and exercise the actual private web interface
+        env:
+          MODE: ${{ matrix.firmware }}
+        run: |
+          set -euo pipefail
+          sed -e 's/build 33/build 36/g' -e "s/=='33'/=='36'/g" os/appliance/installed33.py > "$RUNNER_TEMP/check36.py"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])/'check36.py'
+          s=p.read_text()
+          marker="                assert not errors,errors"
+          assert s.count(marker)==1
+          mobile=[
+              "page.set_viewport_size({'width':390,'height':844})",
+              "page.click('#gooverview')",
+              "assert page.inner_text('#heading')=='Overview'",
+              "page.click('#gozones')",
+              "assert page.inner_text('#heading')=='VPN'",
+              "assert page.is_visible('#vpnPeerActivity')",
+              "page.click('#goupdates')",
+              "assert page.is_visible('#updateChannel')",
+              "assert page.locator('#file').get_attribute('accept')=='.p0u'",
+              "page.select_option('#updateChannel','development')",
+              "assert page.locator('#updateChannel').input_value()=='development'",
+              "print('PASS narrow viewport VPN and signed-update navigation',flush=True)",
+          ]
+          p.write_text(s.replace(marker,''.join('                '+line+'\n' for line in mobile)+marker))
+          PY
+          chromium=$("$RUNNER_TEMP/browser/bin/python" -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')
+          cd "$RUNNER_TEMP/browser36"
+          "$RUNNER_TEMP/browser/bin/python" ../check36.py --mode "$MODE" --iso pr0tect-os-36.iso --sha "$(sha256sum pr0tect-os-36.iso | cut -d' ' -f1)" --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir vm --port 18443 --chromium "$chromium"
+          echo '2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08  pr0tect-os-36.iso' | sha256sum -c -

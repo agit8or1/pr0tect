@@ -38,7 +38,7 @@ def current(state, addr, gateway, now):
 
 def event(action,env):
     nic=env['interface']
-    if not re.fullmatch('eth[0-9]+',nic):
+    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,14}',nic) or nic=='lo':
         return
     new={}
     if action not in ('bound','renew','deconfig','nak'):

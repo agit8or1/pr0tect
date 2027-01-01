@@ -1,0 +1,66 @@
+name: Threat provider and rule management development checks
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/intelligence-next.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validation:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Regression tests for provider cache, GeoIP import and rule review
+        working-directory: os/appliance
+        run: python3 -m unittest -v test_sync_intel test_geoip_reference test_suricata_review
+      - name: Validate a selected passive rules candidate with the real IDS engine
+        working-directory: os/appliance
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends suricata
+          mkdir "$RUNNER_TEMP/rules" "$RUNNER_TEMP/ids-test"
+          cat > "$RUNNER_TEMP/rules/local.rules" <<'RULES'
+          alert tcp any any -> any 80 (msg:"Offline test"; sid:1000001; rev:1;)
+          alert udp any any -> any 53 (msg:"Excluded test"; sid:1000002; rev:1;)
+          drop tcp any any -> any 80 (msg:"Not passive"; sid:1000003; rev:1;)
+          RULES
+          python3 suricata_review.py --rules "$RUNNER_TEMP/rules" export --destination "$RUNNER_TEMP/ids-test/candidate.rules" --category local --exclude-sid 1000002
+          test "$(wc -l < "$RUNNER_TEMP/ids-test/candidate.rules")" = 1
+          grep -F 'sid:1000001;' "$RUNNER_TEMP/ids-test/candidate.rules"
+          suricata -T -c /etc/suricata/suricata.yaml -S "$RUNNER_TEMP/ids-test/candidate.rules" -l "$RUNNER_TEMP/ids-test"
+          echo 'PASS actual Suricata syntax validation; no running IDS changed'
+  upstream:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [kev, drop4, drop6, feodo, tor]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify real upstream format, transport, bounded cache and metadata (no redistribution)
+        working-directory: os/appliance
+        env:
+          SOURCE: ${{ matrix.source }}
+        run: |
+          set -euo pipefail
+          python3 sync_intel.py --cache "$RUNNER_TEMP/intel" --source "$SOURCE" sync
+          python3 - <<'PY'
+          import os,sys,time
+          from pathlib import Path
+          import sync_intel
+          path=Path(os.environ['RUNNER_TEMP'])/'intel'
+          source=os.environ['SOURCE']
+          row=next(r for r in sync_intel.status(path,int(time.time())) if r['id']==source)
+          assert row['count'] is not None and row['lastSync'] and not row['lastError'] and row['sha256']
+          print('PASS provider',source,'validated count',row['count'],'state',row['state'])
+          PY

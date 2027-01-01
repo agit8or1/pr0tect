@@ -43,8 +43,10 @@ for m in /modules/*; do
     *) insmod "$m" || echo "Module unavailable: $m";;
   esac
 done
+[ ! -x /hardware-init.sh ] || /hardware-init.sh
+sleep 3
+[ ! -x /hardware-init.sh ] || /hardware-init.sh
 echo 1 >/proc/sys/kernel/modules_disabled
-sleep 5
 # Permit only one internal, non-removable whole disk. Never target USB media.
 if [ -f /disk.gz ]; then
   banner 'Offline installer'
@@ -67,7 +69,8 @@ for node in /sys/block/vd* /sys/block/sd* /sys/block/nvme*n*; do
   name=${node##*/}
   disk=/dev/$name
   part=${disk}1
-  case "$name" in nvme*) part=${disk}p1;; esac
+  data_part=${disk}2
+  case "$name" in nvme*) part=${disk}p1; data_part=${disk}p2;; esac
   size=$(cat "$node/size")
   echo "Internal disk $disk | $size sectors"
   for field in "$node/device/model" "$node/serial" "$node/device/serial" "$node/wwid"; do
@@ -78,10 +81,10 @@ if [ "$count" != 1 ]; then
   echo "Connect exactly one supported internal disk."
 elif [ -f /disk.gz ]; then
   step '2 / 4' 'Check target eligibility'
-  echo 'Scanning first 385 MiB and last 64 KiB; no writes yet.' 
+  echo 'Scanning first 1281 MiB and last 64 KiB; no writes yet.' 
   if [ -b "$disk" ] &&
-     [ "$size" -ge 1048576 ] && [ "$(cat /sys/block/$name/queue/logical_block_size)" = 512 ] &&
-     [ "$(cat /sys/block/$name/ro)" = 0 ] && [ ! -e "$part" ] &&
+     [ "$size" -ge 4194304 ] && [ "$(cat /sys/block/$name/queue/logical_block_size)" = 512 ] &&
+     [ "$(cat /sys/block/$name/ro)" = 0 ] && [ ! -e "$part" ] && [ ! -e "$data_part" ] &&
      disk-blank "$disk"; then
     . /install-confirm.sh
     gib=$((size/2097152))
@@ -90,7 +93,7 @@ elif [ -f /disk.gz ]; then
     step '3 / 4' 'Review and authorize installation'
     if confirm_install "$disk" "$gib"; then
       # Recheck the target after consent; a changing device is never accepted.
-      if [ ! -b "$disk" ] || [ -e "$part" ] ||
+      if [ ! -b "$disk" ] || [ -e "$part" ] || [ -e "$data_part" ] ||
          [ "$(cat /sys/block/$name/size)" != "$size" ] ||
          [ "$(cat /sys/block/$name/ro)" != 0 ]; then
         echo 'INSTALL CANCELLED - target changed'; poweroff -f; sleep 10000
@@ -99,19 +102,32 @@ elif [ -f /disk.gz ]; then
       echo 'Writing verified boot image. Please wait...'
       set -o pipefail
       if gzip -dc /disk.gz | dd of="$disk" bs=1M && sync &&
-        [ "$(dd if="$disk" bs=1M count=385 | sha256sum)" = "$(cat /disk.sha)" ]; then
+        [ "$(dd if="$disk" bs=1M count=1281 | sha256sum)" = "$(cat /disk.sha)" ]; then
         printf '\n\033[1;32m  Installation verified.\033[0m\n'
         printf '  Remove the ISO and boot from the installed disk.\n  Next: create a local administrator and assign WAN/LAN.\n'
       else echo "INSTALL FAILED - discard target"; fi
     else echo "Installation cancelled. No disk writes were made."; fi
   else
-    echo "Target not eligible. Use an empty internal disk with 512-byte sectors, at least 512 MiB."
+    echo "Target not eligible. Use an empty internal disk with 512-byte sectors, at least 2 GiB."
     echo "Existing partitions/data are protected. To reinstall, attach a NEW blank disk in your VM."
     echo "No installation writes were made."
   fi
 else
-  mount -t vfat -o ro,nodev,noexec,nosuid,umask=077 "$part" /boot &&
-    [ -f /boot/protect.env ] && python3.13 -IB /control.py
+  if mount -t vfat -o ro,nodev,noexec,nosuid,umask=077 "$part" /boot &&
+     mount -t ext4 -o nodev,noexec,nosuid "$data_part" /data &&
+     [ -f /boot/protect.env ]; then
+    chmod 700 /data
+    if [ -d /data/catalog ]; then
+      chown 0:0 /data/catalog /data/catalog/threat.db /data/catalog/threat.json
+      chmod 500 /data/catalog
+      chmod 400 /data/catalog/threat.db /data/catalog/threat.json
+    fi
+    python3.13 -IB /control.py
+    sync
+    umount /data
+  else
+    echo 'Required system or data partition unavailable. Networking remains off.'
+  fi
 fi
 echo "Press Enter to power off"
 read -r reply

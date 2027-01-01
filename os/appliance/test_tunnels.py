@@ -1,0 +1,68 @@
+import unittest
+import router,tunnels
+
+class Profiles(unittest.TestCase):
+    def setUp(self):
+        self.c=dict(wan='eth0',lan='eth1',macs={'eth0':'02:00:00:00:00:01','eth1':'02:00:00:00:00:02'},
+                    wanIP='192.0.2.2/24',gateway='192.0.2.1',lanIP='192.168.3.1/24',nat=True,rules=[],forwards=[],
+                    advanced=dict(ipsec=dict(endpoint='198.51.100.10',address='172.18.2.1/30'),
+                    openvpn=dict(endpoint='198.51.100.10',address='172.18.1.1/30',role='client',fingerprint=':'.join(['AA']*32))))
+    def test_profiles(self):
+        router.validate(self.c,self.c['macs'])
+        self.assertEqual(tunnels.addresses(self.c['advanced']['ipsec']),('172.18.2.1','172.18.2.2'))
+        policy=router.policy(self.c,None)
+        for term in ['ip protocol esp','udp dport { 500, 4500 }','udp sport 1194 udp dport 1194','ipsec0','tun0']:
+            self.assertIn(term,policy)
+    def test_invalid_input(self):
+        for key,value in [('endpoint','0.0.0.0'),('address','172.18.2.2/30'),('address','172.18.1.1/24'),
+                          ('role','other'),('fingerprint','wrong'),('privateKey','unexpected')]:
+            with self.subTest(key=key):
+                old=self.c['advanced']['openvpn']
+                self.c['advanced']['openvpn']=dict(old,**{key:value})
+                with self.assertRaises(ValueError):router.validate(self.c,self.c['macs'])
+                self.c['advanced']['openvpn']=old
+    def test_reserved_ports(self):
+        for port in (1194,500,4500):
+            self.c['forwards']=[dict(external=port)]
+            with self.assertRaises(ValueError):tunnels.validate(self.c)
+
+
+class LiveStatus(unittest.TestCase):
+    profile = dict(endpoint='198.51.100.10', address='172.18.2.1/30')
+    parent = ("peer: #2, ESTABLISHED, IKEv2, 0123456789abcdef_i* 0123456789abcdef_r\n"
+              "  local  '172.18.2.1' @ 192.0.2.2[4500]\n"
+              "  remote '172.18.2.2' @ 198.51.100.10[4500]\n")
+    child = "  link: #3, reqid 1, INSTALLED, TUNNEL, ESP:AES_GCM_16-256\n"
+    def test_exact_authenticated_peer(self):
+        self.assertEqual(tunnels.ipsec_peer_state(self.parent+self.child,self.profile),'established')
+        self.assertEqual(tunnels.ipsec_peer_state(self.parent,self.profile),'ike-only')
+        self.assertEqual(tunnels.ipsec_peer_state('',self.profile),'not-observed')
+        self.assertEqual(tunnels.ipsec_peer_state(self.parent.replace('198.51.100.10','198.51.100.11')+self.child,self.profile),'not-observed')
+        self.assertEqual(tunnels.ipsec_peer_state(self.parent.replace("'172.18.2.2'","'172.18.2.3'")+self.child,self.profile),'not-observed')
+        self.assertEqual(tunnels.ipsec_peer_state(self.parent.replace('ESTABLISHED','CONNECTING')+self.child,self.profile),'not-observed')
+        self.assertEqual(tunnels.ipsec_peer_state(self.parent+self.child.replace('INSTALLED','REKEYING'),self.profile),'ike-only')
+    def test_other_sa_never_counts(self):
+        unrelated=self.parent.replace('peer:','other:')+self.child
+        self.assertEqual(tunnels.ipsec_peer_state(self.parent+unrelated,self.profile),'ike-only')
+        self.assertEqual(tunnels.ipsec_peer_state('unrecognized output',self.profile),'unavailable')
+        self.assertEqual(tunnels.ipsec_peer_state('x'*65537,self.profile),'unavailable')
+    def test_local_counters_and_failure(self):
+        from unittest.mock import patch
+        import subprocess
+        with patch.object(tunnels.Path,'read_text',side_effect=['123\n','456\n']), \
+             patch.object(tunnels.sp,'run',return_value=subprocess.CompletedProcess([],0,stdout=(self.parent+self.child).encode())):
+            self.assertEqual(tunnels.live_status('ipsec',self.profile,True),
+                             dict(peerState='established',rx=123,tx=456))
+        with patch.object(tunnels.Path,'read_text',side_effect=['-1','bad']), \
+             patch.object(tunnels.sp,'run',side_effect=subprocess.TimeoutExpired('swanctl',2)):
+            self.assertEqual(tunnels.live_status('ipsec',self.profile,True),
+                             dict(peerState='unavailable',rx=None,tx=None))
+        with patch.object(tunnels.Path,'read_text',side_effect=['0','12','']), \
+             patch.object(tunnels.sp,'run') as command:
+            self.assertEqual(tunnels.live_status('openvpn',{},True),
+                             dict(peerState='unavailable',rx=0,tx=12))
+            self.assertFalse(command.called)
+        with patch.object(tunnels.Path,'read_text') as read,patch.object(tunnels.sp,'run') as command:
+            self.assertEqual(tunnels.live_status('ipsec',self.profile,False),
+                             dict(peerState='stopped',rx=None,tx=None))
+            self.assertFalse(read.called or command.called)

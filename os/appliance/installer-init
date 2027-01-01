@@ -1,0 +1,166 @@
+#!/bin/busybox sh
+export PATH=/bin:/usr/bin
+/bin/busybox --install -s /bin
+mount -t proc -o nosuid,nodev,noexec proc /proc
+mount -t sysfs -o nosuid,nodev,noexec sysfs /sys
+mount -t devtmpfs -o nosuid,noexec devtmpfs /dev
+# Use one input device for the chosen boot path. Do not mirror a graphical
+# prompt to serial while accepting input from the other terminal.
+case " $(cat /proc/cmdline) " in
+  *' pr0tect.console=local '*) terminal=/dev/tty0;;
+  *' pr0tect.console=serial '*) terminal=/dev/ttyS0;;
+  *) terminal=/dev/console;; # retain compatibility with older bootloaders
+esac
+[ -c "$terminal" ] || { echo 'Selected console unavailable'; poweroff -f; }
+exec <"$terminal" >"$terminal" 2>&1
+stty sane || true
+# Local VGA and serial both use the same high-contrast ANSI interface.
+banner() {
+  printf '\033[2J\033[H\033[1;36m  pr0tect OS\033[0m   |   %s\n' "$1"
+  printf '  ========================================================================\n'
+}
+step() {
+  case "$1" in
+    '1 / 5'|'2 / 5'|'3 / 5'|'4 / 5'|'5 / 5')
+      banner 'APPLIANCE INSTALLER'
+      printf '  '
+      for n in 1 2 3 4 5; do
+        if [ "$n" -le "${1%% *}" ]; then printf '\033[1;36m[%s]\033[0m  ' "$n"; else printf '[%s]  ' "$n"; fi
+      done
+      printf '  %s\n\n' "$1"
+      printf '  \033[1;36m%s\033[0m\n' "$2"
+      printf '  ------------------------------------------------------------------------\n'
+      ;;
+    *) printf '\n\033[1;36m  %s\033[0m  %s\n' "$1" "$2";;
+  esac
+}
+umask 077
+ulimit -c 0
+echo 0 >/proc/sys/net/ipv4/ip_forward
+echo 0 >/proc/sys/net/ipv4/conf/all/accept_redirects
+echo 0 >/proc/sys/net/ipv4/conf/default/accept_redirects
+echo 1 >/proc/sys/kernel/dmesg_restrict
+echo 2 >/proc/sys/kernel/kptr_restrict
+echo 1 >/proc/sys/kernel/unprivileged_bpf_disabled
+echo 3 >/proc/sys/kernel/perf_event_paranoid
+echo 1 >/proc/sys/kernel/kexec_load_disabled
+[ ! -f /proc/sys/kernel/yama/ptrace_scope ] || echo 1 >/proc/sys/kernel/yama/ptrace_scope
+echo 0 >/proc/sys/net/ipv4/conf/default/send_redirects
+echo 0 >/proc/sys/net/ipv4/conf/all/send_redirects
+echo 1 >/proc/sys/net/ipv4/conf/all/rp_filter
+chmod 700 /run
+banner 'Boot / hardware initialization'
+step 'DETECT' 'Loading network and storage drivers...'
+set -- /modules/*
+module_total=$#
+loaded=0
+for m in /modules/*; do
+  case "$m" in
+    *-hv_vmbus.ko|*-hv_netvsc.ko) insmod "$m" 2>/dev/null || true;;
+    *) insmod "$m" || echo "Module unavailable: $m";;
+  esac
+  loaded=$((loaded+1))
+  if [ $((loaded%8)) = 0 ] || [ "$loaded" = "$module_total" ]; then
+    printf '  Initial drivers: %s / %s checked\n' "$loaded" "$module_total"
+  fi
+done
+step 'DETECT' 'Probing detected PCI and USB controllers...'
+[ ! -x /hardware-init.sh ] || /hardware-init.sh
+step 'DETECT' 'Loading optical media support...'
+/usr/bin/modprobe sr_mod || true
+/usr/bin/modprobe isofs || true
+step 'DETECT' 'Waiting up to 5 seconds for attached devices...'
+sleep 5
+[ ! -x /hardware-init.sh ] || /hardware-init.sh
+echo 1 >/proc/sys/kernel/modules_disabled
+# Permit only one internal, non-removable whole disk. Never target USB media.
+  step '1 / 5' 'Identify hardware and installation target'
+  printf 'Console: %s | firmware: ' "$terminal"
+  if [ -d /sys/firmware/efi ]; then echo UEFI; else echo 'Legacy BIOS'; fi
+  for field in /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name; do
+    if [ -f "$field" ]; then tr -cd '[:alnum:]_.: -' <"$field"; echo; fi
+  done
+  for channel in /sys/class/virtio-ports/*/name; do
+    [ -f "$channel" ] && [ "$(cat "$channel")" = 'org.qemu.guest_agent.0' ] && echo 'QEMU Guest Agent channel detected (available after installation)'
+  done
+count=0
+for node in /sys/block/vd* /sys/block/sd* /sys/block/nvme*n*; do
+  [ -e "$node" ] || continue
+  case "$(readlink -f "$node")" in */usb*/*) continue;; esac
+  [ "$(cat "$node/removable")" = 0 ] || continue
+  count=$((count+1))
+  name=${node##*/}
+  disk=/dev/$name
+  part=${disk}1
+  data_part=${disk}2
+  case "$name" in nvme*) part=${disk}p1; data_part=${disk}p2;; esac
+  size=$(cat "$node/size")
+  echo "Internal disk $disk | $size sectors"
+  for field in "$node/device/model" "$node/serial" "$node/device/serial" "$node/wwid"; do
+     if [ -f "$field" ]; then tr -cd '[:alnum:]_.: -' <"$field"; echo; fi
+  done
+done
+if [ "$count" != 1 ]; then
+  echo "Connect exactly one supported internal disk."
+else
+  step '2 / 5' 'Check target eligibility'
+  printf '  Target: %s | %s GiB\n' "$disk" "$((size/2097152))"
+  echo 'Scanning first 1281 MiB and last 64 KiB; no writes yet.' 
+  if [ -b "$disk" ] &&
+     [ "$size" -ge 4194304 ] && [ "$(cat /sys/block/$name/queue/logical_block_size)" = 512 ] &&
+     [ "$(cat /sys/block/$name/ro)" = 0 ] && [ ! -e "$part" ] && [ ! -e "$data_part" ] &&
+     disk-blank "$disk"; then
+    . /install-confirm.sh
+    gib=$((size/2097152))
+    echo "Target $disk | $size sectors | approximately $gib GiB"
+    echo 'No partition detected. Overwrite range and disk tail checked.'
+    step '3 / 5' 'Locate and verify installation media'
+    printf '  Target: %s | %s GiB | Blank overwrite area verified\n' "$disk" "$gib"
+    . /install-media.sh
+    set -o pipefail
+    if ! find_install_media; then
+      echo 'INSTALL CANCELLED - installation media not found. Attach the ISO as CD/DVD.'
+      echo 'No disk writes were made.'
+    elif [ "$(stat -c %s "$payload")" != "$(cat /disk-media.bytes)" ] ||
+         ! media_hash=$(image-meter "$(cat /disk-media.bytes)" 'Checking media' <"$payload" | sha256sum) ||
+         [ "$media_hash" != "$(cat /disk-media.sha)" ]; then
+      echo 'INSTALL CANCELLED - media integrity check failed. No disk writes were made.'
+    else
+    step '4 / 5' 'Review and authorize installation'
+    printf '  Installation source: verified ISO payload\n  Target: %s | %s GiB\n  Boot mode: ' "$disk" "$gib"
+    if [ -d /sys/firmware/efi ]; then echo UEFI; else echo 'Legacy BIOS'; fi
+    printf '  Target overwrite area and tail: blank; no partitions detected.\n'
+    if confirm_install "$disk" "$gib"; then
+      # Recheck the target after consent; a changing device is never accepted.
+      if [ ! -b "$disk" ] || [ -e "$part" ] || [ -e "$data_part" ] ||
+         [ "$(cat /sys/block/$name/size)" != "$size" ] ||
+         [ "$(cat /sys/block/$name/ro)" != 0 ]; then
+        echo 'INSTALL CANCELLED - target changed'; poweroff -f; sleep 10000
+      fi
+      step '5 / 5' 'Write boot image and verify integrity'
+      printf '  Installing to %s (%s GiB)\n' "$disk" "$gib"
+      echo 'Streaming verified image. Do not power off.'
+      if gzip -dc "$payload" | image-meter 1343225856 'Writing image' |
+           dd of="$disk" bs=1M conv=fsync status=none; then
+        echo '  Disk write flushed. Reading back and checking SHA-256...'
+        if target_hash=$(dd if="$disk" bs=1M count=1281 iflag=fullblock status=none |
+             image-meter 1343225856 'Verifying disk' | sha256sum) &&
+           [ "$target_hash" = "$(cat /disk.sha)" ]; then
+        banner 'INSTALLATION COMPLETE'
+        printf '\n\033[1;32m  Installation verified.\033[0m\n  All five stages completed; disk readback matched the source.\n'
+        printf '  Remove the ISO and boot from the installed disk.\n  Next: create a local administrator and assign WAN/LAN.\n'
+        else echo "INSTALL FAILED - disk integrity check failed; discard target"; fi
+      else echo "INSTALL FAILED - image write failed; discard target"; fi
+    else echo "Installation cancelled. No disk writes were made."; fi
+    fi
+    umount /media 2>/dev/null || true
+  else
+    echo "Target not eligible. Use an empty internal disk with 512-byte sectors, at least 2 GiB."
+    echo "Existing partitions/data are protected. To reinstall, attach a NEW blank disk in your VM."
+    echo "No installation writes were made."
+  fi
+fi
+printf '\n  Press Enter to power off\n'
+read -r reply
+poweroff -f
+sleep 10000

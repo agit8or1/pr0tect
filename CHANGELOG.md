@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased — OS planning
+
+- Prioritize the dashboard, flow diagnosis and safe configuration changes. Add RC1 usability checks and extend the standalone OS backlog. Documentation only.
+
+## Build 36 source • awaiting signing enrollment
+
+- Require a pinned lab authority, create a paired signed .p0u from installer slot readback and check it before distribution. Add a separate development channel alongside stable GitHub retrieval. No owner-signed build has been issued.
+
+## Build 35 development • RC1 held
+
+- Added WireGuard, OpenVPN and IPsec wizard shortcuts on VPN. View engine configuration, WireGuard handshakes, transfer totals and saved peers. Generate split-tunnel client settings without handling client private keys. The text export is a template. OpenVPN and IPsec still support fixed peers only.
+- A signed upgrade from 33 remains blocked until the matching offline signer is available. Preserve existing installations and backups.
+
+## Build 34 development • RC1 held
+
+- Show management-only throughput from real interface counters and flag password-only administrators. Add management shortcuts and threat intelligence search synonyms. Trial boots temporarily reopen private HTTPS for web confirmation, with no WAN trial listener.
+- Run all seven dashboard suites in the existing CI entry point. See [eleven-phase release requirements](os/RC1-SCOPE.md). The lab ISO passed UEFI installation and HTTPS smoke testing.
+
+- Check a fixed GitHub channel on demand alongside existing local uploads. Stable channel contents require a qualified signed release. Use private HTTPS to confirm a system trial. Existing MFA owners authenticate locally first. Failure to confirm triggers rollback.
+
+## Build 27 expanded offline development draft — 2026-12-30
+
+- 450,215,936-byte standalone installer; expanded dependency-closed driver and firmware inventory, 768 MiB boot and fixed 512 MiB persistent data partitions.
+- 121,396 NVD 2026 records and 1,882 CISA KEV entries, authenticated offline lookups, reviewed DNS suffix block policy, opt-in Suricata protocol event groups, persistent bounded incidents, more diagnostic tools and packaged IPsec binaries (IPsec management not yet enabled).
+- Actual BIOS and OVMF optical installation with on-disk readback; WAN DHCP unavailable/recovery, LAN DHCP complete lease exchange, static WAN/LAN, authenticated HTTPS, persistent configuration, TCP DNS and matching UDP NXDOMAIN wire responses verified. Default QEMU CPU fails Suricata; modern CPU tested.
+- Native GitHub draft ISO attachment uploaded and downloaded again with matching SHA-256. Updated dashboard screenshots use controlled lab telemetry. No public default change or RC1; new lab signing key and clean-install requirement. See os/appliance/EXPANDED-27.md for evidence and remaining gates.
+
 ## Build 25 lab development — 2026-12-30
 
 - Dual BIOS/UEFI optical boot and installed disk boot with the same local-console default.
