@@ -1,5 +1,15 @@
 # RC1 readiness and implementation backlog
 
+## UI acceptance
+
+Use the [UI delivery sequence](ROADMAP.md#ui-first) as the first development priority. All checks below are open. Record the build, role, viewport, steps, screenshots and observed outcome on the release candidate appliance.
+
+- [ ] From Overview, identify a failed WAN or stale feed and reach its evidence within two selections. Verify missing samples never display as healthy.
+- [ ] Trace a blocked flow to its exact policy revision. Return to the same filtered list. Verify incomplete evidence is labeled.
+- [ ] Preview a management lockout in an isolated lab. Verify failed connectivity checks restore the previous configuration and record the outcome. Verify a successful change persists after reboot.
+- [ ] Complete first boot, configure each VPN type, inspect peer state, diagnose a failed feed sync and follow update progress and recovery without shell access.
+- [ ] Test at 390, 1366 and 1920 CSS pixels, at 200% zoom and using only the keyboard. Check both themes, focus order, screen reader labels, error recovery and viewer restrictions. Capture visual regressions and resolve blocked tasks before promotion.
+
 ## Build 38 qualification checkpoint — January 1, 2027 UTC
 
 **Build 38 is the latest verified development ISO; RC1 remains gated.** [Exact evidence](appliance/BUILD-38.md) · [Raw ISO](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18383704509) · [SHA256SUMS](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18384266630). Both BIOS and non-Secure-Boot UEFI passed optical install, disk readback, authenticated HTTPS and installed desktop/mobile browser checks, default VGA keyboard flow and clean shutdown, dual-NIC DHCP/static rollback and cold boot, actual IPv4 NAT/default-deny/reputation packet receipts, invalid update signature rejection with unchanged slots, private intelligence report persistence and viewer denial, and all eight serial installer cancellation/nonblank disk safety cases. [Final VGA qualification](https://github.com/agit8or1/pr0tect/actions/runs/53107734689). The independently downloaded image matches the pinned [source 0d8c46d](https://github.com/agit8or1/pr0tect/commit/0d8c46d5a04f92911ec3c2af81713966461eacaa) and inherited trust. This is derived media, not a clean full-source rebuild. Appliance-managed feed synchronization, live GeoIP/IPS, full VPN interoperability, operator redesign and remaining RC1 gates are open. [Actual installed browser screenshots](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18384510823). No stable release, signed upgrade or main promotion.
