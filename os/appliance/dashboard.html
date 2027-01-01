@@ -1668,11 +1668,17 @@ function wizardSubnet(text){
  const size=2**(32-Number(bits)),start=Math.floor(ip/size)*size,end=start+size-1;
  return ip>start&&ip<end?{ip,start,end}:null
 }
+function wizardPrivateSubnet(n){
+ return !!n&&[[167772160,184549375],[2886729728,2887778303],[3232235520,3232301055]].some(([a,b])=>n.start>=a&&n.end<=b)
+}
+function wizardUnicastPeer(n){
+ return n!==null&&n!==0&&n<3758096384&&Math.floor(n/16777216)!==127&&Math.floor(n/65536)!==43518
+}
 function guideCheck(){
  const v=values;
  if(flow==='wireguard'){
   const n=wizardSubnet(v.wgIP),p=wizardIP(v.peerIP);
-  if(!n||!Number.isInteger(+v.wgPort)||+v.wgPort<1||+v.wgPort>65535)return 'Check the address, prefix and port.';
+  if(!wizardPrivateSubnet(n)||!Number.isInteger(+v.wgPort)||+v.wgPort<1||+v.wgPort>65535)return 'Use a private tunnel host/prefix and a UDP port from 1 to 65535.';
   if(step&&(!/^[A-Za-z0-9+/]{43}=$/.test(v.peerKey)||p===null||p<=n.start||p>=n.end||p===n.ip))return 'Enter the public key and a separate peer host in this subnet.';
   if(step){
    for(const row of $('peers').children){
@@ -1682,9 +1688,11 @@ function guideCheck(){
    }
   }
  }else if(flow==='openvpn'||flow==='ipsec'){
-  if(wizardIP(v.ovHost||v.ikeHost||'')===null)return 'Enter the remote WAN IPv4 address.';
-  const addr=v.ovIP||v.ikeIP||'';
-  if(step&&(!wizardSubnet(addr)||!addr.endsWith('/30')))return 'Use a valid tunnel host with /30.';
+  const peer=wizardIP(v.ovHost||v.ikeHost||''),wan=wizardIP($('wanIP').value.split('/')[0]);
+  if(!wizardUnicastPeer(peer)||peer===wan)return 'Enter a distinct remote unicast WAN IPv4 address.';
+  const addr=v.ovIP||v.ikeIP||'',n=wizardSubnet(addr);
+  if(step&&(!wizardPrivateSubnet(n)||!addr.endsWith('/30')))return 'Use a private tunnel host with /30.';
+  if(step&&peer>=n.start&&peer<=n.end)return 'The remote WAN address must be outside the tunnel subnet.';
   if(step&&flow==='openvpn'&&!/^(?:[0-9a-fA-F]{2}:){31}[0-9a-fA-F]{2}$/.test(v.ovPin))return 'Verify the remote certificate fingerprint.';
  }else if(flow==='network'){
   if(!v.wan||!v.lan||v.wan===v.lan)return 'Choose two different adapters.';
@@ -1692,7 +1700,7 @@ function guideCheck(){
   if(step>=1&&!v.wanAuto&&(!wan||gw===null||gw<=wan.start||gw>=wan.end||gw===wan.ip))return 'Enter a WAN host/prefix and a different gateway on that subnet or choose DHCP.';
   if(step>=2&&!lan)return 'Enter a usable LAN host and prefix, such as 192.168.10.1/24.';
   if(step>=2&&!v.wanAuto&&wan.start<=lan.end&&lan.start<=wan.end)return 'WAN and LAN networks overlap.';
-  if(step>=2&&![[167772160,184549375],[2886729728,2887778303],[3232235520,3232301055]].some(([a,b])=>lan.start>=a&&lan.end<=b))return 'LAN must use a private subnet.';
+  if(step>=2&&!wizardPrivateSubnet(lan))return 'LAN must use a private subnet.';
   if(step>=2&&(!v.lanIP.includes('/')||v.lan===state.mgmt&&v.lanIP!==state.address))return 'Enter LAN IPv4/prefix and preserve the active management address.'
  }else if(flow==='services'){
   if(v.dnsOn&&(v.servers.split(',').length>3||v.servers.split(',').some(x=>wizardIP(x.trim())===null)))return 'Enter one to three comma-separated resolver IPv4 addresses.';
