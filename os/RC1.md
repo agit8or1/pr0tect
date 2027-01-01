@@ -1,5 +1,9 @@
 # RC1 readiness and implementation backlog
 
+## Build 38 qualification checkpoint — January 1, 2027 UTC
+
+[Build 38 candidate evidence](appliance/BUILD-38.md): optical install, disk readback, private HTTPS and installed browser tests passed on BIOS and UEFI. Independent binary readback, network/traffic, default VGA and invalid update signature checks remain open. [Build 37](appliance/BUILD-37.md) remains the primary verified development ISO. No RC1 or stable release qualification, signed update or main promotion.
+
 ## Build 36 qualification checkpoint — 2026-12-31
 
 **Latest verified isolated development ISO; RC1 remains on hold.** [Raw ISO](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247) · [SHA256SUMS](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Independent GitHub readback](https://github.com/agit8or1/pr0tect/actions/runs/53056335266) · [Exact evidence and limitations](appliance/BUILD-36.md). 18 source/fixture tests, two browser/confirmation fixture tests, both firmware optical installs, disk readback/boot, authenticated HTTPS and guest-agent discovery passed. No actual signed upgrade, live VPN/forwarding acceptance on this image, full VGA/physical hardware, or RC qualification claimed. The owner defers signing until RC; unsigned ISO distribution does not alter signature verification or update-channel trust. All eleven phases remain open.
