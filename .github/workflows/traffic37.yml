@@ -209,7 +209,7 @@ jobs:
                       assert status==303
                       cookie=h['Set-Cookie'].split(';')[0]
                       status,h,html=request('GET','/',extra={'Cookie':cookie})
-                      assert status==200 and 'Development build 36' in html
+                      assert status==200 and 'Development build 37' in html
                       token=re.search(r"'X-Token':'([a-f0-9]{48})'",html)[1]
                       headers={'Cookie':cookie,'Origin':'https://192.168.10.1:8443','X-Token':token,'Content-Type':'application/json'}
                       def rpc(op,**kw):
