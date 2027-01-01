@@ -66,6 +66,19 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(operators.dispatch(net,alerts,'admin','admin',request,None,NOW)['role'],'admin')
         self.assertTrue(self.file.exists())
         net.rpc.assert_called_once_with({'op':'state'})
+    def test_signing_fingerprint_read_only(self):
+        import operators,hashlib
+        operators.update_trust.cache_clear()
+        with patch.object(operators.subprocess,'check_output',return_value=b'public-der-fixture') as cmd:
+            result=operators.update_trust()
+            self.assertEqual(result['sha256'],hashlib.sha256(b'public-der-fixture').hexdigest())
+            self.assertIn('/trust.pem',cmd.call_args.args[0])
+            self.assertEqual(operators.update_trust(),result)
+            cmd.assert_called_once()
+        operators.update_trust.cache_clear()
+        with patch.object(operators.subprocess,'check_output',side_effect=OSError):
+            self.assertIsNone(operators.update_trust()['sha256'])
+        operators.update_trust.cache_clear()
     def test_symlink_report_read(self):
         other=self.file.with_name('other');other.write_text('{}')
         self.file.symlink_to(other)
