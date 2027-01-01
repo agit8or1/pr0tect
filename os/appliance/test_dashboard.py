@@ -4,6 +4,22 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
+def go(page,tab):
+    if page.is_visible('#jumpTo'):
+        page.select_option('#jumpTo',tab)
+        # A select's change event only fires when the selection changes.
+        if page.get_attribute('#go'+tab,'aria-current') != 'page':
+            raise AssertionError('Mobile navigation failed: '+tab)
+    else:
+        if not page.is_visible('#go'+tab):
+            page.locator('#go'+tab).locator('xpath=..').locator('summary').click()
+        page.click('#go'+tab)
+
+
+def pane(page,name):
+    page.locator('#workViews').get_by_role('button',name=name,exact=True).click()
+
+
 def test_refresh():
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=os.environ.get('LAB_CHROMIUM'),args=['--disable-dev-shm-usage'])
@@ -29,9 +45,9 @@ def test_refresh():
         page.wait_for_selector('#trial',state='hidden',timeout=5000)
         assert page.evaluate('ops')==['state','state','confirm']
         for tab in page.evaluate('Object.keys(tabs)'):
-            page.click('#go'+tab)
+            go(page,tab)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),tab
-        page.click("#gooverview")
+        go(page,'overview')
         assert page.inner_text("#fresh")=="Live"
         page.evaluate("lastSample=Date.now()-30000;tick()")
         assert page.inner_text("#fresh")=="Stale data"
@@ -81,10 +97,10 @@ def test_overview():
         assert page.evaluate('calls')==1
         assert page.locator('#adapterInventory tr').count()==2
         assert 'Backup WAN' in page.inner_text('#adapterInventory')
-        assert page.is_visible('#newVlan')
+        pane(page,'VLANs');assert page.is_visible('#newVlan')
         page.click('#moreGateways')
         assert page.inner_text('#heading')=='Gateways & routes'
-        page.click('#gonetwork')
+        go(page,'network')
         page.fill('#gateway','192.168.44.33')
         page.click('#theme')
         assert page.input_value('#gateway')=='192.168.44.33'
@@ -98,7 +114,7 @@ def test_overview():
         for width in (360,768,1024,1440):
             page.set_viewport_size({'width':width,'height':900})
             for tab in ('overview','network','gateways','firewall','services'):
-                page.click('#go'+tab)
+                go(page,tab)
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(tab,width)
         assert not errors,errors
         browser.close()
@@ -132,7 +148,7 @@ def test_management():
         page.set_content(Path(__file__).with_name('dashboard.html').read_text())
         page.evaluate("clearInterval(timer)")
         for tab in ('prefs','people','alerts','overview'):
-            page.click('#go'+tab)
+            go(page,tab)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),tab
         assert page.inner_text('#alarm').startswith('<b>link down</b>')
         page.click('#alarm')
@@ -142,13 +158,13 @@ def test_management():
         page.click('#incidentList button')
         assert 'Seen by admin' in page.inner_text('#incidentList')
         assert '1 active' in page.inner_text('#statusLink')
-        page.click('#goprefs')
+        go(page,'prefs')
         page.fill('#optname','West')
         page.click('#refresh')
         assert page.input_value('#optname')=='West'
         page.click('#savePrefs')
         assert page.inner_text('#identity')=='West / Lab'
-        page.click('#gopeople')
+        go(page,'people')
         page.once('dialog',lambda d:d.accept())
         page.click('#userList button')
         assert 'Disabled' in page.inner_text('#userList')
@@ -184,17 +200,17 @@ def test_rc1_operator_guidance():
         page.click('#setupConfigure')
         assert page.inner_text('#heading')=='Interfaces'
         page.check('#enabled');page.select_option('#wan','eth1');page.select_option('#lan','eth2')
-        page.click('#gosetup');assert '✓ Distinct adapters' in page.inner_text('#setupChecks')
+        go(page,'setup');assert '✓ Distinct adapters' in page.inner_text('#setupChecks')
         assert 'WAN' in page.locator('#setupCabling tr').nth(1).inner_text()
         assert 'LAN' in page.locator('#setupCabling tr').nth(2).inner_text()
-        page.click('#setupNext');page.click('#setupConfigure');assert page.inner_text('#heading')=='Services'
-        page.click('#godevices')
+        page.click('#setupNext');page.click('#setupConfigure');assert page.inner_text('#heading')=='DHCP & DNS'
+        go(page,'devices')
         assert page.locator('#deviceRows tr').count()==2
         page.select_option('#deviceSource','neighbor')
         assert page.locator('#deviceRows tr').count()==1
         page.fill('#deviceSearch','notfound')
         assert page.is_visible('#deviceEmpty')
-        page.click('#godiagnostics')
+        go(page,'diagnostics')
         assert page.locator('#packetRows tr').count()==2
         assert 'drop' in page.locator('#packetRows tr').nth(0).inner_text()
         page.select_option('#trafficOrder','oldest')
@@ -210,11 +226,11 @@ def test_rc1_operator_guidance():
         assert page.inner_text('#traffic')=='No matching logged packets'
         assert page.evaluate('ops')==['state']
         page.evaluate("fixture.role='viewer';render(fixture)")
-        page.click('#gosetup')
+        go(page,'setup')
         assert page.locator('#setupConfigure').is_disabled()
         assert not page.is_visible('#onboard')
         for tab in ('setup','devices','diagnostics'):
-            page.click('#go'+tab)
+            go(page,tab)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),tab
         assert not errors,errors
         browser.close()
@@ -239,13 +255,13 @@ def test_security_controls_and_wan_recovery():
         }""")
         page.set_content(Path(__file__).with_name('dashboard.html').read_text())
         page.evaluate('clearInterval(timer)')
-        page.click('#gosecurity')
+        go(page,'security')
         assert page.input_value('#ipBlockMode')=='log'
         assert page.input_value('#ipBlockIngress')=='198.51.100.0/24'
         page.select_option('#ipBlockMode','block');page.fill('#ipBlockEgress','203.0.113.1/32\n203.0.113.2/32')
         assert page.evaluate('read().advanced.ipBlock')=={'mode':'block','ingress':['198.51.100.0/24'],'egress':['203.0.113.1/32','203.0.113.2/32']}
         assert '<b>literal</b>' in page.locator('#repEvents').text_content() and not page.locator('#repEvents b').count()
-        page.click('#gozones');assert 'Running' in page.inner_text('#vpnEngines')
+        go(page,'zones');assert 'Running' in page.inner_text('#vpnEngines')
         assert 'Engine installed' in page.inner_text('#vpnEngines') and 'Not installed' in page.inner_text('#vpnEngines')
         assert 'No handshake recorded' in page.inner_text('#vpnPeerActivity')
         page.click('#startWireGuard')
@@ -262,8 +278,8 @@ def test_security_controls_and_wan_recovery():
         page.click('#peerActivity button')
         assert not page.is_visible('#saveClient')
         page.evaluate("fixture.managementScope='wan-recovery';render(fixture)")
-        page.click('#gonetwork');assert page.is_disabled('#preview')
-        page.click('#goaccess')
+        go(page,'network');assert page.is_disabled('#preview')
+        go(page,'access')
         assert 'Temporary / source restricted' in page.inner_text('#accessInfo')
         assert 'Temporary WAN recovery' in page.inner_text('#managementFooter')
         assert not errors,errors
@@ -301,7 +317,7 @@ def test_offline_wizards():
         assert page.evaluate("Object.keys(tabs).every(k=>manual[k])")
         page.fill('#helpSearch','single-NIC')
         assert 'console 9' in page.inner_text('#helpResults')
-        page.click('#closeHelp');page.click('#gosetup')
+        page.click('#closeHelp');go(page,'setup')
         page.click('#wizard-network');page.click('#guideNext')
         assert 'different adapters' in page.inner_text('#guideError')
         page.select_option('#guided-wan','eth1');page.click('#guideNext')
@@ -312,19 +328,19 @@ def test_offline_wizards():
         page.click('#wizard-network');page.select_option('#guided-wan','eth1')
         for _ in range(4):page.click('#guideNext')
         assert page.evaluate("read().advanced.dhcpWAN && read().lanIP===fixture.address")
-        page.click('#gosetup');page.click('#wizard-services')
+        go(page,'setup');page.click('#wizard-services')
         page.check('#guided-dnsOn');page.fill('#guided-servers','192.0.2.53');page.click('#guideNext')
         page.check('#guided-dhcpOn');page.fill('#guided-firstIP','192.168.22.50');page.fill('#guided-lastIP','192.168.22.99')
         page.click('#guideNext');page.click('#guideNext')
         assert page.evaluate('read().dhcp.start')=='192.168.22.50'
-        page.click('#gosetup');page.click('#wizard-reputation')
+        go(page,'setup');page.click('#wizard-reputation')
         page.select_option('#guided-ipBlockMode','log');page.click('#guideNext')
         page.fill('#guided-ipBlockIngress','198.51.100.12/32');page.click('#guideNext');page.click('#guideNext')
         assert page.evaluate('read().advanced.ipBlock.mode')=='log'
         for name,fields in [('wireguard',[{'wgIP':'172.18.3.1/24'},{'peerIP':'172.18.3.2','peerKey':'B'*43+'='}]),
                             ('openvpn',[{'ovHost':'192.0.2.10'},{'ovIP':'172.18.1.1/30','ovPin':':'.join(['AC']*32)}]),
                             ('ipsec',[{'ikeHost':'192.0.2.11'},{'ikeIP':'172.18.2.1/30'}])]:
-            page.click('#gosetup');page.click('#wizard-'+name)
+            go(page,'setup');page.click('#wizard-'+name)
             page.click('#guideNext');assert page.inner_text('#guideError')
             for inputs in fields:
                 for key,val in inputs.items():page.fill('#guided-'+key,val)
@@ -333,10 +349,10 @@ def test_offline_wizards():
         draft=page.evaluate('read().advanced')
         assert draft['vpn']['peers'][0]['address']=='172.18.3.2'
         assert draft['openvpn']['role']=='client' and draft['ipsec']['address']=='172.18.2.1/30'
-        page.click('#gonetwork');page.locator('#wan').locator('xpath=../..').locator('button').click()
+        go(page,'network');page.locator('#wan').locator('xpath=../..').locator('button').click()
         assert page.is_visible('#'+page.get_attribute('#wan','aria-describedby'))
         page.evaluate("fixture.nics.pop();render(fixture)")
-        page.click('#gosetup');page.click('#wizard-network');assert page.is_visible('#helpDesk')
+        go(page,'setup');page.click('#wizard-network');assert page.is_visible('#helpDesk')
         assert page.evaluate('ops')==['state']
         assert not errors,errors
         browser.close()
@@ -362,15 +378,29 @@ def test_operator_workspace():
         assert page.is_visible('#settingsFinder')
         page.fill('#settingsQuery','openvpn')
         assert 'VPN' in page.inner_text('#settingsResults')
-        page.locator('#settingsResults button',has_text='VPN').click()
+        page.locator('#settingsResults button',has_text='VPN').first.click()
         assert page.inner_text('#heading')=='VPN'
-        assert page.inner_text('#breadcrumb')=='Connectivity'
+        assert page.inner_text('#breadcrumb')=='Network'
         page.click('#settingsSearch')
         page.fill('#settingsQuery','not_a_real_setting')
         assert 'No matching' in page.inner_text('#settingsResults')
         page.keyboard.press('Escape')
         page.locator('#settingsFinder').wait_for(state='hidden')
-        page.click('#gooverview')
+        go(page,'overview')
+        assert page.inner_text('#heading')=='Dashboard'
+        assert 'Routing is not configured' in page.inner_text('#attentionList')
+        page.click('#favoritePage')
+        assert page.get_attribute('#favoritePage','aria-pressed')=='true'
+        assert 'Dashboard' in page.inner_text('#navShortcuts')
+        page.locator('#overviewViews button[data-view=security]').click()
+        assert not page.is_visible('[data-widget=traffic]')
+        assert page.is_visible('#networkOverview') and page.is_visible('#attention')
+        page.locator('#overviewViews button[data-view=all]').click()
+        assert page.is_visible('[data-widget=traffic]')
+        go(page,'network');pane(page,'VLANs')
+        assert page.is_visible('#newVlan') and not page.is_visible('#wan')
+        page.go_back();assert page.is_visible('#wan')
+        go(page,'overview')
         page.click('#customizeDashboard')
         page.get_by_role('checkbox',name='WAN traffic graphs',exact=True).uncheck()
         page.get_by_role('button',name='Move up Interface inventory',exact=True).click()
@@ -386,12 +416,13 @@ def test_operator_workspace():
         page.evaluate('clearInterval(timer)')
         assert page.evaluate("document.documentElement.classList.contains('light')")
         assert not page.is_visible('[data-widget=traffic]')
+        assert page.get_attribute('#favoritePage','aria-pressed')=='true'
         page.click('#customizeDashboard')
         page.click('#resetWidgets')
         page.click('#closeWidgets')
         assert page.is_visible('[data-widget=traffic]')
         assert page.evaluate("Array.from(document.querySelectorAll('#dashboardWidgets>div')).map(n=>n.dataset.widget)")==['metrics','traffic','interfaces','activity']
-        page.click('#gosetup')
+        go(page,'setup')
         page.locator('#setupStepList button').nth(2).click()
         assert page.inner_text('#setupProgress')=='Step 3 of 4'
         assert page.locator('#setupStepList button').nth(2).get_attribute('aria-current')=='step'
@@ -401,7 +432,7 @@ def test_operator_workspace():
             assert page.locator('#settingsResults button').count()>0
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             page.keyboard.press('Escape')
-            page.click('#gooverview')
+            go(page,'overview')
             page.click('#customizeDashboard')
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             page.click('#closeWidgets')
