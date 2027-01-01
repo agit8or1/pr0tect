@@ -1,0 +1,36 @@
+name: Operator workflow inventory (source only)
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths:
+      - 'os/appliance/test_operator_inventory.py'
+      - '.github/workflows/operator-inventory.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned browser test dependencies
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/python" -m pip install --require-hashes --only-binary=:all: -r .github/locks/test.txt
+          "$RUNNER_TEMP/browser/bin/python" -m playwright install --with-deps chromium
+      - name: Inventory actual rendered source routes and run navigation regression
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/browser/bin/python" os/appliance/test_operator_inventory.py --output "$RUNNER_TEMP/operator-inventory.json"
+          "$RUNNER_TEMP/browser/bin/python" os/appliance/test_task_views.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: operator-inventory
+          path: ${{ runner.temp }}/operator-inventory.json
+          retention-days: 30
+          if-no-files-found: error
