@@ -37,6 +37,20 @@ class Parser(unittest.TestCase):
         for bad in (drop('::/0'),drop('10.0.0.0/8'),drop('224.0.0.0/8'),
                     drop('8.8.8.8/24'),drop('2001:4860::/32'),drop().splitlines()[0]):
             with self.subTest(bad=bad),self.assertRaises(ValueError):s.parse('drop4',bad,NOW)
+    def test_drop_duplicates_preserve_provenance(self):
+        raw=drop().splitlines()
+        duplicate=json.dumps(dict(cidr='8.8.8.0/24',sblid='SBL456')).encode()
+        _,records,meta=s.parse('drop4',b'\n'.join([raw[0],duplicate,raw[0],raw[1]]),NOW)
+        self.assertEqual(records,{'8.8.8.0/24':['SBL123','SBL456']})
+        self.assertEqual(meta['sourceRows'],3)
+    def test_tor(self):
+        raw='\n'.join('8.8.8.'+str(i) for i in range(1,11)).encode()
+        published,records,meta=s.parse('tor',raw,NOW)
+        self.assertIsNone(published)
+        self.assertEqual(len(records),10)
+        self.assertFalse(meta['publicationKnown'])
+        with self.assertRaises(ValueError):s.parse('tor',b'8.8.8.8',NOW)
+        with self.assertRaises(ValueError):s.parse('tor',raw+b'\n10.0.0.1',NOW)
     def test_feodo(self):
         self.assertEqual(s.parse('feodo',feodo(),NOW)[1],{'8.8.8.8/32':'Botnet C2'})
         self.assertEqual(s.parse('feodo',feodo(()),NOW)[1],{})
@@ -101,6 +115,11 @@ class Scheduler(unittest.TestCase):
         target=self.root/'real';target.write_text('{}')
         (self.root/'kev.json').symlink_to(target)
         with self.assertRaises(OSError):s.read(self.root/'kev.json')
+    def test_tor_publication_unknown(self):
+        raw='\n'.join('8.8.8.'+str(i) for i in range(1,11)).encode()
+        s.sync(self.root,'tor',NOW,lambda _:raw)
+        row=self.row('tor');self.assertIsNone(row['published']);self.assertEqual(row['state'],'Publication unknown')
+        self.assertEqual(self.row('tor',NOW+2000)['state'],'Stale')
     def test_no_redirect(self):
         with self.assertRaises(ValueError):s.NoRedirect().redirect_request(None,None,None,None,None)
 
