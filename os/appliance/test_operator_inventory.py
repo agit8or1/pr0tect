@@ -117,6 +117,60 @@ def vpn_wizard_regression():
             assert not dialog.is_visible()
             assert page.locator('#peers > .rule').count() == 1
             print('PASS offline mobile WireGuard wizard: role/trial gates, duplicate public key/address and cancellation')
+
+            # Client profile generation is read-only; it must never invalidate a reviewed config.
+            page.evaluate("""() => {
+              state.systemTrial=null;
+              state.config={advanced:{vpn:{listen:51820,peers:[{public:'A'.repeat(43)+'=',address:'172.21.0.2'}]}}};
+              state.edge={vpn:'C'.repeat(43)+'=',vpnPeers:[]};
+              dirty=false;draft={marker:true};
+              renderVpnPeers(state);
+              show('zones','status');
+            }""")
+            profile = page.locator('#peerActivity button')
+            save = page.locator('#saveClient')
+            page.locator('#clientEndpoint').fill('vpn.example.invalid')
+            page.locator('#clientRoutes').fill('192.168.10.1/24')
+            assert page.evaluate('!dirty && draft.marker === true')
+            profile.click()
+            assert 'split tunnel network' in page.locator('#clientStatus').inner_text()
+            assert not save.is_visible()
+            page.locator('#clientRoutes').fill('192.168.10.0/24')
+            profile.click()
+            assert save.is_visible()
+            expected = page.locator('#clientText').inner_text()
+            assert 'Address = 172.21.0.2/32' in expected
+            assert 'Endpoint = vpn.example.invalid:51820' in expected
+            assert 'AllowedIPs = 192.168.10.0/24' in expected
+            assert 'PrivateKey =' not in expected
+            with page.expect_download() as event:
+                save.click()
+            assert event.value.suggested_filename == 'wireguard-client-settings.txt'
+            assert Path(event.value.path()).read_text() == expected
+            assert page.evaluate('!dirty && draft.marker === true')
+            # A trial or changed role between generation and export must invalidate the output.
+            page.evaluate('state.systemTrial={remaining:60}')
+            save.click()
+            assert not save.is_visible()
+            assert not page.locator('#clientText').inner_text()
+            page.evaluate('state.systemTrial=null;renderVpnPeers(state)')
+            profile.click()
+            assert save.is_visible()
+            page.evaluate("state.role='viewer'")
+            save.click()
+            assert not save.is_visible()
+            assert not page.locator('#clientText').inner_text()
+            page.evaluate("state.role='admin';renderVpnPeers(state)")
+            profile.click()
+            assert save.is_visible()
+            # Offline state fetch fails: previously generated material is invalidated.
+            page.evaluate('refresh()')
+            assert not save.is_visible()
+            assert profile.is_disabled()
+            assert not page.locator('#clientText').inner_text()
+            assert page.evaluate('!dirty && draft.marker === true')
+            print('PASS offline mobile WireGuard client profile: validated download, draft isolation and stale authorization/refresh rejection')
+
         finally:
             browser.close()
 
