@@ -247,7 +247,7 @@ def test_security_controls_and_wan_recovery():
         assert '<b>literal</b>' in page.locator('#repEvents').text_content() and not page.locator('#repEvents b').count()
         page.click('#gozones');assert 'Running' in page.inner_text('#vpnEngines')
         assert 'Engine installed' in page.inner_text('#vpnEngines') and 'Not installed' in page.inner_text('#vpnEngines')
-        assert 'Never connected' in page.inner_text('#vpnPeerActivity')
+        assert 'No handshake recorded' in page.inner_text('#vpnPeerActivity')
         page.click('#startWireGuard')
         assert page.is_visible('#guide')
         page.click('#guideCancel')
@@ -295,6 +295,7 @@ def test_offline_wizards():
         page.click('#settingsSearch')
         page.fill('#settingsQuery','threat intel')
         assert 'Inspection' in page.inner_text('#settingsResults')
+        assert 'Threat intelligence' in page.inner_text('#settingsResults')
         page.keyboard.press('Escape')
         page.click('#openHelp')
         assert page.evaluate("Object.keys(tabs).every(k=>manual[k])")
@@ -417,3 +418,4 @@ if __name__=='__main__':
     test_offline_wizards()
     test_operator_workspace()
     print('Seven dashboard suites passed')
+
