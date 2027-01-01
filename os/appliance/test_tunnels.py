@@ -66,3 +66,54 @@ class LiveStatus(unittest.TestCase):
             self.assertEqual(tunnels.live_status('ipsec',self.profile,False),
                              dict(peerState='stopped',rx=None,tx=None))
             self.assertFalse(read.called or command.called)
+
+class IKEConfigStaging(unittest.TestCase):
+    profile = dict(endpoint='198.51.100.10', address='172.18.2.1/30')
+
+    def test_private_file_and_cleanup_on_success_or_failure(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import stat
+        import subprocess
+
+        secret = 'ab' * 32  # synthetic fixture only
+        for failure in (None, subprocess.CalledProcessError(1, 'swanctl'),
+                        subprocess.TimeoutExpired('swanctl', 10)):
+            with self.subTest(failure=type(failure).__name__), TemporaryDirectory() as d:
+                legacy = Path(d) / 'peer.conf'
+                legacy.write_text('unrelated fixture')
+                staged = []
+                def inspect(*args):
+                    self.assertEqual(args[:3], ('swanctl', '--load-all', '--file'))
+                    path = Path(args[3])
+                    self.assertEqual(path.parent, Path(d))
+                    self.assertNotEqual(path, legacy)
+                    self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+                    self.assertIn('secret = 0x' + secret, path.read_text())
+                    self.assertNotIn(secret, ' '.join(args))
+                    staged.append(path)
+                    if failure is not None:
+                        raise failure
+                with patch.object(tunnels, 'run', side_effect=inspect) as call:
+                    if failure is None:
+                        tunnels.load_ike_config(self.profile, '192.0.2.2', secret, d)
+                    else:
+                        with self.assertRaises(type(failure)):
+                            tunnels.load_ike_config(self.profile, '192.0.2.2', secret, d)
+                    call.assert_called_once()
+                self.assertEqual(len(staged), 1)
+                self.assertFalse(staged[0].exists())
+                self.assertEqual(legacy.read_text(), 'unrelated fixture')
+                self.assertEqual(list(Path(d).iterdir()), [legacy])
+
+    def test_invalid_key_never_creates_config_or_loads_daemon(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as d, patch.object(tunnels, 'run') as command:
+            with self.assertRaises(ValueError):
+                tunnels.load_ike_config(self.profile, '192.0.2.2', 'invalid', d)
+            self.assertFalse(command.called)
+            self.assertEqual(list(Path(d).iterdir()), [])

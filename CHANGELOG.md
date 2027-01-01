@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — appliance source after Build 42 candidate
+
+- Harden private IPsec configuration staging and add cleanup/permission regression tests. Source-only; not packaged in Build 42. Hosted regression and exact-image qualification required before claiming a verified runtime change.
+
 ## Unreleased — OS planning
 
 - Prioritize the dashboard, flow diagnosis and safe configuration changes. Add RC1 usability checks and extend the standalone OS backlog. Documentation only.

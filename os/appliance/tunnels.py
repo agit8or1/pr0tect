@@ -3,6 +3,7 @@ import ipaddress as ip
 from pathlib import Path
 import re
 import subprocess as sp
+import tempfile
 import time
 
 DEV={'openvpn':('OVPN','tun0'),'ipsec':('IPSEC','ipsec0')}
@@ -126,6 +127,27 @@ secrets {{
 }}
 """
 
+def load_ike_config(profile, local, secret, runtime_dir='/run'):
+    """Stage the validated IKE configuration in a private temporary file.
+
+    No credential is passed on the command line. Always remove the staged
+    configuration, including when the daemon rejects it or times out.
+    """
+    config = ike(profile, local, secret)
+    path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode='w', encoding='ascii', dir=runtime_dir,
+            prefix='pr0tect-ike-', suffix='.conf', delete=False,
+        ) as handle:
+            path = Path(handle.name)
+            handle.write(config)
+        run('swanctl', '--load-all', '--file', str(path))
+    finally:
+        if path is not None:
+            path.unlink(missing_ok=True)
+
+
 def start(c):
     local=str(ip.IPv4Interface(c['wanIP']).ip)
     a=c.get('advanced',{})
@@ -143,11 +165,7 @@ def start(c):
         for _ in range(100):
             if Path('/var/run/charon.vici').exists():break
             time.sleep(.05)
-        path=Path('/run/peer.conf')
-        try:
-            path.write_text(ike(v,local,PSK.read_text()))
-            run('swanctl','--load-all','--file',str(path))
-        finally:path.unlink(missing_ok=True)
+        load_ike_config(v, local, PSK.read_text())
     if PROCS:
         time.sleep(.25)
         if any(p.poll() is not None for p in PROCS.values()):raise ValueError('VPN daemon failed to start')
