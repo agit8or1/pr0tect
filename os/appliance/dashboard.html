@@ -1409,9 +1409,9 @@ async function task(fn,manual=true){
  try{await job}finally{if(pending===job){pending=null;busy=false}if(manual)manualBusy=false}
 }
 $('lookupCveButton').onclick=()=>task(async()=>txt('lookupResult',JSON.stringify(await call('threat_lookup',$('lookupCve').value.trim().toUpperCase()),null,2)));
-function refresh(){return task(async()=>render(await call('state')),false)}
+function refresh(){return task(async()=>{try{render(await call('state'))}catch(e){resetClient();clientRevision='';for(const button of $('peerActivity').querySelectorAll('button'))button.disabled=true;throw e}},false)}
 $('refresh').onclick=refresh;$('discard').onclick=()=>{load();txt('notice','')};
-for(const k of ['network','gateways','zones','security','services','aliases','firewall','nat'])$(k).oninput=changed;
+for(const k of ['network','gateways','zones','security','services','aliases','firewall','nat'])$(k).oninput=e=>{if(k==='zones'&&['clientEndpoint','clientRoutes'].includes(e.target.id))return;changed()};
 for(const [b,k] of Object.entries({newRecord:'records',newVlan:'vlans',newPeer:'peers',newPath:'paths',newWeight:'weights',newPortGroup:'portGroups',newSchedule:'schedules',newAsset:'assets',newTemplate:'catalog',newExample:'training'}))$(b).onclick=()=>{line(k);changed()};
 $('addReservation').onclick=()=>{line('reservations');changed()};
 $('addAlias').onclick=()=>{line('groups');changed()};
@@ -1611,15 +1611,18 @@ $('vpnNetwork').onclick=()=>$('gonetwork').click();
 for(const [id,key] of [['startWireGuard','wireguard'],['startOpenVPN','openvpn'],['startIPsec','ipsec']]){
  $(id).onclick=()=>openFlow(key)
 }
-let clientRevision='';
+let clientRevision='',clientSnapshot='';
+function profileRevision(s){return JSON.stringify([s?.role,s?.managementScope,!!s?.systemTrial,!!s?.remaining,s?.revision,s?.edge?.vpn,s?.config?.advanced?.vpn])}
 function resetClient(){
+ clientSnapshot='';
  txt('clientText','');txt('clientStatus','');$('saveClient').hidden=true
 }
 for(const id of ['clientEndpoint','clientRoutes'])$(id).oninput=resetClient;
 function clientSettings(peer){
  resetClient();
- const vpn=state.config?.advanced?.vpn,server=state.edge.vpn;
- if(!vpn?.peers.some(x=>x.public===peer.public&&x.address===peer.address)||!server||state.role!=='admin'||state.managementScope!=='private'||state.systemTrial||state.remaining)return;
+ if(!guideAllowed()||clientRevision!==profileRevision(state))return;
+ const vpn=state.config?.advanced?.vpn,server=state.edge?.vpn;
+ if(!vpn?.peers.some(x=>x.public===peer.public&&x.address===peer.address)||!server)return;
  const host=$('clientEndpoint').value.trim(),routes=$('clientRoutes').value.split(',').map(x=>x.trim());
  const fail=msg=>{txt('clientStatus',msg);$('clientStatus').scrollIntoView({block:'center'})};
  if(!host||host.length>253||(/^[0-9.]+$/.test(host)?wizardIP(host)===null:!host.split('.').every(x=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(x))))return fail('Enter the server DNS name or IPv4 address, without a port.');
@@ -1630,16 +1633,17 @@ function clientSettings(peer){
  if(!/^[a-zA-Z0-9+/]{43}=$/.test(server)||wizardIP(peer.address)===null||!Number.isInteger(vpn.listen)||vpn.listen<1||vpn.listen>65535)return fail('Invalid server or peer data.');
  txt('clientStatus','Client public key '+peer.public+' · Retain the private key on the client.');
  txt('clientText',['[Interface]','# Keep the client PrivateKey entry here','Address = '+peer.address+'/32','','[Peer]','PublicKey = '+server,'Endpoint = '+host+':'+vpn.listen,'AllowedIPs = '+routes.join(', ')].join('\n'));
- $('saveClient').hidden=false;$('clientStatus').scrollIntoView({block:'center'})
+ clientSnapshot=profileRevision(state);$('saveClient').hidden=false;$('clientStatus').scrollIntoView({block:'center'})
 }
 $('saveClient').onclick=()=>{
  if($('saveClient').hidden)return;
+ if(!guideAllowed()||!clientSnapshot||clientSnapshot!==profileRevision(state)){resetClient();txt('clientStatus','Session or saved VPN configuration changed. Refresh and generate client settings again.');return}
  const a=el('a');a.download='wireguard-client-settings.txt';a.href=URL.createObjectURL(new Blob([$('clientText').textContent],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 };
 function renderVpnPeers(s){
  const a=s.config?.advanced||{},peers=a.vpn?.peers||[],out=$('peerActivity');
  const allowed=s.role==='admin'&&s.managementScope==='private'&&!s.systemTrial&&!s.remaining;
- const current=JSON.stringify([allowed,s.revision,s.edge.vpn,a.vpn]);
+ const current=profileRevision(s);
  if(current!==clientRevision){resetClient();clientRevision=current}
  txt('vpnPrereq',s.config?'Wizards update a draft for review.':'Assign WAN and LAN before configuring a tunnel.');
  out.replaceChildren();
