@@ -123,8 +123,9 @@ def lab_case(folder, mode):
         ns("s", "nft", "-f", "-", input=policy, text=True)
         if mode != "feedback":
             ns("r", "nft", "-f", "-", input=(
-                "table inet blackhole { chain output { type filter hook output priority 0; policy accept; "
-                "icmp type destination-unreachable icmp code 4 counter drop; } }\n"), text=True)
+                "add table inet blackhole\n"
+                "add chain inet blackhole output { type filter hook output priority 0; policy accept; }\n"
+                "add rule inet blackhole output icmp type destination-unreachable icmp code 4 counter drop\n"), text=True)
         proc = subprocess.Popen(["ip","netns","exec",names["s"],sys.executable,SCRIPT,
                                  "--serve",str(folder),"--mode",mode], stdout=subprocess.PIPE,
                                 text=True)
