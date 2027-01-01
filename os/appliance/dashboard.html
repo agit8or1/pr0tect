@@ -307,15 +307,26 @@ article,.card{border-radius:12px}
 #intelSources article{margin:0}.intelSection{margin:0 0 17px}.intelSection .tiles{margin-bottom:0}.intelSection .card{margin:0}.intelSection .card b{color:var(--blue)}
 @media(max-width:1150px){#commandDeck{grid-template-columns:1fr}.protectionHero{min-height:0}}
 @media(max-width:650px){.protectionHero{padding:15px}.protectionTitle>svg{width:34px;height:34px;padding:6px}.protectionHero h2{font-size:21px}.protectionSignals{grid-template-columns:1fr 1fr}.protectionSignals>div:last-child{grid-column:1/-1}.intelFilters label{min-width:100%}}
+/* Task views keep all original form nodes and their validation state. */
+.paneInactive{display:none!important}
+#workViews{display:flex;flex-wrap:wrap;gap:4px;border-bottom:var(--border);margin:0 0 18px;padding-bottom:6px}
+#workViews button{background:transparent;border:0;border-radius:5px;padding:8px 12px;color:var(--muted);font-size:13px}
+#workViews button:hover,#workViews button[aria-pressed=true]{background:var(--tint);color:var(--ink);box-shadow:inset 0 -2px var(--green)}
+#nav details{margin:0;padding:0;border:0;background:none}
+#nav summary{padding:12px 9px 5px;cursor:pointer;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+#nav button{min-height:32px;padding:6px 9px;margin:1px 0}
+#pendingJump{border-color:var(--green)}
+@media(max-width:1000px){#nav{display:none}#mobileNav{display:flex}#workViews button{min-height:40px}}
 </style>
 <header><div class=brand><span>pr<em>0</em>tect OS</span></div>
 <div id=headerInfo><span id=identity>Appliance management</span><small>Development build BUILD_VALUE · Slot SLOT_VALUE</small></div>
-<div class=row id=headerActions><button id=settingsSearch><span>Search settings</span><small>Ctrl K</small></button><button id=openHelp>Help</button><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
+<div class=row id=headerActions><button id=pendingJump hidden>Review draft</button><button id=settingsSearch><span>Search settings</span><small>Ctrl K</small></button><button id=openHelp>Help</button><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
 <div id=mobileNav><label for=jumpTo>Go to</label><select id=jumpTo aria-label="Go to page"></select></div>
 <nav id=nav aria-label="Firewall management"></nav>
-<main><article id=systemTrial hidden><h2>System trial</h2><p id=trialInfo></p><button id=commitSystem class=primary>Confirm system update</button></article><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Roll back</button><button class=primary id=keep>Keep changes</button></div></div></div>
-<div id=notice role=status></div><div class=titlebar><div><p id=breadcrumb>Monitor</p><h1 id=heading>Overview</h1></div><div class=row><small id=sample></small><span id=fresh class=pill title="Dashboard data freshness, not internet reachability">Awaiting data</span></div></div>
+<main><article id=systemTrial hidden><h2>Firmware boot trial</h2><p id=trialInfo></p><button id=commitSystem class=primary>Confirm system update</button></article><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Revert network changes</button><button class=primary id=keep>Confirm connectivity</button></div></div></div>
+<div id=notice role=status></div><div class=titlebar><div><p id=breadcrumb>Monitor</p><h1 id=heading tabindex="-1">Overview</h1></div><div class=row><small id=sample></small><span id=fresh class=pill title="Dashboard data freshness, not internet reachability">Awaiting data</span></div></div>
 <button id=alarm aria-live=polite hidden></button>
+<div id=workViews role=group aria-label="Page views" hidden></div>
 <section id=overview>
 <div id=commandDeck>
 <article class=protectionHero id=protectionHero><div><div class=protectionTitle id=protectionTitle><div><small>Network protection</small><h2 id=protectionHeadline>Awaiting appliance status</h2><p id=protectionDetail></p></div></div><div class=protectionSignals><div><small>IP reputation</small><b id=heroReputation>Unknown</b></div><div><small>Inspection</small><b id=heroInspection>Unknown</b></div><div><small>Management</small><b id=heroManagement>Unknown</b></div></div></div><div class=row><button class=primary id=heroFirewall>Manage firewall</button><button id=heroIntelligence>Threat intelligence</button></div></article>
@@ -390,89 +401,89 @@ article,.card{border-radius:12px}
 <label><input type=checkbox id=migrationAck> I reviewed omissions and will verify this replacement on an isolated network.</label>
 <button id=migrationLoad>Validate and load draft</button></article></div></section>
 <section id=network hidden>
-<article><div class=bar><h2>Detected interfaces</h2><span class=pill id=adapterCount></span></div>
+<article data-pane=ports><div class=bar><h2>Detected interfaces</h2><span class=pill id=adapterCount></span></div>
 <p>Match physical adapters by MAC address before assigning WAN and LAN. This inventory shows actual link state and IPv4 addresses, not draft values.</p>
 <div class=scroll><table><thead><tr><th>Device</th><th>Assignment</th><th>Live IPv4</th><th>Link</th><th>Speed / duplex</th><th>MTU</th><th>RX errors / drops</th><th>TX errors / drops</th><th>MAC</th></tr></thead><tbody id=adapterInventory></tbody></table></div>
 <p id=inventoryEmpty hidden>No physical Ethernet adapters detected.</p></article>
-<article><div class=bar><h2>Interface assignments</h2><small>IPv4 · preview before applying</small></div><p id=management></p>
+<article data-pane=ports><div class=bar><h2>Interface assignments</h2><small>IPv4 · preview before applying</small></div><p id=management></p>
 <label><input type=checkbox id=enabled> Enable routing between WAN and LAN</label><p>Disabling clears saved network and rule settings on confirmation. Management remains available.</p>
 <div class=fields><label>WAN interface<select id=wan></select></label><label>WAN IPv4 / prefix<input id=wanIP placeholder="192.168.44.2/24"></label><label>Default gateway<input id=gateway placeholder="192.168.44.1"></label></div>
 <div class=fields><label>LAN interface<select id=lan></select></label><label>LAN IPv4 / prefix<input id=lanIP placeholder="172.20.10.1/24"></label></div>
-<p>Set LAN clients to use the LAN address as their gateway. Configure DHCP and DNS in Services.</p><label><input id=wanAuto type=checkbox> Obtain primary WAN address and gateway by DHCP</label><p>Leave both WAN fields empty for the first trial. Confirm the actual address above. Reapply if the lease is lost or changes.</p></article><article><div class=bar><h2>Tagged networks on the LAN trunk</h2><button id=newVlan>+ VLAN</button></div>
+<p>Set LAN clients to use the LAN address as their gateway. Configure DHCP and DNS in Services.</p><label><input id=wanAuto type=checkbox> Obtain primary WAN address and gateway by DHCP</label><p>Leave both WAN fields empty for the first trial. Confirm the actual address above. Reapply if the lease is lost or changes.</p></article><article data-pane=vlans><div class=bar><h2>Tagged networks on the LAN trunk</h2><button id=newVlan>+ VLAN</button></div>
 <p>Use unique zone names and private IPv4 subnets. Traffic between zones starts denied. Add rules under Firewall. Optional DHCP relay targets must be on the untagged LAN. Turn off local DHCP when using relay.</p><div id=vlans></div></article><article><h2>Related interface settings</h2><div class=row><button id=moreGateways>Backup WANs & routes</button><button id=moreServices>DHCP & DNS</button><button id=moreAccess>Management interface</button><button id=moreVPN>WireGuard tunnel</button></div></article></section>
 <section id=gateways hidden>
-<article><h2>ISP reachability</h2><label>Off-link ICMP targets in primary and backup order<input id=probes placeholder="One IPv4 per WAN, comma separated"></label><p>Use approved public hosts that answer ping. Leave empty for gateway ARP only. Three failures remove a WAN from default routing. Pinned flows stay on their original WAN.</p></article>
-<article><div class=bar><h2>WAN priority</h2><button id=addBackup>+ Add backup WAN</button></div>
+<article data-pane=failover><h2>ISP reachability</h2><label>Off-link ICMP targets in primary and backup order<input id=probes placeholder="One IPv4 per WAN, comma separated"></label><p>Use approved public hosts that answer ping. Leave empty for gateway ARP only. Three failures remove a WAN from default routing. Pinned flows stay on their original WAN.</p></article>
+<article data-pane=failover><div class=bar><h2>WAN priority</h2><button id=addBackup>+ Add backup WAN</button></div>
 <p id=primary></p><p>First reachable gateway wins. Three missed ARP checks trigger failover. Four successful checks restore a higher priority link. This tests the gateway only. Existing sessions can disconnect.</p>
 <div id=backups></div></article>
-<article><div class=bar><h2>Static routes</h2><button id=addRoute>+ Add route</button></div><p>These networks always use the specified WAN. Only the default route follows failover.</p><div id=static></div></article>
-<article><div class=bar><h2>Weighted default routes</h2><button id=newWeight>+ Weight</button></div>
+<article data-pane=static><div class=bar><h2>Static routes</h2><button id=addRoute>+ Add route</button></div><p>These networks always use the specified WAN. Only the default route follows failover.</p><div id=static></div></article>
+<article data-pane=policy><div class=bar><h2>Weighted default routes</h2><button id=newWeight>+ Weight</button></div>
 <p>Leave empty for ordered failover. Otherwise add a weight from 1 to 100 for each WAN. Distribution is by flow. Pinned routes and connected networks take precedence.</p><div id=weights></div>
-<div class=bar><h2>Policy routes</h2><button id=newPath>+ Route policy</button></div><p>First matching source and destination pair selects a WAN. Use zone names LAN, VPN or a VLAN name. A failed pinned gateway can interrupt traffic.</p><div id=paths></div></article><article><h2>Gateway events</h2><pre id=history></pre></article></section>
-<section id=access hidden><article><h2>Configuration recovery</h2><p id=roleLabel></p>
+<div class=bar><h2>Policy routes</h2><button id=newPath>+ Route policy</button></div><p>First matching source and destination pair selects a WAN. Use zone names LAN, VPN or a VLAN name. A failed pinned gateway can interrupt traffic.</p><div id=paths></div></article><article data-pane=events><h2>Gateway events</h2><pre id=history></pre></article></section>
+<section id=access hidden><article data-pane=backup><h2>Configuration recovery</h2><p id=roleLabel></p>
 <p>Network policy only. Console credentials, private keys and live sessions are excluded. A standby needs matching port names and separate management. Disconnect the previous gateway before promotion with console option 12.</p>
 <label>Backup passphrase<input type=password autocomplete=new-password id=passphrase minlength=16></label>
 <button id=saveBackup>Download encrypted backup</button><input type=file id=backupFile accept=".p0b">
-<button id=restoreBackup>Restore as draft</button><button id=stageBackup>Stage offline standby</button></article><article><h2>Current management session</h2><div class=tiles id=accessInfo></div>
+<button id=restoreBackup>Restore as draft</button><button id=stageBackup>Stage offline standby</button></article><article data-pane=session><h2>Current management session</h2><div class=tiles id=accessInfo></div>
 <p>Choose option 3 on the local console. Verify the TLS fingerprint there before signing in. Access expires at the time shown on the console.</p></article>
-<div class=grid><article><h2>Shared LAN</h2><p>Enter the LAN device name. An existing LAN keeps its address. For first setup, enter the same private IPv4 address and prefix in Interfaces.</p></article>
+<div data-pane=session class=grid><article><h2>Shared LAN</h2><p>Enter the LAN device name. An existing LAN keeps its address. For first setup, enter the same private IPv4 address and prefix in Interfaces.</p></article>
 <article><h2>Optional interface</h2><p>Enter the unused port name and a separate private management subnet. Connect trusted administrators to that port.</p></article>
 <article><h2>Tagged VLAN</h2><p>Enter a device and VLAN ID like eth2.30. Tag that VLAN on the switch port and use a separate subnet. Regular management stays private. Temporary, source-restricted WAN recovery is a separate console operation.</p></article></div></section>
 <section id=services hidden>
-<article><div class=bar><h2>LAN DNS forwarder</h2><b id=serviceState></b></div>
+<article data-pane=dns><div class=bar><h2>LAN DNS forwarder</h2><b id=serviceState></b></div>
 <label><input type=checkbox id=dnsOn> Enable DNS on the LAN address</label>
 <p>Use up to three trusted IPv4 upstreams, separated by commas. Queries use port 53. The gateway answers locally at gateway.home.arpa.</p>
 <label>Upstream resolvers<input id=servers placeholder="192.0.2.53, 192.0.2.54"></label><p>Private upstream answers can be filtered by rebinding protection. For an approved internal name, use an explicit local record.</p>
 <div class=bar><h2>Local DNS records</h2><button id=newRecord>+ Record</button></div><div id=records></div><label>Blocked DNS suffixes (comma separated)<textarea id=dnsBlock placeholder="example.invalid"></textarea></label><small>Returns NXDOMAIN for the suffix and subdomains. Requires LAN DNS.</small></article>
-<article><h2>LAN DHCP server</h2><label><input type=checkbox id=dhcpOn> Assign IPv4 addresses and advertise this router for DNS</label>
+<article data-pane=dhcp><h2>LAN DHCP server</h2><label><input type=checkbox id=dhcpOn> Assign IPv4 addresses and advertise this router for DNS</label>
 <p>Enable LAN DNS first. Check for another DHCP server before applying. Already issued leases survive rollback on clients.</p>
 <div class=fields><label>First address<input id=firstIP placeholder="172.20.10.50"></label><label>Last address<input id=lastIP placeholder="172.20.10.150"></label><label>Lease in minutes<input type=number min=5 max=10080 id=leaseTime></label></div>
 <div class=bar><h2>Reservations</h2><button id=addReservation>+ Reserve address</button></div>
 <p>Use an address outside the dynamic pool. Reserve any port forward target.</p><div id=reservations></div></article>
-<article><div class=bar><h2>Current leases</h2><small>Cleared on appliance restart</small></div><div class=scroll><table><thead><tr><th>Client MAC</th><th>IPv4 address</th><th>Expires</th></tr></thead><tbody id=leases></tbody></table></div></article></section>
+<article data-pane=leases><div class=bar><h2>Current leases</h2><small>Cleared on appliance restart</small></div><div class=scroll><table><thead><tr><th>Client MAC</th><th>IPv4 address</th><th>Expires</th></tr></thead><tbody id=leases></tbody></table></div></article></section>
 <section id=aliases hidden><article><div class=bar><h2>Network aliases</h2><button id=addAlias>+ Add alias</button></div><p>Give each group a unique name. Enter networks separated by commas. Use @Name in a firewall source or destination to match any member.</p><div id=groups></div><div class=bar><h2>Port aliases</h2><button id=newPortGroup>+ Group</button></div><div id=portGroups></div>
 <div class=bar><h2>Weekly schedules · UTC</h2><button id=newSchedule>+ Schedule</button></div><p>Days use Sun,Mon,Tue,Wed,Thu,Fri,Sat. Times are 24-hour UTC. Use separate rules for overnight periods. Verify the appliance clock before use.</p><div id=schedules></div></article></section>
 <section id=zones hidden><article><div class=bar><h2>VPN setup</h2><button id=vpnNetwork>Configure WAN and LAN</button></div>
 <div class=row><button id=startWireGuard>WireGuard wizard</button><button id=startOpenVPN>OpenVPN wizard</button><button id=startIPsec>IPsec wizard</button></div>
 <p id=vpnPrereq></p></article>
-<article><h2>VPN engine status</h2><div id=vpnEngines class=tiles></div><h3>WireGuard peer activity</h3>
+<article data-pane=status><h2>VPN engine status</h2><div id=vpnEngines class=tiles></div><h3>WireGuard peer activity</h3>
 <div class=tableWrap><table><thead><tr><th>Peer address</th><th>Last handshake (UTC)</th><th>Received</th><th>Sent</th><th>Client</th></tr></thead><tbody id=peerActivity></tbody></table></div>
 <details open><summary>Public key activity</summary><pre id=vpnPeerActivity></pre></details><p>Running means the process and interface exist. A handshake is historical evidence. Verify permitted traffic to confirm connectivity.</p></article>
-<article><h2>WireGuard client setup</h2>
+<article data-pane=status><h2>WireGuard client setup</h2>
 <p>1. <a href="https://www.wireguard.com/install/" rel="noopener noreferrer" target="_blank">Get WireGuard ↗</a> and create an empty tunnel on the client. Keep its private key on that device.</p>
 <p>2. Use the wizard to register the client public key and a unique tunnel address. Review and apply the draft.</p>
-<p>3. Select a saved peer above. Enter the reachable server address and routed networks. Paste the generated settings into the client, retaining its existing PrivateKey line.</p>
+<p>3. Select a saved peer in Status & clients. Enter the reachable server address and routed networks. Paste the generated settings into the client, retaining its existing PrivateKey line.</p>
 <div class=fields><label>Server DNS name or IPv4<input id=clientEndpoint autocomplete=off></label><label>Allowed IPv4 networks<input id=clientRoutes placeholder="192.168.10.0/24"></label></div>
 <p id=clientStatus role=status></p><pre id=clientText></pre><button id=saveClient hidden>Download client settings (.txt)</button>
-<p>OpenVPN and IPsec currently support fixed peers. Their settings below describe the remote gateway, not a remote-access account.</p></article>
+<p>OpenVPN and IPsec currently support fixed peers. Their protocol settings describe the remote gateway, not a remote-access account.</p></article>
 
 
-<article><h2>WireGuard</h2><label><input id=wgEnabled type=checkbox> Listen on the primary WAN</label>
+<article data-pane=wireguard><h2>WireGuard</h2><label><input id=wgEnabled type=checkbox> Listen on the primary WAN</label>
 <p>Allow only trusted peers. Each peer owns one /32. Use VPN as the source zone for traffic rules. The private key stays on the appliance boot volume.</p>
 <div class=fields><label>Tunnel address<input id=wgIP placeholder="172.21.0.1/24"></label><label>UDP port<input id=wgPort type=number></label></div>
 <div class=bar><small id=wgPublic></small><button id=newPeer>+ Peer</button></div><div id=peers></div></article>
 <div hidden><label>Peer public key<input id=peerKey></label><label>Peer address<input id=peerIP></label></div>
-<article><h2>OpenVPN</h2><p>Fixed peer · UDP 1194 · Zone OVPN. Use console 17 to create and exchange certificate fingerprints.</p>
+<article data-pane=openvpn><h2>OpenVPN</h2><p>Fixed peer · UDP 1194 · Zone OVPN. Use console 17 to create and exchange certificate fingerprints.</p>
 <label><input id=ovOn type=checkbox> Enable OpenVPN</label>
 <div class=fields><label>TLS role<select id=ovRole><option value=client>Client</option><option value=server>Server</option></select></label>
 <label>Peer WAN IPv4<input id=ovHost></label><label>Local tunnel IPv4 /30<input id=ovIP placeholder="172.18.1.1/30"></label><label>Peer SHA-256 fingerprint<input id=ovPin></label></div></article>
-<article><h2>IPsec · IKEv2</h2><p>Fixed peer · UDP 500 and 4500, ESP · Zone IPSEC. Set the shared key on both consoles with option 17.</p>
+<article data-pane=ipsec><h2>IPsec · IKEv2</h2><p>Fixed peer · UDP 500 and 4500, ESP · Zone IPSEC. Set the shared key on both consoles with option 17.</p>
 <label><input id=ikeOn type=checkbox> Enable IPsec</label><div class=fields><label>Peer WAN IPv4<input id=ikeHost></label><label>Local tunnel IPv4 /30<input id=ikeIP placeholder="172.18.2.1/30"></label></div></article>
 </section>
 <section id=intelligence hidden>
-<div class=intelSection><div class=tiles id=intelMetrics></div></div>
-<article><div class=bar><h2>Intelligence sources and sync status</h2><div class=row><button id=intelRefresh>Refresh local status</button><button id=checkKev disabled>Check upstream CISA KEV</button></div></div><p>Installed offline snapshots, configured local lists and integration availability. Source publication dates are not appliance sync times.</p><p id=kevCheckStatus role=status></p><details><summary>Import a management-workstation source report</summary><p>The workstation collector can sync selected sources on a schedule. Import its small status JSON here; this imports metadata only, not feeds or firewall rules. The report is operator-supplied and is not a verified appliance sync.</p><div id=intelReportControl><label>Collector status JSON<input type=file id=intelReportFile accept=".json,application/json"></label><button id=intelReportImport disabled>Import source report</button></div><p id=intelReportStatus role=status></p></details><div class=intelFilters><label>Category<select id=intelCategory><option value=all>All categories</option><option>Vulnerabilities</option><option>Known exploitation</option><option>Malicious IP</option><option>DNS filtering</option><option>Network inspection</option><option>GeoIP</option><option>Anonymity networks</option></select></label><label>Source search<input id=intelSearch type=search placeholder="Source, category or status"></label></div><div class=scroll><table id=intelFeedTable><thead><tr><th>Source</th><th>Category</th><th>Status</th><th>Items</th><th>Source publication / sync</th><th>Use</th></tr></thead><tbody id=intelFeedRows></tbody></table></div><p id=intelFeedEmpty hidden>No matching sources.</p><p class=intelTableNote id=intelSyncDetail></p></article>
-<div class=grid><article><h2>Import a reviewed IPv4 feed</h2><p>Import an offline text file with one IPv4 address or CIDR per line. Comments beginning with # are allowed. Imported entries are added to an Observe-mode draft; nothing changes until you review and apply the trial.</p><label>Direction<select id=intelDirection><option value=ingress>WAN inbound sources</option><option value=egress>WAN outbound destinations</option></select></label><label>IPv4 feed text file<input id=intelFile type=file accept=".txt,.csv,text/plain"></label><div class=row><button id=intelImport class=primary>Import into draft</button><button id=intelPolicy>Open reputation policy</button></div><p id=intelImportStatus role=status></p></article><article><h2>Vulnerability lookup</h2><p>Search the installed NVD and known-exploited catalog. Catalog records are reference data, not proof of compromise or an active IPS signature.</p><button class=primary id=intelLookup>Search CVE catalog</button><h2 style="margin-top:20px">Domain filtering</h2><p>Local DNS block suffixes apply only when clients use the appliance DNS resolver.</p><button id=intelDNS>Manage DNS filtering</button></article></div>
-<article id=intelEvents><div class=bar><h2>Recent IP reputation events</h2><span class=pill id=intelEventCount></span></div><p>Latest rate-limited kernel log entries; this is not total packet count or persistent history.</p><div class=intelFilters><label>Action<select id=intelEventFilter><option value=all>All events</option><option value=log>Observed</option><option value=block>Blocked</option></select></label><label>Direction<select id=intelEventDirection><option value=all>All directions</option><option value=ingress>Inbound</option><option value=egress>Outbound</option></select></label></div><div class=scroll><table id=intelEventTable><thead><tr><th>Action</th><th>Direction</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Interface</th></tr></thead><tbody id=intelEventRows></tbody></table></div><p id=intelEventEmpty hidden>No matching logged events.</p></article>
+<div data-pane=sources class=intelSection><div class=tiles id=intelMetrics></div></div>
+<article data-pane=sources><div class=bar><h2>Intelligence sources and sync status</h2><div class=row><button id=intelRefresh>Refresh local status</button><button id=checkKev disabled>Check upstream CISA KEV</button></div></div><p>Installed offline snapshots, configured local lists and integration availability. Source publication dates are not appliance sync times.</p><p id=kevCheckStatus role=status></p><details><summary>Import a management-workstation source report</summary><p>The workstation collector can sync selected sources on a schedule. Import its small status JSON here; this imports metadata only, not feeds or firewall rules. The report is operator-supplied and is not a verified appliance sync.</p><div id=intelReportControl><label>Collector status JSON<input type=file id=intelReportFile accept=".json,application/json"></label><button id=intelReportImport disabled>Import source report</button></div><p id=intelReportStatus role=status></p></details><div class=intelFilters><label>Category<select id=intelCategory><option value=all>All categories</option><option>Vulnerabilities</option><option>Known exploitation</option><option>Malicious IP</option><option>DNS filtering</option><option>Network inspection</option><option>GeoIP</option><option>Anonymity networks</option></select></label><label>Source search<input id=intelSearch type=search placeholder="Source, category or status"></label></div><div class=scroll><table id=intelFeedTable><thead><tr><th>Source</th><th>Category</th><th>Status</th><th>Items</th><th>Source publication / sync</th><th>Use</th></tr></thead><tbody id=intelFeedRows></tbody></table></div><p id=intelFeedEmpty hidden>No matching sources.</p><p class=intelTableNote id=intelSyncDetail></p></article>
+<div data-pane=imports class=grid><article><h2>Import a reviewed IPv4 feed</h2><p>Import an offline text file with one IPv4 address or CIDR per line. Comments beginning with # are allowed. Imported entries are added to an Observe-mode draft; nothing changes until you review and apply the trial.</p><label>Direction<select id=intelDirection><option value=ingress>WAN inbound sources</option><option value=egress>WAN outbound destinations</option></select></label><label>IPv4 feed text file<input id=intelFile type=file accept=".txt,.csv,text/plain"></label><div class=row><button id=intelImport class=primary>Import into draft</button><button id=intelPolicy>Open reputation policy</button></div><p id=intelImportStatus role=status></p></article><article><h2>Vulnerability lookup</h2><p>Search the installed NVD and known-exploited catalog. Catalog records are reference data, not proof of compromise or an active IPS signature.</p><button class=primary id=intelLookup>Search CVE catalog</button><h2 style="margin-top:20px">Domain filtering</h2><p>Local DNS block suffixes apply only when clients use the appliance DNS resolver.</p><button id=intelDNS>Manage DNS filtering</button></article></div>
+<article data-pane=events id=intelEvents><div class=bar><h2>Recent IP reputation events</h2><span class=pill id=intelEventCount></span></div><p>Latest rate-limited kernel log entries; this is not total packet count or persistent history.</p><div class=intelFilters><label>Action<select id=intelEventFilter><option value=all>All events</option><option value=log>Observed</option><option value=block>Blocked</option></select></label><label>Direction<select id=intelEventDirection><option value=all>All directions</option><option value=ingress>Inbound</option><option value=egress>Outbound</option></select></label></div><div class=scroll><table id=intelEventTable><thead><tr><th>Action</th><th>Direction</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Interface</th></tr></thead><tbody id=intelEventRows></tbody></table></div><p id=intelEventEmpty hidden>No matching logged events.</p></article>
 </section>
-<section id=security hidden><article><h2>IP reputation policy</h2><p>Manual WAN IPv4 blocklists. Observe matches before enabling enforcement. Applies before regular forwarding, DNS and VPN rules; DHCP and explicitly opened WAN recovery remain accessible.</p>
+<section id=security hidden><article data-pane=reputation><h2>IP reputation policy</h2><p>Manual WAN IPv4 blocklists. Observe matches before enabling enforcement. Applies before regular forwarding, DNS and VPN rules; DHCP and explicitly opened WAN recovery remain accessible.</p>
 <label>Mode<select id=ipBlockMode><option value="">Off</option><option value=log>Observe / log only</option><option value=block>Enforce / block</option></select></label>
 <div class=fields><label>Inbound source CIDRs<textarea id=ipBlockIngress placeholder="198.51.100.0/24"></textarea></label><label>Outbound destination CIDRs<textarea id=ipBlockEgress placeholder="203.0.113.10/32"></textarea></label></div>
 <p>Max 256 unique IPv4 CIDRs per direction. Space, comma or newline separated. No entire Internet block. Changes use the normal preview and rollback workflow.</p>
-<details><summary>Recent reputation events</summary><pre id=repEvents></pre></details></article><article><h2>Offline vulnerability catalog</h2><p id=threatStatus></p>
+<details><summary>Recent reputation events</summary><pre id=repEvents></pre></details></article><article data-pane=catalog><h2>Offline vulnerability catalog</h2><p id=threatStatus></p>
 <div class=fields><label>CVE ID<input id=lookupCve placeholder="CVE-2026-12345" maxlength=28></label><button id=lookupCveButton>Find CVE</button></div><pre id=lookupResult></pre>
-<p>Reference data only. A catalog match does not automatically enable or block traffic.</p></article><article><h2>Import reviewed service templates</h2><p>Choose a projection generated with the offline feed tool. This replaces the catalog and inventory in your draft and clears approvals. Verify inventory and ports before approving.</p>
-<input type=file id=projection accept=".json"><button id=importProjection>Load draft</button></article><article><h2>Passive LAN inspection</h2>
+<p>Reference data only. A catalog match does not automatically enable or block traffic.</p></article><article data-pane=templates><h2>Import reviewed service templates</h2><p>Choose a projection generated with the offline feed tool. This replaces the catalog and inventory in your draft and clears approvals. Verify inventory and ports before approving.</p>
+<input type=file id=projection accept=".json"><button id=importProjection>Load draft</button></article><article data-pane=inspection><h2>Passive LAN inspection</h2>
 <label><input type=checkbox id=inspectOn> Enable asset matching and approved Suricata alerts</label>
 <p>Exact product matches only. Templates alert on TCP connection attempts to listed LAN assets. These are service alerts, not exploit detection. Use synthetic lab data only.</p>
 <div class=bar><h2>Asset inventory</h2><button id=newAsset>+ Asset</button></div><div id=assets></div>
@@ -481,20 +492,20 @@ article,.card{border-radius:12px}
 <label>Stock protocol rule groups (optional, comma separated)<input id=protocolRules placeholder="dns, http, tls"></label>
 <small>Available: decoder, app-layer, dns, dhcp, http, http2, tls, ssh, smb, smtp, ftp, ntp, quic, stream. Passive alerts only.</small>
 <p>Use lowercase product and template IDs. Review matched hosts and compiled signatures before applying.</p></article>
-<article><div class=bar><h2>Local recommendations</h2><button id=newExample>+ Training example</button></div>
+<article data-pane=advice><div class=bar><h2>Local recommendations</h2><button id=newExample>+ Training example</button></div>
 <p>Enter three or more reviewed examples. A three-nearest-neighbor classifier compares severity (0–10), exposure and known exploitation. Votes never enable a rule.</p><div id=training></div></article>
-<article><h2>Live IDS status and recent alerts</h2><pre id=sensorReport></pre><h2>Temporary IPS</h2><p>Review matching inbound service alerts. Blocking affects this source, LAN destination and TCP port on every WAN for two minutes. A connection attempt alone does not prove abuse.</p><div id=guards></div><button id=unguard>Clear temporary blocks</button>
+<article data-pane=ids><h2>Live IDS status and recent alerts</h2><pre id=sensorReport></pre><h2>Temporary IPS</h2><p>Review matching inbound service alerts. Blocking affects this source, LAN destination and TCP port on every WAN for two minutes. A connection attempt alone does not prove abuse.</p><div id=guards></div><button id=unguard>Clear temporary blocks</button>
 <details><summary>Observed LAN and VLAN neighbors</summary><pre id=neighbors></pre></details>
 <article><h2>Virtualization and guest agent</h2><p id=platformStatus></p><p id=storageStatus></p><pre id=hardwareDetails></pre><p>Read-only QEMU guest discovery is available only over the named VirtIO serial channel. Guest shutdown, shell, file and freeze RPCs are not enabled.</p></article><details><summary>Appliance software</summary><pre id=software></pre></details></article></section>
 <section id=firewall hidden><article><div class=bar><h2>Zone rules</h2><button id=add>+ Add rule</button></div>
 <p>Egress matches the routed WAN. First match wins. Unmatched traffic is dropped. Use LAN, VPN, OVPN, IPSEC or a VLAN name as source zone. Target WAN or another zone. Leave schedule empty for always. Ports support @Group. Enter a source subnet and a destination CIDR or @Alias. Use /32 for one host. Leave the port empty for any destination port.</p><div id=rules></div></article></section>
-<section id=nat hidden><article><h2>Outbound translation</h2><label><input type=checkbox id=natEnabled> Masquerade LAN traffic behind the WAN address</label><p>When off, upstream routers need a return route to the LAN.</p></article>
-<article><div class=bar><h2>WAN → LAN port forwards</h2><button id=addForward>+ Add mapping</button></div><p>Each mapping permits inbound traffic from the specified source CIDR. Restrict sources to trusted hosts. TCP/UDP 8443 is reserved. Use mappings only where replies route back through the same WAN.</p><div id=forwards></div></article></section>
-<section id=diagnostics hidden><article><h2>Logged traffic · recent packets</h2><p>Enable logging per rule. Rate limited to five packets per second per compiled rule. The kernel provides the latest 50 matching events; this is not a persistent audit trail.</p>
-<div class=row><label>Filter packets<input id=trafficSearch type=search placeholder="Source, destination, interface or rule"></label><label>Action<select id=trafficAction><option value=all>All actions</option><option value=accept>Accept</option><option value=drop>Drop</option></select></label><label>Order<select id=trafficOrder><option value=newest>Newest first</option><option value=oldest>Oldest first</option></select></label><small id=trafficCount></small></div><div class=scroll><table><thead><tr><th>Rule</th><th>Action</th><th>Ingress → egress</th><th>Protocol</th><th>Source</th><th>Destination</th></tr></thead><tbody id=packetRows></tbody></table></div><details><summary>Raw matching log entries</summary><pre id=traffic></pre></details></article><article><h2>Live nftables policy and packet counters</h2><p>Rule counters reset when the policy is reloaded.</p><pre id=policy></pre></article><article><h2>Memory</h2><pre id=mem></pre></article><article><h2>Configuration events · current boot</h2><pre id=events></pre></article></section>
-<section id=updates hidden><article><h2>Signed GitHub updates</h2><p>Installed build BUILD_VALUE. Only signed update packages compatible with the installed trust key can upgrade this appliance. Development installer ISOs are separate from upgrade packages.</p><div class=card><small>Installed update public key · SHA-256 (DER)</small><b id=updateTrustFingerprint style="font-size:12px;overflow-wrap:anywhere">Awaiting appliance</b><small>Compare this public fingerprint with your signing authority. It does not prove the private signer or a signed channel is available.</small></div><label>Update channel<select id=updateChannel><option value=stable>Stable</option><option value=development>Development · lab only</option></select></label><div class=row><button id=githubUpdate disabled>Check signed update availability</button><a href="https://github.com/agit8or1/pr0tect/tree/dev/rc1-operator-experience-33" target="_blank" rel="noopener noreferrer">Development ISO and release evidence ↗</a></div><p role=status id=githubStatus>Signed channel availability has not been checked.</p></article><article><h2>Local signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. Reconnect to private HTTPS and confirm the build within five minutes of trial startup or it rolls back. MFA owners still authenticate locally. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
+<section id=nat hidden><article data-pane=outbound><h2>Outbound translation</h2><label><input type=checkbox id=natEnabled> Masquerade LAN traffic behind the WAN address</label><p>When off, upstream routers need a return route to the LAN.</p></article>
+<article data-pane=forwards><div class=bar><h2>WAN → LAN port forwards</h2><button id=addForward>+ Add mapping</button></div><p>Each mapping permits inbound traffic from the specified source CIDR. Restrict sources to trusted hosts. TCP/UDP 8443 is reserved. Use mappings only where replies route back through the same WAN.</p><div id=forwards></div></article></section>
+<section id=diagnostics hidden><article data-pane=traffic><h2>Logged traffic · recent packets</h2><p>Enable logging per rule. Rate limited to five packets per second per compiled rule. The kernel provides the latest 50 matching events; this is not a persistent audit trail.</p>
+<div class=row><label>Filter packets<input id=trafficSearch type=search placeholder="Source, destination, interface or rule"></label><label>Action<select id=trafficAction><option value=all>All actions</option><option value=accept>Accept</option><option value=drop>Drop</option></select></label><label>Order<select id=trafficOrder><option value=newest>Newest first</option><option value=oldest>Oldest first</option></select></label><small id=trafficCount></small></div><div class=scroll><table><thead><tr><th>Rule</th><th>Action</th><th>Ingress → egress</th><th>Protocol</th><th>Source</th><th>Destination</th></tr></thead><tbody id=packetRows></tbody></table></div><details><summary>Raw matching log entries</summary><pre id=traffic></pre></details></article><article data-pane=policy><h2>Live nftables policy and packet counters</h2><p>Rule counters reset when the policy is reloaded.</p><pre id=policy></pre></article><article data-pane=memory><h2>Memory</h2><pre id=mem></pre></article><article data-pane=audit><h2>Configuration events · current boot</h2><pre id=events></pre></article></section>
+<section id=updates hidden><article data-pane=github><h2>Signed GitHub updates</h2><p>Installed build BUILD_VALUE. Only signed update packages compatible with the installed trust key can upgrade this appliance. Development installer ISOs are separate from upgrade packages.</p><div class=card><small>Installed update public key · SHA-256 (DER)</small><b id=updateTrustFingerprint style="font-size:12px;overflow-wrap:anywhere">Awaiting appliance</b><small>Compare this public fingerprint with your signing authority. It does not prove the private signer or a signed channel is available.</small></div><label>Update channel<select id=updateChannel><option value=stable>Stable</option><option value=development>Development · lab only</option></select></label><div class=row><button id=githubUpdate disabled>Check signed update availability</button><a href="https://github.com/agit8or1/pr0tect/tree/dev/rc1-operator-experience-33" target="_blank" rel="noopener noreferrer">Development ISO and release evidence ↗</a></div><p role=status id=githubStatus>Signed channel availability has not been checked.</p></article><article data-pane=local><h2>Local signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. Reconnect to private HTTPS and confirm the build within five minutes of trial startup or it rolls back. MFA owners still authenticate locally. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
 <section id=editor hidden><div class=bar><small id=draftState>Network, service and firewall changes are reviewed together.</small><div class=row><button id=discard>Discard draft</button><button id=preview class=primary>Review changes</button></div></div>
-<article hidden id=review><h2>Review before applying</h2><p id=delta></p><p>Applying may interrupt existing connections. Confirm within 120 seconds or the previous policy returns.</p><pre id=compiled></pre><button id=apply class=primary>Apply for 120 seconds</button></article></section>
+<article hidden id=review><h2>Review before applying</h2><p id=delta></p><p>Applying may interrupt existing connections. Confirm within 120 seconds or the previous policy returns.</p><pre id=compiled></pre><button id=apply class=primary>Start 120-second network trial</button></article></section>
 </main>
 <dialog id=settingsFinder aria-labelledby=settingsFinderTitle><div class=bar><h2 id=settingsFinderTitle>Find a setting</h2><button id=closeFinder>Close</button></div><input type=search id=settingsQuery aria-label="Search settings" placeholder="Try WAN, DHCP, aliases, OpenVPN…" autocomplete=off><div id=settingsResults></div></dialog>
 <dialog id=widgetDialog aria-labelledby=widgetTitle><div class=bar><h2 id=widgetTitle>Customize dashboard</h2><button id=closeWidgets>Done</button></div><p>Show or reorder telemetry widgets. Setup, network status and active alerts always stay visible.</p><div id=widgetOptions></div><button id=resetWidgets>Restore default layout</button></dialog><dialog id=helpDesk aria-labelledby=helpTitle><div class=bar><h2 id=helpTitle>Offline operator guide</h2><button id=closeHelp>Close</button></div><input type=search id=helpSearch aria-label="Search help" placeholder="Search guides and troubleshooting"><div id=helpResults></div></dialog>
@@ -535,30 +546,71 @@ function icon(key){
 document.querySelector('.brand').prepend(icon('firewall'));
 $('protectionTitle').prepend(icon('firewall'));
 let setupStep=0;
-function show(id){
+const groups={
+ Monitor:['overview','devices','alerts','diagnostics'],
+ Network:['network','gateways','services','zones'],
+ Firewall:['firewall','aliases','nat'],
+ Security:['intelligence','security'],
+ System:['access','people','prefs','migrate','updates','setup']
+};
+Object.assign(tabs,{overview:'Dashboard',firewall:'Rules',aliases:'Aliases & schedules',services:'DHCP & DNS',access:'Management access',diagnostics:'Logs & diagnostics',security:'Inspection & IDS'});
+const views={
+ network:{ports:'Interfaces',vlans:'VLANs'},
+ gateways:{failover:'WAN failover',static:'Static routes',policy:'Weights & policy routes',events:'Gateway events'},
+ access:{session:'Session & binding',backup:'Backup & restore'},
+ services:{dhcp:'DHCP & reservations',leases:'Active leases',dns:'DNS & records'},
+ zones:{status:'Status & clients',wireguard:'WireGuard',openvpn:'OpenVPN',ipsec:'IPsec'},
+ intelligence:{sources:'Sources & sync',imports:'Import & lookup',events:'Reputation events'},
+ security:{reputation:'IP reputation',ids:'IDS & temporary IPS',inspection:'LAN inspection',catalog:'CVE catalog',templates:'Service templates',advice:'Recommendations'},
+ nat:{forwards:'Port forwards',outbound:'Outbound NAT'},
+ diagnostics:{traffic:'Firewall traffic',policy:'Policy counters',audit:'Configuration events',memory:'Memory'},
+ updates:{github:'GitHub channel',local:'Local package'}
+};
+const editable=['network','gateways','zones','security','services','aliases','firewall','nat'];
+let lastEdit='network',lastPane;
+function show(id,requested,record=true){
+ if(!Object.hasOwn(tabs,id))id='overview';
+ const choices=views[id],bar=$('workViews');
+ const pane=choices&&(requested==='all'||Object.hasOwn(choices,requested)?requested:Object.keys(choices)[0]);
  for(const key of Object.keys(tabs)){
   $(key).hidden=key!==id;
   const b=$('go'+key);
   b.classList.toggle('active',key===id);
-  if(key===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  if(key===id){b.setAttribute('aria-current','page');b.parentElement.open=true}
+  else b.removeAttribute('aria-current');
  }
- txt('heading',tabs[id]);$('jumpTo').value=id;txt('breadcrumb',Object.keys(groups).find(group=>groups[group].includes(id))||'Management');
- if(id==='setup'&&state)paintSetup();if(id==='intelligence'&&state)paintIntelligence(state);
- $('editor').hidden=!['network','gateways','zones','security','services','aliases','firewall','nat'].includes(id)
+ txt('heading',tabs[id]);$('jumpTo').value=id;
+ txt('breadcrumb',Object.keys(groups).find(group=>groups[group].includes(id)));
+ bar.hidden=!choices;bar.replaceChildren();
+ if(choices){
+  for(const [key,name] of Object.entries({...choices,all:'Show all'})){
+   const b=el('button');b.textContent=name;
+   b.setAttribute('aria-pressed',String(key===pane));
+   b.onclick=()=>{show(id,key);bar.querySelector('[aria-pressed=true]').focus({preventScroll:true})};
+   bar.append(b)
+  }
+  for(const node of $(id).querySelectorAll(':scope > [data-pane]'))
+   node.classList.toggle('paneInactive',pane!=='all'&&node.dataset.pane!==pane);
+ }
+ if(id==='setup'&&state)paintSetup();
+ if(id==='intelligence'&&state)paintIntelligence(state);
+ $('editor').hidden=!editable.includes(id);
+ const path='#/'+id+(pane?'/'+pane:'');
+ if(record&&location.hash!==path)window.history.pushState(null,'',path);
+ window.scrollTo(0,0)
 }
-const groups={
- Monitor:['overview','devices','alerts','diagnostics'],
- Connectivity:['network','gateways','zones','services'],
- Protection:['intelligence','firewall','security','aliases','nat'],
- System:['setup','prefs','people','access','migrate','updates']
-};
+function restoreView(){
+ const [id,pane]=location.hash.startsWith('#/')?location.hash.slice(2).split('/'):[];
+ show(id,pane,false)
+}
 for(const [group,keys] of Object.entries(groups)){
- const title=el('small');title.textContent=group;$('nav').append(title);
+ const folder=el('details'),title=el('summary');
+ title.textContent=group;folder.open=true;folder.append(title);$('nav').append(folder);
  const options=el('optgroup');options.label=group;$('jumpTo').append(options);
  for(const key of keys){
   options.append(new Option(tabs[key],key));
   const b=el('button');b.id='go'+key;b.append(icon(key),tabs[key]);
-  b.onclick=()=>{show(key);window.scrollTo(0,0)};$('nav').append(b)
+  b.onclick=()=>{show(key);window.scrollTo(0,0)};folder.append(b)
  }
 }
 $('theme').onclick=()=>{
@@ -570,7 +622,12 @@ $('jumpTo').onchange=()=>{$('go'+$('jumpTo').value).click()};
 function readDisplay(key){try{return JSON.parse(localStorage.getItem('pr0tect-display-'+key))}catch{return null}}
 function saveDisplay(key,value){try{localStorage.setItem('pr0tect-display-'+key,JSON.stringify(value))}catch{}}
 if(readDisplay('theme')==='light'){document.documentElement.classList.add('light');txt('theme','Dark mode')}
-show('overview');
+window.addEventListener('popstate',restoreView);
+restoreView();
+$('pendingJump').onclick=()=>{
+ show(lastEdit,lastPane);
+ $('preview').focus();$('preview').scrollIntoView({block:'center'})
+};
 for(const [button,tab] of Object.entries({managePorts:'network',moreGateways:'gateways',moreServices:'services',moreAccess:'access',moreVPN:'zones'}))$(button).onclick=()=>$('go'+tab).click();
 
 const setupSteps=[
@@ -641,7 +698,10 @@ async function call(op,config){
  const r=await fetch('/api',{method:'POST',headers:{'X-Token':'NONCE_VALUE'},body:JSON.stringify({op,config,revision})});
  if(!r.ok)throw Error('Session unavailable. Reopen the dashboard from the console.');
  const j=await r.json();if(j.error)throw Error(j.error);return j}
-function changed(){dirty=true;draft=undefined;$('review').hidden=true;txt('draftState','Unsaved configuration · review before applying')}
+function changed(){dirty=true;$('pendingJump').hidden=false;
+ const current=$('jumpTo').value;
+ if(editable.includes(current)){lastEdit=current;lastPane=location.hash.split('/')[2]}
+ draft=undefined;$('review').hidden=true;txt('draftState','Unsaved configuration · review before applying')}
 function line(kind,r={}){
  const f=kind==='forwards', row=el('div');row.className='rule';
  const choices=state.nics.map(n=>n.name).filter(n=>n!==state.mgmt.split('.')[0]);
@@ -681,7 +741,7 @@ function load(){
  $('inspectOn').checked=!!a.inspect;$('approveIDs').value=(i.approved||[]).join(', ');$('protocolRules').value=(i.protocols||[]).join(', ');
  const blocks={records:a.records,vlans:a.vlans,peers:v.peers,weights:Object.entries(a.weights||{}).map(([nic,weight])=>({nic,weight})),paths:a.paths,portGroups:Object.entries(a.ports||{}).map(([name,values])=>({name,values:values.join(', ')})),schedules:Object.entries(a.schedules||{}).map(([name,row])=>({name,...row,days:row.days.join(',')})),assets:i.assets,catalog:i.catalog,training:i.training};
  for(const [k,items] of Object.entries(blocks)){$(k).replaceChildren();for(const item of items||[])line(k,item)}
- changed();dirty=false;txt('draftState','No unsaved configuration')}
+ changed();dirty=false;$('pendingJump').hidden=true;txt('draftState','No unsaved configuration')}
 function read(){
  if(!$('enabled').checked)return null;
  const c={nat:$('natEnabled').checked,macs:{}};
@@ -976,7 +1036,7 @@ function paintIntelligence(s){
  $('intelImport').disabled=!(s.role==='admin'&&s.managementScope==='private'&&!until&&!s.systemTrial&&s.config);
 }
 for(const id of ['intelCategory','intelSearch','intelEventFilter','intelEventDirection'])$(id).oninput=()=>{if(state)paintIntelligence(state)};
-for(const [id,target] of Object.entries({heroFirewall:'firewall',heroIntelligence:'intelligence',heroSources:'intelligence',heroEvents:'intelligence',intelPolicy:'security',intelLookup:'security',intelDNS:'services'}))$(id).onclick=()=>{$('go'+target).click();if(id==='heroEvents')$('intelEvents').scrollIntoView();if(id==='intelLookup')$('lookupCve').focus()};
+for(const [id,target] of Object.entries({heroFirewall:'firewall',heroIntelligence:'intelligence',heroSources:'intelligence',heroEvents:'intelligence',intelPolicy:'security',intelLookup:'security',intelDNS:'services'}))$(id).onclick=()=>{show(target,({heroEvents:'events',intelLookup:'catalog',intelDNS:'dns'})[id]);if(id==='heroEvents')$('intelEvents').scrollIntoView();if(id==='intelLookup')$('lookupCve').focus()};
 $('intelRefresh').onclick=refresh;
 $('intelReportImport').onclick=()=>task(async()=>{
  try{
@@ -1467,7 +1527,7 @@ $('guideNext').onclick=()=>{
  if(flow==='openvpn')$('ovOn').checked=true;
  if(flow==='ipsec')$('ikeOn').checked=true;
  if(flow==='network')$('enabled').checked=true;
- changed();$('guide').close();show(['wireguard','openvpn','ipsec'].includes(flow)?'zones':flow==='reputation'?'security':flow);txt('notice','Draft updated. Review changes to validate before applying.');window.scrollTo(0,0)
+ changed();$('guide').close();show(['wireguard','openvpn','ipsec'].includes(flow)?'zones':flow==='reputation'?'security':flow,flow);txt('notice','Draft updated. Review changes to validate before applying.');window.scrollTo(0,0)
 };
 $('guidePrev').onclick=()=>{if(step){step--;drawFlow()}};
 $('guideCancel').onclick=()=>$('guide').close();
@@ -1502,6 +1562,12 @@ const searchAliases={overview:'dashboard graph traffic status',setup:'wizard fir
 function findSettings(){
  const q=$('settingsQuery').value.toLowerCase().trim().split(/\s+/).filter(Boolean),out=$('settingsResults');out.replaceChildren();
  for(const [group,keys] of Object.entries(groups))for(const key of keys){
+  if(q.length)for(const [pane,name] of Object.entries(views[key]||{})){
+   if(!q.every(word=>(tabs[key]+' '+name+' '+pane).toLowerCase().includes(word)))continue;
+   const result=el('button');result.textContent=tabs[key]+' / '+name;
+   result.onclick=()=>{$('settingsFinder').close();show(key,pane);$('heading').focus()};
+   out.insertBefore(result,out.querySelector("button:not(.directView)"));result.className="directView"
+  }
   if(!q.every(word=>(tabs[key]+' '+group+' '+(searchAliases[key]||'')+' '+(manual[key]||'')).toLowerCase().includes(word)))continue;
   const button=el('button'),label=el('span'),area=el('small');label.textContent=tabs[key];area.textContent=group;button.append(icon(key),label,area);
   button.onclick=()=>{$('settingsFinder').close();$('go'+key).click();$('heading').setAttribute('tabindex','-1');$('heading').focus()};out.append(button)
