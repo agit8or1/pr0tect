@@ -1,4 +1,4 @@
-# Build 38 — unsigned development candidate (not promoted, not RC1)
+# Build 38 — latest verified unsigned development ISO (not RC1)
 
 Exact immutable candidate [source 0d8c46d](https://github.com/agit8or1/pr0tect/commit/0d8c46d5a04f92911ec3c2af81713966461eacaa); [build and optical installation run 53092963876](https://github.com/agit8or1/pr0tect/actions/runs/53092963876) completed successfully January 1, 2027 UTC.
 
@@ -26,4 +26,4 @@ Compact operations dashboard and network/incident attention queue, Network/Secur
 
 - [Eight serial installer cancellation/nonblank disk safety cases](https://github.com/agit8or1/pr0tect/actions/runs/53102033004): All eight cases passed: default and explicit cancellation and nonblank head/tail refusal on each firmware. Complete target disk SHA-256 unchanged in every case.
 
-Build 37 remains the primary verified development download until additional candidate gates complete. Fresh disposable isolated blank disk only; do not replace or upgrade existing installations. Signing remains deferred, no compatible .p0u exists, no main or production promotion. Full live VPN/IDS/IPS, IPv6, HA, PPPoE, QoS, physical hardware/Secure Boot, signed upgrade and rollback, independent review and the remaining RC1 gates are open.
+The final development download gate passed: [corrected VGA run 53107734689](https://github.com/agit8or1/pr0tect/actions/runs/53107734689) completed successfully on January 1, 2027 UTC in both firmware modes. Actual logs confirmed SHA-256 verification, default VGA optical installation/readback, enrollment/login, hardware inventory, arrow navigation, canceled management setup, empty Enter and final shutdown with clean process exit. The earlier UEFI OCR timeout remains recorded above; the exact ISO was unchanged. Build 38 is now the primary verified development download; Build 37 remains archived fallback. Fresh disposable isolated blank disk only; do not replace or upgrade existing installations. Signing remains deferred, no compatible .p0u exists, no main or production promotion. Full live VPN/IDS/IPS, IPv6, HA, PPPoE, QoS, physical hardware/Secure Boot, signed upgrade and rollback, independent review and the remaining RC1 gates are open.
