@@ -52,7 +52,7 @@ jobs:
           cd "$RUNNER_TEMP/network36"
           # The WAN bridge has no host address or physical uplink. Only the disposable DHCP namespace and guest join it.
           cleanup() {
-            sudo ip netns exec p0isp pkill -x dnsmasq 2>/dev/null || true
+            for pid in $(sudo ip netns pids p0isp 2>/dev/null); do sudo kill "$pid" 2>/dev/null || true; done
             sudo ip netns del p0isp 2>/dev/null || true
             sudo ip link del p0wan 2>/dev/null || true
             sudo ip link del p0bridge 2>/dev/null || true
