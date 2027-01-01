@@ -1,5 +1,15 @@
 # RC1 readiness and implementation backlog
 
+## Windows management compatibility — mandatory release gate
+
+Windows 10 22H2 and Windows 11 clients must be able to manage the appliance without OS security-setting changes. Support for an older client does not imply that its operating system or browser is still receiving security updates.
+
+- [ ] On a real or isolated Windows 10 22H2 lab VM, verify native Schannel HTTPS with TLS 1.2, and complete sign-in, dashboard navigation and sign-out in current compatible Edge and Chrome. Repeat after appliance reboot and from a permitted routed management network. Verify the certificate using the console fingerprint or an authorized trusted certificate; do not disable browser security or firewall protections.
+- [ ] Verify Windows 11 management HTTPS with TLS 1.3 and both browsers on the same installed release candidate. Confirm that legacy TLS 1.0/1.1 and TLS 1.2 CBC-only clients cannot connect.
+- [ ] Test handshake failure messages and successful retry on the installed appliance; verify management scope, authentication and update signature enforcement remain unchanged.
+
+The TLS 1.2/1.3 source change and synthetic loopback tests passed [source regression CI](https://github.com/agit8or1/pr0tect/actions/runs/53162391839). This is not actual Windows or installed-image evidence. Keep the compatibility gate open until the specified target-lab checks are recorded; do not promote RC1 based on source tests alone.
+
 ## UI acceptance
 
 Use the [UI delivery sequence](ROADMAP.md#ui-first) as the first development priority. All checks below are open. Record the build, role, viewport, steps, screenshots and observed outcome on the release candidate appliance.
