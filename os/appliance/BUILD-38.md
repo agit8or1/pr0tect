@@ -15,12 +15,13 @@ Reviewed actual successful job logs: 45 source regression tests, five further up
 
 Compact operations dashboard and network/incident attention queue, Network/Security/Activity/NOC views, browser-local favorites/recents, collapsed navigation, mobile shortcuts and workstation-reported feed metadata. Read-only trust fingerprint diagnostics. The separate collector is not appliance-managed automatic sync, and its report does not apply policy. GeoIP reference and Suricata review utilities do not establish live GeoIP or IPS enforcement. All 43 redesign requirements and 40 scenarios require complete evidence; partial UI work does not close them.
 
-## Additional qualification (not yet passed)
+## Additional qualification
 
-- [Independent exact artifact re-download and source/trust comparison](https://github.com/agit8or1/pr0tect/actions/runs/53101485393).
+- [Independent exact artifact re-download and source/trust comparison](https://github.com/agit8or1/pr0tect/actions/runs/53101485393): **passed January 1, 2027 UTC**; downloaded both ISO binaries and separate checksum, exact lengths and SHA-256 checked, three changed runtime files compared with pinned source, version verified, inherited trust bytes matched. Public key DER SHA-256 remains `cb51236208b3d13b76f8764426157749ef0648bc0705861c0e4b9b9e898ee593`.
 - [Dual-NIC DHCP/static/cold-boot lifecycle](https://github.com/agit8or1/pr0tect/actions/runs/53101569439).
 - [Real isolated firewall/NAT/reputation packet receipts](https://github.com/agit8or1/pr0tect/actions/runs/53101573258).
 - [Default VGA optical installation and keyboard flow](https://github.com/agit8or1/pr0tect/actions/runs/53101578081).
-- [Invalid signature rejection and unchanged boot slots](https://github.com/agit8or1/pr0tect/actions/runs/53101582489).
+- [Invalid signature rejection and unchanged boot slots](https://github.com/agit8or1/pr0tect/actions/runs/53101582489): UEFI passed; BIOS in progress at last check.
+- [Installed metadata report, viewer denial and cold-boot persistence](https://github.com/agit8or1/pr0tect/actions/runs/53101888664): pending; this tests the real private HTTPS API, not intercepted fixture responses.
 
 Build 37 remains the primary verified development download until additional candidate gates complete. Fresh disposable isolated blank disk only; do not replace or upgrade existing installations. Signing remains deferred, no compatible .p0u exists, no main or production promotion. Full live VPN/IDS/IPS, IPv6, HA, PPPoE, QoS, physical hardware/Secure Boot, signed upgrade and rollback, independent review and the remaining RC1 gates are open.
