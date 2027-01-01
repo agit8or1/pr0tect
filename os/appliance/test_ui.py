@@ -112,12 +112,14 @@ class ManagementTLS(unittest.TestCase):
                         f.client.set_ciphers('ECDHE-ECDSA-AES128-SHA:@SECLEVEL=0')
                         with self.assertRaises(ssl.SSLError):
                             f.request()
-            self.assertEqual(len(f.handshake_reports),3)
-            self.assertTrue(all(isinstance(reason,str) and reason for reason in f.handshake_reports))
             f.client.maximum_version=ssl.TLSVersion.TLSv1_3
             f.client.minimum_version=ssl.TLSVersion.TLSv1_2
             f.client.set_ciphers('ECDHE-ECDSA-AES128-GCM-SHA256')
+            # A successful request on the single-threaded fixture synchronizes
+            # with earlier failed handshakes before inspecting server reports.
             self.assertEqual(f.request()[0],200)
+            self.assertEqual(len(f.handshake_reports),3)
+            self.assertTrue(all(isinstance(reason,str) and reason for reason in f.handshake_reports))
 
 
 class WebLogin(unittest.TestCase):
