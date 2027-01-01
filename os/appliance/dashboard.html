@@ -291,6 +291,13 @@ article,.card{border-radius:12px}
 .intelNumbers>div{padding:11px 12px;background:var(--field);border:var(--border);border-radius:8px}.intelNumbers b{font-size:24px;color:var(--blue)}
 .intelSnapshot p{margin:0}.intelSnapshot .row{margin-top:auto}
 #intelFeedTable td,#intelEventTable td{white-space:normal;vertical-align:top}
+#intelFeedTable{min-width:830px}#intelFeedTable td:nth-child(4){white-space:nowrap;font-variant-numeric:tabular-nums}
+#intelFeedTable td:nth-child(5){min-width:175px}
+.intelSnapshot{gap:8px}.intelSnapshot .row{gap:7px}.intelSnapshot button{font-size:13px;padding:8px 10px}
+.intelSnapshot .intelLegend{margin-bottom:4px}.protectionHero{padding:17px;justify-content:flex-start;gap:8px}
+.protectionTitle{margin:2px 0 8px}.protectionSignals{margin:5px 0 5px}.protectionHero .row{margin-top:auto}
+#intelReportControl{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:12px 0}#intelReportControl label{flex:1;min-width:210px}
+#intelReportControl button{flex-shrink:0}#intelReportStatus{margin-bottom:8px}
 .intelFilters{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:12px 0}.intelFilters label{min-width:170px;flex:1}.intelFilters button{flex:none}
 .intelStatus{display:inline-flex;align-items:center;gap:6px;font-weight:650}.intelStatus:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--muted)}.intelStatus.ok:before{background:var(--green)}.intelStatus.warn:before{background:var(--amber)}
 .intelTableNote{margin-top:12px}.intelLegend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 14px}
@@ -312,7 +319,7 @@ article,.card{border-radius:12px}
 <section id=overview>
 <div id=commandDeck>
 <article class=protectionHero id=protectionHero><div><div class=protectionTitle id=protectionTitle><div><small>Network protection</small><h2 id=protectionHeadline>Awaiting appliance status</h2><p id=protectionDetail></p></div></div><div class=protectionSignals><div><small>IP reputation</small><b id=heroReputation>Unknown</b></div><div><small>Inspection</small><b id=heroInspection>Unknown</b></div><div><small>Management</small><b id=heroManagement>Unknown</b></div></div></div><div class=row><button class=primary id=heroFirewall>Manage firewall</button><button id=heroIntelligence>Threat intelligence</button></div></article>
-<article class=intelSnapshot><div class=bar><h2>Threat intelligence</h2><span id=heroFeedState class=pill>Awaiting data</span></div><div class=intelNumbers><div><small>Vulnerability records</small><b id=heroCves>—</b></div><div><small>Known exploited</small><b id=heroKev>—</b></div></div><div><div class=bar><small>Recent IP reputation events</small><b id=heroEventTotal>—</b></div><div class=eventMeter aria-label="Distribution of recent logged IP reputation events"><i id=heroObservedBar></i><i class=block id=heroBlockedBar></i></div><div class=intelLegend><span><i></i><b id=heroObserved>—</b> Observed</span><span><i class=block></i><b id=heroBlocked>—</b> Blocked</span></div></div><p id=heroSync></p><div class=row><button id=heroSources>View source health</button><button id=heroEvents>View reputation events</button></div></article>
+<article class=intelSnapshot><div class=bar><h2>Threat intelligence</h2><span id=heroFeedState class=pill>Awaiting data</span></div><div class=intelNumbers><div><small>Vulnerability records</small><b id=heroCves>—</b></div><div><small>Known exploited</small><b id=heroKev>—</b></div></div><div><div class=bar><small>Recent IP reputation events</small><b id=heroEventTotal>—</b></div><div class=eventMeter aria-label="Distribution of recent logged IP reputation events"><i id=heroObservedBar></i><i class=block id=heroBlockedBar></i></div><div class=intelLegend><span><i></i><b id=heroObserved>—</b> Observed</span><span><i class=block></i><b id=heroBlocked>—</b> Blocked</span></div></div><p id=heroSync></p><div class=row><button id=heroSources>Sources</button><button id=heroEvents>Events</button></div></article>
 </div>
 <article id=onboard hidden><div class=bar><h2 id=onboardTitle>Set up your firewall</h2><button class=primary id=startSetup>Start setup</button></div><p id=onboardDetail>No routing has been committed. Start with interface assignments, then review services and firewall policy.</p></article>
 <article id=networkOverview hidden>
@@ -454,7 +461,7 @@ article,.card{border-radius:12px}
 </section>
 <section id=intelligence hidden>
 <div class=intelSection><div class=tiles id=intelMetrics></div></div>
-<article><div class=bar><h2>Intelligence sources and sync status</h2><div class=row><button id=intelRefresh>Refresh local status</button><button id=checkKev disabled>Check upstream CISA KEV</button></div></div><p>Installed offline snapshots, configured local lists and integration availability. Source publication dates are not appliance sync times.</p><p id=kevCheckStatus role=status></p><div class=intelFilters><label>Category<select id=intelCategory><option value=all>All categories</option><option>Vulnerabilities</option><option>Known exploitation</option><option>Malicious IP</option><option>DNS filtering</option><option>Network inspection</option><option>GeoIP</option></select></label><label>Source search<input id=intelSearch type=search placeholder="Source, category or status"></label></div><div class=scroll><table id=intelFeedTable><thead><tr><th>Source</th><th>Category</th><th>Status</th><th>Items</th><th>Source publication / sync</th><th>Use</th></tr></thead><tbody id=intelFeedRows></tbody></table></div><p id=intelFeedEmpty hidden>No matching sources.</p><p class=intelTableNote id=intelSyncDetail></p></article>
+<article><div class=bar><h2>Intelligence sources and sync status</h2><div class=row><button id=intelRefresh>Refresh local status</button><button id=checkKev disabled>Check upstream CISA KEV</button></div></div><p>Installed offline snapshots, configured local lists and integration availability. Source publication dates are not appliance sync times.</p><p id=kevCheckStatus role=status></p><details><summary>Import a management-workstation source report</summary><p>The workstation collector can sync selected sources on a schedule. Import its small status JSON here; this imports metadata only, not feeds or firewall rules. The report is operator-supplied and is not a verified appliance sync.</p><div id=intelReportControl><label>Collector status JSON<input type=file id=intelReportFile accept=".json,application/json"></label><button id=intelReportImport disabled>Import source report</button></div><p id=intelReportStatus role=status></p></details><div class=intelFilters><label>Category<select id=intelCategory><option value=all>All categories</option><option>Vulnerabilities</option><option>Known exploitation</option><option>Malicious IP</option><option>DNS filtering</option><option>Network inspection</option><option>GeoIP</option><option>Anonymity networks</option></select></label><label>Source search<input id=intelSearch type=search placeholder="Source, category or status"></label></div><div class=scroll><table id=intelFeedTable><thead><tr><th>Source</th><th>Category</th><th>Status</th><th>Items</th><th>Source publication / sync</th><th>Use</th></tr></thead><tbody id=intelFeedRows></tbody></table></div><p id=intelFeedEmpty hidden>No matching sources.</p><p class=intelTableNote id=intelSyncDetail></p></article>
 <div class=grid><article><h2>Import a reviewed IPv4 feed</h2><p>Import an offline text file with one IPv4 address or CIDR per line. Comments beginning with # are allowed. Imported entries are added to an Observe-mode draft; nothing changes until you review and apply the trial.</p><label>Direction<select id=intelDirection><option value=ingress>WAN inbound sources</option><option value=egress>WAN outbound destinations</option></select></label><label>IPv4 feed text file<input id=intelFile type=file accept=".txt,.csv,text/plain"></label><div class=row><button id=intelImport class=primary>Import into draft</button><button id=intelPolicy>Open reputation policy</button></div><p id=intelImportStatus role=status></p></article><article><h2>Vulnerability lookup</h2><p>Search the installed NVD and known-exploited catalog. Catalog records are reference data, not proof of compromise or an active IPS signature.</p><button class=primary id=intelLookup>Search CVE catalog</button><h2 style="margin-top:20px">Domain filtering</h2><p>Local DNS block suffixes apply only when clients use the appliance DNS resolver.</p><button id=intelDNS>Manage DNS filtering</button></article></div>
 <article id=intelEvents><div class=bar><h2>Recent IP reputation events</h2><span class=pill id=intelEventCount></span></div><p>Latest rate-limited kernel log entries; this is not total packet count or persistent history.</p><div class=intelFilters><label>Action<select id=intelEventFilter><option value=all>All events</option><option value=log>Observed</option><option value=block>Blocked</option></select></label><label>Direction<select id=intelEventDirection><option value=all>All directions</option><option value=ingress>Inbound</option><option value=egress>Outbound</option></select></label></div><div class=scroll><table id=intelEventTable><thead><tr><th>Action</th><th>Direction</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Interface</th></tr></thead><tbody id=intelEventRows></tbody></table></div><p id=intelEventEmpty hidden>No matching logged events.</p></article>
 </section>
@@ -926,10 +933,14 @@ function intelligenceSources(s){
  sources.push(local('Administrator outbound list','Malicious IP',Array.isArray(rep?.egress)?rep.egress.length:0,rep?.egress?.length?repState:'Not configured','WAN destination match'));
  sources.push(local('Local DNS suffixes','DNS filtering',Array.isArray(a.dnsBlock)?a.dnsBlock.length:0,a.dnsBlock?.length?(s.services?.state==='Running'?'Configured / DNS running':'Configured / service inactive'):'Not configured','Resolver clients only'));
  sources.push(local('Suricata approved templates','Network inspection',Array.isArray(a.inspect?.approved)?a.inspect.approved.length:0,a.inspect?'Configured / '+(s.inspection?.state||'Unknown'):'Not configured','Passive alert only'));
- for(const [name,category] of [['Spamhaus DROP','Malicious IP'],['AbuseIPDB','Malicious IP'],['ThreatFox','Malicious IP'],['URLhaus','DNS filtering'],['ET Open','Network inspection'],['GeoIP country database','GeoIP']])sources.push({name,category,state:'Not integrated',count:null,mode:'Unavailable in this build',use:'No enforcement'});
+ const reports=Array.isArray(s.threat?.workstation?.sources)?s.threat.workstation.sources:[];
+ for(const report of reports)sources.push({...report,use:'Workstation reference · not installed'});
+ for(const [id,name,category] of [['drop4','Spamhaus DROP IPv4','Malicious IP'],['drop6','Spamhaus DROP IPv6','Malicious IP'],['feodo','Feodo Tracker recommended','Malicious IP'],['tor','Tor exit addresses','Anonymity networks'],['other','AbuseIPDB','Malicious IP'],['other','ThreatFox','Malicious IP'],['other','URLhaus','DNS filtering'],['other','OTX','Malicious IP'],['other','EPSS','Vulnerabilities'],['other','ET Open','Network inspection'],['other','GeoIP country database','GeoIP']])if(!reports.some(x=>x.id===id))sources.push({name,category,state:'Not integrated',count:null,mode:'Unavailable on appliance',use:'No enforcement'});
  return sources
 }
 const intelNumber=value=>Number.isSafeInteger(value)&&value>=0?value.toLocaleString():'—';
+const intelTime=value=>Number.isSafeInteger(value)&&value>0&&value<10000000000?new Date(value*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':'Unknown';
+function intelPublication(value){const date=new Date(value);return typeof value==='string'&&Number.isFinite(date.getTime())?date.toISOString().slice(0,16).replace('T',' ')+' UTC':'Unknown'}
 function paintIntelligence(s){
  const sources=intelligenceSources(s),events=reputationEvents(s),catalog=Array.isArray(s.threat?.sources)?s.threat.sources:[],installed=catalog.filter(x=>x?.state==='Installed'),nvd=catalog.find(x=>x?.name==='NVD'),kev=catalog.find(x=>x?.name==='CISA KEV');
  const rep=s.config?.advanced?.ipBlock,block=events.filter(x=>x.action==='block').length,log=events.length-block;
@@ -944,17 +955,20 @@ function paintIntelligence(s){
  txt('heroCves',intelNumber(nvd?.count));txt('heroKev',intelNumber(kev?.count));
  txt('heroEventTotal',events.length+' logged');txt('heroObserved',log);txt('heroBlocked',block);
  $('heroObservedBar').style.width=(events.length?log/events.length*100:0)+'%';$('heroBlockedBar').style.width=(events.length?block/events.length*100:0)+'%';
- txt('heroSync',s.threat?.automaticSync?'Automatic sync available':'Offline reference snapshots · scheduled source sync unavailable');
+ const external=Array.isArray(s.threat?.workstation?.sources)?s.threat.workstation.sources:[];
+ const checked=external.filter(row=>row.lastSync!==null).length;
+ txt('heroSync',checked?checked+' workstation source reports · no appliance sync':'Offline snapshots · appliance sync unavailable');
  const metricBox=$('intelMetrics');metricBox.replaceChildren();
  for(const [name,val] of [['Installed snapshots',installed.length],['Known exploited records',intelNumber(kev?.count)],['Configured IP entries',(rep?.ingress?.length||0)+(rep?.egress?.length||0)],['Recent logged blocks',block]]){const box=el('div'),caption=el('small'),number=el('b');box.className='card';caption.textContent=name;number.textContent=val;box.append(caption,number);metricBox.append(box)}
  const search=$('intelSearch').value.trim().toLowerCase(),category=$('intelCategory').value,body=$('intelFeedRows');body.replaceChildren();
  for(const source of sources){
   if(category!=='all'&&source.category!==category||search&&![source.name,source.category,source.state].join(' ').toLowerCase().includes(search))continue;
-  const row=el('tr'),values=[source.name,source.category,source.state,intelNumber(source.count),source.mode==='offline snapshot'?(source.published?source.published+' · offline snapshot':'Unavailable'):(source.mode||'Not synced'),source.use];
-  values.forEach((value,i)=>{const td=el('td');td.textContent=value??'—';if(i===2){const tag=el('span');tag.className='intelStatus '+(['Installed','Enforced','Observe'].includes(value)?'ok':value==='Unavailable'?'warn':'');tag.textContent=value;td.replaceChildren(tag)}row.append(td)});body.append(row)
+  const row=el('tr'),values=[source.name,source.category,source.state,intelNumber(source.count),source.mode==='offline snapshot'?(source.published?intelPublication(source.published)+' · offline':'Unavailable'):source.mode==='workstation report'?(source.lastSync?'Synced '+intelTime(source.lastSync)+' · published '+intelTime(source.published):'Not synced'):(source.mode||'Not synced'),source.use];
+  values.forEach((value,i)=>{const td=el('td');td.textContent=value??'—';if(i===2){const tag=el('span');tag.className='intelStatus '+(['Installed','Enforced','Observe','Reported available'].includes(value)?'ok':value==='Unavailable'||source.stale||value.includes('Failed')||value.includes('failed')?'warn':'');tag.textContent=value;td.replaceChildren(tag)}row.append(td)});body.append(row)
  }
  $('intelFeedEmpty').hidden=body.children.length!==0;
- txt('intelSyncDetail',s.threat?.automaticSync?'Sync state reflects the appliance report.':'Scheduled database synchronization is not available in this build. The CISA check compares public upstream data without replacing the installed snapshot.');
+ txt('intelSyncDetail',s.threat?.workstation?.imported?'Workstation report imported '+intelTime(s.threat.workstation.imported)+'. Times are operator-reported; no appliance feed sync or enforcement.':'Appliance feed synchronization is unavailable. The public CISA check does not replace the installed catalog.');
+ $('intelReportImport').disabled=!(s.role==='admin'&&s.managementScope==='private'&&!until&&!s.systemTrial);
  $('checkKev').disabled=!(s.role==='admin'&&s.managementScope==='private'&&!until&&!s.systemTrial)||kevChecking;
  const eventBody=$('intelEventRows'),filter=$('intelEventFilter').value,direction=$('intelEventDirection').value;eventBody.replaceChildren();
  for(const event of events){if(filter!=='all'&&event.action!==filter||direction!=='all'&&event.direction!==direction)continue;const row=el('tr');for(const value of [event.action==='block'?'Blocked':'Observed',event.direction==='ingress'?'Inbound':'Outbound',event.source,event.destination,event.protocol,event.interface]){const td=el('td');td.textContent=value;row.append(td)}eventBody.append(row)}
@@ -964,6 +978,17 @@ function paintIntelligence(s){
 for(const id of ['intelCategory','intelSearch','intelEventFilter','intelEventDirection'])$(id).oninput=()=>{if(state)paintIntelligence(state)};
 for(const [id,target] of Object.entries({heroFirewall:'firewall',heroIntelligence:'intelligence',heroSources:'intelligence',heroEvents:'intelligence',intelPolicy:'security',intelLookup:'security',intelDNS:'services'}))$(id).onclick=()=>{$('go'+target).click();if(id==='heroEvents')$('intelEvents').scrollIntoView();if(id==='intelLookup')$('lookupCve').focus()};
 $('intelRefresh').onclick=refresh;
+$('intelReportImport').onclick=()=>task(async()=>{
+ try{
+  if(!state||state.role!=='admin'||state.managementScope!=='private'||until||state.systemTrial)throw Error('Use private administrator access outside an active trial.');
+  const file=$('intelReportFile').files[0];
+  if(!file||file.size>16384)throw Error('Select a collector status JSON file up to 16 KiB.');
+  const report=JSON.parse(await file.text());
+  if(!Array.isArray(report))throw Error('Expected a collector status report.');
+  render(await call('threat_report_import',report));
+  txt('intelReportStatus','Workstation source metadata saved. Firewall policy and local catalog unchanged.');
+ }catch(e){txt('intelReportStatus',String(e.message||e).slice(0,180))}
+});
 let kevChecking=false;
 $('checkKev').onclick=async()=>{
  if(kevChecking||!state||state.role!=='admin'||state.managementScope!=='private'||until||state.systemTrial)return;
