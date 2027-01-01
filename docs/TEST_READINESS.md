@@ -313,3 +313,10 @@ The roadmap remains **95 of 103 verified; eight open; installation HOLD**. The r
 ### January 1 follow-up: GitHub software updates in the dashboard
 
 The [dev.16 candidate](https://github.com/agit8or1/pr0tect/commit/9dc3f6ad1201f8d7ece2e3f53ac71ca071be48b3) adds authenticated browser confirmation and managed service restart after verified GitHub selection, with recovery guidance for a staged update. The confirmation ticket is bound to the same administrator session and expires after three minutes. Terminal approval is retained for the foreground preview. Existing SHA-256, ancestry, dependency, saved-service compatibility and startup trial checks are unchanged; independent release trust remains open. Local software, dashboard, management and version tests (32) and offline dashboard rendering passed. Hosted browser, package and full readiness verification are pending. No production installation or target-system restart is authorized. The strict gate remains HOLD, 95/103.
+
+
+### January 1 follow-up: protected managed rollback
+
+The preceding [dev.16 CI](https://github.com/agit8or1/pr0tect/actions/runs/53150902205) passed 452 hosted tests (445 passed, seven skipped), browser checks, private upgrade/reversal and second-runner restore. Local readiness completed all twelve stages (452 tests, 444 passed, eight skipped), with installation HOLD.
+
+The [dev.17 candidate](https://github.com/agit8or1/pr0tect/commit/bd4273e71ec963958bbeeadcaf394ce1bf8c7ed7) stages systemd rollback in a separate verified directory using the historical package and runtime, without modifying that package. The currently running launcher is rearmed before starting the rollback; legacy builds without startup acceptance are refused. Local software tests (23) passed, including a real disposable launcher exit with the running build still selected, simulated healthy acceptance and refusal of older incompatible targets. No real systemd service, external traffic or target-machine rollback was exercised locally. Installation HOLD, 95/103; full exercise and hosted CI pending.
