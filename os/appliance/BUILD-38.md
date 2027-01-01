@@ -5,7 +5,7 @@ Exact immutable candidate [source 0d8c46d](https://github.com/agit8or1/pr0tect/c
 - [Candidate ISO artifact](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18383704509): 922,943,488 bytes.
 - [SHA256SUMS-38](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18384266630): `aef172fc453cf57f6dde7934d569380051bf0a902248e22968a8bbd944ff016d`.
 - [Actual installed browser screenshots](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18384510823).
-- GitHub sign-in required; ISO and checksum expire April 1, 2027 UTC; screenshot archive expires January 31 UTC. Not a permanent release attachment.
+- Original Actions artifacts require GitHub sign-in; ISO and checksum expire April 1, 2027 UTC; screenshot archive expires January 31 UTC. Permanent [public development prerelease](https://github.com/agit8or1/pr0tect/releases/tag/os-build-38): [ISO](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/pr0tect-os-38.iso) · [SHA256SUMS](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/SHA256SUMS-38). [Publication run 53159335396](https://github.com/agit8or1/pr0tect/actions/runs/53159335396) passed, matching all eight successful qualification runs, original downloaded artifact digests and uploaded release asset sizes and SHA-256. Release is a prerelease, not stable/RC1. No update package was published.
 
 ## Completed exact-build checks
 
