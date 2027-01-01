@@ -94,7 +94,28 @@ def vpn_wizard_regression():
             }""")
             launch.click()
             assert dialog.is_visible()
+            page.locator('#guided-wgIP').fill('172.22.0.1/24')
+            page.locator('#guided-wgPort').fill('51820')
+            page.locator('#guideNext').click()
+            assert 'invalidate an existing peer' in page.locator('#guideError').inner_text()
             page.locator('#guided-wgIP').fill('172.21.0.1/24')
+            for port in ['53', '67', '68', '8443']:
+                page.locator('#guided-wgPort').fill(port)
+                page.locator('#guideNext').click()
+                assert 'reserved or used' in page.locator('#guideError').inner_text(), port
+            page.evaluate("line('forwards',{external:'51820'})")
+            page.locator('#guided-wgPort').fill('51820')
+            page.locator('#guideNext').click()
+            assert 'reserved or used' in page.locator('#guideError').inner_text()
+            page.evaluate("$('forwards').replaceChildren();$('ovOn').checked=true")
+            page.locator('#guided-wgPort').fill('1194')
+            page.locator('#guideNext').click()
+            assert 'reserved or used' in page.locator('#guideError').inner_text()
+            page.evaluate("$('ovOn').checked=false;$('ikeOn').checked=true")
+            page.locator('#guided-wgPort').fill('4500')
+            page.locator('#guideNext').click()
+            assert 'reserved or used' in page.locator('#guideError').inner_text()
+            page.evaluate("$('ikeOn').checked=false")
             page.locator('#guided-wgPort').fill('51820')
             page.locator('#guideNext').click()
             page.locator('#guided-peerKey').fill('A'*43+'=')
@@ -129,6 +150,21 @@ def vpn_wizard_regression():
                 launch_fixed.click()
                 assert dialog.is_visible()
                 remote = page.locator('#guided-'+host)
+                remote.fill('198.51.100.8')
+                for table in ['backups', 'paths']:
+                    page.evaluate(f"line('{table}')")
+                    page.locator('#guideNext').click()
+                    assert 'single WAN without policy routes' in page.locator('#guideError').inner_text()
+                    page.evaluate(f"$('{table}').replaceChildren()")
+                port = '1194' if name == 'OpenVPN' else '500'
+                page.evaluate(f"line('forwards',{{external:'{port}'}})")
+                page.locator('#guideNext').click()
+                assert 'required UDP port' in page.locator('#guideError').inner_text()
+                page.evaluate("$('forwards').replaceChildren();$('wgEnabled').checked=true")
+                page.evaluate(f"$('wgPort').value='{port}'")
+                page.locator('#guideNext').click()
+                assert 'required UDP port' in page.locator('#guideError').inner_text()
+                page.evaluate("$('wgEnabled').checked=false")
                 for invalid in ['0.0.0.0', '127.0.0.1', '169.254.1.1',
                                 '224.0.0.1', '255.255.255.255', '192.0.2.10']:
                     remote.fill(invalid)
@@ -160,7 +196,7 @@ def vpn_wizard_regression():
                 page.locator('#guideCancel').click()
                 assert not dialog.is_visible()
                 assert not page.locator('#'+enabled).is_checked()
-            print('PASS offline mobile fixed-peer VPN wizards: endpoint, private /30, overlap, fingerprint and cancellation checks')
+            print('PASS offline mobile VPN wizards: reserved and conflicting ports, existing peers, single-WAN constraints, endpoint, private /30, overlap, fingerprint and cancellation checks')
 
             # Client profile generation is read-only; it must never invalidate a reviewed config.
             page.evaluate("""() => {
