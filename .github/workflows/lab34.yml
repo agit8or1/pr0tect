@@ -36,24 +36,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 14de2330b617eec2109b72c087800e087aefbf90
-          path: base
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xdelta3 mtools xorriso qemu-system-x86 seabios python3-pexpect ovmf
-      - name: Fetch prior lab media
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download 52999266631 --repo "$GITHUB_REPOSITORY" --name pr0tect-os-31-lab --dir "$RUNNER_TEMP/base31"
-      - name: Reconstruct verified media and derive development image
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mtools xorriso qemu-system-x86 seabios python3-pexpect ovmf
+      - name: Verify permanent Build 41 base before accessing the signing key
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          mkdir b32 b33 paired
-          echo '7576d02bfa0e174c3747e592148fbfbdcbd172131ac418a2c4acd9a2976f4654  base31/pr0tect-os-31.iso' | sha256sum -c -
-          (cd b32 && python3 "$GITHUB_WORKSPACE/base/os/media32/recover.py" ../base31/pr0tect-os-31.iso)
-          (cd b33 && python3 "$GITHUB_WORKSPACE/base/os/media33/recover.py" ../b32/pr0tect-os-32.iso)
+          mkdir paired
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 -o base41.iso https://github.com/agit8or1/pr0tect/releases/download/os-build-41/pr0tect-os-41.iso
+          echo 'a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b  base41.iso' | sha256sum -c -
           v=$(sed -n 's/^media_version=//p' "$GITHUB_WORKSPACE/os/appliance/build.sh")
           [[ "$v" =~ ^[0-9]+$ ]]
           echo "BUILD=$v" >> "$GITHUB_ENV"
@@ -73,12 +63,13 @@ jobs:
           printf '%s\n' "$LAB_KEY" > "$SIGNING_KEY"
           unset LAB_KEY
           cd "$RUNNER_TEMP/paired"
-          python3 "$GITHUB_WORKSPACE/os/appliance/lab34.py" ../b33/pr0tect-os-33.iso
+          python3 "$GITHUB_WORKSPACE/os/appliance/lab34.py" ../base41.iso
           sha256sum -c "SHA256SUMS-$BUILD"
       - name: Verify isolated UEFI installation and authenticated HTTPS
         run: |
           set -euo pipefail
-          sed -e "s/build 33/build $BUILD/g" -e "s/=='33'/=='$BUILD'/g" os/appliance/installed33.py > "$RUNNER_TEMP/check.py"
+          test "$BUILD" = 42
+          cp os/appliance/installed42.py "$RUNNER_TEMP/check.py"
           cd "$RUNNER_TEMP/paired"
           /usr/bin/python3 ../check.py --mode uefi --iso "pr0tect-os-$BUILD.iso" --sha "$(head -1 "SHA256SUMS-$BUILD" | cut -d' ' -f1)" --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir vm --port 18443
           python3 "$GITHUB_WORKSPACE/os/appliance/prepare_channel.py" "pr0tect-$BUILD.p0u" release-public.pem channel

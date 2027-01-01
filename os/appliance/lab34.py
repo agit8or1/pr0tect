@@ -1,4 +1,4 @@
-"""Derive development media from verified 33. Run in an empty temporary directory."""
+"""Derive development media from verified 41. Run in an empty temporary directory."""
 import gzip
 import os
 from paired_update import authority, pair
@@ -12,8 +12,8 @@ base = Path(sys.argv[1]).resolve()
 version = int((src/'build.sh').read_text().split('\nmedia_version=')[1].splitlines()[0])
 key = Path(os.environ['SIGNING_KEY']).resolve(strict=True)
 public = authority(key, os.environ['PROTECT_SIGNING_PIN'])
-if version < 36:
-    raise ValueError('Development version must follow the base')
+if version != 42:
+    raise ValueError('Review the payload inventory for each new release')
 
 def digest(name):
     with open(name,'rb') as stream:
@@ -49,7 +49,7 @@ def revise(name,output,changes):
             if changes or inp.read().strip(b'\0'):
                 raise ValueError('unexpected archive contents')
 
-if digest(base)!='877068ae924eb247aa7bf4d0aba4fa4ecb90d412262f6907ebf1b0d016edf3f8':
+if digest(base)!='a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b':
     raise ValueError('wrong base ISO')
 run('xorriso','-osirrox','on','-indev',base,'-extract','/boot/disk.gz','disk.gz','-extract','/boot/install','install')
 with gzip.open('disk.gz','rb') as f, open('disk.raw','xb') as disk:
@@ -62,7 +62,7 @@ with gzip.open('disk.gz','rb') as f, open('disk.raw','xb') as disk:
 Path('disk.gz').unlink()
 fat='disk.raw@@1048576'
 run('mcopy','-i',fat,'::/A/initrd','slot.gz')
-files={key:(src/key).read_bytes() for key in ('dashboard.html','console.py','control.py','ui.py','edge.py','tunnels.py')}
+files={'dashboard.html':(src/'dashboard.html').read_bytes()}
 revise('slot.gz','new.gz',dict(files,**{'trust.pem':public},version=f'{version}\n'.encode()))
 run('mcopy','-o','-i',fat,'new.gz','::/A/initrd')
 run('mcopy','-i',fat,'::/A/initrd','check.gz')
