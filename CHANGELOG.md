@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — OS planning
+
+- Prioritize the dashboard, flow diagnosis and safe configuration changes. Add RC1 usability checks and extend the standalone OS backlog. Documentation only.
+
 ## Build 36 source • awaiting signing enrollment
 
 - Require a pinned lab authority, create a paired signed .p0u from installer slot readback and check it before distribution. Add a separate development channel alongside stable GitHub retrieval. No owner-signed build has been issued.
