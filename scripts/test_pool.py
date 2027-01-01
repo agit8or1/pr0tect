@@ -6,7 +6,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from capacity_lab import Client, origin
+from capacity_lab import CASES, Client, origin
 from lab_support import save
 from pilot_support import Pilot
 from pr0tect.certificates import LabTLS
@@ -35,10 +35,11 @@ class PoolTests(Pilot, unittest.IsolatedAsyncioTestCase):
         tls.refresh()
         self.ca = tls.public_root
         self.upstream_protocols = []
+        self.origin_handler = origin
 
         async def observed_origin(reader, writer):
             self.upstream_protocols.append(writer.get_extra_info('ssl_object').selected_alpn_protocol())
-            await origin(reader, writer)
+            await self.origin_handler(reader, writer)
 
         self.backend = await asyncio.start_server(observed_origin, '127.0.0.1', 0, ssl=tls.context)
         self.addCleanup(self.backend.close)
@@ -105,6 +106,122 @@ class PoolTests(Pilot, unittest.IsolatedAsyncioTestCase):
         self.assertEqual({e['generation'] for e in self.records()},{1,2})
         events = [e for e in self.inv.events('portal')['events'] if e['kind']=='worker_exit']
         self.assertTrue(events[0]['metadata']['audit_gap_possible'])
+
+    async def test_worker_loss_before_response_does_not_replay_post(self):
+        # An exact synthetic POST reaches the origin once, but its worker
+        # disappears before the origin can return a response.
+        arrived, release = asyncio.Event(), asyncio.Event()
+        seen = []
+
+        async def held_origin(reader, writer):
+            try:
+                while True:
+                    headers = await reader.readuntil(b'\r\n\r\n')
+                    method, path, _ = headers.split(b'\r\n', 1)[0].split()
+                    length = next((int(line.split(b':', 1)[1])
+                                   for line in headers.split(b'\r\n')
+                                   if line.lower().startswith(b'content-length:')), 0)
+                    if not 0 <= length <= 8192:
+                        return
+                    body = await reader.readexactly(length)
+                    if (method, path, body) not in CASES.values():
+                        return
+                    seen.append((method, path))
+                    if (method, path) == CASES['json'][:2]:
+                        arrived.set()
+                        await release.wait()
+                    response = body or b'lab response'
+                    writer.write(b'HTTP/1.1 200 OK\r\nContent-Length: ' +
+                                 str(len(response)).encode() + b'\r\n\r\n' + response)
+                    await writer.drain()
+            except (asyncio.IncompleteReadError, OSError):
+                pass
+            finally:
+                writer.close()
+
+        self.origin_handler = held_origin
+        await self.start(connections=1, event_wal=True)
+        failed, survivor = await self.connect(), await self.connect('h2')
+        first, second = self.pool.slots
+        pending = asyncio.create_task(failed.request('json'))
+        try:
+            await asyncio.wait_for(arrived.wait(), 5)
+            self.assertEqual(seen, [CASES['json'][:2]])
+            self.assertEqual(self.pool.status()['pending_audits'], 0)
+            first.process.kill()
+            with self.assertRaises((asyncio.IncompleteReadError, OSError, RuntimeError)):
+                await asyncio.wait_for(pending, 5)
+            release.set()
+            await asyncio.wait_for(survivor.request('read'), 5)
+            await self.wait(lambda: first.generation == 2 and first.ready)
+            replacement = await self.connect()
+            await asyncio.wait_for(replacement.request('read'), 5)
+            await self.wait(lambda: sum(s.committed for s in self.pool.slots) == 2)
+            self.assertEqual(seen.count(CASES['json'][:2]), 1)
+            self.assertEqual(seen.count(CASES['read'][:2]), 2)
+            self.assertEqual(second.generation, 1)
+            self.assertEqual(first.interrupted, 1)
+            self.assertEqual(self.pool.status()['pending_audits'], 0)
+            self.assertEqual({e['method'] for e in self.records()}, {'GET'})
+            self.assertTrue(all(e['status'] == 200 and e['lost_events'] == 0
+                                for e in self.records()))
+            events = self.inv.events('portal', workers_only=True)['events']
+            self.assertEqual([e['kind'] for e in events], ['worker_recovered','worker_exit'])
+            self.assertTrue(events[1]['metadata']['audit_gap_possible'])
+        finally:
+            release.set()
+            pending.cancel()
+            await asyncio.gather(pending, return_exceptions=True)
+
+    async def test_worker_loss_after_response_settles_received_audit(self):
+        await self.start(connections=1, event_wal=True)
+        failed, survivor = await self.connect('h2'), await self.connect()
+        first, second = self.pool.slots
+        arrived, release = asyncio.Event(), asyncio.Event()
+        commit = self.pool.gateway.record_request
+
+        async def delayed(metadata):
+            if metadata['worker'] == 1 and metadata['generation'] == 1:
+                arrived.set()
+                await release.wait()
+            return await commit(metadata)
+
+        with patch.object(self.pool.gateway, 'record_request', side_effect=delayed):
+            try:
+                # A valid reply precedes the deliberately held audit commit.
+                await asyncio.wait_for(failed.request('json'), 5)
+                await asyncio.wait_for(arrived.wait(), 5)
+                self.assertEqual(first.committed, 0)
+                snapshot = self.pool.status()
+                self.assertEqual(snapshot['pending_audits'], 1)
+                self.assertEqual(snapshot['slots'][0]['pending_audits'], 1)
+                first.process.kill()
+                await self.wait(lambda: first.channel is None)
+                self.assertFalse(first.ready)
+                self.assertEqual(first.generation, 1)
+                self.assertEqual(self.pool.status()['pending_audits'], 1)
+                # Another worker remains useful while the held record settles.
+                await asyncio.wait_for(survivor.request('read'), 5)
+                await self.wait(lambda: second.committed == 1)
+                self.assertEqual(first.committed, 0)
+                release.set()
+                await self.wait(lambda: first.ready and first.generation == 2)
+                self.assertEqual(first.committed, 1)
+                self.assertEqual(self.pool.status()['pending_audits'], 0)
+                replacement = await self.connect('h2')
+                await asyncio.wait_for(replacement.request('read'), 5)
+                await self.wait(lambda: sum(s.committed for s in self.pool.slots) == 3)
+                records = self.records()
+                self.assertEqual(len(records), 3)
+                saved = [e for e in records if e['method'] == 'POST']
+                self.assertEqual(len(saved), 1)
+                self.assertEqual((saved[0]['worker'], saved[0]['generation'], saved[0]['status']),
+                                 (1, 1, 200))
+                events = self.inv.events('portal', workers_only=True)['events']
+                self.assertTrue(events[1]['metadata']['audit_gap_possible'])
+                self.assertEqual(self.pool.status()['write_errors'], 0)
+            finally:
+                release.set()
 
     async def test_worker_history_survives_a_busy_service(self):
         from pr0tect.__main__ import arguments, execute
