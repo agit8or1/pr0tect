@@ -13,9 +13,9 @@ The Updates page now explains the legacy signing authority and compares a suppli
 
 ## Additional qualification
 
-All seven follow-on runs use qualification harness commit [31c372d](https://github.com/agit8or1/pr0tect/commit/31c372dfda541e488335c03ec0b2942ecb4ee760). At this checkpoint their terminal results have not been verified:
+All seven follow-on runs use qualification harness commit [31c372d](https://github.com/agit8or1/pr0tect/commit/31c372dfda541e488335c03ec0b2942ecb4ee760). Two of the eight total exact-image suites are now verified (build and independent readback); the other six have not yet been verified:
 
-- [Independent binary/checksum download, embedded source and inherited trust](https://github.com/agit8or1/pr0tect/actions/runs/53203302389)
+- [Independent binary/checksum download, embedded source and inherited trust](https://github.com/agit8or1/pr0tect/actions/runs/53203302389) — **passed**; job 164755165248 independently verified both ISO binaries, checksum, embedded dashboard/ui/router source and unchanged trust.
 - [Dual-NIC DHCP/static rollback and cold boot](https://github.com/agit8or1/pr0tect/actions/runs/53203302416)
 - [Real IPv4 firewall/NAT/blacklist traffic](https://github.com/agit8or1/pr0tect/actions/runs/53203302433)
 - [Default VGA keyboard and shutdown](https://github.com/agit8or1/pr0tect/actions/runs/53203302491)
