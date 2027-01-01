@@ -1,0 +1,107 @@
+name: Build 42 installer disk safety acceptance
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/disk-safety42.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  disk-safety:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - name: Install isolated VM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf python3-pexpect
+      - name: Download and verify the previously published exact ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/disk-safety42"
+          cd "$RUNNER_TEMP/disk-safety42"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18425929523/zip" > download
+          python3 - <<'PY'
+          import shutil,zipfile
+          from pathlib import Path
+          if zipfile.is_zipfile('download'):
+              with zipfile.ZipFile('download') as z:
+                  assert z.namelist()==['pr0tect-os-42.iso']
+                  assert z.infolist()[0].file_size==1113653248
+                  with z.open('pr0tect-os-42.iso') as src,open('pr0tect-os-42.iso','xb') as out:
+                      shutil.copyfileobj(src,out)
+              Path('download').unlink()
+          else:
+              shutil.move('download','pr0tect-os-42.iso')
+          assert Path('pr0tect-os-42.iso').stat().st_size==1113653248
+          PY
+          echo 'f7b1dd01b98340193a0a1066c7725b3230ff3c94f06ef49a9bb58929b096c4db  pr0tect-os-42.iso' | sha256sum -c -
+      - name: Verify cancellation and nonblank disk refusal with exact disk hashes
+        env:
+          MODE: ${{ matrix.firmware }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/disk-safety42"
+          /usr/bin/python3 - <<'PY'
+          import hashlib, os, shutil
+          from pathlib import Path
+          import pexpect
+
+          mode = os.environ['MODE']
+          iso = Path('pr0tect-os-42.iso').resolve()
+          size = 2 * 1024**3
+          def digest(path):
+              with path.open('rb') as f:
+                  return hashlib.file_digest(f, 'sha256').hexdigest()
+
+          for case, offset in [('default-cancel', None), ('explicit-no', None),
+                               ('nonblank-head', 32 * 1024**2),
+                               ('nonblank-tail', size - 4096)]:
+              disk = Path(case + '.raw').resolve()
+              with disk.open('xb') as f:
+                  f.truncate(size)
+                  if offset is not None:
+                      f.seek(offset)
+                      f.write(b'PR0TECT DISPOSABLE TEST DATA')
+              before = digest(disk)
+              args = ['-machine', ('q35' if mode == 'uefi' else 'pc') + ',accel=tcg',
+                      '-cpu', 'max', '-m', '2048', '-smp', '2', '-display', 'none',
+                      '-serial', 'stdio', '-monitor', 'none', '-net', 'none',
+                      '-drive', f'if=virtio,format=raw,file={disk}', '-no-reboot',
+                      '-L', '/usr/share/qemu', '-cdrom', str(iso), '-boot', 'd']
+              if mode == 'uefi':
+                  var = Path(case + '.fd').resolve()
+                  shutil.copyfile('/usr/share/OVMF/OVMF_VARS_4M.fd', var)
+                  args += ['-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd',
+                           '-drive', f'if=pflash,format=raw,file={var}']
+              with pexpect.spawn('qemu-system-x86_64', args, encoding='utf-8',
+                                 codec_errors='replace', timeout=360) as vm:
+                  vm.expect_exact('serial 115200')
+                  vm.send('\x1b[B\r')
+                  if offset is None:
+                      vm.expect_exact('Proceed with installation? [y/N]: ')
+                      vm.sendline('' if case == 'default-cancel' else 'n')
+                      vm.expect_exact('Installation cancelled. No disk writes were made.')
+                  else:
+                      result = vm.expect_exact(['Existing partitions/data are protected.',
+                                                'Proceed with installation? [y/N]: '])
+                      assert result == 0, 'Nonblank disk incorrectly offered write consent'
+                      vm.expect_exact('No installation writes were made.')
+                  vm.expect_exact('Press Enter to power off')
+                  vm.sendline('')
+                  vm.expect(pexpect.EOF)
+                  vm.close()
+                  assert vm.exitstatus == 0, (vm.exitstatus, vm.signalstatus)
+              assert disk.stat().st_size == size and digest(disk) == before, case
+              print('PASS', mode, case, 'complete target SHA-256 unchanged', flush=True)
+              disk.unlink()
+          PY
+          echo 'f7b1dd01b98340193a0a1066c7725b3230ff3c94f06ef49a9bb58929b096c4db  pr0tect-os-42.iso' | sha256sum -c -
