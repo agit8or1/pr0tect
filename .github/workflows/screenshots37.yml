@@ -1,0 +1,51 @@
+name: Record installed Build 37 screenshots on development branch
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/screenshots37.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  screenshots:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: dev/rc1-operator-experience-33
+      - name: Retrieve only the three installed UI screenshots from the passed Build 37 lab
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18380968193/zip" > "$RUNNER_TEMP/screens.zip"
+          python3 - <<'PY'
+          import hashlib,os,struct,zipfile
+          from pathlib import Path
+          archive=Path(os.environ['RUNNER_TEMP'])/'screens.zip'
+          assert hashlib.file_digest(archive.open('rb'),'sha256').hexdigest()=='0b6c6656fc07bbdd158ad678ba8d761b52d283f720244b51172e7351bb8c03d9'
+          out=Path('docs/images/os')
+          out.mkdir(parents=True,exist_ok=True)
+          with zipfile.ZipFile(archive) as z:
+              for src,dest in [('bios/overview37.png','overview-37.png'),('bios/intelligence37.png','intelligence-37.png'),('bios/mobile-intelligence37.png','mobile-intelligence-37.png')]:
+                  info=z.getinfo(src)
+                  assert 1000<=info.file_size<=2*1024*1024
+                  data=z.read(info)
+                  assert data[:8]==b'\x89PNG\r\n\x1a\n' and data[12:16]==b'IHDR'
+                  w,h=struct.unpack('>II',data[16:24])
+                  assert 300<=w<=3000 and 500<=h<=3000
+                  (out/dest).write_bytes(data)
+                  print(dest,w,h,hashlib.sha256(data).hexdigest())
+          PY
+      - name: Commit exact lab screenshots only to development branch
+        run: |
+          set -euo pipefail
+          git config user.name 'pr0tect CI'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- docs/images/os/overview-37.png docs/images/os/intelligence-37.png docs/images/os/mobile-intelligence-37.png
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Add real installed Build 37 lab UI screenshots"
+          git push origin HEAD:refs/heads/dev/rc1-operator-experience-33
