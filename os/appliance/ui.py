@@ -239,10 +239,34 @@ def make_handler(authority, page, token, channel, role, password, deadline, veri
     return Handler
 
 
-def serve(ip, version, slot, password, channel,role='admin',deadline=None,verifier=None):
+def management_tls_context(certfile, keyfile):
+    """Modern authenticated AEAD TLS, including Windows 10 TLS 1.2 clients."""
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    tls.minimum_version = ssl.TLSVersion.TLSv1_3
-    tls.load_cert_chain('/run/cert', '/run/key')
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
+    tls.set_ciphers('ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256')
+    tls.options |= ssl.OP_NO_COMPRESSION | ssl.OP_NO_RENEGOTIATION
+    tls.load_cert_chain(certfile, keyfile)
+    return tls
+
+
+def accept_management_tls(listener, tls, report):
+    sock, addr = listener.accept()
+    try:
+        sock.settimeout(8)
+        return tls.wrap_socket(sock, server_side=True), addr
+    except (ssl.SSLError, TimeoutError) as exc:
+        sock.close()
+        # Report protocol-level failures locally without client IPs or payloads.
+        report(exc.reason if isinstance(exc, ssl.SSLError) else 'HANDSHAKE_TIMEOUT')
+        raise
+    except OSError:
+        sock.close()
+        report('CONNECTION_INTERRUPTED')
+        raise
+
+
+def serve(ip, version, slot, password, channel,role='admin',deadline=None,verifier=None):
+    tls = management_tls_context('/run/cert', '/run/key')
     if ctypes.CDLL(None).prctl(38, 1, 0, 0, 0) != 0:
         raise OSError("Cannot set no_new_privs")
     os.setgroups([])
@@ -256,14 +280,17 @@ def serve(ip, version, slot, password, channel,role='admin',deadline=None,verifi
     class Server(http.server.HTTPServer):
         failures = 0
         completed = False
+        handshake_reports = 0
 
         def server_bind(self):
             bind_management(self.socket, self.server_address)
 
         def get_request(self):
-            sock, addr = self.socket.accept()
-            sock.settimeout(8)
-            return tls.wrap_socket(sock, server_side=True), addr
+            def report(reason):
+                if self.handshake_reports < 3:
+                    print('Management TLS handshake failed: '+str(reason),flush=True)
+                    self.handshake_reports += 1
+            return accept_management_tls(self.socket, tls, report)
 
         def handle_error(self, *args):
             self.failures += 1

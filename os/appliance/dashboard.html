@@ -625,7 +625,7 @@ header{box-shadow:none}
 </main>
 <dialog id=settingsFinder aria-labelledby=settingsFinderTitle><div class=bar><h2 id=settingsFinderTitle>Find a setting</h2><button id=closeFinder>Close</button></div><input type=search id=settingsQuery aria-label="Search settings" placeholder="Try WAN, DHCP, aliases, OpenVPN…" autocomplete=off><div id=settingsResults></div></dialog>
 <dialog id=widgetDialog aria-labelledby=widgetTitle><div class=bar><h2 id=widgetTitle>Customize dashboard</h2><button id=closeWidgets>Done</button></div><p>Show or reorder telemetry widgets in this browser. The overview always includes setup, network status and attention items.</p><div id=widgetOptions></div><button id=resetWidgets>Restore default layout</button></dialog><dialog id=helpDesk aria-labelledby=helpTitle><div class=bar><h2 id=helpTitle>Offline operator guide</h2><button id=closeHelp>Close</button></div><input type=search id=helpSearch aria-label="Search help" placeholder="Search guides and troubleshooting"><div id=helpResults></div></dialog>
-<dialog id=guide aria-labelledby=guideTitle><div class=bar><small id=guideCount></small><button id=guideCancel>Cancel</button></div><progress id=guideProgress aria-label="Wizard progress" max=1 value=0></progress><h2 id=guideTitle></h2><div id=guideBody></div><p id=guideError role=alert></p><div class=bar><button id=guidePrev>Back</button><button id=guideNext class=primary>Continue</button></div></dialog><footer><span id=managementFooter>Management · TLS 1.3</span><span id=session></span></footer>
+<dialog id=guide aria-labelledby=guideTitle><div class=bar><small id=guideCount></small><button id=guideCancel>Cancel</button></div><progress id=guideProgress aria-label="Wizard progress" max=1 value=0></progress><h2 id=guideTitle></h2><div id=guideBody></div><p id=guideError role=alert></p><div class=bar><button id=guidePrev>Back</button><button id=guideNext class=primary>Continue</button></div></dialog><footer><span id=managementFooter>Management · TLS 1.2+</span><span id=session></span></footer>
 <script nonce="NONCE_VALUE">
 'use strict';
 const $=s=>document.getElementById(s), el=t=>document.createElement(t), txt=(k,v)=>$(k).textContent=v;
@@ -1343,7 +1343,7 @@ $('intelImport').onclick=async()=>{
 function render(s,reset=false){
  txt('updateTrustFingerprint',/^[0-9a-f]{64}$/.test(s.updateTrust?.sha256||'')?s.updateTrust.sha256:'Unavailable');
  txt('roleLabel',s.role==='viewer'?'Read-only session':s.managementScope==='wan-recovery'?'Temporary WAN recovery':'Administrator · console option 10 enrolls TOTP');
- txt('managementFooter',(s.managementScope==='wan-recovery'?'Temporary WAN recovery':'Private management')+' · TLS 1.3');
+ txt('managementFooter',(s.managementScope==='wan-recovery'?'Temporary WAN recovery':'Private management')+' · TLS 1.2+');
  const old=state;state=s;reviewOffline=false;const c=s.config;networkOverview(s);
  if(!old||reset||!dirty&&revision!==s.revision)load();
  until=s.remaining?Date.now()+s.remaining*1000:0;$('trial').hidden=!until;$('preview').disabled=$('install').disabled=!!until;

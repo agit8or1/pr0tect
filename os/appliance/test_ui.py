@@ -7,6 +7,7 @@ import http.server
 import json
 import re
 import secrets
+import warnings
 import ssl
 import subprocess
 import tempfile
@@ -29,7 +30,12 @@ class Fixture:
         self.channel=Mock()
         self.channel.recv.side_effect=lambda n,*a: (2).to_bytes(4,'big') if n==4 else b'{}'
         self.token=secrets.token_hex(24)
-        self.server=http.server.HTTPServer(('127.0.0.1',0),None)
+        ctx=ui.management_tls_context(directory/'cert.pem',directory/'key.pem')
+        self.handshake_reports=[]
+        class Server(http.server.HTTPServer):
+            def get_request(server):
+                return ui.accept_management_tls(server.socket,ctx,self.handshake_reports.append)
+        self.server=Server(('127.0.0.1',0),None)
         self.server.failures=0
         self.server.completed=False
         self.authority='127.0.0.1:'+str(self.server.server_port)
@@ -42,10 +48,6 @@ class Fixture:
         self.page=page
         self.server.RequestHandlerClass=ui.make_handler(self.authority,page,self.token,self.channel,self.role,
                                                            self.password if viewer else None,self.deadline,self.verifier)
-        ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ctx.minimum_version=ssl.TLSVersion.TLSv1_3
-        ctx.load_cert_chain(directory/'cert.pem',directory/'key.pem')
-        self.server.socket=ctx.wrap_socket(self.server.socket,server_side=True)
         self.client=ssl.create_default_context(cafile=str(directory/'cert.pem'))
         self.thread=threading.Thread(target=self.server.serve_forever,daemon=True)
         self.thread.start()
@@ -79,6 +81,43 @@ def fixture(**kwargs):
         f=Fixture(p,**kwargs)
         try: yield f
         finally: f.close()
+
+
+class ManagementTLS(unittest.TestCase):
+    def test_tls12_and_tls13_login_page(self):
+        with fixture() as f:
+            for version in (ssl.TLSVersion.TLSv1_2, ssl.TLSVersion.TLSv1_3):
+                with self.subTest(version=version):
+                    f.client.minimum_version=version
+                    f.client.maximum_version=version
+                    with contextlib.closing(http.client.HTTPSConnection('127.0.0.1',f.server.server_port,context=f.client,timeout=4)) as conn:
+                        conn.connect()
+                        self.assertEqual(conn.sock.version(),{ssl.TLSVersion.TLSv1_2:'TLSv1.2',ssl.TLSVersion.TLSv1_3:'TLSv1.3'}[version])
+                        if version==ssl.TLSVersion.TLSv1_2:
+                            self.assertIn(conn.sock.cipher()[0],('ECDHE-ECDSA-AES256-GCM-SHA384','ECDHE-ECDSA-AES128-GCM-SHA256'))
+                        conn.request('GET','/')
+                        result=conn.getresponse()
+                        self.assertEqual(result.status,200)
+                        self.assertIn('Sign in to management',result.read().decode())
+                        self.assertIsNone(result.getheader('WWW-Authenticate'))
+
+    def test_legacy_protocols_and_cbc_only_rejected(self):
+        with fixture() as f:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore',DeprecationWarning)
+                for version in (ssl.TLSVersion.TLSv1,ssl.TLSVersion.TLSv1_1,ssl.TLSVersion.TLSv1_2):
+                    with self.subTest(version=version):
+                        f.client.minimum_version=version
+                        f.client.maximum_version=version
+                        f.client.set_ciphers('ECDHE-ECDSA-AES128-SHA:@SECLEVEL=0')
+                        with self.assertRaises(ssl.SSLError):
+                            f.request()
+            self.assertEqual(len(f.handshake_reports),3)
+            self.assertTrue(all(isinstance(reason,str) and reason for reason in f.handshake_reports))
+            f.client.maximum_version=ssl.TLSVersion.TLSv1_3
+            f.client.minimum_version=ssl.TLSVersion.TLSv1_2
+            f.client.set_ciphers('ECDHE-ECDSA-AES128-GCM-SHA256')
+            self.assertEqual(f.request()[0],200)
 
 
 class WebLogin(unittest.TestCase):
