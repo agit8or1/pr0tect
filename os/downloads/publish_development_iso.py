@@ -1,4 +1,5 @@
 """Publish only an evidence-pinned, verified development ISO as a prerelease."""
+import base64
 import hashlib
 import json
 import re
@@ -100,6 +101,54 @@ def unpack(download, target, expected):
     require(target.stat().st_size == expected["size"] and sha(target) == expected["sha256"], f"artifact verification failed: {target.name}")
 
 
+INDEX_PATH = "os/downloads/README.md"
+INDEX_BEGIN = "<!-- BEGIN VERIFIED DEVELOPMENT DOWNLOAD -->"
+INDEX_END = "<!-- END VERIFIED DEVELOPMENT DOWNLOAD -->"
+
+
+def render_index(document, m):
+    """Replace only the maintained download block; never regress its build."""
+    require(document.count(INDEX_BEGIN) == document.count(INDEX_END) == 1, "missing or ambiguous download index markers")
+    before, rest = document.split(INDEX_BEGIN, 1)
+    old, after = rest.split(INDEX_END, 1)
+    current = re.search(r"^## Latest verified development ISO — Build (\d+)$", old, re.MULTILINE)
+    require(current is not None and int(current[1]) <= m["build"], "download index would regress")
+    n = m["build"]
+    prefix = f"https://github.com/{REPO}/releases"
+    block = (
+        f"\n## Latest verified development ISO — Build {n}\n\n"
+        f"**[Download pr0tect-os-{n}.iso]({prefix}/download/os-build-{n}/pr0tect-os-{n}.iso)**"
+        f" · [SHA256SUMS-{n}]({prefix}/download/os-build-{n}/SHA256SUMS-{n})"
+        f" · [Release and test evidence]({prefix}/tag/os-build-{n})\n\n"
+        f"Size: {m['iso']['size']:,} bytes. SHA-256: `{m['iso']['sha256']}`.\n\n"
+        "Unsigned development installer; isolated disposable blank lab disks only. "
+        "Not RC1, production, or an in-place update. Runtime update signature verification remains mandatory.\n"
+    )
+    return before + INDEX_BEGIN + block + INDEX_END + after
+
+
+def update_index(m):
+    """Publish the stable front-page target only after verified release assets."""
+    item = api(f"contents/{INDEX_PATH}?ref={BRANCH}")
+    require(item.get("encoding") == "base64" and item.get("path") == INDEX_PATH, "invalid index response")
+    document = base64.b64decode(item["content"]).decode("utf-8")
+    updated = render_index(document, m)
+    if updated == document:
+        print("Download index already current")
+        return
+    body = {
+        "message": f"Update verified development ISO download index to Build {m['build']}",
+        "content": base64.b64encode(updated.encode("utf-8")).decode("ascii"),
+        "sha": item["sha"], "branch": BRANCH,
+    }
+    # The expected file SHA prevents overwriting an intervening index edit.
+    gh("api", "--method", "PUT", f"repos/{REPO}/contents/{INDEX_PATH}",
+       "--input", "-", input=json.dumps(body).encode("utf-8"), stdout=subprocess.PIPE)
+    confirmed = api(f"contents/{INDEX_PATH}?ref={BRANCH}")
+    require(base64.b64decode(confirmed["content"]).decode("utf-8") == updated, "download index readback mismatch")
+    print(f"Updated verified development download index: Build {m['build']}")
+
+
 def main(m):
     validate(m)
     n = m["build"]
@@ -122,6 +171,7 @@ def main(m):
         if not existing[0]["draft"]:
             check_tag(tag, m["source"], required=True)
             print(f"Already published and verified: {tag}")
+            update_index(m)
             return
     # Verify the original artifact IDs, source run, size and digest before publishing.
     with tempfile.TemporaryDirectory() as work:
@@ -156,6 +206,7 @@ def main(m):
         checked_release(final, m, names)
         check_tag(tag, m["source"], required=True)
         print(f"Published and verified: {final['html_url']}")
+        update_index(m)
 
 
 if __name__ == "__main__":

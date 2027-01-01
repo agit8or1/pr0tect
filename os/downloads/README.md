@@ -2,9 +2,19 @@
 
 ## Permanent development release publication
 
-[GitHub development releases](https://github.com/agit8or1/pr0tect/releases) · [Current qualification manifest](development-release.json). Each verified ISO should be published as a versioned **prerelease**, with the original SHA256SUMS asset. The [publication workflow](../../.github/workflows/publish-development-iso.yml) runs when the exact candidate manifest changes. It verifies eight required successful runs, the source, both original artifacts and the uploaded release asset digests before clearing the draft flag. A failed check leaves the prior download available; never replace an existing ISO or publish an unsigned update package. The download index below links the permanent release once confirmed, retaining the temporary artifact as fallback. On every future build update the manifest and this index after exact candidate qualification; do not promote a development release to stable or change the runtime update trust.
+[GitHub development releases](https://github.com/agit8or1/pr0tect/releases) · [Current qualification manifest](development-release.json). Each verified ISO should be published as a versioned **prerelease**, with the original SHA256SUMS asset. The [publication workflow](../../.github/workflows/publish-development-iso.yml) runs when the exact candidate manifest changes. It verifies eight required successful runs, the source, both original artifacts and the uploaded release asset digests before clearing the draft flag. A failed check leaves the prior download available; never replace an existing ISO or publish an unsigned update package. The download index below links the permanent release once confirmed, retaining the temporary artifact as fallback. On every future build update the manifest after exact candidate qualification. The publication workflow automatically refreshes the managed download block only after verifying the published assets; do not promote a development release to stable or change the runtime update trust.
 
-## Build 38 — latest verified development ISO
+<!-- BEGIN VERIFIED DEVELOPMENT DOWNLOAD -->
+## Latest verified development ISO — Build 38
+
+**[Download pr0tect-os-38.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/pr0tect-os-38.iso)** · [SHA256SUMS-38](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/SHA256SUMS-38) · [Release and test evidence](https://github.com/agit8or1/pr0tect/releases/tag/os-build-38)
+
+Size: 922,943,488 bytes. SHA-256: `aef172fc453cf57f6dde7934d569380051bf0a902248e22968a8bbd944ff016d`.
+
+Unsigned development installer; isolated disposable blank lab disks only. Not RC1, production, or an in-place update. Runtime update signature verification remains mandatory.
+<!-- END VERIFIED DEVELOPMENT DOWNLOAD -->
+
+## Build 38 — verified development ISO evidence
 
 [Public prerelease](https://github.com/agit8or1/pr0tect/releases/tag/os-build-38) · [Successful publication and asset verification](https://github.com/agit8or1/pr0tect/actions/runs/53159335396) · [Original ISO artifact (temporary fallback)](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18383704509) · [Original checksum artifact](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18384266630)
 
