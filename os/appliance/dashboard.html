@@ -317,23 +317,132 @@ article,.card{border-radius:12px}
 #nav button{min-height:32px;padding:6px 9px;margin:1px 0}
 #pendingJump{border-color:var(--green)}
 @media(max-width:1000px){#nav{display:none}#mobileNav{display:flex}#workViews button{min-height:40px}}
+
+/* Build 38 operations workspace: compact, responsive and browser-local. */
+:root{--base:#0d131d;--rail:#111a26;--panel:#172230;--field:#101a26;--line:#2b3b4e;--ink:#e7edf5;--muted:#9bafc2;--green:#5ed7b6;--blue:#8ab9f5;--tint:#203c37}
+:root.light{--base:#edf2f7;--rail:#f8fafc;--panel:#fff;--field:#f2f5f9;--line:#ccd7e3;--ink:#172738;--muted:#52677d;--green:#006c59;--blue:#215b9e;--tint:#e2f2ec}
+header{box-shadow:none}
+.titlebar{padding-bottom:11px;margin-bottom:13px}
+#breadcrumb{font-size:12px;margin-bottom:2px}
+.titlebar h1{font-size:26px;letter-spacing:-.7px}
+#navShortcuts{padding-bottom:7px;border-bottom:var(--border)}
+#navShortcuts small{padding:8px 10px 1px;letter-spacing:.3px;font-size:10px}
+#navShortcuts button{font-size:12px;min-height:26px;padding:4px 10px}
+#favoritePage{white-space:nowrap;font-size:13px;padding:6px 9px}
+#favoritePage[aria-pressed=true]{color:var(--green);border-color:var(--green)}
+#overviewToolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+#overviewViews{display:flex;gap:3px;flex-wrap:wrap;background:var(--rail);border:var(--border);padding:3px;border-radius:8px}
+#overviewViews button{font-size:12px;padding:5px 11px;border-color:transparent;background:transparent;color:var(--muted)}
+#overviewViews button[aria-pressed=true]{border-color:var(--line);color:var(--ink);background:var(--panel)}
+#overviewToolbar>button{font-size:12px;padding:7px 10px}
+#overview article{padding:13px;border-radius:9px}
+#overview .bar{margin-bottom:8px}
+#commandDeck{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
+#overview .protectionHero{padding:13px;background:var(--panel);border-top:2px solid var(--green);gap:5px;justify-content:space-between}
+#overview .protectionHero.warn{border-top-color:var(--amber)}
+.protectionTitle{gap:9px;align-items:center;margin:0 0 7px}
+.protectionTitle>svg{width:31px;height:31px;padding:5px;border-radius:7px}
+.protectionTitle small{font-size:11px}
+.protectionHero h2{font-size:19px;margin:0 0 3px}
+.protectionHero p{font-size:12px;line-height:1.4;margin:0 0 5px}
+.protectionSignals{gap:6px;margin:3px 0 5px}
+.protectionSignals>div{padding:7px 8px;border-radius:6px}
+.protectionSignals small,.intelNumbers small{font-size:11px}
+.protectionSignals b{font-size:13px;margin-top:2px}
+#overview button:not(.primary){font-size:12px}
+#commandDeck button,#onboard button,#networkOverview button,#attention button{padding:5px 9px;font-size:12px}
+.intelSnapshot{gap:5px}
+.intelSnapshot h2{font-size:15px}
+.intelNumbers{gap:6px}
+.intelNumbers>div{padding:5px 9px;border-radius:6px}
+.intelNumbers b{font-size:21px;margin-top:0}
+.intelSnapshot p{font-size:11px;line-height:1.4}
+.eventMeter{margin:4px 0;height:6px}
+.intelSnapshot .intelLegend{margin:0;gap:12px}
+.intelSnapshot .intelLegend span{font-size:11px}
+#overview #onboard{padding:10px 13px;margin-bottom:10px;border-left:3px solid var(--amber)}
+#onboard p{font-size:12px;margin:0}
+#onboard h2{font-size:15px}
+#operationsRow{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
+#operationsRow article{margin:0}
+#overview #networkOverview{padding:0}
+#networkOverview .bar{padding:11px 12px 0;margin:0}
+#networkOverview .bar h2,#attention h2{font-size:15px}
+#networkTopology{margin:10px 12px 12px;gap:7px}
+#networkTopology>div{padding:9px 10px}
+#networkTopology .nodeLabel{font-size:11px}
+#networkTopology strong{font-size:14px;padding:2px 0 0;margin:3px 0}
+#networkTopology small{font-size:11px;margin:2px 0 0}
+#sessionStrip{margin:7px 12px;padding:5px 0;gap:6px;font-size:11px}
+#attention .bar{align-items:center}
+#attentionList{display:grid;gap:4px}
+.attentionItem{display:flex;align-items:center;gap:8px;border-top:var(--border);padding:6px 0;min-width:0}
+.attentionItem>span{display:block;flex:1;min-width:0;font-size:12px;line-height:1.35}
+.attentionItem>span strong{display:block;font-size:12px;color:var(--ink)}
+.attentionItem>span small{display:block;font-size:11px}
+.attentionItem button{flex:none;max-width:40%}
+#summaryBar{margin:0 0 10px;padding:6px 10px;font-size:11px;gap:7px}
+#overview #dashboardWidgets{gap:10px}
+#overview #metrics{gap:8px}
+#overview #metrics .card{padding:10px;margin:0}
+#overview #metrics .card small{font-size:10px;letter-spacing:.4px}
+#overview #metrics .card b{font-size:19px;margin:4px 0 0}
+#overview #metrics .card svg{width:15px;height:15px}
+#healthGrid{gap:10px}
+#healthGrid canvas{height:105px}
+#dashboardWidgets .scroll{max-width:100%}
+#dashboardActions h2{font-size:16px}
+#dashboardActions{margin:14px 0 8px}
+#dashboardActions small{font-size:11px}
+#overview #wanLease{font-size:12px;margin:5px 0}
+@media(min-width:1001px){
+ body{grid-template-columns:228px minmax(0,1fr);background:linear-gradient(to right,var(--rail) 0 228px,var(--base) 228px)}
+ main{padding:17px 22px 32px}
+ nav{padding:6px 11px 12px}
+}
+@media(max-width:1000px){
+ #mobileNav{flex-wrap:wrap}
+ #mobileNav #quickPage{flex:1 1 100%;margin:0}
+ #operationsRow{grid-template-columns:1fr}
+}
+@media(max-width:650px){
+ #commandDeck{grid-template-columns:1fr}
+ #networkTopology{grid-template-columns:1fr}
+ #networkTopology>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 8px}
+ #networkTopology small{grid-column:1/-1}
+ .protectionSignals{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .protectionSignals>div:last-child{grid-column:auto}
+ .protectionSignals b{font-size:12px}
+ #overview #metrics .card b{font-size:17px}
+ #overview #metrics .card:last-child{grid-column:1/-1}
+ #healthGrid canvas{height:92px}
+ .titlebar h1{font-size:23px}
+ #overviewViews button{padding:5px 8px}
+}
+
+#securityFocus{gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));margin-bottom:10px}
+#securityFocus article{margin:0}#securityFocus h2{font-size:15px}
+.focusLine{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 0;border-top:var(--border);font-size:12px}
+.focusLine small{text-align:right;font-size:11px;overflow-wrap:anywhere}
+@media(min-width:1001px){.noc body{grid-template-columns:minmax(0,1fr);background:var(--base)}.noc #nav{display:none}.noc footer{grid-column:1}.noc main{max-width:1920px}}
 </style>
 <header><div class=brand><span>pr<em>0</em>tect OS</span></div>
 <div id=headerInfo><span id=identity>Appliance management</span><small>Development build BUILD_VALUE · Slot SLOT_VALUE</small></div>
 <div class=row id=headerActions><button id=pendingJump hidden>Review draft</button><button id=settingsSearch><span>Search settings</span><small>Ctrl K</small></button><button id=openHelp>Help</button><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
-<div id=mobileNav><label for=jumpTo>Go to</label><select id=jumpTo aria-label="Go to page"></select></div>
+<div id=mobileNav><label for=jumpTo>Go to</label><select id=jumpTo aria-label="Go to page"></select><select id=quickPage aria-label="Favorites and recent pages"></select></div>
 <nav id=nav aria-label="Firewall management"></nav>
 <main><article id=systemTrial hidden><h2>Firmware boot trial</h2><p id=trialInfo></p><button id=commitSystem class=primary>Confirm system update</button></article><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Revert network changes</button><button class=primary id=keep>Confirm connectivity</button></div></div></div>
-<div id=notice role=status></div><div class=titlebar><div><p id=breadcrumb>Monitor</p><h1 id=heading tabindex="-1">Overview</h1></div><div class=row><small id=sample></small><span id=fresh class=pill title="Dashboard data freshness, not internet reachability">Awaiting data</span></div></div>
+<div id=notice role=status></div><div class=titlebar><div><p id=breadcrumb>Monitor</p><h1 id=heading tabindex="-1">Overview</h1></div><div class=row><button id=favoritePage aria-pressed=false title="Save this page in this browser">☆ Favorite</button><small id=sample></small><span id=fresh class=pill title="Dashboard data freshness, not internet reachability">Awaiting data</span></div></div>
 <button id=alarm aria-live=polite hidden></button>
 <div id=workViews role=group aria-label="Page views" hidden></div>
 <section id=overview>
+<div id=overviewToolbar><div id=overviewViews role=group aria-label="Dashboard view"><button data-view=all aria-pressed=true>Overview</button><button data-view=network aria-pressed=false>Network</button><button data-view=security aria-pressed=false>Security</button><button data-view=activity aria-pressed=false>Activity</button><button data-view=noc aria-pressed=false>NOC</button></div><button id=customizeDashboard>Customize layout</button></div>
 <div id=commandDeck>
 <article class=protectionHero id=protectionHero><div><div class=protectionTitle id=protectionTitle><div><small>Network protection</small><h2 id=protectionHeadline>Awaiting appliance status</h2><p id=protectionDetail></p></div></div><div class=protectionSignals><div><small>IP reputation</small><b id=heroReputation>Unknown</b></div><div><small>Inspection</small><b id=heroInspection>Unknown</b></div><div><small>Management</small><b id=heroManagement>Unknown</b></div></div></div><div class=row><button class=primary id=heroFirewall>Manage firewall</button><button id=heroIntelligence>Threat intelligence</button></div></article>
 <article class=intelSnapshot><div class=bar><h2>Threat intelligence</h2><span id=heroFeedState class=pill>Awaiting data</span></div><div class=intelNumbers><div><small>Vulnerability records</small><b id=heroCves>—</b></div><div><small>Known exploited</small><b id=heroKev>—</b></div></div><div><div class=bar><small>Recent IP reputation events</small><b id=heroEventTotal>—</b></div><div class=eventMeter aria-label="Distribution of recent logged IP reputation events"><i id=heroObservedBar></i><i class=block id=heroBlockedBar></i></div><div class=intelLegend><span><i></i><b id=heroObserved>—</b> Observed</span><span><i class=block></i><b id=heroBlocked>—</b> Blocked</span></div></div><p id=heroSync></p><div class=row><button id=heroSources>Sources</button><button id=heroEvents>Events</button></div></article>
 </div>
 <article id=onboard hidden><div class=bar><h2 id=onboardTitle>Set up your firewall</h2><button class=primary id=startSetup>Start setup</button></div><p id=onboardDetail>No routing has been committed. Start with interface assignments, then review services and firewall policy.</p></article>
-<article id=networkOverview hidden>
+<div id=operationsRow><article id=networkOverview hidden>
 <div class=bar><h2>Network overview</h2><div class=row><span id=routingStatus class=pill>Awaiting data</span><button id=overviewInterfaces>Configure interfaces</button></div></div>
 <div id=sessionStrip hidden><button id=accessJump>Management access</button><span id=accessScope></span><button id=factorJump hidden></button></div>
 <div id=networkTopology>
@@ -341,8 +450,11 @@ article,.card{border-radius:12px}
 <div><span id=lanNodeLabel class=nodeLabel>LAN / private</span><strong id=lanNodeAddress>Unassigned</strong><small id=lanNodeDetails>Choose a private adapter</small></div>
 <div><span id=adminNodeLabel class=nodeLabel>Management / HTTPS</span><strong id=adminNodeAddress>Unavailable</strong><small id=adminNodeDetails>Private management</small></div>
 </div></article>
+<article id=attention><div class=bar><h2>Needs attention</h2><button id=attentionAlerts>All alerts</button></div><div id=attentionList><small>Awaiting appliance data</small></div></article></div>
 <div class=bar id=summaryBar hidden><div class=row><progress id=ram max=100 aria-label="Memory usage"></progress><span id=ramText></span></div><span id=serviceBrief></span><span id=idsBrief></span><button id=statusLink></button></div>
-<p id=wanLease></p><div class=bar id=dashboardActions><div><h2>Live telemetry</h2><small>Current appliance data, not a simulated display</small></div><button id=customizeDashboard>Customize dashboard</button></div><div id=dashboardWidgets><div data-widget=metrics><div class=tiles id=metrics></div></div>
+<p id=wanLease></p>
+<div id=securityFocus hidden class=grid><article><div class=bar><h2>Protection coverage</h2><button id=focusInspection>Inspection</button></div><div id=securityCoverage></div></article><article><div class=bar><h2>VPN engines</h2><button id=focusVpn>VPN status</button></div><div id=securityVpn></div></article><article><div class=bar><h2>Feed availability</h2><button id=focusSources>Sources</button></div><div id=securityFeeds></div></article><article><div class=bar><h2>Recent reputation events</h2><button id=focusEvents>All events</button></div><div id=securityEvents></div></article></div>
+<div class=bar id=dashboardActions><div><h2>Live telemetry</h2></div></div><div id=dashboardWidgets><div data-widget=metrics><div class=tiles id=metrics></div></div>
 <div data-widget=traffic><div class=grid id=healthGrid></div></div><div data-widget=interfaces><article><div class=bar><h2>Interfaces</h2><div class=row><small id=linkCount></small><button id=managePorts>Manage interfaces</button></div></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article></div>
 <div data-widget=activity class=grid><article><h2>Active routes</h2><pre id=routes></pre></article><article><h2>Recent changes</h2><pre id=recent></pre></article></div></div>
 </section>
@@ -508,7 +620,7 @@ article,.card{border-radius:12px}
 <article hidden id=review><h2>Review before applying</h2><p id=delta></p><p>Applying may interrupt existing connections. Confirm within 120 seconds or the previous policy returns.</p><pre id=compiled></pre><button id=apply class=primary>Start 120-second network trial</button></article></section>
 </main>
 <dialog id=settingsFinder aria-labelledby=settingsFinderTitle><div class=bar><h2 id=settingsFinderTitle>Find a setting</h2><button id=closeFinder>Close</button></div><input type=search id=settingsQuery aria-label="Search settings" placeholder="Try WAN, DHCP, aliases, OpenVPN…" autocomplete=off><div id=settingsResults></div></dialog>
-<dialog id=widgetDialog aria-labelledby=widgetTitle><div class=bar><h2 id=widgetTitle>Customize dashboard</h2><button id=closeWidgets>Done</button></div><p>Show or reorder telemetry widgets. Setup, network status and active alerts always stay visible.</p><div id=widgetOptions></div><button id=resetWidgets>Restore default layout</button></dialog><dialog id=helpDesk aria-labelledby=helpTitle><div class=bar><h2 id=helpTitle>Offline operator guide</h2><button id=closeHelp>Close</button></div><input type=search id=helpSearch aria-label="Search help" placeholder="Search guides and troubleshooting"><div id=helpResults></div></dialog>
+<dialog id=widgetDialog aria-labelledby=widgetTitle><div class=bar><h2 id=widgetTitle>Customize dashboard</h2><button id=closeWidgets>Done</button></div><p>Show or reorder telemetry widgets in this browser. The overview always includes setup, network status and attention items.</p><div id=widgetOptions></div><button id=resetWidgets>Restore default layout</button></dialog><dialog id=helpDesk aria-labelledby=helpTitle><div class=bar><h2 id=helpTitle>Offline operator guide</h2><button id=closeHelp>Close</button></div><input type=search id=helpSearch aria-label="Search help" placeholder="Search guides and troubleshooting"><div id=helpResults></div></dialog>
 <dialog id=guide aria-labelledby=guideTitle><div class=bar><small id=guideCount></small><button id=guideCancel>Cancel</button></div><progress id=guideProgress aria-label="Wizard progress" max=1 value=0></progress><h2 id=guideTitle></h2><div id=guideBody></div><p id=guideError role=alert></p><div class=bar><button id=guidePrev>Back</button><button id=guideNext class=primary>Continue</button></div></dialog><footer><span id=managementFooter>Management · TLS 1.3</span><span id=session></span></footer>
 <script nonce="NONCE_VALUE">
 'use strict';
@@ -545,7 +657,27 @@ function icon(key){
 }
 document.querySelector('.brand').prepend(icon('firewall'));
 $('protectionTitle').prepend(icon('firewall'));
-let setupStep=0;
+let setupStep=0,activePage='overview',dashboardView='all';
+const validPages=value=>Array.isArray(value)?[...new Set(value.filter(k=>typeof k==='string'&&Object.hasOwn(tabs,k)))]:[];
+let favorites=validPages(readDisplay('favorites')).slice(0,8),recentPages=validPages(readDisplay('recentPages')).slice(0,4);
+function paintShortcuts(){
+ const box=$('navShortcuts');box.replaceChildren();
+ for(const [label,pages] of [['Favorites',favorites],['Recent',recentPages.filter(k=>!favorites.includes(k)).slice(0,3)]]){
+  if(!pages.length)continue;const title=el('small');title.textContent=label;box.append(title);
+  for(const k of pages){const b=el('button');b.type='button';b.append(icon(k),tabs[k]);b.onclick=()=>show(k);box.append(b)}
+ }box.hidden=!box.children.length;
+ const quick=$('quickPage');quick.replaceChildren(new Option('Favorites & recent',''));
+ for(const k of [...new Set([...favorites,...recentPages])])quick.append(new Option(tabs[k],k));
+ const chosen=favorites.includes(activePage);$('favoritePage').setAttribute('aria-pressed',String(chosen));txt('favoritePage',chosen?'★ Saved':'☆ Favorite');
+}
+$('favoritePage').onclick=()=>{
+ if(favorites.includes(activePage))favorites=favorites.filter(k=>k!==activePage);
+ else if(favorites.length<8)favorites.push(activePage);
+ else{txt('notice','Remove a favorite before saving another (8 maximum).');return}
+ saveDisplay('favorites',favorites);paintShortcuts()
+};
+$('quickPage').onchange=()=>{const k=$('quickPage').value;if(Object.hasOwn(tabs,k))show(k)};
+
 const groups={
  Monitor:['overview','devices','alerts','diagnostics'],
  Network:['network','gateways','services','zones'],
@@ -579,7 +711,7 @@ function show(id,requested,record=true){
   if(key===id){b.setAttribute('aria-current','page');b.parentElement.open=true}
   else b.removeAttribute('aria-current');
  }
- txt('heading',tabs[id]);$('jumpTo').value=id;
+ activePage=id;document.documentElement.classList.toggle('noc',id==='overview'&&dashboardView==='noc');recentPages=[id,...recentPages.filter(k=>k!==id)].slice(0,4);saveDisplay('recentPages',recentPages);paintShortcuts();txt('heading',tabs[id]);$('jumpTo').value=id;
  txt('breadcrumb',Object.keys(groups).find(group=>groups[group].includes(id)));
  bar.hidden=!choices;bar.replaceChildren();
  if(choices){
@@ -603,9 +735,13 @@ function restoreView(){
  const [id,pane]=location.hash.startsWith('#/')?location.hash.slice(2).split('/'):[];
  show(id,pane,false)
 }
+const shortcutBox=el('div');shortcutBox.id='navShortcuts';$('nav').append(shortcutBox);
 for(const [group,keys] of Object.entries(groups)){
  const folder=el('details'),title=el('summary');
- title.textContent=group;folder.open=true;folder.append(title);$('nav').append(folder);
+ title.textContent=group;
+ const stored=readDisplay('collapsedGroups');folder.open=!(Array.isArray(stored)&&stored.includes(group));
+ folder.addEventListener('toggle',()=>{const previous=readDisplay('collapsedGroups'),closed=new Set(Array.isArray(previous)?previous:[]);if(folder.open)closed.delete(group);else closed.add(group);saveDisplay('collapsedGroups',[...closed])});
+ folder.append(title);$('nav').append(folder);
  const options=el('optgroup');options.label=group;$('jumpTo').append(options);
  for(const key of keys){
   options.append(new Option(tabs[key],key));
@@ -957,6 +1093,32 @@ $('endSession').onclick=()=>{
 $('accessJump').onclick=()=>$('goaccess').click();
 $('factorJump').onclick=()=>$('gopeople').click();
 $('overviewInterfaces').onclick=()=>$('managePorts').click();
+$('attentionAlerts').onclick=()=>$('goalerts').click();
+function attention(s){
+ const items=[];
+ const add=(title,detail,tab,label)=>items.push({title,detail,tab,label});
+ if(s.managementScope==='wan-recovery')add('Temporary WAN management','Use private management for configuration.','access','Review');
+ if(!s.config)add('Routing is not configured',s.nics.length<2?'Add a separate adapter before assigning WAN.':'Assign WAN and LAN to begin.','setup','Setup');
+ else{
+  if(s.wanPending)add('WAN DHCP pending','No upstream lease is available.','network','Review');
+  else if(s.forward!==true)add('Forwarding is not confirmed','Review current configuration and connectivity.','network','Review');
+  for(const [role,id] of [['WAN',s.config.wan],['LAN',s.config.lan]]){
+   const nic=s.nics.find(n=>n.name===id);
+   if(!nic||nic.state!=='up')add(role+' link '+(nic?.state==='down'?'down':'unconfirmed'),id||'Not assigned','network','Review');
+  }
+ }
+ if(s.incidents){
+  for(const e of [...s.incidents.open].sort((a,b)=>(a.level==='critical'?0:1)-(b.level==='critical'?0:1)).slice(0,3))add(e.level==='critical'?'Critical condition':'Active condition',e.message,'alerts','Details');
+ }
+ const box=$('attentionList');box.replaceChildren();
+ for(const item of items.slice(0,3)){
+  const row=el('div'),body=el('span'),title=el('strong'),detail=el('small'),button=el('button');
+  row.className='attentionItem';title.textContent=item.title;detail.textContent=item.detail;body.append(title,detail);
+  button.textContent=item.label;button.onclick=()=>$('go'+item.tab).click();row.append(body,button);box.append(row)
+ }
+ if(items.length>3){const p=el('small');p.textContent=(items.length-3)+' more conditions · review status and alerts';box.append(p)}
+ if(!items.length){const p=el('small');p.textContent=s.incidents?'No active conditions reported in this sample.':'Incident telemetry unavailable.';box.append(p)}
+}
 function networkOverview(s){
  const c=s.config, w=s.nics.find(n=>n.name===c?.wan), l=s.nics.find(n=>n.name===c?.lan), m=s.nics.find(n=>n.name===s.mgmt);
  const label=(id,up)=>$(id).className='nodeLabel'+(up?' ok':'');
@@ -998,6 +1160,23 @@ function intelligenceSources(s){
  for(const [id,name,category] of [['drop4','Spamhaus DROP IPv4','Malicious IP'],['drop6','Spamhaus DROP IPv6','Malicious IP'],['feodo','Feodo Tracker recommended','Malicious IP'],['tor','Tor exit addresses','Anonymity networks'],['other','AbuseIPDB','Malicious IP'],['other','ThreatFox','Malicious IP'],['other','URLhaus','DNS filtering'],['other','OTX','Malicious IP'],['other','EPSS','Vulnerabilities'],['other','ET Open','Network inspection'],['other','GeoIP country database','GeoIP']])if(!reports.some(x=>x.id===id))sources.push({name,category,state:'Not integrated',count:null,mode:'Unavailable on appliance',use:'No enforcement'});
  return sources
 }
+function paintSecurityFocus(s){
+ const line=(box,label,detail)=>{const n=el('div'),a=el('strong'),b=el('small');n.className='focusLine';a.textContent=label;b.textContent=detail;n.append(a,b);$(box).append(n)};
+ for(const id of ['securityCoverage','securityVpn','securityFeeds','securityEvents'])$(id).replaceChildren();
+ const a=s.config?.advanced||{},mode=a.ipBlock?.mode;
+ line('securityCoverage','IP reputation',mode?(s.forward===true?(mode==='block'?'Enforced':'Observe'):'Configured / inactive'):'Off');
+ line('securityCoverage','Inspection',s.inspection?.state||'Unknown');
+ line('securityCoverage','DNS filtering',a.dnsBlock?.length?(a.dnsBlock.length+' suffixes · '+(s.services?.state||'Unknown')):'Not configured');
+ line('securityCoverage','Firewall forwarding',s.forward===true?'Active':s.forward===false?'Off':'Unknown');
+ for(const [label,key] of [['WireGuard','wireguard'],['OpenVPN','openvpn'],['IPsec / IKEv2','ipsec']]){
+  const e=s.edge?.vpnEngines?.[key];line('securityVpn',label,!e?'Unknown':e.running?'Running':e.configured?'Configured / unavailable':e.engine?'Installed / not configured':'Not installed')
+ }
+ for(const row of intelligenceSources(s).filter(x=>x.mode==='offline snapshot'||x.mode==='workstation report').slice(0,8))line('securityFeeds',row.name,row.state+' · '+intelNumber(row.count));
+ if(!$('securityFeeds').children.length)line('securityFeeds','Source status','Unavailable');
+ for(const event of reputationEvents(s).slice(0,5))line('securityEvents',event.action==='block'?'Blocked':'Observed',event.direction+' · '+event.source+' → '+event.destination);
+ if(!$('securityEvents').children.length)line('securityEvents','No recent logged matches','This is not an aggregate packet counter.')
+}
+for(const [id,tab,pane] of [['focusInspection','security','ids'],['focusVpn','zones','status'],['focusSources','intelligence','sources'],['focusEvents','intelligence','events']])$(id).onclick=()=>show(tab,pane);
 const intelNumber=value=>Number.isSafeInteger(value)&&value>=0?value.toLocaleString():'—';
 const intelTime=value=>Number.isSafeInteger(value)&&value>0&&value<10000000000?new Date(value*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':'Unknown';
 function intelPublication(value){const date=new Date(value);return typeof value==='string'&&Number.isFinite(date.getTime())?date.toISOString().slice(0,16).replace('T',' ')+' UTC':'Unknown'}
@@ -1110,7 +1289,7 @@ function render(s,reset=false){
  txt('software',(s.software||[]).join('\n'));
  txt('storageStatus',s.storage?.state==='Mounted'?'Persistent data · '+Math.round(s.storage.free/1048576)+' MiB free / '+Math.round(s.storage.total/1048576)+' MiB':'Persistent data storage unavailable');
  const t=s.threat;txt('threatStatus',t?.nvdCount?('NVD '+t.nvdYear+' · '+t.nvdCount+' records · '+t.nvdModified+' | CISA KEV · '+t.kevCount+' entries · '+t.kevReleased):'Offline catalog unavailable');
- paintIntelligence(s);
+ paintIntelligence(s);attention(s);paintSecurityFocus(s);
  txt('hardwareDetails',s.hardware?[s.hardware.cpu+' logical CPU(s) · '+s.hardware.memory,...(s.hardware.controllers||[]).map(c=>c.pci+' · '+c.vendor+':'+c.device+' · '+(c.driver||'NO DRIVER')+' · '+(c.interfaces.join(', ')||'NO INTERFACE')),...(s.hardware.disks||[]).map(d=>d.name+' · '+(d.model||'Storage')+' · '+bytes(d.bytes))].join('\n'):'Hardware inventory unavailable');
  txt('platformStatus',s.platform?[s.platform.platform,s.platform.vendor,s.platform.model,s.platform.agent].filter(Boolean).join(' · '):'Platform details unavailable');
  $('guards').replaceChildren();
@@ -1541,7 +1720,15 @@ function validWidgets(value){
 }
 let widgets=readDisplay('widgets');if(!validWidgets(widgets))widgets=defaultWidgets();
 const widgetNodes=new Map([...$('dashboardWidgets').children].map(node=>[node.dataset.widget,node]));
-function applyWidgets(){for(const w of widgets){const node=widgetNodes.get(w.id);node.hidden=!w.visible;$('dashboardWidgets').append(node)}}
+const viewWidgets={noc:['metrics','traffic','interfaces'],all:Object.keys(widgetLabels),network:['metrics','traffic','interfaces'],security:['metrics','activity'],activity:['traffic','activity']};
+function applyWidgets(){
+ for(const w of widgets){const node=widgetNodes.get(w.id);node.hidden=!w.visible||!viewWidgets[dashboardView].includes(w.id);$('dashboardWidgets').append(node)}
+ for(const b of $('overviewViews').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.view===dashboardView));
+ $('securityFocus').hidden=dashboardView!=='security';
+ document.documentElement.classList.toggle('noc',dashboardView==='noc'&&activePage==='overview');
+ if(state&&dashboardView==='security')paintSecurityFocus(state);
+}
+for(const b of $('overviewViews').querySelectorAll('button'))b.onclick=()=>{dashboardView=b.dataset.view;applyWidgets()};
 function editWidgets(){
  const container=$('widgetOptions');container.replaceChildren();
  widgets.forEach((w,i)=>{
