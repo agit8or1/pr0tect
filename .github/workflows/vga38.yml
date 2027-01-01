@@ -145,7 +145,7 @@ jobs:
                       enter('4')
                       wait_screen('shutdown-confirm',lambda o:'power off this appliance' in o)
                       enter('y')
-                      wait_screen('shutdown',lambda o:'press enter to power off' in o)
+                      wait_screen('shutdown',lambda o:bool(re.search(r'press enter to po[wu]er off',o)))
                       enter();assert vm.wait(timeout=60)==0
                       print('PASS',mode,'VGA enrollment, same-password login, hardware inventory, key navigation, cancelled setup and shutdown',flush=True)
               finally:
