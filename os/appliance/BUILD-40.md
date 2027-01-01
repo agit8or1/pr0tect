@@ -2,7 +2,7 @@
 
 January 1, 2027 UTC. All eight required exact-image qualification workflows passed.
 
-- [ISO artifact](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411891732) · [SHA256SUMS](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411448564) · [Permanent download index](../downloads/README.md). Artifacts require GitHub sign-in and expire April 1, 2027 UTC. Publication is tracked separately.
+- [ISO artifact](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411891732) · [SHA256SUMS](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411448564) · [Permanent download index](../downloads/README.md). Artifacts require GitHub sign-in and expire April 1, 2027 UTC. Permanent publication failed at GitHub release creation (HTTP 403) in [run 53174363745](https://github.com/agit8or1/pr0tect/actions/runs/53174363745). The initial version-specific publisher-test failure was corrected; all five publication tests passed on the retry, which independently checked the candidate before release creation was refused. Build 38 remains the permanent fallback. No permission changes or bypass attempted.
 - 1,039,859,712 bytes; SHA-256: `4d736bf839c5bb17592a3c12162095e1f4b1259f396868eab1832a48c75c87d9`.
 - Exact runtime source [2f3c573](https://github.com/agit8or1/pr0tect/commit/2f3c5731faeac71ba552db7ec1f788787428af36), additional qualification harness [425b802](https://github.com/agit8or1/pr0tect/commit/425b802a13002e0fca705e3901d72eed4322efc2). Derived from the exact Build 38 ISO; dashboard.html, ui.py and version replaced, all other initramfs entries including update trust unchanged. Not a clean full-source rebuild.
 

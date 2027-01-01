@@ -4,6 +4,16 @@
 
 [GitHub development releases](https://github.com/agit8or1/pr0tect/releases) · [Current qualification manifest](development-release.json). Each verified ISO should be published as a versioned **prerelease**, with the original SHA256SUMS asset. The [publication workflow](../../.github/workflows/publish-development-iso.yml) runs when the exact candidate manifest changes. It verifies eight required successful runs, the source, both original artifacts and the uploaded release asset digests before clearing the draft flag. A failed check leaves the prior download available; never replace an existing ISO or publish an unsigned update package. The download index below links the permanent release once confirmed, retaining the temporary artifact as fallback. On every future build update the manifest after exact candidate qualification. The publication workflow automatically refreshes the managed download block only after verifying the published assets; do not promote a development release to stable or change the runtime update trust.
 
+## Build 40 — qualified ISO, temporary authenticated download
+
+**[Download pr0tect-os-40.iso](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411891732)** · [SHA256SUMS-40](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411448564) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53164997682)
+
+Size: 1,039,859,712 bytes (991.7 MiB). SHA-256: `4d736bf839c5bb17592a3c12162095e1f4b1259f396868eab1832a48c75c87d9`. GitHub sign-in required; artifacts expire April 1, 2027 UTC. All eight exact-image qualification workflows passed. [Permanent publication](https://github.com/agit8or1/pr0tect/actions/runs/53174363745) failed at GitHub release creation (HTTP 403); no permission or signing bypass attempted. Build 38 remains the last permanent public prerelease. Unsigned development installer for **isolated disposable blank lab disks only**. No compatible signed .p0u; preserve existing installations. Not RC1 or production.
+
+[Build evidence](../appliance/BUILD-40.md). Both BIOS and non-Secure-Boot UEFI passed installation, real TLS 1.2 and 1.3 HTTPS, rejection of legacy/CBC-only negotiation, desktop/mobile Chromium, dual-NIC DHCP/static rollback and cold boot, actual default-deny/NAT/blacklist traffic, VGA keyboard navigation, invalid update signature rejection, report authorization/persistence, and eight disk-safety cases. Windows 10/11 native-client testing remains an open RC1 gate. No appliance or main branch change.
+
+The managed block below is the last confirmed permanent publication, not an assertion that Build 38 is newer. Remove this temporary notice when Build 40 or a later qualified build is permanently published.
+
 <!-- BEGIN VERIFIED DEVELOPMENT DOWNLOAD -->
 ## Latest verified development ISO — Build 38
 
@@ -42,7 +52,7 @@ Build 28 source and verification are in [draft PR #22](https://github.com/agit8o
 
 **[Actual Build 27 ISO attachment](https://github.com/agit8or1/pr0tect/releases/tag/untagged-a59848ca0dddb2e077c0)** — 450,215,936 bytes (429.36 MiB), with [SHA256SUMS-27](SHA256SUMS-27). The native release upload was re-downloaded and verified by [GitHub Actions](https://github.com/agit8or1/pr0tect/actions/runs/52864546130). This is a non-public draft, not RC1. Modern x86-64 CPU required for verified Suricata operation; QEMU default qemu64 fails IDS. Fresh installation on a new disposable blank disk only; select SeaBIOS or OVMF with Secure Boot disabled, modern CPU, two NICs, 3–4 GiB RAM and 8 GiB disk recommended. No earlier-key upgrade. [Actual validation evidence](../appliance/EXPANDED-27.md).
 
-## Build 25 (current public lab download)
+## Build 25 (archived public lab download)
 
 **[Download the Build 25 installer ISO](https://agit8or1.github.io/pr0tect/)**
 

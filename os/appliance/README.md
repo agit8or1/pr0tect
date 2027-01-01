@@ -1,10 +1,18 @@
 # pr0tect OS · Isolated lab development
 
-## Management HTTPS compatibility (development source)
+## Management HTTPS compatibility (Build 40)
 
-The management listener supports TLS 1.3 and modern TLS 1.2 with ephemeral ECDHE and AES-GCM. TLS 1.0, TLS 1.1 and TLS 1.2 CBC suites are rejected. Windows 10's Schannel does not support TLS 1.3, so older TLS-1.3-only builds can fail before the sign-in page with `SEC_E_ILLEGAL_MESSAGE`. Use the complete `https://<management-address>:8443/` URL displayed by console option 3 and verify the certificate fingerprint before entering credentials. A successful TCP test only establishes port reachability; TLS and sign-in must also succeed. The console prints up to three handshake failure reasons per session without recording client addresses or payloads. On modern clients, a reset can also indicate an intermediary or listener issue; the Windows 10 explanation does not establish the cause for Windows 11. This source change does not alter existing installed images, WAN access rules, certificate validation or update signature checks.
+The management listener supports TLS 1.3 and modern TLS 1.2 with ephemeral ECDHE and AES-GCM. TLS 1.0, TLS 1.1 and TLS 1.2 CBC suites are rejected. Windows 10's Schannel does not support TLS 1.3, so older TLS-1.3-only builds can fail before the sign-in page with `SEC_E_ILLEGAL_MESSAGE`. Use the complete `https://<management-address>:8443/` URL displayed by console option 3 and verify the certificate fingerprint before entering credentials. A successful TCP test only establishes port reachability; TLS and sign-in must also succeed. The console prints up to three handshake failure reasons per session without recording client addresses or payloads. On modern clients, a reset can also indicate an intermediary or listener issue; the Windows 10 explanation does not establish the cause for Windows 11. Build 40 includes this change. Existing installed images are unchanged; WAN access rules, certificate validation and update signature checks remain intact. Actual Windows client qualification remains open.
 
-## Build 38 — latest verified development ISO (NOT RC1)
+## Build 40 — latest qualified development ISO (NOT RC1)
+
+**[Download pr0tect-os-40.iso](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411891732)** · [SHA256SUMS-40](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411448564) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53164997682)
+
+Size: 1,039,859,712 bytes (991.7 MiB). SHA-256: `4d736bf839c5bb17592a3c12162095e1f4b1259f396868eab1832a48c75c87d9`. GitHub sign-in required; artifacts expire April 1, 2027 UTC. All eight exact-image qualification workflows passed. [Permanent publication](https://github.com/agit8or1/pr0tect/actions/runs/53174363745) failed at GitHub release creation (HTTP 403); no permission or signing bypass attempted. Build 38 remains the last permanent public prerelease. Unsigned development installer for **isolated disposable blank lab disks only**. No compatible signed .p0u; preserve existing installations. Not RC1 or production.
+
+[Exact source and test evidence](BUILD-40.md). Both BIOS and non-Secure-Boot UEFI passed installation, real TLS 1.2 and 1.3 HTTPS, rejection of legacy/CBC-only negotiation, desktop/mobile Chromium, dual-NIC DHCP/static rollback and cold boot, actual default-deny/NAT/blacklist traffic, VGA keyboard navigation, invalid update signature rejection, report authorization/persistence, and eight disk-safety cases. Windows 10/11 native-client testing remains an open RC1 gate. No appliance or main branch change.
+
+## Build 38 — last permanent public development prerelease (NOT RC1)
 
 **[Download pr0tect-os-38.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/pr0tect-os-38.iso)** (922,943,488 bytes; 880.2 MiB) · [SHA256SUMS-38](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/SHA256SUMS-38) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53101485393)
 
