@@ -9,9 +9,9 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-**Upgrade warning.** Builds 33–37 retain an inaccessible signing authority. Keep existing installations intact. [Signing setup and release requirements](os/appliance/SIGNING.md)
+**Upgrade warning.** Builds 33–38 retain an inaccessible signing authority. Keep existing installations intact. [Signing setup and release requirements](os/appliance/SIGNING.md)
 
-**[Latest development ISO — Build 37](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765)** · [SHA-256](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Test results and limitations](os/appliance/BUILD-37.md)
+**[Latest development ISO — Build 38](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18383704509)** · [SHA-256](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18384266630) · [Test results and limitations](os/appliance/BUILD-38.md)
 
 GitHub sign-in required. Temporary installer for blank lab disks only. No in-place update from Build 33 is available. [RC1 is on hold](os/RC1-SCOPE.md).
 
@@ -23,13 +23,15 @@ GitHub sign-in required. Temporary installer for blank lab disks only. No in-pla
 
 *Actual Build 37 installed lab VM browser screenshot. [Threat intelligence and source health](docs/images/os/intelligence-37.png) · [Mobile Threat intelligence](docs/images/os/mobile-intelligence-37.png). Unavailable providers are explicitly marked, and the separate workstation collector is not packaged into this ISO.*
 
-## Latest downloadable development ISO — Build 37
+## Latest downloadable development ISO — Build 38
 
-**[Download pr0tect-os-37.iso](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765)** (806,092,800 bytes; 768.75 MiB) · [SHA256SUMS-37](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53089980150)
+**[Download pr0tect-os-38.iso](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18383704509)** (922,943,488 bytes; 880.2 MiB) · [SHA256SUMS-38](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18384266630) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53101485393)
 
-SHA-256: `9a2f3c8094fe7780b003a0910da1b09c10c4ab1b1d1ec8e71171398a0b0835b6`. GitHub sign-in required; retention expires April 1, 2027 UTC. Actual raw ISO, unsigned **fresh disposable blank lab disk only**. No compatible signed .p0u; do not overwrite existing installations. Not RC1 or the main public release.
+SHA-256: `aef172fc453cf57f6dde7934d569380051bf0a902248e22968a8bbd944ff016d`. GitHub sign-in required; expires April 1, 2027 UTC. Unsigned development installer, **fresh disposable blank lab disk only**. No compatible signed .p0u; do not overwrite existing installations. Not RC1 or the main public release.
 
-[Exact source and test evidence](os/appliance/BUILD-37.md). Both BIOS and non-Secure-Boot UEFI optical installation and disk readback, installed authenticated private HTTPS and redesigned dashboard, independently downloaded SHA-256 and inherited trust verification, dual-NIC DHCP/static configuration and cold boot, and actual IPv4 NAT/default-deny/reputation Observe and Block traffic passed. Both BIOS and UEFI rejected an invalid signed update with unchanged installed slots. BIOS default VGA keyboard flow passed; UEFI default VGA install/readback passed but full keyboard-flow qualification remains open. [Build 38 candidate evidence](os/appliance/BUILD-38.md) is available; additional candidate checks are running and Build 37 remains the primary download. Full provider sync, GeoIP and IPS integration and compatible owner-signed upgrades remain under development. [Actual installed UI evidence](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380968193).
+[Exact source and test evidence](os/appliance/BUILD-38.md). Both BIOS and non-Secure-Boot UEFI passed optical install, disk readback, authenticated HTTPS and installed desktop/mobile browser checks, default VGA keyboard flow and clean shutdown, dual-NIC DHCP/static rollback and cold boot, actual IPv4 NAT/default-deny/reputation packet receipts, invalid update signature rejection with unchanged slots, private intelligence report persistence and viewer denial, and all eight serial installer cancellation/nonblank disk safety cases. [Final VGA qualification](https://github.com/agit8or1/pr0tect/actions/runs/53107734689). The independently downloaded image matches the pinned [source 0d8c46d](https://github.com/agit8or1/pr0tect/commit/0d8c46d5a04f92911ec3c2af81713966461eacaa) and inherited trust. This is derived media, not a clean full-source rebuild. Appliance-managed feed synchronization, live GeoIP/IPS, full VPN interoperability, operator redesign and remaining RC1 gates are open. [Actual installed browser screenshots](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18384510823).
+
+**Archived Build 37:** [ISO](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765) · [Checksum](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Evidence](os/appliance/BUILD-37.md).
 
 **Archived Build 36:** [ISO](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247) · [Checksum](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Evidence](os/appliance/BUILD-36.md).
 
