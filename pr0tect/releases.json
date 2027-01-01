@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.17",
+      "date": "2027-01-01",
+      "title": "Safe startup trials for managed rollback",
+      "changes": [
+        "Rollback from the systemd dashboard stages a verified copy of the previous application, without changing its stored package or runtime.",
+        "If the rollback cannot start and pass listener checks, the current build stays selected. Incompatible historical builds are refused instead of risking a failed restart."
+      ]
+    },
+    {
       "version": "0.1.0-dev.16",
       "date": "2027-01-01",
       "title": "Update and restart from the management dashboard",

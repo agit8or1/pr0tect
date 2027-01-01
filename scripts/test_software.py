@@ -211,6 +211,84 @@ class Updates(unittest.TestCase):
             self.assertTrue(self.up.status()['restart'])
             self.assertEqual(self.up.status()['next_launch']['launcher'], 'trial')
 
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'The service launcher requires Linux.')
+    def test_managed_rollback_uses_trial_without_mutating_previous_build(self):
+        # Build a disposable prior package that supports startup acceptance.
+        app = self.base / 'app'
+        module = app / 'pr0tect'
+        (module / 'ui').mkdir()
+        for name in ('operators.py', 'management.py', 'service_state.py', 'ui/login.html'):
+            (module / name).write_text('fixture')
+        (module / 'software.py').write_text('def accept_trial(): pass')
+        record = json.loads((self.base / 'build.json').read_bytes())
+        record['package_sha256'] = sw.table(app)
+        (self.base / 'build.json').write_text(json.dumps(record))
+        (self.base / 'env/bin').mkdir()
+        (self.base / 'env/bin/python').symlink_to(sys.executable)
+        (self.base / 'run').write_text('exit 19\n')
+        self.up = sw.Software(self.base)
+        self.up.select('install', self.review())
+        running = self.link.resolve().parent
+        current = sw.Software(running)
+        current.record_start()
+        with patch.dict(os.environ, PR0TECT_SYSTEMD='1'):
+            current.check('previous')
+            current.select('rollback', current.review[2].encode())
+            trial = self.link.resolve()
+            self.assertEqual(trial.name, 'trial')
+            self.assertNotEqual(trial.parent, self.base)
+            self.assertEqual(sw.metadata(trial.parent)['previous'], running.name)
+            self.assertEqual(sw.metadata(self.base), record)
+            self.assertFalse((self.base / 'trial').exists())
+            self.assertEqual(sw.table(trial.parent / 'app'), record['package_sha256'])
+            self.assertNotEqual(trial.parent / 'env', self.base / 'env')
+            # Run the actual launcher against the synthetic failing script.
+            # It must rearm the current build before running the old one.
+            with subprocess.Popen(['/bin/bash', str(self.link)], stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL) as process:
+                self.assertEqual(process.wait(timeout=8), 19)
+            self.assertEqual(self.link.resolve(), running / 'run')
+            current.record_start()
+            self.assertEqual(current.status()['history'][0]['action'], 'different')
+            # A second staged rollback may be accepted only after healthy startup.
+            (self.base / 'run').write_text('exit 0\n')
+            current.check('previous')
+            current.select('rollback', current.review[2].encode())
+            trial = self.link.resolve()
+            with subprocess.Popen(['/bin/bash', str(self.link)], stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL) as process:
+                self.assertEqual(process.wait(timeout=8), 0)
+            manager = sw.Software(trial.parent)
+            with patch.dict(os.environ, PR0TECT_TRIAL=str(trial.parent)), patch('signal.alarm'):
+                sw.accept_trial(manager, SimpleNamespace(is_serving=lambda: True),
+                                SimpleNamespace(failed={}, routes={}))
+            self.assertEqual(self.link.resolve(), trial.parent / 'run')
+            manager.record_start()
+            self.assertEqual(manager.status()['history'][0]['action'], 'reverted')
+            self.assertEqual(manager.previous, running)
+            self.assertEqual(sw.metadata(self.base), record)
+            self.assertEqual((self.base / 'run').read_text(), 'exit 0\n')
+
+    def test_managed_rollback_refuses_legacy_target_without_startup_acceptance(self):
+        module = self.base / 'app/pr0tect'
+        (module / 'ui').mkdir()
+        for name in ('operators.py', 'management.py', 'service_state.py', 'ui/login.html'):
+            (module / name).write_text('fixture')
+        record = sw.metadata(self.base)
+        record['package_sha256'] = sw.table(self.base / 'app')
+        (self.base / 'build.json').write_text(json.dumps(record))
+        self.up = sw.Software(self.base)
+        self.up.select('install', self.review())
+        running = self.link.resolve().parent
+        current = sw.Software(running)
+        before = set(self.root.glob('update-*'))
+        with patch.dict(os.environ, PR0TECT_SYSTEMD='1'):
+            current.check('previous')
+            with self.assertRaisesRegex(sw.UpdateError, 'cannot verify startup and fall back safely'):
+                current.select('rollback', current.review[2].encode())
+        self.assertEqual(self.link.resolve(), running / 'run')
+        self.assertEqual(set(self.root.glob('update-*')), before)
+
     def test_wrong_expired_replayed_and_wrong_operation(self):
         code = self.review()
         for op, attempt in [('install', b'bad'), ('install', code)]:

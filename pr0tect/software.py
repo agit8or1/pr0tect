@@ -351,23 +351,40 @@ class Software:
             require(self.next_launch()['state'] == 'running')
             require(table(self.release / 'app') == self.current['package_sha256'])
             fresh = operation == 'install'
-            dest = Path(tempfile.mkdtemp(prefix='update-', dir=self.root)) if fresh else self.previous
+            managed = os.environ.get('PR0TECT_SYSTEMD') == '1'
+            # Never modify a historical package to make it a startup trial.
+            # A managed rollback gets its own staging directory, with the
+            # currently running build as the fallback if the old one fails.
+            staged_copy = fresh or managed
+            dest = Path(tempfile.mkdtemp(prefix='update-', dir=self.root)) if staged_copy else self.previous
             try:
                 require(dest.parent == self.root and not dest.is_symlink())
                 app = dest / 'app'
                 if fresh:
                     unpack(download(ARCHIVE + target['revision'], 32 * 1024 * 1024), target['revision'], app)
                     require((app / 'pr0tect/software.py').is_file())
-                    if os.environ.get('PR0TECT_SYSTEMD') == '1':
-                        for file in ('operators.py', 'management.py', 'service_state.py', 'ui/login.html'):
-                            require((app / 'pr0tect' / file).is_file())
                     # Keep the verified runtime. Dependency changes need a fresh installer.
                     if (app / 'requirements.txt').read_bytes() != (self.release / 'app/requirements.txt').read_bytes():
                         raise UpdateError('This build changes Python dependencies. Use the pinned repair installer on the VM.')
                     (dest / 'env').symlink_to((self.release / 'env').resolve())
                     shutil.copy2(self.release / 'run', dest / 'run')
                     (dest / 'build.json').write_text(json.dumps(dict(target, previous=self.release.name)))
+                elif managed:
+                    prior = self.previous
+                    require(prior and prior != self.release and prior.parent == self.root)
+                    require(identity(launch_build(self.root, prior / 'run')) == target)
+                    require(table(prior / 'app') == target['package_sha256'])
+                    shutil.copytree(prior / 'app', app, symlinks=True)
+                    (dest / 'env').symlink_to((prior / 'env').resolve(strict=True))
+                    shutil.copy2(prior / 'run', dest / 'run')
+                    (dest / 'build.json').write_text(json.dumps(dict(target, previous=self.release.name)))
                 require(not app.is_symlink() and table(app) == target['package_sha256'])
+                if managed:
+                    if not all((app / 'pr0tect' / file).is_file() for file in
+                               ('operators.py', 'management.py', 'service_state.py', 'ui/login.html', 'software.py')):
+                        raise UpdateError('The selected build does not support the installed management service. Keep the current build running.')
+                    if b'def accept_trial(' not in (app / 'pr0tect/software.py').read_bytes():
+                        raise UpdateError('The selected build cannot verify startup and fall back safely. Keep the current build running.')
                 if requires_screen or requires_pause or requires_probe_path:
                     try:
                         capabilities = json.loads((app / 'pr0tect/releases.json').read_bytes()).get('capabilities', [])
@@ -387,8 +404,7 @@ class Software:
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 require(table(app) == target['package_sha256'])
                 candidate = dest / 'run'
-                if fresh and os.environ.get('PR0TECT_SYSTEMD') == '1':
-                    require(b'def accept_trial(' in (app / 'pr0tect/software.py').read_bytes())
+                if managed:
                     candidate = trial_launcher(dest, self.release)
                 with tempfile.TemporaryDirectory(dir=self.root) as temp:
                     link = Path(temp) / 'start'
@@ -396,7 +412,7 @@ class Software:
                     os.replace(link, self.link)
                 self.record(operation, target, version_of(dest))
             except BaseException:
-                if fresh and self.link.resolve().parent != dest:
+                if staged_copy and self.link.resolve().parent != dest:
                     shutil.rmtree(dest)
                 raise
         finally:
