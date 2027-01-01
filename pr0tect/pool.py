@@ -57,10 +57,16 @@ class Slot:
     pending: set = field(default_factory=set)
     sending: asyncio.Lock = field(default_factory=asyncio.Lock)
 
+    def pending_audits(self):
+        # Count received metadata whose supervisor task has not settled.
+        # This does not count requests that never reached the supervisor.
+        return sum(not task.done() for task in self.pending)
+
     def status(self):
         return dict(worker=self.number, generation=self.generation, ready=self.ready, active=self.active,
                     tls_revision=self.tls_revision,
-                    accepted=self.accepted, committed=self.committed, interrupted=self.interrupted,
+                    accepted=self.accepted, committed=self.committed, pending_audits=self.pending_audits(),
+                    interrupted=self.interrupted,
                     recoveries=self.recoveries, last_recovery_ms=self.last_recovery_ms)
 
 
@@ -95,6 +101,7 @@ class Pool:
                     recoveries=sum(s.recoveries for s in self.slots),
                     interrupted=sum(s.interrupted for s in self.slots),
                     rejected=self.rejected, write_errors=self.write_errors, gaps=self.inspection_gaps,
+                    pending_audits=sum(s.pending_audits() for s in self.slots),
                     findings=self.unexpected, slots=[s.status() for s in self.slots])
 
     def _check_task(self, task):
