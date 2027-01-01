@@ -9,9 +9,9 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-**Upgrade warning.** Builds 33–36 retain an inaccessible signing authority. Keep existing installations intact. [Signing setup and release requirements](os/appliance/SIGNING.md)
+**Upgrade warning.** Builds 33–37 retain an inaccessible signing authority. Keep existing installations intact. [Signing setup and release requirements](os/appliance/SIGNING.md)
 
-**[Latest development ISO — Build 36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247)** · [SHA-256](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Test results and limitations](os/appliance/BUILD-36.md)
+**[Latest development ISO — Build 37](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765)** · [SHA-256](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Test results and limitations](os/appliance/BUILD-37.md)
 
 GitHub sign-in required. Temporary installer for blank lab disks only. No in-place update from Build 33 is available. [RC1 is on hold](os/RC1-SCOPE.md).
 
@@ -19,19 +19,19 @@ GitHub sign-in required. Temporary installer for blank lab disks only. No in-pla
 
 </div>
 
-[![Development dashboard with WAN, LAN and management addressing, live interface status and traffic charts](docs/images/os/overview-27.png)](docs/images/os/overview-27.png)
+[![Build 37 actual installed network protection dashboard](docs/images/os/overview-37.png)](docs/images/os/overview-37.png)
 
-*Build 27 development dashboard from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-27.png) · [Inspection and offline CVE catalog](docs/images/os/security-27.png). Build 27 is a verified native ISO **draft**, not the default public download or RC1.*
+*Actual Build 37 installed lab VM browser screenshot. [Threat intelligence and source health](docs/images/os/intelligence-37.png) · [Mobile Threat intelligence](docs/images/os/mobile-intelligence-37.png). Unavailable providers are explicitly marked, and the separate workstation collector is not packaged into this ISO.*
 
-## Latest downloadable development ISO — Build 36
+## Latest downloadable development ISO — Build 37
 
-**[Download pr0tect-os-36.iso](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247)** (689,242,112 bytes; 657.3 MiB) · [SHA256SUMS-36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53056335266)
+**[Download pr0tect-os-37.iso](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765)** (806,092,800 bytes; 768.75 MiB) · [SHA256SUMS-37](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53089980150)
 
-SHA-256: `2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08`. GitHub sign-in required; expires March 31, 2027. Unsigned development installer, **fresh disposable blank lab disk only**. No compatible signed .p0u; do not overwrite existing installations. Not RC1 or the main public release.
+SHA-256: `9a2f3c8094fe7780b003a0910da1b09c10c4ab1b1d1ec8e71171398a0b0835b6`. GitHub sign-in required; retention expires April 1, 2027 UTC. Actual raw ISO, unsigned **fresh disposable blank lab disk only**. No compatible signed .p0u; do not overwrite existing installations. Not RC1 or the main public release.
 
-[Exact source and build evidence](os/appliance/BUILD-36.md). BIOS and UEFI optical install, disk boot/readback, private HTTPS and regression checks passed, followed by a separate GitHub download and verification of the exact binary, six runtime source files and inherited public key. Signing remains deferred until RC qualification. The older public Build 25 channel remains separate and main is unchanged.
+[Exact source and test evidence](os/appliance/BUILD-37.md). Both BIOS and non-Secure-Boot UEFI optical installation and disk readback, installed authenticated private HTTPS and redesigned dashboard, independently downloaded SHA-256 and inherited trust verification, dual-NIC DHCP/static configuration and cold boot, and actual IPv4 NAT/default-deny/reputation Observe and Block traffic passed. Additional default VGA and signed-update rejection regressions are running. Full provider sync, GeoIP and IPS integration and compatible owner-signed upgrades remain under development. [Actual installed UI evidence](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380968193).
 
-**Archived Build 35:** [ISO](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354609304) · [Checksum](https://github.com/agit8or1/pr0tect/actions/runs/53025547675/artifacts/18354887390) · [Evidence](os/appliance/BUILD-35.md).
+**Archived Build 36:** [ISO](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247) · [Checksum](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Evidence](os/appliance/BUILD-36.md).
 
 ## Build 30 guided setup
 
