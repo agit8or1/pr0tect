@@ -117,3 +117,53 @@ class IKEConfigStaging(unittest.TestCase):
                 tunnels.load_ike_config(self.profile, '192.0.2.2', 'invalid', d)
             self.assertFalse(command.called)
             self.assertEqual(list(Path(d).iterdir()), [])
+
+
+class IKEKeyEnrollment(unittest.TestCase):
+    def test_replace_uses_private_staging_and_preserves_unrelated_file(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import stat
+
+        with TemporaryDirectory() as directory:
+            key = Path(directory) / 'ike.hex'
+            old = '11' * 32
+            new = '22' * 32
+            key.write_text(old)
+            unrelated = key.with_suffix('.new')
+            unrelated.write_text('unrelated fixture')
+            original_replace = Path.replace
+            def inspect(staged, destination):
+                self.assertEqual(staged.parent, key.parent)
+                self.assertEqual(stat.S_IMODE(staged.stat().st_mode), 0o600)
+                self.assertEqual(key.read_text(), old)
+                self.assertEqual(staged.read_text(), new)
+                return original_replace(staged, destination)
+            with patch.object(Path, 'replace', inspect):
+                tunnels.store_ike_key(key, new)
+            self.assertEqual(key.read_text(), new)
+            self.assertEqual(stat.S_IMODE(key.stat().st_mode), 0o600)
+            self.assertEqual(unrelated.read_text(), 'unrelated fixture')
+            self.assertEqual(set(key.parent.iterdir()), {key, unrelated})
+
+    def test_failures_preserve_existing_key_and_remove_staging(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as directory:
+            key = Path(directory) / 'ike.hex'
+            old = '11' * 32
+            key.write_text(old)
+            for target, method in ((tunnels.os, 'fsync'), (Path, 'replace')):
+                with self.subTest(method=method):
+                    with patch.object(target, method, side_effect=OSError('fixture failure')):
+                        with self.assertRaises(OSError):
+                            tunnels.store_ike_key(key, '22' * 32)
+                    self.assertEqual(key.read_text(), old)
+                    self.assertEqual(list(key.parent.iterdir()), [key])
+            with self.assertRaises(ValueError):
+                tunnels.store_ike_key(key, 'invalid')
+            self.assertEqual(key.read_text(), old)
+            self.assertEqual(list(key.parent.iterdir()), [key])

@@ -281,8 +281,8 @@
           "id": "P08-02",
           "title": "OpenVPN and IPsec",
           "state": "partial",
-          "next": "Complete wizards, interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance.",
-          "evidence": "RC1-SCOPE.md"
+          "next": "Private temporary IKE configuration staging passed source CI; key enrollment staging hardened in source, awaiting tests. Complete wizards, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53203752642"
         },
         {
           "id": "P08-03",
@@ -405,7 +405,7 @@
           "title": "Independent exact-image artifact re-download and trust comparison",
           "state": "verified",
           "next": "Maintain exact binary hash, embedded source verification and inherited trust.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034419"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53203302389"
         },
         {
           "id": "P11-02",
@@ -432,15 +432,15 @@
           "id": "P11-05",
           "title": "Permanent latest development ISO publication",
           "state": "verified",
-          "next": "Build 41 permanent public prerelease and both asset digests verified; maintain the latest download index for every subsequent qualified ISO.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53196003475"
+          "next": "Build 42 permanent public prerelease and both asset digests verified; maintain the latest download index for every subsequent qualified ISO.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53204195657"
         },
         {
           "id": "P11-06",
           "title": "Public front-page download and tracker",
           "state": "blocked",
-          "next": "README-only PR #26 remains blocked pending independently reviewed exact historical finding disposition in draft PR #27, whose hosted scan passed. No scan bypass or self-approval.",
-          "evidence": "https://github.com/agit8or1/pr0tect/pull/27"
+          "next": "Main now displays Build 41 via merged PR #28, while Build 42 is published and indexed on development. Main still needs a reviewed current download link; PR #26 is closed unmerged and exact historical disposition PR #27 remains draft. Do not self-approve or bypass required checks.",
+          "evidence": "https://github.com/agit8or1/pr0tect/pull/28"
         },
         {
           "id": "P11-07",

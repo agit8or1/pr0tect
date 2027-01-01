@@ -1,6 +1,7 @@
 """Fixed IPv4 peers. Private credentials never enter the web configuration."""
 import ipaddress as ip
 from pathlib import Path
+import os
 import re
 import subprocess as sp
 import tempfile
@@ -30,9 +31,32 @@ def enroll(writable,password):
             raise ValueError('Invalid or mismatched key')
         if input('Replace IKE key on next network apply or reboot? [y/N] ').lower()=='y':
             with writable():
-                tmp=PSK.with_suffix('.new')
-                tmp.write_text(secret)
-                tmp.replace(PSK)
+                store_ike_key(PSK, secret)
+
+def store_ike_key(destination, secret):
+    """Replace the enrolled key using a private same-filesystem staging file.
+
+    The caller holds the existing console authorization and writable boot
+    mount. Never truncate the old key if staging or replacement fails.
+    """
+    if not re.fullmatch('[0-9a-fA-F]{64}', secret):
+        raise ValueError('Invalid IKE credential')
+    destination = Path(destination)
+    staged = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode='w', encoding='ascii', dir=destination.parent,
+            prefix='.ike-', suffix='.new', delete=False,
+        ) as handle:
+            staged = Path(handle.name)
+            handle.write(secret)
+            handle.flush()
+            os.fsync(handle.fileno())
+        staged.replace(destination)
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
+
 
 def addresses(v):
     local=ip.IPv4Interface(v['address'])
