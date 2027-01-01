@@ -9,27 +9,27 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-**[Download latest development ISO — Build 36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247)** · [SHA256SUMS](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Build 36 test results](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/appliance/BUILD-36.md) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+**[Download latest development ISO — Build 37](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765)** · [SHA256SUMS](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Build 37 test results](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/appliance/BUILD-37.md) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
-[![Development dashboard with WAN, LAN and management addressing, live interface status and traffic charts](docs/images/os/overview-25.png)](docs/images/os/overview-25.png)
+[![Actual installed Build 37 dashboard](https://raw.githubusercontent.com/agit8or1/pr0tect/dev/rc1-operator-experience-33/docs/images/os/overview-37.png)](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/docs/images/os/overview-37.png)
 
-*Build 25 development dashboard, captured from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-25.png) · [Light theme](docs/images/os/light-21.png).*
+*Actual Build 37 installed lab VM. [Threat intelligence](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/docs/images/os/intelligence-37.png) · [Mobile view](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/docs/images/os/mobile-intelligence-37.png). Offline catalog and local reference features are present; full scheduled appliance source syncing, GeoIP and IPS management are not complete.*
 
 ## Install in a lab
 
-### Latest development installer — Build 36
+### Latest development installer — Build 37
 
-**[Download pr0tect-os-36.iso](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247)** (657.3 MiB) · [SHA256SUMS-36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Build 36 verification and limitations](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/appliance/BUILD-36.md) · [Independent GitHub re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53056335266)
+**[Download pr0tect-os-37.iso](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765)** (768.75 MiB; 806,092,800 bytes) · [SHA256SUMS-37](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Build 37 verification and limitations](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/appliance/BUILD-37.md) · [Independent GitHub re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53089980150)
 
-SHA-256: `2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08`.
+SHA-256: `9a2f3c8094fe7780b003a0910da1b09c10c4ab1b1d1ec8e71171398a0b0835b6`.
 
-This is the newest verified **unsigned development ISO**, not RC1 or a stable release. GitHub sign-in is required; the Actions download expires March 31, 2027. BIOS and non-Secure-Boot UEFI optical install, disk readback and boot, private HTTPS login and regression tests passed. No compatible signed .p0u is available; do not replace or upgrade an existing installation. Development source and evidence are on [the appliance development branch](https://github.com/agit8or1/pr0tect/tree/dev/rc1-operator-experience-33).
+This is the newest verified **unsigned development ISO**, not RC1 or a stable release. GitHub sign-in is required; the Actions download expires April 1, 2027 UTC. BIOS and non-Secure-Boot UEFI optical install, disk readback and boot, private HTTPS login, real installed browser, dual-NIC DHCP and static IP persistence, NAT and IPv4 blacklist Observe/Block packet tests, and independent GitHub readback passed. Default VGA and full RC1 qualification remain open. No compatible signed .p0u is available; do not replace or upgrade an existing installation. Development source and evidence are on [the appliance development branch](https://github.com/agit8or1/pr0tect/tree/dev/rc1-operator-experience-33).
 
 **Fresh lab install** — Download the ISO and checksum, verify the SHA-256, and attach it to a disposable x86-64 Proxmox VM with a new blank disk. Select SeaBIOS or OVMF without Secure Boot, put CD/DVD first, and use isolated test networking. After the installer confirms verified installation, detach the ISO and boot from the system disk. Keep existing systems and disks intact.
 
-**Archived installers** — [Public Build 25](https://agit8or1.github.io/pr0tect/) · [Build 29 maintainer draft](https://github.com/agit8or1/pr0tect/releases/tag/untagged-ed38d7367f8740d29849). The historical Build 25 public download and stable update channel are unchanged.
+**Archived installers** — [Build 36 lab ISO](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247) · [Public Build 25](https://agit8or1.github.io/pr0tect/) · [Build 29 maintainer draft](https://github.com/agit8or1/pr0tect/releases/tag/untagged-ed38d7367f8740d29849). The historical Build 25 public download and stable update channel are unchanged.
 
 **Local setup** — Installer defaults to the local console and No for disk writes. After creating your admin passphrase, choose option **9**; select WAN and LAN by their stable NIC ID, exact interface name or MAC address. Option **1** shows the detected interfaces and current addresses. DHCP WAN without a usable lease leaves a basic configured private LAN usable, with forwarding off; option **14** retries the lease. Option **3** starts private HTTPS management.
 
