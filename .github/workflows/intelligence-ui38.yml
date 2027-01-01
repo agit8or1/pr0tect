@@ -17,7 +17,10 @@ jobs:
           persist-credentials: false
       - name: Test bounded report parsing and operator permission gates
         working-directory: os/appliance
-        run: python3 -m unittest -v test_workstation_report test_sync_intel test_geoip_reference test_suricata_review
+        run: |
+          set -euo pipefail
+          test "$(sed -n 's/^media_version=//p' build.sh)" = 38
+          python3 -m unittest -v test_workstation_report test_sync_intel test_geoip_reference test_suricata_review
       - name: Test browser UI with pinned dependencies
         run: |
           set -euo pipefail
