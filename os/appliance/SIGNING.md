@@ -1,6 +1,6 @@
 # Development media and RC signing policy
 
-Do not install builds 33–36 to fix update compatibility. They trust an unavailable temporary authority. No compatible update can be issued without the original signer. Leave the existing installation running until a newly enrolled cohort has passed a real upgrade and rollback test.
+Do not install builds 33–37 to fix update compatibility. They trust an unavailable temporary authority. The independently re-downloaded Build 37 ISO contains the same DER public-key SHA-256 as Build 36: `cb51236208b3d13b76f8764426157749ef0648bc0705861c0e4b9b9e898ee593`. A matching public fingerprint identifies the trust cohort, not possession of its private signing key. Build 38 source diagnostics display this installed public-key fingerprint in Updates; that source change is not packaged in Build 37. The GitHub 404 is an absent signed channel, not a reason to disable verification. No compatible update can be issued without the original signer. Leave the existing installation running until a newly enrolled cohort has passed a real upgrade and rollback test.
 
 ## Unsigned pre-RC development ISO distribution (owner-authorized)
 
