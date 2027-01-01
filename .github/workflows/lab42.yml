@@ -1,0 +1,295 @@
+name: Build 42 unsigned development ISO
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/lab42.yml]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: pr0tect-unsigned-build42
+  cancel-in-progress: false
+jobs:
+  lab:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify source and update regressions
+        working-directory: os/appliance
+        run: |
+          set -euo pipefail
+          test "$(sed -n 's/^media_version=//p' build.sh)" = 42
+          echo 'efa1f46db616cf16d6cf45701d511cdc005035fe98748255a4f8a0dc228045f3  dashboard.html' | sha256sum -c -
+          echo '0ca56c7fd277dcd8bf2d5d9cdc0557b693642b4b3ab79be0bfbd7a0e6466ccd1  ui.py' | sha256sum -c -
+          echo 'd105229406dd0f3159d7a69efd3c9db1f7d008389c2f3e628522369462cf51df  router.py' | sha256sum -c -
+          python3 -m py_compile tunnels.py edge.py ui.py threat.py operators.py
+          python3 -m unittest -v test_tunnels test_edge test_paired_update test_workstation_report test_sync_intel test_geoip_reference test_suricata_review test_ui test_router
+      - name: Install isolated lab tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mtools xorriso qemu-system-x86 seabios python3-pexpect ovmf python3-venv iproute2 nftables curl
+      - name: Verify regression suites with locked Chromium
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/python" -m pip install --require-hashes --only-binary=:all: -r .github/locks/test.txt
+          "$RUNNER_TEMP/browser/bin/python" -m playwright install --with-deps chromium
+          cd os/appliance
+          "$RUNNER_TEMP/browser/bin/python" -m unittest -v test_update34 test_intelligence38
+          "$RUNNER_TEMP/browser/bin/python" test_dashboard.py
+          "$RUNNER_TEMP/browser/bin/python" test_import.py
+          "$RUNNER_TEMP/browser/bin/python" test_task_views.py
+          "$RUNNER_TEMP/browser/bin/python" test_safe_review.py
+          node test_safe_review.js
+      - name: Fetch and verify exact qualified Build 41 ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/unsigned42"
+          cd "$RUNNER_TEMP/unsigned42"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18419279624/zip" > base.download
+          python3 - <<'PY'
+          import shutil,zipfile
+          from pathlib import Path
+          if zipfile.is_zipfile('base.download'):
+              with zipfile.ZipFile('base.download') as z:
+                  assert z.namelist()==['pr0tect-os-41.iso']
+                  assert z.infolist()[0].file_size==1113587712
+                  with z.open('pr0tect-os-41.iso') as src,open('base.iso','xb') as out:
+                      shutil.copyfileobj(src,out)
+              Path('base.download').unlink()
+          else:
+              shutil.move('base.download','base.iso')
+          assert Path('base.iso').stat().st_size==1113587712
+          PY
+          echo 'a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b  base.iso' | sha256sum -c -
+      - name: Derive ISO without a signer or update package
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/unsigned42"
+          python3 - <<'PY'
+          import gzip,hashlib,os,subprocess as sp
+          from pathlib import Path
+
+          src=Path(os.environ['GITHUB_WORKSPACE'])/'os/appliance'
+          def digest(path):
+              with open(path,'rb') as f:
+                  return hashlib.file_digest(f,'sha256').hexdigest()
+          def run(*args):
+              sp.run(args,check=True)
+
+          # Preserve every untouched cpio header and data entry, including trust.pem.
+          def entries(path):
+              with gzip.open(path,'rb') as f:
+                  seen=set()
+                  while True:
+                      h=f.read(110)
+                      if len(h)!=110 or h[:6]!=b'070701':
+                          raise ValueError('invalid newc header')
+                      n=int(h[94:102],16)
+                      size=int(h[54:62],16)
+                      if not 1<=n<=4096:
+                          raise ValueError('invalid name size')
+                      name=f.read(n)
+                      if len(name)!=n or name[-1:]!=b'\0':
+                          raise ValueError('invalid name')
+                      f.read(-(110+n)%4)
+                      data=f.read(size)
+                      if len(data)!=size:
+                          raise ValueError('truncated entry')
+                      f.read(-size%4)
+                      key=name[:-1].decode().removeprefix('./')
+                      if key in seen:
+                          raise ValueError('duplicate archive entry')
+                      seen.add(key)
+                      yield key,h,name,data
+                      if key=='TRAILER!!!':
+                          if f.read().strip(b'\0'):
+                              raise ValueError('unexpected archive tail')
+                          return
+
+          def manifest(path):
+              return {k:(h,hashlib.sha256(data).hexdigest()) for k,h,_,data in entries(path)}
+
+          def revise(source,target,changes):
+              changes=dict(changes)
+              with open(target,'xb') as dest,gzip.GzipFile(filename='',fileobj=dest,mode='wb',compresslevel=1,mtime=0) as out:
+                  for k,h,name,data in entries(source):
+                      if k in changes:
+                          # Only replace existing regular files.
+                          if int(h[14:22],16)&0o170000 != 0o100000:
+                              raise ValueError('replacement is not a regular file')
+                          data=changes.pop(k)
+                          h=h[:54]+b'%08x'%len(data)+h[62:]
+                      out.write(h+name+bytes(-(110+len(name))%4))
+                      out.write(data+bytes(-len(data)%4))
+                  out.write(bytes(-out.tell()%512))
+              if changes:
+                  raise ValueError('missing required archive entries')
+
+          run('xorriso','-osirrox','on','-indev','base.iso','-extract','/boot/disk.gz','base.disk.gz','-extract','/boot/install','base.install')
+          with gzip.open('base.disk.gz','rb') as f,open('disk.raw','xb') as out:
+              while block:=f.read(1048576):
+                  if block.count(0)==len(block):
+                      out.seek(len(block),1)
+                  else:
+                      out.write(block)
+              out.truncate()
+          Path('base.disk.gz').unlink()
+          fat='disk.raw@@1048576'
+          run('mcopy','-i',fat,'::/A/initrd','base.initrd')
+          base_info=manifest('base.initrd')
+          assert base_info['version'][1]==hashlib.sha256(b'41\n').hexdigest()
+          assert 'trust.pem' in base_info
+          # Replace only the dashboard and media version.
+          # Untouched boot trust, kernel, supervisor, and all other files must match.
+          names=('dashboard.html',)
+          changes={name:(src/name).read_bytes() for name in names}
+          changes['version']=b'42\n'
+          revise('base.initrd','new.initrd',changes)
+          run('mcopy','-o','-i',fat,'new.initrd','::/A/initrd')
+          run('mcopy','-i',fat,'::/A/initrd','readback.initrd')
+          assert digest('new.initrd')==digest('readback.initrd')
+          after=manifest('readback.initrd')
+          assert base_info.keys()==after.keys()
+          for name,value in base_info.items():
+              if name in changes:
+                  assert after[name][1]==hashlib.sha256(changes[name]).hexdigest(),name
+                  assert after[name][0][:54]+after[name][0][62:]==value[0][:54]+value[0][62:],name
+              else:
+                  assert after[name]==value,name
+          print('PASS embedded source, version and every untouched entry including trust.pem',flush=True)
+          with open('disk.gz','xb') as out:
+              sp.run(['gzip','-1nc','disk.raw'],stdout=out,check=True)
+          installer_changes={
+              'disk.sha':(digest('disk.raw')+'  -\n').encode(),
+              'disk-media.sha':(digest('disk.gz')+'  -\n').encode(),
+              'disk-media.bytes':(str(Path('disk.gz').stat().st_size)+'\n').encode(),
+          }
+          revise('base.install','new.install',installer_changes)
+          iso='pr0tect-os-42.iso'
+          run('xorriso','-indev','base.iso','-outdev',iso,'-map','disk.gz','/boot/disk.gz','-map','new.install','/boot/install','-boot_image','any','replay','-commit','-end')
+          run('xorriso','-osirrox','on','-indev',iso,'-extract','/boot/disk.gz','final.disk.gz','-extract','/boot/install','final.install')
+          assert digest('final.disk.gz')==digest('disk.gz')
+          assert digest('final.install')==digest('new.install')
+          Path('SHA256SUMS-42').write_text(digest(iso)+'  '+iso+'\n')
+          print('PASS final ISO readback',Path(iso).stat().st_size,Path('SHA256SUMS-42').read_text(),flush=True)
+          # Keep only the deliverable and checksum before running the VMs.
+          for name in ('base.iso','base.install','disk.raw','base.initrd','new.initrd','readback.initrd','disk.gz','new.install','final.disk.gz','final.install'):
+              Path(name).unlink()
+          PY
+          sha256sum -c SHA256SUMS-42
+          test -z "$(find . -maxdepth 1 -name '*.p0u' -print)"
+      - name: Verify actual BIOS and UEFI optical installs, TLS compatibility and threat intelligence UI
+        run: |
+          set -euo pipefail
+          cp os/appliance/installed42.py "$RUNNER_TEMP/check42.py"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])/'check42.py'
+          s=p.read_text().replace("locator('#settingsResults button',has_text='VPN').click()","locator('#settingsResults button',has_text='VPN').first.click()")
+          marker="                assert not errors,errors"
+          assert s.count(marker)==1
+          checks=[
+              "page.click('#gooverview')",
+              "page.evaluate(\"if(document.documentElement.classList.contains('light')) document.getElementById('theme').click()\")",
+              "assert page.inner_text('#protectionHeadline')=='Management-only mode'",
+              "catalog=page.evaluate('state.threat.sources')",
+              "assert {x['name'] for x in catalog if x['state']=='Installed'}=={'NVD','CISA KEV'},catalog",
+              "assert all(x['count']>0 and x['lastSync'] is None for x in catalog)",
+              "assert page.inner_text('#heroCves')!='—'",
+              "page.click('#customizeDashboard')",
+              "page.click('#resetWidgets')",
+              "page.click('#closeWidgets')",
+              "assert page.is_visible('#attention') and page.is_visible('#networkOverview')",
+              "page.click('#favoritePage')",
+              "assert page.get_attribute('#favoritePage','aria-pressed')=='true'",
+              "page.screenshot(path=str(work/'overview42.png'))",
+              "page.locator('#overviewViews button[data-view=security]').click()",
+              "assert 'CISA KEV' in page.inner_text('#securityFeeds')",
+              "page.screenshot(path=str(work/'security42.png'))",
+              "page.locator('#overviewViews button[data-view=noc]').click()",
+              "assert page.evaluate(\"document.documentElement.classList.contains('noc')\")",
+              "assert page.is_visible('[data-widget=traffic]')",
+              "page.screenshot(path=str(work/'noc42.png'))",
+              "page.locator('#overviewViews button[data-view=all]').click()",
+              "assert not page.evaluate(\"document.documentElement.classList.contains('noc')\")",
+              "page.click('#heroSources')",
+              "assert page.inner_text('#heading')=='Threat intelligence'",
+              "assert 'CISA KEV' in page.inner_text('#intelFeedRows')",
+              "page.select_option('#intelCategory','Known exploitation')",
+              "assert page.locator('#intelFeedRows tr').count()==1",
+              "page.select_option('#intelCategory','all')",
+              "page.screenshot(path=str(work/'intelligence42.png'))",
+              "page.set_viewport_size({'width':390,'height':844})",
+              "assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')",
+              "page.screenshot(path=str(work/'mobile-intelligence42.png'))",
+              "page.select_option('#jumpTo','updates')",
+              "assert page.is_visible('#githubUpdate') and page.locator('#updateTrustFingerprint').inner_text()!='Unavailable'",
+              "page.locator('#workViews').get_by_role('button',name='Local package',exact=True).click()",
+              "assert page.is_visible('#file') and page.locator('#file').get_attribute('accept')=='.p0u'",
+              "page.set_viewport_size({'width':1366,'height':768})",
+              "page.click('#gonetwork')",
+              "assert page.is_enabled('#preview') and page.is_disabled('#apply')",
+              "page.click('#preview')",
+              "page.wait_for_function(\"document.getElementById('notice').textContent.includes('Enable routing in Interfaces')\")",
+              "assert not page.is_visible('#review') and page.is_disabled('#apply')",
+              "assert page.evaluate('state.config===null && !state.remaining')",
+              "page.screenshot(path=str(work/'safe-review42.png'))",
+              "print('PASS actual installed management-only review guard and unchanged configuration',flush=True)",
+              "assert 'Legacy lab key' in page.inner_text('#authorityState')",
+              "page.locator('details:has(#comparePin) summary').click()",
+              "page.fill('#comparePin','0'*64)",
+              "assert 'Different key' in page.inner_text('#pinResult')",
+              "page.fill('#comparePin',page.inner_text('#updateTrustFingerprint'))",
+              "assert 'Public keys match' in page.inner_text('#pinResult')",
+              "page.screenshot(path=str(work/'upgrade42.png'))",
+              "print('PASS actual installed threat snapshot, category controls, new dashboard and mobile updates',flush=True)",
+          ]
+          p.write_text(s.replace(marker,''.join('                '+line+'\n' for line in checks)+marker))
+          PY
+          chromium=$("$RUNNER_TEMP/browser/bin/python" -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')
+          cd "$RUNNER_TEMP/unsigned42"
+          mkdir evidence
+          for mode in bios uefi; do
+            "$RUNNER_TEMP/browser/bin/python" ../check42.py --mode "$mode" --iso pr0tect-os-42.iso --sha "$(cut -d' ' -f1 SHA256SUMS-42)" --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir "vm-$mode" --port 18443 --chromium "$chromium"
+            mkdir "evidence/$mode"
+            cp "vm-$mode/upgrade42.png" "vm-$mode/overview42.png" "vm-$mode/intelligence42.png" "vm-$mode/mobile-intelligence42.png" "vm-$mode/security42.png" "vm-$mode/noc42.png" "vm-$mode/safe-review42.png" "evidence/$mode/"
+            rm -rf "vm-$mode"
+          done
+          sha256sum -c SHA256SUMS-42
+      - name: Verify actual installed management on reduced-MTU routed TAP path
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/unsigned42"
+          for mode in bios uefi; do
+            sudo /usr/bin/python3 "$GITHUB_WORKSPACE/os/appliance/installed_pmtu42.py" --mode "$mode" --iso pr0tect-os-42.iso --sha "$(cut -d' ' -f1 SHA256SUMS-42)" --workdir "routed-$mode"
+            sudo rm -rf "routed-$mode"
+          done
+          sha256sum -c SHA256SUMS-42
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: build42-installed-ui-evidence
+          path: ${{ runner.temp }}/unsigned42/evidence
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ runner.temp }}/unsigned42/pr0tect-os-42.iso
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: ${{ runner.temp }}/unsigned42/SHA256SUMS-42
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+

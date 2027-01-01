@@ -11,7 +11,7 @@
 
 **Upgrade warning.** Builds 33–41 retain an inaccessible signing authority. Keep existing installations intact. [Signing setup and release requirements](os/appliance/SIGNING.md)
 
-**[Download latest verified development ISO](os/downloads/README.md)** · [Build 41 test results and limitations](os/appliance/BUILD-41.md) · [GitHub releases](https://github.com/agit8or1/pr0tect/releases)
+**[Download pr0tect-os-41.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/pr0tect-os-41.iso)** · [SHA256SUMS-41](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/SHA256SUMS-41) · [Release and test evidence](https://github.com/agit8or1/pr0tect/releases/tag/os-build-41) · [Build 41 test results and limitations](os/appliance/BUILD-41.md) · [GitHub releases](https://github.com/agit8or1/pr0tect/releases)
 
 Latest qualified development ISO: Build 41 — permanent public development prerelease. Installer for disposable blank lab disks only. No in-place update from Build 33 is available. [RC1 is on hold](os/RC1-SCOPE.md).
 

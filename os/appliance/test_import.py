@@ -37,7 +37,7 @@ def fixture(vendor):
 
 
 def migrate(page,vendor):
-    page.click('#gomigrate')
+    page.select_option('#jumpTo', 'migrate')
     page.locator('#migrationFile').set_input_files(dict(name='config.xml',mimeType='application/xml',buffer=fixture(vendor).encode()))
     page.wait_for_selector('#migrationSetup',timeout=10000)
     assert 'SENSITIVE_FIXTURE' not in page.locator('#migrationReport').inner_text()

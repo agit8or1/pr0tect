@@ -1,9 +1,5 @@
 # Download pr0tect OS — lab development
 
-## Permanent development release publication
-
-[GitHub development releases](https://github.com/agit8or1/pr0tect/releases) · [Current qualification manifest](development-release.json). Each verified ISO should be published as a versioned **prerelease**, with the original SHA256SUMS asset. The [publication workflow](../../.github/workflows/publish-development-iso.yml) runs when the exact candidate manifest changes. It verifies eight required successful runs, the source, both original artifacts and the uploaded release asset digests before clearing the draft flag. A failed check leaves the prior download available; never replace an existing ISO or publish an unsigned update package. The download index below links the permanent release once confirmed, retaining the temporary artifact as fallback. On every future build update the manifest after exact candidate qualification. The publication workflow automatically refreshes the managed download block only after verifying the published assets; do not promote a development release to stable or change the runtime update trust.
-
 <!-- BEGIN VERIFIED DEVELOPMENT DOWNLOAD -->
 ## Latest verified development ISO — Build 41
 
@@ -13,6 +9,12 @@ Size: 1,113,587,712 bytes. SHA-256: `a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052
 
 Unsigned development installer; isolated disposable blank lab disks only. Not RC1, production, or an in-place update. Runtime update signature verification remains mandatory.
 <!-- END VERIFIED DEVELOPMENT DOWNLOAD -->
+
+## Permanent development release publication
+
+[GitHub development releases](https://github.com/agit8or1/pr0tect/releases) · [Current qualification manifest](development-release.json). Each verified ISO should be published as a versioned **prerelease**, with the original SHA256SUMS asset. The [publication workflow](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/.github/workflows/publish-development-iso.yml) runs when the exact candidate manifest changes. It verifies eight required successful runs, the source, both original artifacts and the uploaded release asset digests before clearing the draft flag. A failed check leaves the prior download available; never replace an existing ISO or publish an unsigned update package. The download index below links the permanent release once confirmed, retaining the temporary artifact as fallback. On every future build update the manifest after exact candidate qualification. The publication workflow automatically refreshes the managed download block only after verifying the published assets; do not promote a development release to stable or change the runtime update trust.
+
+
 
 [Build 41 evidence](../appliance/BUILD-41.md) · [Independent re-download](https://github.com/agit8or1/pr0tect/actions/runs/53189034419) · [Publication verification](https://github.com/agit8or1/pr0tect/actions/runs/53196003475) · [Original ISO artifact](https://github.com/agit8or1/pr0tect/actions/runs/53182436809/artifacts/18419279624) · [Original checksum artifact](https://github.com/agit8or1/pr0tect/actions/runs/53182436809/artifacts/18420280737). The original Actions artifacts require GitHub sign-in and expire April 1, 2027 UTC. Native Windows desktop acceptance remains open.
 
