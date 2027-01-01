@@ -4,25 +4,26 @@ These utilities are **management-workstation tools**, not an appliance service. 
 
 ## Public reference feed collection
 
-Use a trusted Linux workstation and Python 3.11 or newer. Select sources explicitly after reviewing usage and redistribution terms; no provider credentials are needed for these four sources. The tool does not transmit internal addresses, user data, firewall configuration or secrets.
+Use a trusted Linux workstation and Python 3.11 or newer. Select sources explicitly after reviewing usage and redistribution terms; no provider credentials are needed for these five sources. The tool does not transmit internal addresses, user data, firewall configuration or secrets.
 
 | Source | Reference category | Refresh target | Source |
 | --- | --- | --- | --- |
 | CISA KEV | Known exploitation | 60 min | [CISA-maintained mirror](https://github.com/cisagov/kev-data) |
 | Spamhaus DROP IPv4 | Malicious networks | 60 min | [DROP terms and format](https://www.spamhaus.org/faqs/do-not-route-or-peer-drop/) |
 | Spamhaus DROP IPv6 | Malicious networks | 60 min | Same provider; IPv6 reference only |
+| Tor exit addresses | Anonymity network (not a malicious verdict) | 15 min | [Tor bulk exit list](https://check.torproject.org/torbulkexitlist) |
 | Feodo Tracker recommended | Botnet C2 | 15 min | [Feodo Tracker blocklist](https://feodotracker.abuse.ch/blocklist/) |
 
 From the repository `os/appliance` directory:
 
 ```sh
-python3 sync_intel.py --cache "$HOME/.pr0tect/intelligence" --source kev --source drop4 --source drop6 --source feodo sync
+python3 sync_intel.py --cache "$HOME/.pr0tect/intelligence" --source kev --source drop4 --source drop6 --source feodo --source tor sync
 python3 sync_intel.py --cache "$HOME/.pr0tect/intelligence" status
 ```
 
-Create a workstation scheduler entry invoking the first command every five minutes under a non-root user, using absolute script and cache paths. The collector itself checks each source's independent minimum sync interval, with a bounded five-minute failure retry. Do not select sources you are not authorized to use. It uses fixed HTTPS addresses, system certificate verification, no proxy or redirect, bounded reads, strict schema and provenance validation, source-local atomic files, and a nonblocking lock. The source publication time is distinct from the last successful retrieval time. Failure preserves the exact previous snapshot; missing data is not zero; stale references remain visible as stale. Empty Feodo lists require an explicit matching footer. These metadata checks are not a provider signature.
+Create a workstation scheduler entry invoking the first command every five minutes under a non-root user, using absolute script and cache paths. The collector itself checks each source's independent minimum sync interval, with a bounded five-minute failure retry. Do not select sources you are not authorized to use. It uses fixed HTTPS addresses, system certificate verification, no proxy or redirect, bounded reads, strict schema and provenance validation, source-local atomic files, and a nonblocking lock. The source publication time is distinct from the last successful retrieval time. Failure preserves the exact previous snapshot; missing data is not zero; stale references remain visible as stale. Duplicate Spamhaus prefixes are deduplicated while retaining all distinct SBL IDs. Empty Feodo lists require an explicit matching footer. Tor has no upstream publication timestamp: the report explicitly labels publication unknown; a successful fetch is not proof of freshness. These metadata checks are not a provider signature.
 
-The normalized JSON under the private cache is a source review artifact; it is not nftables syntax. Never directly apply the provider's entire list. Build 37 accepts a reviewed subset of up to 256 IPv4 entries in an Observe-mode configuration draft, with a separate policy preview and confirmation. There is no automatic import job running on the appliance. IPv6 lists are reference-only; do not apply them to the IPv4 filter. Do not enable an unrestricted outbound firewall rule to fetch feeds.
+The normalized JSON under the private cache is a source review artifact; it is not nftables syntax. Never directly apply the provider's entire list. Build 37 accepts a reviewed subset of up to 256 IPv4 entries in an Observe-mode configuration draft, with a separate policy preview and confirmation. There is no automatic import job running on the appliance. In the reserved Build 38 source, private administration can import a collector status JSON (metadata only), using the Threat intelligence source-report panel. This is not present in Build 37. The import is bounded and persisted, validates source IDs, dates/counts/digests, rejects report regression, strips untrusted display/error fields and cannot write firewall policy or the appliance catalog. It is distinctly labeled workstation-reported, not an appliance sync. Generate the report with the status command redirected to a private file. IPv6 lists are reference-only; do not apply them to the IPv4 filter. Do not enable an unrestricted outbound firewall rule to fetch feeds.
 
 ## GeoIP reference import
 
@@ -54,8 +55,8 @@ Use actual category names and SID values from inventory. The conservative single
 ## Remaining work and release gating
 
 - Appliance integration: restricted egress/service identity and TLS trust, credential vault, approved provider scheduling/import, data quotas, verified provenance, staleness and failures in dashboard with real sync state.
-- Additional providers: AbuseIPDB, OTX, ThreatFox and URLhaus need provider-specific authenticated integration, terms/rate limits, and protected credentials. Tor exit list, EPSS, ET sources and additional categories require actual provider test evidence.
+- Additional providers: AbuseIPDB, OTX, ThreatFox and URLhaus need provider-specific authenticated integration, terms/rate limits, and protected credentials. EPSS, ET sources and additional categories require actual provider test evidence. Tor was added after the initial provider checks; verify its live format in the re-test.
 - Policy: source-owned IPv4/IPv6 sets, deduplication/expiry, exceptions, installed packet counters and Observe-to-Block approval/rollback; country-based policy needs real data-path tests.
 - Suricata: per-interface rule selection, category/SID controls, suppressions, thresholds, validation, protected reload/rollback and inline IPS traffic tests. Current tool is review-only.
 - Signed OS updates: restore the original signing authority for existing installations or qualify a separately enrolled authority and two consecutive upgrade/rollback tests. Do not bypass the current public-key verification.
-- These utilities are work-in-progress source changes after the immutable Build 37 candidate and have not been packaged into the Build 37 ISO. See [Build 37 evidence](BUILD-37.md).
+- These utilities are work-in-progress source changes after the immutable Build 37 development ISO and have not been packaged into that ISO. The first [provider validation run](https://github.com/agit8or1/pr0tect/actions/runs/53090307509) passed CISA KEV, Spamhaus IPv6 and Feodo, marked stale publication dates as stale, and exposed real duplicated DROP IPv4 prefixes. The repaired collector has 21 local unit tests passing across reference feeds, GeoIP and Suricata review. The [live re-test](https://github.com/agit8or1/pr0tect/actions/runs/53090526597) passed DROP IPv4 and Feodo and is completing remaining jobs. The actual Suricata syntax validation passed in the first workflow. Build 38 metadata report and responsive browser tests are in [source-only CI](https://github.com/agit8or1/pr0tect/actions/runs/53091013835); five report/role tests and catalog availability passed locally, browser CI pending. Neither local nor host tests establish installed Build 38 behavior. No Build 38 ISO exists yet. See [Build 37 evidence](BUILD-37.md).
