@@ -19,6 +19,20 @@ Latest qualified development ISO: Build 40 (authenticated temporary artifact). B
 
 </div>
 
+<!-- BEGIN APPLIANCE DEVELOPMENT PROGRESS -->
+
+## Development status
+
+**RC1: 0/11 phases closed** · **9/53 tracked task groups verified** (16% by count, not effort)
+
+`█░░░░░░░░░`  23 in progress · 16 open · 5 blocked
+
+Build 40 development image: **8/8 exact-image checks passed**; this does not qualify RC1.
+
+[Full task list, progress and release blockers](os/DEVELOPMENT.md) · [Release gates](os/RC1.md) · [Latest ISO and checksum](os/downloads/README.md)
+
+<!-- END APPLIANCE DEVELOPMENT PROGRESS -->
+
 [![Build 37 actual installed network protection dashboard](docs/images/os/overview-37.png)](docs/images/os/overview-37.png)
 
 *Actual Build 37 installed lab VM browser screenshot. [Threat intelligence and source health](docs/images/os/intelligence-37.png) · [Mobile Threat intelligence](docs/images/os/mobile-intelligence-37.png). Unavailable providers are explicitly marked, and the separate workstation collector is not packaged into this ISO.*
