@@ -28,17 +28,18 @@ class PublicationTests(unittest.TestCase):
                 p.validate(m)
 
     def test_download_index_monotonic_and_preserves_archive(self):
+        n = self.manifest["build"]
         document = ("before\n" + p.INDEX_BEGIN + "\n"
-                    "## Latest verified development ISO — Build 37\n"
+                    f"## Latest verified development ISO — Build {n - 1}\n"
                     + p.INDEX_END + "\nafter\n")
         updated = p.render_index(document, self.manifest)
         self.assertIn("before\n" + p.INDEX_BEGIN, updated)
         self.assertTrue(updated.endswith(p.INDEX_END + "\nafter\n"))
-        self.assertIn("os-build-38/pr0tect-os-38.iso", updated)
+        self.assertIn(f"os-build-{n}/pr0tect-os-{n}.iso", updated)
         self.assertIn(self.manifest["iso"]["sha256"], updated)
         self.assertEqual(p.render_index(updated, self.manifest), updated)
         with self.assertRaises(ValueError):
-            p.render_index(updated.replace("— Build 38", "— Build 40"), self.manifest)
+            p.render_index(updated.replace(f"— Build {n}", f"— Build {n + 1}"), self.manifest)
         with self.assertRaises(ValueError):
             p.render_index(document.replace(p.INDEX_END, ""), self.manifest)
 
