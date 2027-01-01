@@ -32,6 +32,8 @@ SOURCES = {
               'https://www.spamhaus.org/drop/drop_v4.json', 4*MIB, 3600, 93600),
     'drop6': ('Spamhaus DROP IPv6', 'Malicious networks',
               'https://www.spamhaus.org/drop/drop_v6.json', 4*MIB, 3600, 93600),
+    'tor': ('Tor exit addresses', 'Anonymity network',
+            'https://check.torproject.org/torbulkexitlist', MIB, 900, 3600),
     'feodo': ('Feodo Tracker recommended', 'Botnet C2',
               'https://feodotracker.abuse.ch/downloads/ipblocklist_recommended.txt', MIB, 900, 3600),
 }
@@ -106,10 +108,22 @@ def parse(source, raw, now):
             require(type(row) is dict and row.get('type') is None and isinstance(row.get('sblid'),str)
                     and re.fullmatch(r'SBL[0-9]{1,12}',row['sblid']), 'Invalid DROP record')
             net=public_net(row.get('cidr'),4 if source=='drop4' else 6)
-            require(net not in records, 'Duplicate DROP prefix')
-            records[net]=row['sblid']
-        return published,records,{'copyright':meta['copyright'][:1000]}
+            # The live provider can list one prefix with several SBL references.
+            # Preserve every unique reference and expose the raw vs unique count.
+            records.setdefault(net,set()).add(row['sblid'])
+        return published,{net:sorted(ids) for net,ids in records.items()}, {
+            'copyright':meta['copyright'][:1000],'sourceRows':len(lines)-1}
     lines=text.splitlines()
+    if source=='tor':
+        require(10<=len(lines)<=50000,'Unexpected Tor list size')
+        records={}
+        for line in lines:
+            require(line and '/' not in line,'Tor expects individual addresses')
+            address=ipaddress.ip_address(line)
+            net=public_net(line,address.version)
+            records[net]='Tor exit address (not a malicious verdict)'
+        # This endpoint has no embedded publication time or count.
+        return None,records,{'sourceRows':len(lines),'publicationKnown':False}
     require(3<=len(lines)<=50020 and 'Feodo Tracker Botnet C2 IP Blocklist (recommended)' in text[:1024],
             'Invalid Feodo header')
     header=re.search(r'(?m)^# Last updated: (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC\s*#?\s*$',text[:1024])
@@ -192,7 +206,7 @@ def sync(root,source,now,download=fetch,force=False):
         raw=download(source)
         published,records,metadata=parse(source,raw,now)
         digest=hashlib.sha256(raw).hexdigest()
-        if old:
+        if old and published is not None and old['published'] is not None:
             require(published>=old['published'],'Provider snapshot regressed')
             require(published!=old['published'] or records==old['records'],'Conflicting publication timestamp')
         write(path,dict(source=source,published=published,checked=now,digest=digest,
@@ -209,13 +223,14 @@ def status(root,now):
         last=read(root/(source+'.attempt.json'),8192) or {}
         published=snapshot['published'] if snapshot else None
         checked=snapshot['checked'] if snapshot else None
-        stale=snapshot is not None and (now-published>max_age or now-checked>2*interval)
-        state='Unavailable' if not snapshot else 'Stale' if stale else 'Available'
+        stale=snapshot is not None and ((published is not None and now-published>max_age) or now-checked>2*interval)
+        state='Unavailable' if not snapshot else 'Stale' if stale else 'Publication unknown' if published is None else 'Available'
         if last.get('error'): state='Failed; last good '+state.lower() if snapshot else 'Failed'
         rows.append(dict(id=source,name=name,category=category,url=url,state=state,
             count=len(snapshot['records']) if snapshot else None,published=published,lastSync=checked,
             lastAttempt=last.get('at'),lastError=last.get('error'),sha256=snapshot['digest'] if snapshot else None,
             nextSync=last['at']+(min(300,interval) if last.get('error') else interval) if last else None,
+            sourceRows=snapshot['metadata'].get('sourceRows') if snapshot else None,
             mode='reference only'))
     return rows
 
