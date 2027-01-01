@@ -20,7 +20,7 @@ jobs:
       - name: Install isolated VM tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf python3-pexpect
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf python3-pexpect dnsmasq-base iproute2
       - name: Download and verify the previously published exact ISO
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,6 +50,29 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/network36"
+          # The WAN bridge has no host address or physical uplink. Only the disposable DHCP namespace and guest join it.
+          cleanup() {
+            sudo ip netns exec p0isp pkill -x dnsmasq 2>/dev/null || true
+            sudo ip netns del p0isp 2>/dev/null || true
+            sudo ip link del p0wan 2>/dev/null || true
+            sudo ip link del p0bridge 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          sudo ip netns add p0isp
+          sudo ip link add p0bridge type bridge
+          sudo ip tuntap add dev p0wan mode tap user "$(id -un)"
+          sudo ip link add p0host type veth peer name p0provider netns p0isp
+          sudo ip link set p0host master p0bridge
+          sudo ip link set p0wan master p0bridge
+          sudo ip link set p0bridge up
+          sudo ip link set p0host up
+          sudo ip link set p0wan up
+          sudo ip -n p0isp link set lo up
+          sudo ip -n p0isp addr add 10.203.36.2/24 dev p0provider
+          sudo ip -n p0isp link set p0provider up
+          sudo ip netns exec p0isp dnsmasq --conf-file=/dev/null --port=0 --no-resolv --no-hosts --interface=p0provider --bind-interfaces --dhcp-range=10.203.36.15,10.203.36.15,255.255.255.0,1h --dhcp-option=3,10.203.36.2 --leasefile-ro --pid-file="$RUNNER_TEMP/network36/isp.pid"
+          sudo ip netns exec p0isp ss -lun | grep -E ':67[[:space:]]'
+          test -z "$(sudo ip -n p0isp route show default)"
           /usr/bin/python3 - <<'PY'
           """Exact optical-media integration test with isolated VirtIO and e1000 LAN/WAN."""
           import hashlib,json,os,pexpect,re,secrets,shutil,socket
@@ -67,7 +90,7 @@ jobs:
           wanmac='52:54:00:36:00:01';lanmac='52:54:00:36:00:02'
           ga_port=18543
           opts=['-machine',('q35' if mode=='uefi' else 'pc')+',accel=tcg','-cpu','max','-m','2048','-smp','2','-display','none','-serial','stdio','-monitor','none','-drive',f'if=virtio,format=raw,file={disk}','-no-reboot','-L','/usr/share/qemu',
-                '-netdev','user,id=wan,restrict=on,net=10.0.2.0/24','-device',f'virtio-net-pci,netdev=wan,mac={wanmac},romfile=',
+                '-netdev','tap,id=wan,ifname=p0wan,script=no,downscript=no','-device',f'virtio-net-pci,netdev=wan,mac={wanmac},romfile=',
                 '-netdev','user,id=lan,restrict=on,net=192.168.10.0/24,host=192.168.10.254','-device',f'e1000,netdev=lan,mac={lanmac},romfile=',
                 '-device','virtio-serial-pci','-chardev',f'socket,id=ga,host=127.0.0.1,port={ga_port},server=on,wait=off','-device','virtserialport,chardev=ga,name=org.qemu.guest_agent.0']
           if mode=='uefi':
@@ -101,7 +124,7 @@ jobs:
                       send('New password: ',pw);send('Confirm password: ',pw)
                   send('pr0tect login: ','admin');send('Password: ',pw)
                   if phase=='setup':
-                      for style,keep,wan_ip in (('dhcp',True,'10.0.2.15'),('static',False,'10.0.2.21'),('static',True,'10.0.2.20')):
+                      for style,keep,wan_ip in (('dhcp',True,'10.203.36.15'),('static',False,'10.203.36.21'),('static',True,'10.203.36.20')):
                           send('Select option: ','9')
                           v.expect_exact('WAN / upstream adapter');v.expect_exact(': ');v.sendline(wanmac)
                           v.expect_exact('LAN / private adapter');v.expect_exact(': ')
@@ -113,7 +136,7 @@ jobs:
                           v.expect(r'WAN mode \[[12]\] \(q to cancel\): ');v.sendline('1' if style=='dhcp' else '2')
                           if style=='static':
                               v.expect_exact('WAN IPv4 address or CIDR: ');v.sendline(wan_ip+'/24')
-                              v.expect_exact('WAN gateway: ');v.sendline('10.0.2.2')
+                              v.expect_exact('WAN gateway: ');v.sendline('10.203.36.2')
                           v.expect_exact('LAN IPv4 address or CIDR: ');v.expect_exact('] ');v.sendline('192.168.10.1/24')
                           send('Enable private LAN DHCP server? [y/N]: ','n')
                           send('Apply this configuration for a 120-second trial [y/N]: ','y')
@@ -122,12 +145,12 @@ jobs:
                           addresses(wan_ip,'192.168.10.1')
                           send('Keep this configuration before the trial expires [y/N]: ','y' if keep else 'n')
                           v.expect_exact('Configuration saved.' if keep else 'Previous configuration restored.')
-                          addresses(wan_ip if keep else '10.0.2.15','192.168.10.1')
+                          addresses(wan_ip if keep else '10.203.36.15','192.168.10.1')
                           send('Press Enter to return to the menu: ','')
                           print('PASS',mode,style,'MAC-based assignment and kernel IPv4 state;', 'saved' if keep else 'rollback',flush=True)
                   else:
-                      v.expect_exact('10.0.2.20/24');v.expect_exact('192.168.10.1/24')
-                      addresses('10.0.2.20','192.168.10.1')
+                      v.expect_exact('10.203.36.20/24');v.expect_exact('192.168.10.1/24')
+                      addresses('10.203.36.20','192.168.10.1')
                       print('PASS',mode,'cold boot restores real static WAN and LAN addresses',flush=True)
                   send('Select option: ','4')
                   send('Power off this appliance [y/N]: ','y')
