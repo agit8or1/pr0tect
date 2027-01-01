@@ -1,12 +1,16 @@
 # pr0tect OS · Isolated lab development
 
-## Build 36 — latest verified development ISO (NOT RC1)
+## Build 37 — latest verified development ISO (NOT RC1)
 
-**[Download pr0tect-os-36.iso](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247)** (689,242,112 bytes; 657.3 MiB) · [SHA256SUMS-36](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53056335266)
+**[Download pr0tect-os-37.iso](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765)** (806,092,800 bytes; 768.75 MiB) · [SHA256SUMS-37](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53089980150)
 
-SHA-256: `2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08`. GitHub sign-in required; expires March 31, 2027. Unsigned development installer, **fresh disposable blank lab disk only**. No compatible signed .p0u; do not overwrite existing installations. Not RC1 or the main public release.
+SHA-256: `9a2f3c8094fe7780b003a0910da1b09c10c4ab1b1d1ec8e71171398a0b0835b6`. GitHub sign-in required; retention expires April 1, 2027 UTC. Actual raw ISO, unsigned **fresh disposable blank lab disk only**. No compatible signed .p0u; do not overwrite existing installations. Not RC1 or the main public release.
 
-[Exact build evidence and limitations](BUILD-36.md). Fresh optical installation and authenticated HTTPS passed in isolated BIOS and non-Secure-Boot UEFI VMs. The separate readback run verified the published ISO and source. Use SeaBIOS or OVMF without pre-enrolled keys on a disposable isolated VM; use a blank disk, no production traffic or secrets. Do not reinstall an existing appliance to obtain update compatibility.
+[Exact source and test evidence](BUILD-37.md). Both BIOS and non-Secure-Boot UEFI optical installation and disk readback, installed authenticated private HTTPS and redesigned dashboard, independently downloaded SHA-256 and inherited trust verification, dual-NIC DHCP/static configuration and cold boot, and actual IPv4 NAT/default-deny/reputation Observe and Block traffic passed. Additional default VGA and signed-update rejection regressions are running. Full provider sync, GeoIP and IPS integration and compatible owner-signed upgrades remain under development. [Actual installed UI evidence](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380968193).
+
+**Archived Build 36:** [ISO](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247) · [Checksum](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Evidence](BUILD-36.md).
+
+![Installed Build 37 Threat intelligence](../../docs/images/os/intelligence-37.png)
 
 ## Build 32 — historical isolated lab candidate (NOT RC1)
 
