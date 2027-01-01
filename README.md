@@ -13,7 +13,7 @@
 
 **[Download latest verified development ISO](os/downloads/README.md)** · [Build 40 test results and limitations](os/appliance/BUILD-40.md) · [GitHub releases](https://github.com/agit8or1/pr0tect/releases)
 
-Latest qualified development ISO: Build 40 (authenticated temporary artifact). Build 38 remains the latest permanent public prerelease. Installer for disposable blank lab disks only. No in-place update from Build 33 is available. [RC1 is on hold](os/RC1-SCOPE.md).
+Latest qualified development ISO: Build 40 (authenticated temporary artifact). Build 38 remains the latest permanent public prerelease. [Build 41 management MTU candidate](os/appliance/BUILD-41.md) is under qualification. Installer for disposable blank lab disks only. No in-place update from Build 33 is available. [RC1 is on hold](os/RC1-SCOPE.md).
 
 [Older Build 31 ISO (lab)](https://github.com/agit8or1/pr0tect/actions/runs/52999867397/artifacts/18344103505) · [Archived Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 30 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-c7f236f1ac3ae56b44d0) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
