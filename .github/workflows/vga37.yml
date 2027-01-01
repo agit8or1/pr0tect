@@ -47,6 +47,7 @@ jobs:
       - name: Test actual default VGA boot and keyboard navigation
         env:
           MODE: ${{ matrix.firmware }}
+          OMP_THREAD_LIMIT: '1'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/vga37"
@@ -81,7 +82,7 @@ jobs:
               qmp('screendump',{'filename':str(path)})
               with Image.open(path) as img:img.save(path.with_suffix('.png'))
               path.unlink()
-              result=sp.run(['tesseract',str(path.with_suffix('.png')),'stdout'],check=True,capture_output=True,text=True,timeout=20).stdout
+              result=sp.run(['tesseract',str(path.with_suffix('.png')),'stdout'],check=True,capture_output=True,text=True,timeout=45).stdout
               return result.lower()
           def wait_screen(label,check,seconds=420):
               until=time.monotonic()+seconds
@@ -91,7 +92,7 @@ jobs:
                   try:
                       o=capture(label)
                       if check(o):print('PASS',mode,'screen',label,flush=True);return o
-                  except (OSError,RuntimeError): pass
+                  except (OSError,RuntimeError,sp.TimeoutExpired): pass
                   time.sleep(3)
               raise RuntimeError('Screen timeout: '+label+' '+o)
           def key(code):
