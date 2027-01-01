@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright
 import threat
+from test_dashboard import go, pane
 
 FIXTURE={
  'revision':1,'uptime':120,'mgmt':'eth0','address':'192.168.10.1/24','managementScope':'private',
@@ -88,6 +89,16 @@ class BrowserTest(unittest.TestCase):
             assert page.inner_text('#heroBlocked')=='1'
             assert page.inner_text('#heroObserved')=='1'
             assert page.inner_text('#protectionHeadline')=='Firewall forwarding active'
+            page.locator('#overviewViews button[data-view=security]').click()
+            assert 'Enforced' in page.inner_text('#securityCoverage')
+            assert 'CISA KEV' in page.inner_text('#securityFeeds')
+            assert '203.0.113.5' in page.inner_text('#securityEvents')
+            assert not page.is_visible('[data-widget=traffic]')
+            page.locator('#overviewViews button[data-view=noc]').click()
+            assert page.evaluate("document.documentElement.classList.contains('noc')")
+            assert page.is_visible('[data-widget=traffic]')
+            page.locator('#overviewViews button[data-view=all]').click()
+            assert not page.evaluate("document.documentElement.classList.contains('noc')")
             page.click('#heroSources')
             assert page.inner_text('#heading')=='Threat intelligence'
             assert page.locator('#intelFeedRows tr').count()==17
@@ -102,10 +113,10 @@ class BrowserTest(unittest.TestCase):
             page.fill('#intelSearch','spamhaus')
             assert 'Not integrated' in page.inner_text('#intelFeedRows')
             page.fill('#intelSearch','')
-            page.select_option('#intelEventFilter','block')
+            pane(page,'Reputation events');page.select_option('#intelEventFilter','block')
             assert page.locator('#intelEventRows tr').count()==1
             assert '203.0.113.5' in page.inner_text('#intelEventRows')
-            page.set_input_files('#intelFile',{'name':'invalid.txt','mimeType':'text/plain','buffer':b'0.0.0.0/0'})
+            pane(page,'Import & lookup');page.set_input_files('#intelFile',{'name':'invalid.txt','mimeType':'text/plain','buffer':b'0.0.0.0/0'})
             page.click('#intelImport')
             page.wait_for_function("document.querySelector('#intelImportStatus').textContent.includes('Invalid IPv4')")
             assert page.evaluate('read().advanced.ipBlock.mode')=='block'
@@ -116,12 +127,12 @@ class BrowserTest(unittest.TestCase):
             assert page.evaluate('read().advanced.ipBlock')=={'mode':'log','ingress':['198.51.100.0/24'],'egress':['203.0.113.11/32']}
             assert page.evaluate('fixture.config.advanced.ipBlock.mode')=='block'
             assert page.evaluate('ops')==['state']
-            page.click('#goupdates');assert page.inner_text('#updateTrustFingerprint')=='a'*64;page.click('#githubUpdate')
+            go(page,'updates');assert page.inner_text('#updateTrustFingerprint')=='a'*64;page.click('#githubUpdate')
             page.wait_for_function("document.querySelector('#githubStatus').textContent.includes('No signed stable update channel')")
             assert page.evaluate('downloadCalls.length')==2 and page.evaluate('ops')==['state']
             assert 'ISO cannot be used' in page.inner_text('#githubStatus')
             page.evaluate("fixture.role='viewer';render(fixture)")
-            page.click('#gointelligence');assert page.is_disabled('#intelImport')
+            go(page,'intelligence');assert page.is_disabled('#intelImport')
             page.evaluate("fixture.role='admin';fixture.managementScope='wan-recovery';render(fixture)")
             assert page.is_disabled('#intelImport')
             page.evaluate("fixture.threat={sources:[],automaticSync:false};fixture.forward=false;render(fixture)")
@@ -129,9 +140,9 @@ class BrowserTest(unittest.TestCase):
             assert 'Configured / inactive' in page.inner_text('#intelFeedRows')
             for width in (360,390,768,1024,1440):
                 page.set_viewport_size({'width':width,'height':900})
-                page.click('#gointelligence')
+                go(page,'intelligence')
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
-                page.click('#gooverview')
+                go(page,'overview')
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
             assert not errors,errors
             browser.close()
