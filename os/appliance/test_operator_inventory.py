@@ -99,6 +99,26 @@ def vpn_wizard_regression():
             page.locator('#guideNext').click()
             assert 'invalidate an existing peer' in page.locator('#guideError').inner_text()
             page.locator('#guided-wgIP').fill('172.21.0.1/24')
+            # Collision checks use the current draft, including uncommitted VLANs.
+            for field, label in [('lanIP', 'LAN'), ('wanIP', 'WAN')]:
+                previous = page.locator('#'+field).input_value()
+                page.evaluate("([field,value])=>$(field).value=value", [field, '172.21.0.254/24'])
+                page.locator('#guideNext').click()
+                assert 'overlaps '+label in page.locator('#guideError').inner_text()
+                page.evaluate("([field,value])=>$(field).value=value", [field, previous])
+            page.evaluate("state.address='172.21.0.254/24'")
+            page.locator('#guideNext').click()
+            assert 'overlaps active management' in page.locator('#guideError').inner_text()
+            page.evaluate("delete state.address;line('vlans',{name:'Guest',tag:20,address:'172.21.0.254/24'})")
+            page.locator('#guideNext').click()
+            assert 'overlaps VLAN' in page.locator('#guideError').inner_text()
+            page.evaluate("$('vlans').replaceChildren();line('backups',{address:'172.21.0.254/24'})")
+            page.locator('#guideNext').click()
+            assert 'overlaps backup WAN' in page.locator('#guideError').inner_text()
+            page.evaluate("$('backups').replaceChildren();$('ovOn').checked=true;$('ovIP').value='172.21.0.5/30'")
+            page.locator('#guideNext').click()
+            assert 'overlaps OpenVPN' in page.locator('#guideError').inner_text()
+            page.evaluate("$('ovOn').checked=false")
             for port in ['53', '67', '68', '8443']:
                 page.locator('#guided-wgPort').fill(port)
                 page.locator('#guideNext').click()
@@ -184,6 +204,15 @@ def vpn_wizard_regression():
                 remote.fill('198.51.100.8')
                 page.locator('#guideNext').click()
                 local.fill('172.18.1.1/30')
+                previous = page.locator('#lanIP').input_value()
+                page.evaluate("$('lanIP').value='172.18.1.254/24'")
+                page.locator('#guideNext').click()
+                assert 'overlaps LAN' in page.locator('#guideError').inner_text()
+                page.evaluate("value=>$('lanIP').value=value", previous)
+                page.evaluate("$('wgEnabled').checked=true;$('wgIP').value='172.18.1.254/24';$('wgPort').value='51820'")
+                page.locator('#guideNext').click()
+                assert 'overlaps WireGuard' in page.locator('#guideError').inner_text()
+                page.evaluate("$('wgEnabled').checked=false")
                 if name == 'OpenVPN':
                     pin = page.locator('#guided-ovPin')
                     pin.fill('invalid')
@@ -196,7 +225,7 @@ def vpn_wizard_regression():
                 page.locator('#guideCancel').click()
                 assert not dialog.is_visible()
                 assert not page.locator('#'+enabled).is_checked()
-            print('PASS offline mobile VPN wizards: reserved and conflicting ports, existing peers, single-WAN constraints, endpoint, private /30, overlap, fingerprint and cancellation checks')
+            print('PASS offline mobile VPN wizards: reserved and conflicting ports, existing peers, single-WAN constraints, endpoint, private /30, draft network/tunnel overlap, fingerprint and cancellation checks')
 
             # Client profile generation is read-only; it must never invalidate a reviewed config.
             page.evaluate("""() => {

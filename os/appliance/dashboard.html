@@ -1674,6 +1674,25 @@ function wizardPrivateSubnet(n){
 function wizardUnicastPeer(n){
  return n!==null&&n!==0&&n<3758096384&&Math.floor(n/16777216)!==127&&Math.floor(n/65536)!==43518
 }
+// Early draft-only overlap feedback. The supervisor revalidates the complete
+// configuration (including actual DHCP addresses) before any policy change.
+function wizardTunnelOverlap(n,current){
+ const candidates=[['LAN',$('lanIP').value],['WAN',$('wanIP').value],
+  ['active management',state?.address],
+  ...Array.from($('backups').children,row=>['backup WAN',row.querySelector('[data-key="address"]')?.value]),
+  ...Array.from($('vlans').children,row=>['VLAN',row.querySelector('[data-key="address"]')?.value])];
+ for(const [kind,enabled,field,label] of [
+  ['wireguard','wgEnabled','wgIP','WireGuard'],
+  ['openvpn','ovOn','ovIP','OpenVPN'],
+  ['ipsec','ikeOn','ikeIP','IPsec']]){
+  if(current!==kind&&$(enabled).checked)candidates.push([label,$(field).value])
+ }
+ for(const [label,address] of candidates){
+  const other=typeof address==='string'?wizardSubnet(address.trim()):null;
+  if(other&&n.start<=other.end&&other.start<=n.end)return 'Tunnel subnet overlaps '+label+'. Choose a separate private network.';
+ }
+ return ''
+}
 function wizardForwardConflict(ports){
  return Array.from($('forwards').children).some(row=>ports.includes(Number(row.querySelector('[data-key="external"]')?.value)))
 }
@@ -1682,6 +1701,7 @@ function guideCheck(){
  if(flow==='wireguard'){
   const n=wizardSubnet(v.wgIP),p=wizardIP(v.peerIP);
   if(!wizardPrivateSubnet(n)||!Number.isInteger(+v.wgPort)||+v.wgPort<1||+v.wgPort>65535)return 'Use a private tunnel host/prefix and a UDP port from 1 to 65535.';
+  const overlap=wizardTunnelOverlap(n,flow);if(overlap)return overlap;
   const port=Number(v.wgPort);
   if([53,67,68,8443].includes(port)||wizardForwardConflict([port])||$('ovOn').checked&&port===1194||$('ikeOn').checked&&[500,4500].includes(port))return 'Choose another UDP port: this port is reserved or used by an existing mapping or tunnel.';
   for(const row of $('peers').children){
@@ -1705,6 +1725,7 @@ function guideCheck(){
   const addr=v.ovIP||v.ikeIP||'',n=wizardSubnet(addr);
   if(step&&(!wizardPrivateSubnet(n)||!addr.endsWith('/30')))return 'Use a private tunnel host with /30.';
   if(step&&peer>=n.start&&peer<=n.end)return 'The remote WAN address must be outside the tunnel subnet.';
+  if(step){const overlap=wizardTunnelOverlap(n,flow);if(overlap)return overlap}
   if(step&&flow==='openvpn'&&!/^(?:[0-9a-fA-F]{2}:){31}[0-9a-fA-F]{2}$/.test(v.ovPin))return 'Verify the remote certificate fingerprint.';
  }else if(flow==='network'){
   if(!v.wan||!v.lan||v.wan===v.lan)return 'Choose two different adapters.';
