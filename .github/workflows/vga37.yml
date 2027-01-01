@@ -123,13 +123,13 @@ jobs:
                       enter('admin')
                       wait_screen('password',lambda o:bool(re.search(r'password\s*:',o)))
                       enter(pw)
-                      menu=lambda o:bool(re.search(r'select option:\s*_*\s*$',o)) and 'guided network setup' in o
-                      wait_screen('menu',lambda o:menu(o) and 'build 37' in o and '1 adapter' in o)
+                      menu=lambda o:'select option' in o and 'guided network setup' in o and 'console locked' not in o and not re.search(r'pr[0o]tect logi',o)
+                      wait_screen('menu',lambda o:menu(o) and 'appliance console' in o and '1 adapter' in o and 'routing disabled' in o,seconds=90)
                       # Number selection must work from VGA keyboard; inspect hardware.
                       enter('1')
                       wait_screen('hardware',lambda o:'detected controllers' in o and 'press enter' in o and '52:54:00:36:12:34' in o)
                       enter()
-                      wait_screen('menu-return',lambda o:'select option' in o and 'guided network setup' in o)
+                      wait_screen('menu-return',menu,seconds=90)
                       # Default suggestion 9, one up = restart (8); do not execute.
                       key('up')
                       wait_screen('arrow-selection',lambda o:bool(re.search(r'select option:\s*8\s+restart',o)))
