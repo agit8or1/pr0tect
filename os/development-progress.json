@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "asOf": "2027-01-01",
-  "qualifiedBuild": 40,
+  "qualifiedBuild": 41,
   "imageChecks": {
     "passed": 8,
     "total": 8,
-    "evidence": "appliance/BUILD-40.md"
+    "evidence": "appliance/BUILD-41.md"
   },
   "historicalGateway": {
     "verified": 95,
@@ -23,21 +23,21 @@
           "title": "Private HTTPS login, certificate fingerprint, TLS 1.2/1.3 and legacy rejection",
           "state": "verified",
           "next": "Maintain exact-image regression; actual Windows clients are separate gates.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53162988380"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53182436809"
         },
         {
           "id": "P01-02",
           "title": "Windows 10/11 Schannel, Edge and Chrome from permitted routed networks",
           "state": "blocked",
-          "next": "Build 40 Windows 10 TLS 1.2 headers and small response arrived, but full login stalled on a reduced-MTU route. Routed source tests reproduced the timeout and both scoped PMTU feedback and MSS correction restored complete authenticated HTTPS. Build 41 installed-image and actual Windows 10/11 browser verification remain pending.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53182010056"
+          "next": "Build 41 passed actual BIOS/UEFI authenticated HTTPS on a 1,400-byte routed TAP path with upstream PMTU feedback suppressed. Native Windows 10/11 desktop browser verification remains pending.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53182436809"
         },
         {
           "id": "P01-03",
           "title": "Dual-NIC DHCP/static setup, rollback and cold-boot persistence",
           "state": "verified",
           "next": "Maintain both BIOS and UEFI regression.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997672"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034383"
         },
         {
           "id": "P01-04",
@@ -64,28 +64,28 @@
           "title": "Optical installation and slot/disk readback",
           "state": "verified",
           "next": "Keep BIOS and non-Secure-Boot UEFI evidence current.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53162988380"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53182436809"
         },
         {
           "id": "P02-02",
           "title": "Installer consent, nonblank disk refusal and cancellation",
           "state": "verified",
           "next": "Maintain eight exact-image safety cases.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997701"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034367"
         },
         {
           "id": "P02-03",
           "title": "Default VGA console, enrollment and keyboard/menu navigation",
           "state": "verified",
           "next": "Maintain both firmware paths and clean shutdown.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997751"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034391"
         },
         {
           "id": "P02-04",
           "title": "Dashboard and navigation",
           "state": "partial",
           "next": "Complete accessible sidebar, search, recents, breadcrumbs, per-user layouts, NOC views, drilldowns, filters and responsive workflow.",
-          "evidence": "appliance/BUILD-40.md"
+          "evidence": "appliance/BUILD-41.md"
         },
         {
           "id": "P02-05",
@@ -119,7 +119,7 @@
           "title": "IPv4 default-deny, NAT and blacklist observe/block/restore packets",
           "state": "verified",
           "next": "Maintain independent endpoint receipts and exact-image regression.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997730"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034382"
         },
         {
           "id": "P03-02",
@@ -153,7 +153,7 @@
           "title": "Offline source catalog and reviewed protection UI",
           "state": "partial",
           "next": "Complete live source health, categories, sync/failure/expiry, real policy enforcement and operator evidence.",
-          "evidence": "appliance/BUILD-40.md"
+          "evidence": "appliance/BUILD-41.md"
         },
         {
           "id": "P04-02",
@@ -174,7 +174,7 @@
           "title": "GeoIP and reputation enforcement",
           "state": "partial",
           "next": "Build40 verified blacklist packets; add GeoIP country map/list, v4/v6 direction/interface enforcement, observed coverage and safe restore.",
-          "evidence": "appliance/BUILD-40.md"
+          "evidence": "appliance/BUILD-41.md"
         }
       ]
     },
@@ -187,7 +187,7 @@
           "title": "Private source report import and persistence",
           "state": "verified",
           "next": "Maintain viewer/origin denial, conflict handling and cold-boot persistence.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997934"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034438"
         },
         {
           "id": "P05-02",
@@ -309,14 +309,14 @@
           "title": "Invalid update signature leaves installed slots unchanged",
           "state": "verified",
           "next": "Maintain negative update test; this does not establish positive signed upgrades.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997689"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034371"
         },
         {
           "id": "P09-02",
           "title": "GitHub and local update workflow",
           "state": "partial",
           "next": "Complete authenticated discovery, channels, progress, scheduling, prebackup, compatibility, notes and history; test actual success and failure.",
-          "evidence": "appliance/BUILD-40.md"
+          "evidence": "appliance/BUILD-41.md"
         },
         {
           "id": "P09-03",
@@ -405,7 +405,7 @@
           "title": "Independent exact-image artifact re-download and trust comparison",
           "state": "verified",
           "next": "Maintain exact binary hash, embedded source verification and inherited trust.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53164997682"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034419"
         },
         {
           "id": "P11-02",
@@ -430,17 +430,17 @@
         },
         {
           "id": "P11-05",
-          "title": "Permanent Build 40/public ISO publication",
-          "state": "blocked",
-          "next": "GitHub release-create HTTP 403. Resolve authorized publishing access and re-download verification; keep Build 38 permanent fallback.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53174363745"
+          "title": "Permanent latest development ISO publication",
+          "state": "verified",
+          "next": "Build 41 permanent public prerelease and both asset digests verified; maintain the latest download index for every subsequent qualified ISO.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53196003475"
         },
         {
           "id": "P11-06",
           "title": "Public front-page download and tracker",
           "state": "blocked",
-          "next": "README-only PR #26 has failing secret scan; independent disposition and applicable checks required. Do not bypass or merge with failed checks.",
-          "evidence": "https://github.com/agit8or1/pr0tect/pull/26"
+          "next": "README-only PR #26 remains blocked pending independently reviewed exact historical finding disposition in draft PR #27, whose hosted scan passed. No scan bypass or self-approval.",
+          "evidence": "https://github.com/agit8or1/pr0tect/pull/27"
         },
         {
           "id": "P11-07",
