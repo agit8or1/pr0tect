@@ -10,6 +10,7 @@ import secrets
 import socket
 import warnings
 import ssl
+import sys
 import subprocess
 import tempfile
 import threading
@@ -34,6 +35,10 @@ class Fixture:
         ctx=ui.management_tls_context(directory/'cert.pem',directory/'key.pem')
         self.handshake_reports=[]
         class Server(http.server.HTTPServer):
+            def server_bind(server):
+                ui.bind_management(server.socket,server.server_address)
+                server.server_address=server.socket.getsockname()
+                server.server_name,server.server_port=server.server_address
             def get_request(server):
                 return ui.accept_management_tls(server.socket,ctx,self.handshake_reports.append)
         self.server=Server(('127.0.0.1',0),None)
@@ -85,6 +90,26 @@ def fixture(**kwargs):
 
 
 class ManagementTLS(unittest.TestCase):
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux socket MSS')
+    def test_listener_mss_and_response_body(self):
+        with fixture(dashboard=True) as f:
+            with contextlib.closing(http.client.HTTPSConnection('127.0.0.1',f.server.server_port,context=f.client,timeout=4)) as c:
+                c.connect()
+                self.assertLessEqual(c.sock.getsockopt(socket.IPPROTO_TCP,socket.TCP_MAXSEG),ui.MANAGEMENT_TCP_MSS)
+                c.request('GET','/')
+                r=c.getresponse()
+                body=r.read()
+                self.assertEqual(len(body),int(r.getheader('Content-Length')))
+                self.assertIn(b'Sign in to management',body)
+            token=f.csrf()
+            status,h,_=f.login(token)
+            self.assertEqual(status,303)
+            cookie=h['Set-Cookie'].split(';')[0]
+            status,headers,body=f.request(headers={'Cookie':cookie})
+            self.assertEqual(status,200)
+            self.assertEqual(len(body.encode()),int(headers['Content-Length']))
+            self.assertEqual(body,f.page)
+
     def test_diagnostics_are_nonempty_bounded_and_safe(self):
         self.assertEqual(ui.management_tls_reason(ssl.SSLError("synthetic sensitive detail")), 'TLS_ERROR')
         self.assertEqual(ui.management_tls_reason(TimeoutError()), 'HANDSHAKE_TIMEOUT')

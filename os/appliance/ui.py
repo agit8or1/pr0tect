@@ -17,12 +17,18 @@ import time
 from pathlib import Path
 
 LIMIT = 256 * 1024 * 1024
+# Conservative route-local MSS for the dedicated IPv4 management listener.
+# Avoid oversized HTTPS segments on common VPN and tunnel paths.
+MANAGEMENT_TCP_MSS = 1200
 
 
 def bind_management(sock, address):
     # Permit a new console session while the previous connection is in
     # TIME_WAIT. Keep one listener per address, without SO_REUSEPORT.
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    if sys.platform.startswith('linux'):
+        # Set before listen/SYN so the setting applies to both directions.
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_MAXSEG, MANAGEMENT_TCP_MSS)
     sock.bind(address)
 
 

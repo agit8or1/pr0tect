@@ -293,6 +293,10 @@ def policy(c, mgmt, bootstrap=None, offline=False):
         for source in mgmt_sources(mgmt):
             rule('input',f'iifname "{n}" ip saddr {source} ip daddr {a.ip} tcp dport 8443 ct state new,established counter accept')
             rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {source} tcp sport 8443 ct state established counter accept')
+            # A router on the path may report a smaller MTU from a different
+            # address than the client. Allow only conntrack-related IPv4 PTB
+            # for this exact authorized management flow, not general ICMP.
+            rule('input',f'iifname "{n}" ip daddr {a.ip} icmp type destination-unreachable icmp code 4 ct state related ct protocol tcp ct original ip saddr {source} ct original ip daddr {a.ip} ct original proto-dst 8443 counter accept')
             if not wan_management(mgmt):
                 rule('input',f'iifname "{n}" ip saddr {source} ip daddr {a.ip} icmp type echo-request limit rate 5/second counter accept')
                 rule('output',f'oifname "{n}" ip saddr {a.ip} ip daddr {source} icmp type echo-reply ct state established counter accept')

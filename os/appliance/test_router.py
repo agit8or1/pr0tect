@@ -165,30 +165,41 @@ class RouterChecks(unittest.TestCase):
         self.assertNotIn('10.2.0.0/16',p)
 
 class ManagementReachability(unittest.TestCase):
+    def test_pmtu_feedback_is_scoped_to_related_management_flow(self):
+        addr=router.address('192.168.250.37/24')
+        source=router.wan_admin_source('10.10.10.3')
+        scoped=router.policy(None,('eth0',addr,(source,),'wan'))
+        ptb=[line for line in scoped.splitlines() if 'icmp code 4' in line]
+        self.assertEqual(len(ptb),1)
+        for value in ('iifname "eth0"','ip daddr 192.168.250.37','ct state related','ct protocol tcp','ct original ip saddr 10.10.10.3/32','ct original ip daddr 192.168.250.37','ct original proto-dst 8443'):
+            self.assertIn(value,ptb[0])
+        self.assertNotIn('icmp code 4',router.policy(None,None))
+        self.assertNotIn('forward counter accept',scoped)
+
     def test_routed_scope_and_gateway(self):
-        addr=router.address('192.168.22.37/24')
-        gateway,sources=router.management_route(addr,'192.168.22.1',['10.20.30.0/24','100.64.10.12/32'])
-        self.assertEqual(str(gateway),'192.168.22.1')
+        addr=router.address('192.168.250.37/24')
+        gateway,sources=router.management_route(addr,'192.168.250.1',['10.20.30.0/24','100.64.10.12/32'])
+        self.assertEqual(str(gateway),'192.168.250.1')
         p=router.policy(None,('eth0',addr,sources))
-        self.assertIn('ip saddr 10.20.30.0/24 ip daddr 192.168.22.37 tcp dport 8443',p)
+        self.assertIn('ip saddr 10.20.30.0/24 ip daddr 192.168.250.37 tcp dport 8443',p)
         self.assertIn('ip daddr 100.64.10.12/32 tcp sport 8443',p)
-        self.assertIn('ip saddr 192.168.22.0/24',p)
+        self.assertIn('ip saddr 192.168.250.0/24',p)
         self.assertNotIn('0.0.0.0/0',p)
         self.assertNotIn('forward counter accept',p)
-        for gateway,sources in [('', ['10.0.0.1/32']),('192.168.22.37',['10.0.0.1/32']),
-            ('192.168.23.1',['10.0.0.1/32']),('192.168.22.1',['0.0.0.0/0']),
-            ('192.168.22.1',['8.8.8.8/32']),('192.168.22.1',['192.168.22.0/24']),
-            ('192.168.22.1',['10.0.0.0/8','10.0.0.1/32'])]:
+        for gateway,sources in [('', ['10.0.0.1/32']),('192.168.250.37',['10.0.0.1/32']),
+            ('192.168.23.1',['10.0.0.1/32']),('192.168.250.1',['0.0.0.0/0']),
+            ('192.168.250.1',['8.8.8.8/32']),('192.168.250.1',['192.168.250.0/24']),
+            ('192.168.250.1',['10.0.0.0/8','10.0.0.1/32'])]:
             with self.subTest(gateway=gateway,sources=sources),self.assertRaises(ValueError):
                 router.management_route(addr,gateway,sources)
 
     def test_wan_recovery_exact_client(self):
-        addr=router.address('192.168.22.37/24')
+        addr=router.address('192.168.250.37/24')
         source=router.wan_admin_source('10.10.10.3')
         m=('eth0',addr,(source,),'wan')
         p=router.policy(None,m,bootstrap={'wan':'eth0'})
-        self.assertIn('ip saddr 10.10.10.3/32 ip daddr 192.168.22.37 tcp dport 8443',p)
-        self.assertNotIn('ip saddr 192.168.22.0/24',p)
+        self.assertIn('ip saddr 10.10.10.3/32 ip daddr 192.168.250.37 tcp dport 8443',p)
+        self.assertNotIn('ip saddr 192.168.250.0/24',p)
         self.assertIn('udp sport 67 udp dport 68',p)
         self.assertNotIn('forward counter accept',p)
         for value in ('0.0.0.0/0','10.0.0.0/8','127.0.0.1','224.0.0.1'):
