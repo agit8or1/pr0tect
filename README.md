@@ -9,7 +9,7 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-**[Download latest development ISO — Build 37](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765)** · [SHA256SUMS](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Build 37 test results](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/appliance/BUILD-37.md) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+**[Download latest verified development ISO](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/downloads/README.md)** · [GitHub releases](https://github.com/agit8or1/pr0tect/releases) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
@@ -19,13 +19,11 @@
 
 ## Install in a lab
 
-### Latest development installer — Build 37
+### Latest verified development installer
 
-**[Download pr0tect-os-37.iso](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765)** (768.75 MiB; 806,092,800 bytes) · [SHA256SUMS-37](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Build 37 verification and limitations](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/appliance/BUILD-37.md) · [Independent GitHub re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53089980150)
+**[Download the latest ISO and SHA256SUMS](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/downloads/README.md)** · [Permanent GitHub release assets](https://github.com/agit8or1/pr0tect/releases)
 
-SHA-256: `9a2f3c8094fe7780b003a0910da1b09c10c4ab1b1d1ec8e71171398a0b0835b6`.
-
-This is the newest verified **unsigned development ISO**, not RC1 or a stable release. GitHub sign-in is required; the Actions download expires April 1, 2027 UTC. BIOS and non-Secure-Boot UEFI optical install, disk readback and boot, private HTTPS login, real installed browser, dual-NIC DHCP and static IP persistence, NAT and IPv4 blacklist Observe/Block packet tests, and independent GitHub readback passed. Default VGA and full RC1 qualification remain open. No compatible signed .p0u is available; do not replace or upgrade an existing installation. Development source and evidence are on [the appliance development branch](https://github.com/agit8or1/pr0tect/tree/dev/rc1-operator-experience-33).
+The development download index is maintained with each qualified build, so this link does not need to change when a new ISO is published. It identifies the exact build, checksum, test evidence, prerequisites and known limitations. Development ISOs are unsigned and intended for disposable isolated lab disks only; not RC1, stable or in-place updates. The runtime update signature verification remains mandatory. Do not overwrite an existing installation. Source and evidence are on [the appliance development branch](https://github.com/agit8or1/pr0tect/tree/dev/rc1-operator-experience-33).
 
 **Fresh lab install** — Download the ISO and checksum, verify the SHA-256, and attach it to a disposable x86-64 Proxmox VM with a new blank disk. Select SeaBIOS or OVMF without Secure Boot, put CD/DVD first, and use isolated test networking. After the installer confirms verified installation, detach the ISO and boot from the system disk. Keep existing systems and disks intact.
 
@@ -36,7 +34,7 @@ This is the newest verified **unsigned development ISO**, not RC1 or a stable re
 > [!WARNING]
 > Lab use only. Boot in an isolated x86-64 VM with two separate network adapters and a blank disk. Installation erases the selected disk. The ISO is unsigned and local state is unencrypted. Keep production credentials and public uplinks out of this lab.
 
-[Installation and recovery](os/appliance/README.md) · [Download details](os/downloads/README.md) · [Test evidence](os/appliance/EVIDENCE.md)
+[Installation and recovery](os/appliance/README.md) · [Download details](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/downloads/README.md) · [Test evidence](os/appliance/EVIDENCE.md)
 
 ### What you can test
 
