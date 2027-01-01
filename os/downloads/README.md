@@ -15,11 +15,11 @@ Size: 1,039,859,712 bytes (991.7 MiB). SHA-256: `4d736bf839c5bb17592a3c12162095e
 The managed block below is the last confirmed permanent publication, not an assertion that Build 38 is newer. Remove this temporary notice when Build 40 or a later qualified build is permanently published.
 
 <!-- BEGIN VERIFIED DEVELOPMENT DOWNLOAD -->
-## Latest verified development ISO — Build 38
+## Latest verified development ISO — Build 41
 
-**[Download pr0tect-os-38.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/pr0tect-os-38.iso)** · [SHA256SUMS-38](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/SHA256SUMS-38) · [Release and test evidence](https://github.com/agit8or1/pr0tect/releases/tag/os-build-38)
+**[Download pr0tect-os-41.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/pr0tect-os-41.iso)** · [SHA256SUMS-41](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/SHA256SUMS-41) · [Release and test evidence](https://github.com/agit8or1/pr0tect/releases/tag/os-build-41)
 
-Size: 922,943,488 bytes. SHA-256: `aef172fc453cf57f6dde7934d569380051bf0a902248e22968a8bbd944ff016d`.
+Size: 1,113,587,712 bytes. SHA-256: `a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b`.
 
 Unsigned development installer; isolated disposable blank lab disks only. Not RC1, production, or an in-place update. Runtime update signature verification remains mandatory.
 <!-- END VERIFIED DEVELOPMENT DOWNLOAD -->
