@@ -118,6 +118,50 @@ def vpn_wizard_regression():
             assert page.locator('#peers > .rule').count() == 1
             print('PASS offline mobile WireGuard wizard: role/trial gates, duplicate public key/address and cancellation')
 
+            # Fixed-peer wizards must reject malformed endpoints, non-private or
+            # unusable /30s, and endpoint/tunnel overlap before copying a draft.
+            page.evaluate("state.systemTrial=null;$('wanIP').value='192.0.2.10/24';show('zones','status')")
+            for name, host, address, enabled in [
+                    ('OpenVPN', 'ovHost', 'ovIP', 'ovOn'),
+                    ('IPsec', 'ikeHost', 'ikeIP', 'ikeOn')]:
+                page.evaluate(f"$('{enabled}').checked=false")
+                launch_fixed = page.locator('#start'+name)
+                launch_fixed.click()
+                assert dialog.is_visible()
+                remote = page.locator('#guided-'+host)
+                for invalid in ['0.0.0.0', '127.0.0.1', '169.254.1.1',
+                                '224.0.0.1', '255.255.255.255', '192.0.2.10']:
+                    remote.fill(invalid)
+                    page.locator('#guideNext').click()
+                    assert 'distinct remote unicast' in page.locator('#guideError').inner_text(), invalid
+                remote.fill('172.18.1.2')
+                page.locator('#guideNext').click()
+                local = page.locator('#guided-'+address)
+                for invalid in ['8.8.8.1/30', '172.18.1.0/30', '172.18.1.1/24']:
+                    local.fill(invalid)
+                    page.locator('#guideNext').click()
+                    assert 'private tunnel host with /30' in page.locator('#guideError').inner_text(), invalid
+                local.fill('172.18.1.1/30')
+                page.locator('#guideNext').click()
+                assert 'outside the tunnel subnet' in page.locator('#guideError').inner_text()
+                page.locator('#guidePrev').click()
+                remote.fill('198.51.100.8')
+                page.locator('#guideNext').click()
+                local.fill('172.18.1.1/30')
+                if name == 'OpenVPN':
+                    pin = page.locator('#guided-ovPin')
+                    pin.fill('invalid')
+                    page.locator('#guideNext').click()
+                    assert 'certificate fingerprint' in page.locator('#guideError').inner_text()
+                    pin.fill(':'.join(['AB']*32))
+                page.locator('#guideNext').click()
+                assert page.locator('#guideTitle').inner_text() == 'Review draft'
+                assert not page.locator('#'+enabled).is_checked()
+                page.locator('#guideCancel').click()
+                assert not dialog.is_visible()
+                assert not page.locator('#'+enabled).is_checked()
+            print('PASS offline mobile fixed-peer VPN wizards: endpoint, private /30, overlap, fingerprint and cancellation checks')
+
             # Client profile generation is read-only; it must never invalidate a reviewed config.
             page.evaluate("""() => {
               state.systemTrial=null;
