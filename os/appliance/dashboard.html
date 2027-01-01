@@ -272,6 +272,34 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 #sessionStrip{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0;font-size:.9rem}
 #factorJump{color:var(--amber);margin-left:auto}
 #networkTopology>div:has(.nodeLabel.ok){border-left:4px solid var(--green);background:linear-gradient(115deg,var(--tint),transparent)}
+/* Security operations workspace. Counts describe the current sample only. */
+:root{--base:#0a1220;--rail:#0e1929;--panel:#142235;--field:#101c2c;--line:#293c51;--ink:#e9f2fc;--muted:#a0b2c7;--green:#59e4c0;--blue:#83baff;--tint:#12362f;--danger:#ff9ba4}
+:root.light{--base:#eef4f9;--rail:#f8fbff;--panel:#ffffff;--field:#f0f5fa;--line:#cedce9;--ink:#15283d;--muted:#536a81;--green:#00765d;--blue:#215ca9;--tint:#def3ea;--danger:#ad3d51}
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+article,.card{border-radius:12px}
+#commandDeck{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-bottom:17px}
+#commandDeck>article{margin:0}
+.protectionHero{padding:22px;background:linear-gradient(145deg,var(--tint),var(--panel) 65%);border-top:3px solid var(--green);display:flex;flex-direction:column;justify-content:space-between}
+.protectionHero.warn{border-top-color:var(--amber);color:var(--ink)}
+.protectionTitle{display:flex;align-items:flex-start;gap:14px;margin:5px 0 14px}
+.protectionTitle>svg{width:42px;height:42px;padding:9px;border:var(--border);border-radius:12px;background:var(--field);color:var(--green)}
+.protectionHero h2{font-size:25px;line-height:1.2;margin:0 0 6px}.protectionHero p{margin:0 0 12px;max-width:66ch}
+.protectionSignals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:7px 0 16px}
+.protectionSignals>div{padding:11px;border:var(--border);border-radius:8px;background:var(--field);min-width:0}
+.protectionSignals b,.intelNumbers b{font-size:17px;display:block;font-weight:750;margin-top:4px;overflow-wrap:anywhere}
+.intelSnapshot{display:flex;flex-direction:column;gap:10px}.intelSnapshot .bar{margin:0}.intelNumbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.intelNumbers>div{padding:11px 12px;background:var(--field);border:var(--border);border-radius:8px}.intelNumbers b{font-size:24px;color:var(--blue)}
+.intelSnapshot p{margin:0}.intelSnapshot .row{margin-top:auto}
+#intelFeedTable td,#intelEventTable td{white-space:normal;vertical-align:top}
+.intelFilters{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:12px 0}.intelFilters label{min-width:170px;flex:1}.intelFilters button{flex:none}
+.intelStatus{display:inline-flex;align-items:center;gap:6px;font-weight:650}.intelStatus:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--muted)}.intelStatus.ok:before{background:var(--green)}.intelStatus.warn:before{background:var(--amber)}
+.intelTableNote{margin-top:12px}.intelLegend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 14px}
+.intelLegend span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.intelLegend i{width:10px;height:10px;border-radius:3px;background:var(--blue)}.intelLegend i.block{background:var(--danger)}
+.eventMeter{height:9px;overflow:hidden;border-radius:5px;background:var(--field);border:var(--border);display:flex;margin:10px 0}.eventMeter i{display:block;background:var(--blue)}.eventMeter .block{background:var(--danger)}
+.dashboardEventPanel{background:var(--panel);border:var(--border)}.dashboardEventPanel small{display:block}
+#intelSources article{margin:0}.intelSection{margin:0 0 17px}.intelSection .tiles{margin-bottom:0}.intelSection .card{margin:0}.intelSection .card b{color:var(--blue)}
+@media(max-width:1150px){#commandDeck{grid-template-columns:1fr}.protectionHero{min-height:0}}
+@media(max-width:650px){.protectionHero{padding:15px}.protectionTitle>svg{width:34px;height:34px;padding:6px}.protectionHero h2{font-size:21px}.protectionSignals{grid-template-columns:1fr 1fr}.protectionSignals>div:last-child{grid-column:1/-1}.intelFilters label{min-width:100%}}
 </style>
 <header><div class=brand><span>pr<em>0</em>tect OS</span></div>
 <div id=headerInfo><span id=identity>Appliance management</span><small>Development build BUILD_VALUE · Slot SLOT_VALUE</small></div>
@@ -282,6 +310,10 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 <div id=notice role=status></div><div class=titlebar><div><p id=breadcrumb>Monitor</p><h1 id=heading>Overview</h1></div><div class=row><small id=sample></small><span id=fresh class=pill title="Dashboard data freshness, not internet reachability">Awaiting data</span></div></div>
 <button id=alarm aria-live=polite hidden></button>
 <section id=overview>
+<div id=commandDeck>
+<article class=protectionHero id=protectionHero><div><div class=protectionTitle id=protectionTitle><div><small>Network protection</small><h2 id=protectionHeadline>Awaiting appliance status</h2><p id=protectionDetail></p></div></div><div class=protectionSignals><div><small>IP reputation</small><b id=heroReputation>Unknown</b></div><div><small>Inspection</small><b id=heroInspection>Unknown</b></div><div><small>Management</small><b id=heroManagement>Unknown</b></div></div></div><div class=row><button class=primary id=heroFirewall>Manage firewall</button><button id=heroIntelligence>Threat intelligence</button></div></article>
+<article class=intelSnapshot><div class=bar><h2>Threat intelligence</h2><span id=heroFeedState class=pill>Awaiting data</span></div><div class=intelNumbers><div><small>Vulnerability records</small><b id=heroCves>—</b></div><div><small>Known exploited</small><b id=heroKev>—</b></div></div><div><div class=bar><small>Recent IP reputation events</small><b id=heroEventTotal>—</b></div><div class=eventMeter aria-label="Distribution of recent logged IP reputation events"><i id=heroObservedBar></i><i class=block id=heroBlockedBar></i></div><div class=intelLegend><span><i></i><b id=heroObserved>—</b> Observed</span><span><i class=block></i><b id=heroBlocked>—</b> Blocked</span></div></div><p id=heroSync></p><div class=row><button id=heroSources>View source health</button><button id=heroEvents>View reputation events</button></div></article>
+</div>
 <article id=onboard hidden><div class=bar><h2 id=onboardTitle>Set up your firewall</h2><button class=primary id=startSetup>Start setup</button></div><p id=onboardDetail>No routing has been committed. Start with interface assignments, then review services and firewall policy.</p></article>
 <article id=networkOverview hidden>
 <div class=bar><h2>Network overview</h2><div class=row><span id=routingStatus class=pill>Awaiting data</span><button id=overviewInterfaces>Configure interfaces</button></div></div>
@@ -420,6 +452,12 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 <article><h2>IPsec · IKEv2</h2><p>Fixed peer · UDP 500 and 4500, ESP · Zone IPSEC. Set the shared key on both consoles with option 17.</p>
 <label><input id=ikeOn type=checkbox> Enable IPsec</label><div class=fields><label>Peer WAN IPv4<input id=ikeHost></label><label>Local tunnel IPv4 /30<input id=ikeIP placeholder="172.18.2.1/30"></label></div></article>
 </section>
+<section id=intelligence hidden>
+<div class=intelSection><div class=tiles id=intelMetrics></div></div>
+<article><div class=bar><h2>Intelligence sources and sync status</h2><div class=row><button id=intelRefresh>Refresh local status</button><button id=checkKev disabled>Check upstream CISA KEV</button></div></div><p>Installed offline snapshots, configured local lists and integration availability. Source publication dates are not appliance sync times.</p><p id=kevCheckStatus role=status></p><div class=intelFilters><label>Category<select id=intelCategory><option value=all>All categories</option><option>Vulnerabilities</option><option>Known exploitation</option><option>Malicious IP</option><option>DNS filtering</option><option>Network inspection</option><option>GeoIP</option></select></label><label>Source search<input id=intelSearch type=search placeholder="Source, category or status"></label></div><div class=scroll><table id=intelFeedTable><thead><tr><th>Source</th><th>Category</th><th>Status</th><th>Items</th><th>Source publication / sync</th><th>Use</th></tr></thead><tbody id=intelFeedRows></tbody></table></div><p id=intelFeedEmpty hidden>No matching sources.</p><p class=intelTableNote id=intelSyncDetail></p></article>
+<div class=grid><article><h2>Import a reviewed IPv4 feed</h2><p>Import an offline text file with one IPv4 address or CIDR per line. Comments beginning with # are allowed. Imported entries are added to an Observe-mode draft; nothing changes until you review and apply the trial.</p><label>Direction<select id=intelDirection><option value=ingress>WAN inbound sources</option><option value=egress>WAN outbound destinations</option></select></label><label>IPv4 feed text file<input id=intelFile type=file accept=".txt,.csv,text/plain"></label><div class=row><button id=intelImport class=primary>Import into draft</button><button id=intelPolicy>Open reputation policy</button></div><p id=intelImportStatus role=status></p></article><article><h2>Vulnerability lookup</h2><p>Search the installed NVD and known-exploited catalog. Catalog records are reference data, not proof of compromise or an active IPS signature.</p><button class=primary id=intelLookup>Search CVE catalog</button><h2 style="margin-top:20px">Domain filtering</h2><p>Local DNS block suffixes apply only when clients use the appliance DNS resolver.</p><button id=intelDNS>Manage DNS filtering</button></article></div>
+<article id=intelEvents><div class=bar><h2>Recent IP reputation events</h2><span class=pill id=intelEventCount></span></div><p>Latest rate-limited kernel log entries; this is not total packet count or persistent history.</p><div class=intelFilters><label>Action<select id=intelEventFilter><option value=all>All events</option><option value=log>Observed</option><option value=block>Blocked</option></select></label><label>Direction<select id=intelEventDirection><option value=all>All directions</option><option value=ingress>Inbound</option><option value=egress>Outbound</option></select></label></div><div class=scroll><table id=intelEventTable><thead><tr><th>Action</th><th>Direction</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Interface</th></tr></thead><tbody id=intelEventRows></tbody></table></div><p id=intelEventEmpty hidden>No matching logged events.</p></article>
+</section>
 <section id=security hidden><article><h2>IP reputation policy</h2><p>Manual WAN IPv4 blocklists. Observe matches before enabling enforcement. Applies before regular forwarding, DNS and VPN rules; DHCP and explicitly opened WAN recovery remain accessible.</p>
 <label>Mode<select id=ipBlockMode><option value="">Off</option><option value=log>Observe / log only</option><option value=block>Enforce / block</option></select></label>
 <div class=fields><label>Inbound source CIDRs<textarea id=ipBlockIngress placeholder="198.51.100.0/24"></textarea></label><label>Outbound destination CIDRs<textarea id=ipBlockEgress placeholder="203.0.113.10/32"></textarea></label></div>
@@ -447,7 +485,7 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 <article><div class=bar><h2>WAN → LAN port forwards</h2><button id=addForward>+ Add mapping</button></div><p>Each mapping permits inbound traffic from the specified source CIDR. Restrict sources to trusted hosts. TCP/UDP 8443 is reserved. Use mappings only where replies route back through the same WAN.</p><div id=forwards></div></article></section>
 <section id=diagnostics hidden><article><h2>Logged traffic · recent packets</h2><p>Enable logging per rule. Rate limited to five packets per second per compiled rule. The kernel provides the latest 50 matching events; this is not a persistent audit trail.</p>
 <div class=row><label>Filter packets<input id=trafficSearch type=search placeholder="Source, destination, interface or rule"></label><label>Action<select id=trafficAction><option value=all>All actions</option><option value=accept>Accept</option><option value=drop>Drop</option></select></label><label>Order<select id=trafficOrder><option value=newest>Newest first</option><option value=oldest>Oldest first</option></select></label><small id=trafficCount></small></div><div class=scroll><table><thead><tr><th>Rule</th><th>Action</th><th>Ingress → egress</th><th>Protocol</th><th>Source</th><th>Destination</th></tr></thead><tbody id=packetRows></tbody></table></div><details><summary>Raw matching log entries</summary><pre id=traffic></pre></details></article><article><h2>Live nftables policy and packet counters</h2><p>Rule counters reset when the policy is reloaded.</p><pre id=policy></pre></article><article><h2>Memory</h2><pre id=mem></pre></article><article><h2>Configuration events · current boot</h2><pre id=events></pre></article></section>
-<section id=updates hidden><article><h2>GitHub updates</h2><p>Your browser downloads the update directly from the pr0tect repository. The appliance verifies its signature before restarting.</p><label>Update channel<select id=updateChannel><option value=stable>Stable</option><option value=development>Development · lab only</option></select></label><button id=githubUpdate disabled>Check GitHub for updates</button><p role=status id=githubStatus></p></article><article><h2>Signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. Reconnect to private HTTPS and confirm the build within five minutes of trial startup or it rolls back. MFA owners still authenticate locally. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
+<section id=updates hidden><article><h2>Signed GitHub updates</h2><p>Installed build BUILD_VALUE. Only signed update packages compatible with the installed trust key can upgrade this appliance. Development installer ISOs are separate from upgrade packages.</p><label>Update channel<select id=updateChannel><option value=stable>Stable</option><option value=development>Development · lab only</option></select></label><div class=row><button id=githubUpdate disabled>Check signed update availability</button><a href="https://github.com/agit8or1/pr0tect/tree/dev/rc1-operator-experience-33" target="_blank" rel="noopener noreferrer">Development ISO and release evidence ↗</a></div><p role=status id=githubStatus>Signed channel availability has not been checked.</p></article><article><h2>Local signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. Reconnect to private HTTPS and confirm the build within five minutes of trial startup or it rolls back. MFA owners still authenticate locally. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
 <section id=editor hidden><div class=bar><small id=draftState>Network, service and firewall changes are reviewed together.</small><div class=row><button id=discard>Discard draft</button><button id=preview class=primary>Review changes</button></div></div>
 <article hidden id=review><h2>Review before applying</h2><p id=delta></p><p>Applying may interrupt existing connections. Confirm within 120 seconds or the previous policy returns.</p><pre id=compiled></pre><button id=apply class=primary>Apply for 120 seconds</button></article></section>
 </main>
@@ -457,7 +495,7 @@ h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spac
 <script nonce="NONCE_VALUE">
 'use strict';
 const $=s=>document.getElementById(s), el=t=>document.createElement(t), txt=(k,v)=>$(k).textContent=v;
-const tabs={overview:'Overview',setup:'Initial setup',devices:'Devices',alerts:'Alerts',people:'Users & 2FA',prefs:'Settings',network:'Interfaces',gateways:'Gateways & routes',zones:'VPN',security:'Inspection',access:'Management',services:'Services',firewall:'Firewall',aliases:'Aliases',nat:'NAT',diagnostics:'Diagnostics',migrate:'Import',updates:'Updates'};
+const tabs={overview:'Overview',setup:'Initial setup',devices:'Devices',alerts:'Alerts',people:'Users & 2FA',prefs:'Settings',network:'Interfaces',gateways:'Gateways & routes',zones:'VPN',intelligence:'Threat intelligence',security:'Inspection & IP lists',access:'Management',services:'Services',firewall:'Firewall',aliases:'Aliases',nat:'NAT',diagnostics:'Diagnostics',migrate:'Import',updates:'Updates'};
 let state,revision,draft,until=0,started=Date.now(),busy=false,dirty=false;
 const paths={
  setup:'M5 5h14v14H5z M9 12l2 2 4-4',
@@ -470,6 +508,7 @@ const paths={
  gateways:'M3 7h18l-4-4 M21 17H3l4 4 M17 11l4-4 M7 13l-4 4',
  zones:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M3 12h18 M12 3q-8 9 0 18q8-9 0-18',
  security:'M2 12Q12-3 22 12Q12 27 2 12 M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+ intelligence:'M12 3a9 9 0 1 0 9 9 M12 7a5 5 0 1 0 5 5 M12 12l8-8 M16 4h4v4',
  access:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
  services:'M3 4h18v6H3z M3 14h18v6H3z M6 7h1 M6 17h1',
  firewall:'M12 2l9 4v5q0 7-9 11q-9-4-9-11V6z M8 12l3 3 5-6',
@@ -487,6 +526,7 @@ function icon(key){
  path.setAttribute('d',paths[key]);svg.append(path);return svg
 }
 document.querySelector('.brand').prepend(icon('firewall'));
+$('protectionTitle').prepend(icon('firewall'));
 let setupStep=0;
 function show(id){
  for(const key of Object.keys(tabs)){
@@ -496,13 +536,13 @@ function show(id){
   if(key===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
  }
  txt('heading',tabs[id]);$('jumpTo').value=id;txt('breadcrumb',Object.keys(groups).find(group=>groups[group].includes(id))||'Management');
- if(id==='setup'&&state)paintSetup();
+ if(id==='setup'&&state)paintSetup();if(id==='intelligence'&&state)paintIntelligence(state);
  $('editor').hidden=!['network','gateways','zones','security','services','aliases','firewall','nat'].includes(id)
 }
 const groups={
  Monitor:['overview','devices','alerts','diagnostics'],
  Connectivity:['network','gateways','zones','services'],
- Protection:['firewall','aliases','nat','security'],
+ Protection:['intelligence','firewall','security','aliases','nat'],
  System:['setup','prefs','people','access','migrate','updates']
 };
 for(const [group,keys] of Object.entries(groups)){
@@ -868,6 +908,97 @@ function networkOverview(s){
 
  $('overviewInterfaces').textContent=s.role==='viewer'?'View interfaces':'Configure interfaces';
 }
+function reputationEvents(s){
+ const entries=Array.isArray(s.edge?.reputationEvents)?s.edge.reputationEvents:[];
+ return entries.slice(-50).flatMap(text=>{
+  if(typeof text!=='string')return [];
+  const match=text.match(/p0rep-(ingress|egress)-(log|block)\s/);if(!match)return [];
+  const field=k=>text.match(new RegExp('(?:^|\\s)'+k+'=([^\\s]+)'))?.[1]||'—';
+  return [{direction:match[1],action:match[2],source:field('SRC'),destination:field('DST'),protocol:field('PROTO'),interface:field(match[1]==='ingress'?'IN':'OUT')}]
+ }).reverse()
+}
+function intelligenceSources(s){
+ const sources=(Array.isArray(s.threat?.sources)?s.threat.sources:[]).filter(x=>x&&typeof x.name==='string').map(x=>({...x,use:'Reference only'}));
+ const a=s.config?.advanced||{},rep=a.ipBlock;
+ const local=(name,category,count,state,use)=>({name,category,count,state,mode:'Local configuration',use,published:null,lastSync:null});
+ const repState=s.forward===true?(rep?.mode==='block'?'Enforced':'Observe'):'Configured / inactive';
+ sources.push(local('Administrator inbound list','Malicious IP',Array.isArray(rep?.ingress)?rep.ingress.length:0,rep?.ingress?.length?repState:'Not configured','WAN source match'));
+ sources.push(local('Administrator outbound list','Malicious IP',Array.isArray(rep?.egress)?rep.egress.length:0,rep?.egress?.length?repState:'Not configured','WAN destination match'));
+ sources.push(local('Local DNS suffixes','DNS filtering',Array.isArray(a.dnsBlock)?a.dnsBlock.length:0,a.dnsBlock?.length?(s.services?.state==='Running'?'Configured / DNS running':'Configured / service inactive'):'Not configured','Resolver clients only'));
+ sources.push(local('Suricata approved templates','Network inspection',Array.isArray(a.inspect?.approved)?a.inspect.approved.length:0,a.inspect?'Configured / '+(s.inspection?.state||'Unknown'):'Not configured','Passive alert only'));
+ for(const [name,category] of [['Spamhaus DROP','Malicious IP'],['AbuseIPDB','Malicious IP'],['ThreatFox','Malicious IP'],['URLhaus','DNS filtering'],['ET Open','Network inspection'],['GeoIP country database','GeoIP']])sources.push({name,category,state:'Not integrated',count:null,mode:'Unavailable in this build',use:'No enforcement'});
+ return sources
+}
+const intelNumber=value=>Number.isSafeInteger(value)&&value>=0?value.toLocaleString():'—';
+function paintIntelligence(s){
+ const sources=intelligenceSources(s),events=reputationEvents(s),catalog=Array.isArray(s.threat?.sources)?s.threat.sources:[],installed=catalog.filter(x=>x?.state==='Installed'),nvd=catalog.find(x=>x?.name==='NVD'),kev=catalog.find(x=>x?.name==='CISA KEV');
+ const rep=s.config?.advanced?.ipBlock,block=events.filter(x=>x.action==='block').length,log=events.length-block;
+ const mode=rep?.mode==='block'?'Enforced':rep?.mode==='log'?'Observe':'Off';
+ txt('protectionHeadline',s.forward===true?'Firewall forwarding active':s.config?'Forwarding stopped':'Management-only mode');
+ txt('protectionDetail',s.forward===true?'Inspect current firewall policy, intelligence coverage and interface activity.':s.config?'Check WAN lease and link state before routing traffic.':'No traffic is forwarded. Configure WAN and LAN to activate the firewall.');
+ $('protectionHero').classList.toggle('warn',s.forward!==true);
+ txt('heroReputation',s.forward===true?mode:rep?'Configured / inactive':'Off');
+ txt('heroInspection',s.inspection?.state||'Unknown');txt('heroManagement',s.managementScope==='wan-recovery'?'Temporary WAN':s.managementScope==='private'?'Private HTTPS':'Unknown');
+ txt('heroFeedState',installed.length?installed.length+' offline snapshots':'No catalog');
+ $('heroFeedState').className='pill '+(installed.length?'ok':'warn');
+ txt('heroCves',intelNumber(nvd?.count));txt('heroKev',intelNumber(kev?.count));
+ txt('heroEventTotal',events.length+' logged');txt('heroObserved',log);txt('heroBlocked',block);
+ $('heroObservedBar').style.width=(events.length?log/events.length*100:0)+'%';$('heroBlockedBar').style.width=(events.length?block/events.length*100:0)+'%';
+ txt('heroSync',s.threat?.automaticSync?'Automatic sync available':'Offline reference snapshots · scheduled source sync unavailable');
+ const metricBox=$('intelMetrics');metricBox.replaceChildren();
+ for(const [name,val] of [['Installed snapshots',installed.length],['Known exploited records',intelNumber(kev?.count)],['Configured IP entries',(rep?.ingress?.length||0)+(rep?.egress?.length||0)],['Recent logged blocks',block]]){const box=el('div'),caption=el('small'),number=el('b');box.className='card';caption.textContent=name;number.textContent=val;box.append(caption,number);metricBox.append(box)}
+ const search=$('intelSearch').value.trim().toLowerCase(),category=$('intelCategory').value,body=$('intelFeedRows');body.replaceChildren();
+ for(const source of sources){
+  if(category!=='all'&&source.category!==category||search&&![source.name,source.category,source.state].join(' ').toLowerCase().includes(search))continue;
+  const row=el('tr'),values=[source.name,source.category,source.state,intelNumber(source.count),source.mode==='offline snapshot'?(source.published?source.published+' · offline snapshot':'Unavailable'):(source.mode||'Not synced'),source.use];
+  values.forEach((value,i)=>{const td=el('td');td.textContent=value??'—';if(i===2){const tag=el('span');tag.className='intelStatus '+(['Installed','Enforced','Observe'].includes(value)?'ok':value==='Unavailable'?'warn':'');tag.textContent=value;td.replaceChildren(tag)}row.append(td)});body.append(row)
+ }
+ $('intelFeedEmpty').hidden=body.children.length!==0;
+ txt('intelSyncDetail',s.threat?.automaticSync?'Sync state reflects the appliance report.':'Scheduled database synchronization is not available in this build. The CISA check compares public upstream data without replacing the installed snapshot.');
+ $('checkKev').disabled=!(s.role==='admin'&&s.managementScope==='private'&&!until&&!s.systemTrial)||kevChecking;
+ const eventBody=$('intelEventRows'),filter=$('intelEventFilter').value,direction=$('intelEventDirection').value;eventBody.replaceChildren();
+ for(const event of events){if(filter!=='all'&&event.action!==filter||direction!=='all'&&event.direction!==direction)continue;const row=el('tr');for(const value of [event.action==='block'?'Blocked':'Observed',event.direction==='ingress'?'Inbound':'Outbound',event.source,event.destination,event.protocol,event.interface]){const td=el('td');td.textContent=value;row.append(td)}eventBody.append(row)}
+ txt('intelEventCount',eventBody.children.length+' / '+events.length+' entries');$('intelEventEmpty').hidden=eventBody.children.length!==0;
+ $('intelImport').disabled=!(s.role==='admin'&&s.managementScope==='private'&&!until&&!s.systemTrial&&s.config);
+}
+for(const id of ['intelCategory','intelSearch','intelEventFilter','intelEventDirection'])$(id).oninput=()=>{if(state)paintIntelligence(state)};
+for(const [id,target] of Object.entries({heroFirewall:'firewall',heroIntelligence:'intelligence',heroSources:'intelligence',heroEvents:'intelligence',intelPolicy:'security',intelLookup:'security',intelDNS:'services'}))$(id).onclick=()=>{$('go'+target).click();if(id==='heroEvents')$('intelEvents').scrollIntoView();if(id==='intelLookup')$('lookupCve').focus()};
+$('intelRefresh').onclick=refresh;
+let kevChecking=false;
+$('checkKev').onclick=async()=>{
+ if(kevChecking||!state||state.role!=='admin'||state.managementScope!=='private'||until||state.systemTrial)return;
+ kevChecking=true;$('checkKev').disabled=true;txt('kevCheckStatus','Checking the official CISA KEV public snapshot…');
+ try{
+  const url='https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json';
+  const response=await fetch(url,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(45000)});
+  if(!response.ok)throw Error('Source unavailable (HTTP '+response.status+')');
+  const reader=response.body.getReader(),parts=[];let size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8*1024*1024){await reader.cancel();throw Error('Source exceeds eight MiB')}parts.push(value)}
+  const raw=await new Blob(parts).arrayBuffer(),data=JSON.parse(new TextDecoder().decode(raw));
+  if(!Number.isSafeInteger(data.count)||data.count<1||data.count>10000||!Array.isArray(data.vulnerabilities)||data.vulnerabilities.length!==data.count||typeof data.dateReleased!=='string'||data.dateReleased.length>50||!Number.isFinite(Date.parse(data.dateReleased)))throw Error('Invalid CISA source metadata');
+  const ids=new Set();for(const row of data.vulnerabilities){if(typeof row?.cveID!=='string'||!/^CVE-[0-9]{4}-[0-9]{4,19}$/.test(row.cveID)||ids.has(row.cveID))throw Error('Invalid or duplicate CVE ID');ids.add(row.cveID)}
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),v=>v.toString(16).padStart(2,'0')).join('');
+  const local=(Array.isArray(state.threat?.sources)?state.threat.sources:[]).find(x=>x.name==='CISA KEV');
+  txt('kevCheckStatus','Checked '+new Date().toLocaleTimeString()+' · upstream '+data.count.toLocaleString()+' entries · published '+data.dateReleased+'. '+(local?.sha256===digest?'Matches installed snapshot.':local?.sha256?'Upstream differs from installed snapshot.':'No comparable local digest.')+' No catalog or firewall policy was changed.');
+ }catch(e){txt('kevCheckStatus','Source check failed: '+String(e.message||e).slice(0,160)+'. Installed snapshot unchanged.')}
+ finally{kevChecking=false;if(state)paintIntelligence(state)}
+};
+function normalizeFeed(text){
+ const items=text.split(/\r?\n/).flatMap(line=>line.split('#')[0].trim().split(/[\s,]+/)).filter(Boolean);
+ if(!items.length||items.length>256)throw Error('Use between 1 and 256 IPv4 addresses or CIDRs.');
+ const result=new Set();for(const item of items){const chunks=item.split('/'),ip=wizardIP(chunks[0]),prefix=chunks.length===1?32:/^(?:[1-9]|[12][0-9]|3[0-2])$/.test(chunks[1])?Number(chunks[1]):0;if(ip===null||prefix===0||chunks.length>2)throw Error('Invalid IPv4 CIDR: '+item.slice(0,50));const step=2**(32-prefix),n=Math.floor(ip/step)*step;result.add([n>>>24,n>>>16&255,n>>>8&255,n&255].join('.')+'/'+prefix)}
+ return [...result]
+}
+$('intelImport').onclick=async()=>{
+ const msg=$('intelImportStatus');try{
+  if(!state||state.role!=='admin'||state.managementScope!=='private'||!state.config||until||state.systemTrial)throw Error('Use private administrator access with configured routing outside a trial.');
+  const f=$('intelFile').files[0];if(!f||f.size>32768)throw Error('Choose a feed text file up to 32 KiB.');
+  const dir=$('intelDirection').value==='ingress'?'ipBlockIngress':'ipBlockEgress',field=$(dir),before=field.value,rev=revision,mode=$('ipBlockMode').value;
+  const values=normalizeFeed(await f.text());
+  if(revision!==rev||field.value!==before||$('ipBlockMode').value!==mode||until||state.role!=='admin'||state.managementScope!=='private'||state.systemTrial)throw Error('Configuration changed. Retry the import.');
+  const existing=before.trim()?normalizeFeed(before):[],merged=[...new Set([...existing,...values])];if(merged.length>256)throw Error('Combined list exceeds 256 entries. Review existing entries first.');
+  field.value=merged.join('\n');$('ipBlockMode').value='log';changed();msg.textContent=values.length+' unique entries read. '+merged.length+' total in the Observe-mode draft. Review via IP reputation policy; the live policy is unchanged.';
+ }catch(e){msg.textContent=String(e.message||e).slice(0,180)}
+};
 function render(s,reset=false){
  txt('roleLabel',s.role==='viewer'?'Read-only session':s.managementScope==='wan-recovery'?'Temporary WAN recovery':'Administrator · console option 10 enrolls TOTP');
  txt('managementFooter',(s.managementScope==='wan-recovery'?'Temporary WAN recovery':'Private management')+' · TLS 1.3');
@@ -893,6 +1024,7 @@ function render(s,reset=false){
  txt('software',(s.software||[]).join('\n'));
  txt('storageStatus',s.storage?.state==='Mounted'?'Persistent data · '+Math.round(s.storage.free/1048576)+' MiB free / '+Math.round(s.storage.total/1048576)+' MiB':'Persistent data storage unavailable');
  const t=s.threat;txt('threatStatus',t?.nvdCount?('NVD '+t.nvdYear+' · '+t.nvdCount+' records · '+t.nvdModified+' | CISA KEV · '+t.kevCount+' entries · '+t.kevReleased):'Offline catalog unavailable');
+ paintIntelligence(s);
  txt('hardwareDetails',s.hardware?[s.hardware.cpu+' logical CPU(s) · '+s.hardware.memory,...(s.hardware.controllers||[]).map(c=>c.pci+' · '+c.vendor+':'+c.device+' · '+(c.driver||'NO DRIVER')+' · '+(c.interfaces.join(', ')||'NO INTERFACE')),...(s.hardware.disks||[]).map(d=>d.name+' · '+(d.model||'Storage')+' · '+bytes(d.bytes))].join('\n'):'Hardware inventory unavailable');
  txt('platformStatus',s.platform?[s.platform.platform,s.platform.vendor,s.platform.model,s.platform.agent].filter(Boolean).join(' · '):'Platform details unavailable');
  $('guards').replaceChildren();
@@ -1033,7 +1165,8 @@ function privateUpdate(){
 }
 async function githubBytes(channelRoot,name,max){
  const response=await fetch(channelRoot+name,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(90000)});
- if(!response.ok)throw Error('GitHub update unavailable ('+response.status+'). Local upload remains available.');
+ if(name==='stable.json'&&response.status===404)return null;
+ if(!response.ok)throw Error('Published update download failed (HTTP '+response.status+'). No update was installed.');
  const reader=response.body.getReader(),parts=[];let size=0;
  while(true){
   const {done,value}=await reader.read();if(done)break;
@@ -1047,7 +1180,9 @@ async function githubUpdate(){
  const selector=$('updateChannel'),channel=selector.value==='development'?'development':'stable',root=channelRoots[channel];
  const info=$('githubStatus');info.textContent='Checking GitHub…';selector.disabled=true;
  try{
-  const {build,size,sha256}=JSON.parse(new TextDecoder().decode(await githubBytes(root,'stable.json',4096)));
+  const manifest=await githubBytes(root,'stable.json',4096);
+  if(manifest===null){info.textContent='No signed '+channel+' update channel is published. Your installation is unchanged. Local upload requires a compatible signed .p0u; an ISO cannot be used as an upgrade.';return}
+  const {build,size,sha256}=JSON.parse(new TextDecoder().decode(manifest));
   if(!Number.isSafeInteger(build)||build<1||!Number.isSafeInteger(size)||size<121||size>268435456||typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256))throw Error('Invalid GitHub update metadata');
   if(build<=Number('BUILD_VALUE')){info.textContent='No newer '+channel+' build.';return}
   info.textContent=channel+' build '+build+' · '+Math.ceil(size/1048576)+' MiB';
@@ -1064,7 +1199,7 @@ async function githubUpdate(){
   if(hash!==sha256||new DataView(parts[0].buffer).getBigUint64(8)!==BigInt(build))throw Error('GitHub update integrity check failed');
   info.textContent='Build '+build+' · SHA-256 '+hash+' · signature verification required';
   if(privateUpdate())await installPackage(file)
- }catch(e){info.textContent='Update stopped. Check the published channel and connection.';throw e}finally{selector.disabled=false}
+ }catch(e){info.textContent='Update stopped. No update was installed. Check the published channel and connection.';throw e}finally{selector.disabled=false}
 }
 $('githubUpdate').onclick=()=>task(githubUpdate);
 $('commitSystem').onclick=()=>task(async()=>{
@@ -1088,6 +1223,7 @@ const manual={
  firewall:'Rules are ordered. Set the source zone, destination zone, source network, destination, protocol, port and action. Place exceptions before broader rules. Enable logging while testing. Unmatched forwarded traffic is denied. Use Diagnostics to confirm which rule matched.',
  aliases:'Create named network or port groups and refer to them as @Name. Keep source members inside the selected zone. Check all references before deleting a group. Weekly schedules use UTC. Split overnight windows at midnight.',
  nat:'Masquerading translates LAN sources to the outgoing WAN address. Without translation the upstream router needs a return route. Each port forward permits inbound traffic. Limit sources, choose the correct WAN and use a stable LAN target. Port 8443 is reserved.',
+ intelligence:'View installed NVD and CISA KEV snapshot coverage and upstream publication dates. Refresh checks appliance metadata and current policy. Check upstream CISA KEV compares the official public source digest without writing the local database. Sources marked Not integrated do not affect traffic. Import a reviewed IPv4 text list to the selected direction; the import is an Observe-mode draft, not a committed change. The source and category are local operator lists, not verified external subscriptions. Review and apply through the usual trial. Reputation event counts describe the latest rate-limited kernel entries, not total dropped packets.',
  security:'Start IP reputation lists in Observe mode and review matches before blocking. Separate inbound sources and outbound destinations. DHCP and temporary WAN recovery are exempt. The offline CVE catalog provides reference data. Passive Suricata alerts require reviewed templates and monitored assets. Review a match before applying a temporary block.',
  access:'Console 3 opens private HTTPS on port 8443. Verify the fingerprint and use the enrolled admin password or the session token shown after MFA. For routed VPN access in single-NIC mode use console 9, enter the local gateway; private LAN and VPN addresses are allowed automatically after saving. Public source addresses remain blocked. Console 15 opens WAN recovery for one IPv4 for up to 60 minutes. Sign out to close early. Network changes and upgrades require private access. Export a backup with a separate passphrase. Test restores on matching ports. Keys, credentials and leases are excluded.',
  people:'Use console 10 to enroll admin MFA. Check appliance time before pairing. Console 13 creates a named operator. Assign viewer for monitoring. Test another login before disabling an account. Keep local console access for recovery.',
@@ -1336,7 +1472,7 @@ applyWidgets();
 $('customizeDashboard').onclick=()=>{editWidgets();$('widgetDialog').showModal()};
 $('closeWidgets').onclick=()=>$('widgetDialog').close();
 $('resetWidgets').onclick=()=>{widgets=defaultWidgets();applyWidgets();saveDisplay('widgets',widgets);editWidgets()};
-const searchAliases={overview:'dashboard graph traffic status',setup:'wizard first run install onboarding',network:'wan lan static dhcp nic interface vlan ip address',gateways:'gateway route failover multi wan',zones:'peer client configurator wizard server status vpn wireguard openvpn ipsec ikev2 tunnels',services:'dns dhcp reservations resolver leases',security:'threat intelligence feeds cve kev nvd ips suricata blacklist ip reputation ids inspection',firewall:'spi rules allow deny block policy',aliases:'ip networks port groups',nat:'port forwarding outbound masquerade',devices:'clients leases neighbors mac',alerts:'incident event notification',diagnostics:'logs packets counters hardware troubleshooting',people:'admin user totp password MFA',prefs:'settings name time refresh preferences',access:'backup recovery management https certificate shared lan tagged vlan binding wan access trusted sources',migrate:'import pfsense opnsense',updates:'upgrade firmware signed update'};
+const searchAliases={overview:'dashboard graph traffic status',setup:'wizard first run install onboarding',network:'wan lan static dhcp nic interface vlan ip address',gateways:'gateway route failover multi wan',zones:'peer client configurator wizard server status vpn wireguard openvpn ipsec ikev2 tunnels',services:'dns dhcp reservations resolver leases',intelligence:'threat intelligence sources feeds sync category cve kev nvd spamhaus threatfox urlhaus geoip reputation blacklist',security:'threat intelligence feeds cve kev nvd ips suricata blacklist ip reputation ids inspection',firewall:'spi rules allow deny block policy',aliases:'ip networks port groups',nat:'port forwarding outbound masquerade',devices:'clients leases neighbors mac',alerts:'incident event notification',diagnostics:'logs packets counters hardware troubleshooting',people:'admin user totp password MFA',prefs:'settings name time refresh preferences',access:'backup recovery management https certificate shared lan tagged vlan binding wan access trusted sources',migrate:'import pfsense opnsense',updates:'upgrade firmware signed update'};
 function findSettings(){
  const q=$('settingsQuery').value.toLowerCase().trim().split(/\s+/).filter(Boolean),out=$('settingsResults');out.replaceChildren();
  for(const [group,keys] of Object.entries(groups))for(const key of keys){
@@ -1353,3 +1489,4 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLower
 
 let timer=setInterval(refresh,8000);const ticker=setInterval(tick,1000);refresh()
 </script></html>
+
