@@ -29,8 +29,8 @@
           "id": "P01-02",
           "title": "Windows 10/11 Schannel, Edge and Chrome from permitted routed networks",
           "state": "blocked",
-          "next": "Owner reports a continued management TLS handshake failure; collect the exact console reason and installed build, reproduce with a native Windows 10 22H2 client, and verify Windows 11 target-lab access. No security-setting workarounds.",
-          "evidence": "RC1.md"
+          "next": "Owner reports Build 40 TLS handshake failure and browser timeout. Native Windows Server 2022 Schannel TLS 1.2 CI passed; reproduce on actual Windows 10/11 clients and permitted routed networks. Do not change OS/browser security settings.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53180535685"
         },
         {
           "id": "P01-03",

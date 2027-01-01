@@ -7,6 +7,7 @@ import http.server
 import json
 import re
 import secrets
+import socket
 import warnings
 import ssl
 import subprocess
@@ -84,6 +85,28 @@ def fixture(**kwargs):
 
 
 class ManagementTLS(unittest.TestCase):
+    def test_diagnostics_are_nonempty_bounded_and_safe(self):
+        self.assertEqual(ui.management_tls_reason(ssl.SSLError("synthetic sensitive detail")), 'TLS_ERROR')
+        self.assertEqual(ui.management_tls_reason(TimeoutError()), 'HANDSHAKE_TIMEOUT')
+        self.assertEqual(ui.management_tls_reason(ssl.SSLEOFError()), 'CLIENT_DISCONNECTED')
+        self.assertIn('https://', ui.management_tls_hint('HTTP_REQUEST'))
+        self.assertIn('fingerprint', ui.management_tls_hint('TLSV1_ALERT_UNKNOWN_CA'))
+        for exc in (BrokenPipeError(), ConnectionResetError(), TimeoutError(), ssl.SSLEOFError()):
+            self.assertTrue(ui.management_transport_disconnect(exc))
+        self.assertFalse(ui.management_transport_disconnect(ValueError("unexpected")))
+        self.assertFalse(ui.management_transport_disconnect(OSError("unexpected")))
+
+    def test_aborted_tcp_probes_do_not_consume_login_attempts(self):
+        with fixture() as f:
+            for _ in range(10):
+                with socket.create_connection(('127.0.0.1',f.server.server_port),timeout=4):
+                    pass
+            self.assertEqual(f.request()[0],200)
+            self.assertEqual(f.server.failures,0)
+            self.assertEqual(len(f.handshake_reports),10)
+            self.assertTrue(all(isinstance(reason,str) and reason for reason in f.handshake_reports))
+
+
     def test_tls12_and_tls13_login_page(self):
         with fixture() as f:
             for version in (ssl.TLSVersion.TLSv1_2, ssl.TLSVersion.TLSv1_3):

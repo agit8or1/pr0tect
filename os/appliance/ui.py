@@ -12,6 +12,7 @@ import os
 import secrets
 import socket
 import ssl
+import sys
 import time
 from pathlib import Path
 
@@ -249,6 +250,36 @@ def management_tls_context(certfile, keyfile):
     return tls
 
 
+def management_tls_reason(exc):
+    # OpenSSL can omit .reason (or return a non-string). Never expose client
+    # addresses, request contents, or arbitrary exception text on the console.
+    if isinstance(exc, TimeoutError):
+        return 'HANDSHAKE_TIMEOUT'
+    reason = getattr(exc, 'reason', None)
+    if isinstance(reason, str) and 0 < len(reason) <= 64 and all(c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_' for c in reason):
+        return reason
+    if isinstance(exc, ssl.SSLEOFError):
+        return 'CLIENT_DISCONNECTED'
+    return 'TLS_ERROR' if isinstance(exc, ssl.SSLError) else 'CONNECTION_INTERRUPTED'
+
+
+def management_tls_hint(reason):
+    if reason in ('HTTP_REQUEST', 'WRONG_VERSION_NUMBER'):
+        return 'Use the complete https:// URL, not http://.'
+    if reason in ('UNSUPPORTED_PROTOCOL', 'VERSION_TOO_LOW', 'NO_SHARED_CIPHER', 'TLSV1_ALERT_PROTOCOL_VERSION'):
+        return 'Client needs TLS 1.2 or 1.3 with a supported cipher.'
+    if reason in ('TLSV1_ALERT_UNKNOWN_CA', 'SSLV3_ALERT_BAD_CERTIFICATE', 'TLSV1_ALERT_CERTIFICATE_UNKNOWN'):
+        return 'Verify the console certificate fingerprint and client trust.'
+    if reason in ('HANDSHAKE_TIMEOUT', 'CLIENT_DISCONNECTED', 'UNEXPECTED_EOF_WHILE_READING', 'CONNECTION_INTERRUPTED'):
+        return 'Client stopped before TLS completed; retry from the LAN.'
+    return 'Retry the exact HTTPS URL; check client and upstream network.'
+
+
+def management_transport_disconnect(exc):
+    # Expected browser aborts must not consume authentication attempts.
+    return isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError, ssl.SSLEOFError))
+
+
 def accept_management_tls(listener, tls, report):
     sock, addr = listener.accept()
     try:
@@ -257,7 +288,7 @@ def accept_management_tls(listener, tls, report):
     except (ssl.SSLError, TimeoutError) as exc:
         sock.close()
         # Report protocol-level failures locally without client IPs or payloads.
-        report(exc.reason if isinstance(exc, ssl.SSLError) else 'HANDSHAKE_TIMEOUT')
+        report(management_tls_reason(exc))
         raise
     except OSError:
         sock.close()
@@ -288,12 +319,14 @@ def serve(ip, version, slot, password, channel,role='admin',deadline=None,verifi
         def get_request(self):
             def report(reason):
                 if self.handshake_reports < 3:
-                    print('Management TLS handshake failed: '+str(reason),flush=True)
+                    print('Management TLS handshake failed: '+reason,flush=True)
+                    print(management_tls_hint(reason),flush=True)
                     self.handshake_reports += 1
             return accept_management_tls(self.socket, tls, report)
 
         def handle_error(self, *args):
-            self.failures += 1
+            if not management_transport_disconnect(sys.exc_info()[1]):
+                self.failures += 1
 
     Handler=make_handler(ip+':8443',page,token,channel,role,password,deadline,verifier)
     with Server((ip, 8443), Handler) as server:
@@ -305,4 +338,8 @@ def serve(ip, version, slot, password, channel,role='admin',deadline=None,verifi
         server.timeout = 1
         while time.monotonic() < deadline and server.failures < 8 and not server.completed:
             server.handle_request()
+        if server.failures >= 8:
+            print('Management session closed after repeated failures. Reopen at console.',flush=True)
+        elif time.monotonic() >= deadline:
+            print('Management session expired. Reopen at console.',flush=True)
 
