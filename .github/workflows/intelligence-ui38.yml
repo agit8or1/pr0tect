@@ -1,0 +1,29 @@
+name: Build 38 source-only intelligence dashboard regression
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/intelligence-ui38.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test bounded report parsing and operator permission gates
+        working-directory: os/appliance
+        run: python3 -m unittest -v test_workstation_report test_sync_intel test_geoip_reference test_suricata_review
+      - name: Test browser UI with pinned dependencies
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/python" -m pip install --require-hashes --only-binary=:all: -r .github/locks/test.txt
+          "$RUNNER_TEMP/browser/bin/python" -m playwright install --with-deps chromium
+          cd os/appliance
+          "$RUNNER_TEMP/browser/bin/python" -m unittest -v test_intelligence38 test_update34
+          "$RUNNER_TEMP/browser/bin/python" test_dashboard.py
