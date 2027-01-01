@@ -1,0 +1,35 @@
+name: Safe configuration review (source only)
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths:
+      - 'os/appliance/dashboard.html'
+      - 'os/appliance/test_safe_review.py'
+      - 'os/appliance/test_safe_review.js'
+      - '.github/workflows/safe-review39.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test configuration comparison and review guard
+        run: node os/appliance/test_safe_review.js
+      - name: Install pinned browser test dependencies
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/python" -m pip install --require-hashes --only-binary=:all: -r .github/locks/test.txt
+          "$RUNNER_TEMP/browser/bin/python" -m playwright install --with-deps chromium
+      - name: Exercise safe review and existing dashboard flows
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/browser/bin/python" os/appliance/test_safe_review.py
+          "$RUNNER_TEMP/browser/bin/python" os/appliance/test_task_views.py
+          "$RUNNER_TEMP/browser/bin/python" os/appliance/test_dashboard.py

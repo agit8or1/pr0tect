@@ -15,6 +15,12 @@ pr0tect must work as a standalone firewall with local administration and offline
 5. **Guided setup.** Carry the same names and progress steps through installer, console and browser. Show detected ports and link state, validate LAN/WAN, VLAN, DHCP/static and management bindings, then present a reachable management URL. Give WireGuard, OpenVPN and IPsec separate guided setup, server and peer status, client configuration and troubleshooting. Show feed source, category, last successful sync, failures and enforcement state together. Show installed and available builds, GitHub and local update paths, verification, progress and recovery.
 6. **Shared quality bar.** Support narrow screens, keyboard-only operation, zoom, screen readers, reduced motion and inline help. Handle loading, empty, stale, offline, denied, error and success states. Preserve safe input after errors. Never show fabricated metrics, working-looking placeholders or secrets in URLs. Enforce permissions server-side.
 
+### Mandatory appliance safety gates — planned, not qualified
+
+- **OS hardening:** minimize installed services and privileged paths; verify package/SBOM inventory, upstream security fixes, credential isolation, protected update keys, restrictive management defaults, kernel/service hardening and regression compatibility. Publish exceptions with rationale and review. No unsigned runtime updates.
+- **Failsafe boot:** verify last-known-good A/B image and compatible configuration, bounded trial attempts, boot watchdog and authenticated health confirmation. Test corrupt image, interrupted writes, power failure, failed management/network health, rollback and local recovery on BIOS and UEFI. Never weaken update trust or management restrictions to recover.
+- **Failsafe configuration:** compare a normalized running editor snapshot and draft, identify management risk, reject stale revisions, preserve nonsecret input, validate before applying, keep an authenticated timed trial, explicit revert, and recovery without the browser. Test actual lockouts, failed connectivity checks, reboot and power interruption; confirm the previous policy, routes and management access return without unauthorized forwarding. Add persistent audit and configuration recovery evidence. Browser source tests are not appliance recovery evidence.
+
 ### Additional feature backlog
 
 The groups below extend existing milestones. Release labels guide sequencing only. Existing RC1 commitments keep their original gates.
