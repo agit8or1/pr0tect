@@ -1,6 +1,6 @@
 # Historical ISO staging branches
 
-Each original tip is a parent of this archive commit. No release assets are served from this branch.
+Each original tip is preserved in this archive. No release assets are served from this branch.
 
 - [dev/stage-iso-27](https://github.com/agit8or1/pr0tect/commit/1f03d957c010bc23b4234fd214fb1cb5b108f6f2)
 - [dev/stage-iso-28](https://github.com/agit8or1/pr0tect/commit/472113d005fc84c1f8501aaf717eeb4c5848a00f)
@@ -13,3 +13,9 @@ Each original tip is a parent of this archive commit. No release assets are serv
 - [docs/build-31-download](https://github.com/agit8or1/pr0tect/commit/b34af64c058b1d7370276ec8667429008a6a8bb5)
 - [docs/build-36-download-main](https://github.com/agit8or1/pr0tect/commit/375036e833289f30189903e6409699a1d6195d8c)
 - [media/build-27](https://github.com/agit8or1/pr0tect/commit/d177d9f1717e9fceac94d41cdd127f9fffb589b7)
+
+- [dev/expanded-media-27](https://github.com/agit8or1/pr0tect/commit/e317598f0234d48b54d2ac3fe75f7b30c0331f0a)
+- [feature/os21-console-installer](https://github.com/agit8or1/pr0tect/commit/0a8c6f6ce0477e8939ba1ede43ecdbafb39981bd)
+- [fix/iso-download-rc1-guidance](https://github.com/agit8or1/pr0tect/commit/54ed9806f43d080a708df1d8fe76590da1f0729c)
+- [os/rc1-operator-workflows](https://github.com/agit8or1/pr0tect/commit/47e8991d31b945acff0c2cef0cdc2c1ff5cccb7e)
+- [codex/appliance-management-setup](https://github.com/agit8or1/pr0tect/commit/59e18c915e02c53faa78c01bf930dce2f16f5e6f)
