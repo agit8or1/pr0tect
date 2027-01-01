@@ -50,6 +50,10 @@ First increment ce39245c splits 10 workspaces into 32 task views. Run CHROMIUM=/
 - [ ] 42 Close only with evidence. Record actual blockers and unsupported capabilities. Hold RC1.
 - [ ] 43 Verify actual development ISO, checksum, independent readback, trusted update where available, notes, matrix, screenshots, upgrade and recovery instructions. No main or appliance changes.
 
+## Source-only inventory progress — January 1, 2027 UTC
+
+[Rendered inventory and navigation run 53114163574](https://github.com/agit8or1/pr0tect/actions/runs/53114163574) passed: 19 pages, 32 named panes, no duplicate IDs, offline desktop/mobile navigation and draft-preservation smoke. The inventory reported six static controls without label metadata. [Source change ed121cc](https://github.com/agit8or1/pr0tect/commit/ed121cc885bedbc5c99617b61162443f23cb52cc) supplies initial names for three dynamic action buttons and visible labels for encrypted backup, reviewed template and signed local update file inputs. [Regression 457fe94](https://github.com/agit8or1/pr0tect/commit/457fe94037a38ee818a71eb3c101d71cdc608dd6) makes missing static label metadata a test failure. [Appliance source regression 53120247179](https://github.com/agit8or1/pr0tect/actions/runs/53120247179) passed; [new rendered inventory 53120247114](https://github.com/agit8or1/pr0tect/actions/runs/53120247114) was still in progress at review. These are post-Build-38 source changes, not included in the immutable ISO. Dynamic controls, actual accessible names, screen-reader interactions, roles, RPCs, and real installed workflow acceptance remain open. No RC1 requirement is closed on this evidence.
+
 ## Scenario coverage
 
 1–10 Install, management-only, add second NIC, DHCP WAN, static WAN, VLAN, isolated guest, DHCP/DNS, rule, inline alias.
