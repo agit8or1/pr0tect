@@ -2,7 +2,9 @@ name: Paired development ISO and signed update
 on:
   push:
     branches: [dev/rc1-operator-experience-33]
-    paths: [os/appliance/lab-signing.pin, os/appliance/build.sh]
+    # Unsigned development ISO version bumps must not trigger signing.
+    # Enrollment changes and explicit manual dispatch retain the full preflight.
+    paths: [os/appliance/lab-signing.pin]
   workflow_dispatch:
 concurrency:
   group: pr0tect-signed-development
