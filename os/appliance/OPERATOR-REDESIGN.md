@@ -52,7 +52,7 @@ First increment ce39245c splits 10 workspaces into 32 task views. Run CHROMIUM=/
 
 ## Safe draft review — source development, January 1, 2027
 
-Added a normalized before/after comparison with summary-only collections, technical policy output collapsed, explicit management-risk text, stale revision and telemetry gating, input preserved on conflict/offline, and explicit uncertain-apply recovery. Existing server validation, revision enforcement and timed trial remain unchanged. Local JavaScript logic, syntax, duplicate ID and Python test syntax checks passed; hosted browser and actual ISO evidence remain pending. Requirements 25, 32 and 33 remain open; this is not fail-safe boot or real lockout evidence.
+Added a normalized before/after comparison with summary-only collections, technical policy output collapsed, explicit management-risk text, stale revision and telemetry gating, input preserved on conflict/offline, and explicit uncertain-apply recovery. Existing server validation, revision enforcement and timed trial remain unchanged. Local JavaScript logic, syntax, duplicate ID and Python test syntax checks passed; [Hosted source browser run 53161077648](https://github.com/agit8or1/pr0tect/actions/runs/53161077648) passed the safe-review regression, navigation and existing dashboard suites after the earlier offline wizard fixture was corrected to supply private-management scope; WAN-recovery denial was explicitly tested. Actual Build 39 ISO evidence remains pending. Requirements 25, 32 and 33 remain open; this is not fail-safe boot or real lockout evidence.
 
 ## Source-only inventory progress — January 1, 2027 UTC
 
