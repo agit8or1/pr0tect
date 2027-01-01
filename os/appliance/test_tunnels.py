@@ -167,3 +167,60 @@ class IKEKeyEnrollment(unittest.TestCase):
                 tunnels.store_ike_key(key, 'invalid')
             self.assertEqual(key.read_text(), old)
             self.assertEqual(list(key.parent.iterdir()), [key])
+
+class TunnelStartup(unittest.TestCase):
+    def test_all_credentials_checked_before_mutations(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        profile=Profiles()
+        profile.setUp()
+        with TemporaryDirectory() as directory:
+            root=Path(directory)
+            key,cert,psk=(root/name for name in ('key','cert','ike'))
+            key.touch()
+            cert.touch()
+            with patch.multiple(tunnels,KEY=key,CERT=cert,PSK=psk), \
+                 patch.object(tunnels.sp,'Popen') as process, \
+                 patch.object(tunnels,'run') as command, \
+                 patch.object(tunnels,'load_ike_config') as load, \
+                 patch.object(tunnels,'PROCS',{}) as processes:
+                for value in (None,'invalid'):
+                    if value is not None:
+                        psk.write_text(value)
+                    with self.assertRaises(ValueError):
+                        tunnels.start(profile.c)
+                    self.assertFalse(process.called or command.called or load.called)
+                    self.assertEqual(processes,{})
+                psk.write_text('ab'*32)
+                cert.unlink()
+                with self.assertRaises(ValueError):
+                    tunnels.start(profile.c)
+                self.assertFalse(process.called or command.called or load.called)
+
+    def test_readiness_requires_socket_and_live_child(self):
+        from unittest.mock import Mock, patch
+
+        child=Mock()
+        sock=Mock()
+        child.poll.return_value=None
+        sock.is_socket.side_effect=[False,True]
+        with patch.object(tunnels.time,'sleep') as sleep:
+            tunnels.wait_ike_ready(child,sock,attempts=2)
+            sleep.assert_called_once_with(.05)
+
+        child.poll.return_value=1
+        sock.reset_mock()
+        sock.is_socket.side_effect=None
+        sock.is_socket.return_value=True
+        with self.assertRaisesRegex(ValueError,'exited'):
+            tunnels.wait_ike_ready(child,sock,attempts=2)
+        sock.is_socket.assert_not_called()
+
+        child.poll.return_value=None
+        sock.is_socket.return_value=False
+        with patch.object(tunnels.time,'sleep') as sleep:
+            with self.assertRaisesRegex(ValueError,'did not become ready'):
+                tunnels.wait_ike_ready(child,sock,attempts=3)
+            self.assertEqual(sleep.call_count,3)

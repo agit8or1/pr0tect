@@ -281,8 +281,8 @@
           "id": "P08-02",
           "title": "OpenVPN and IPsec",
           "state": "partial",
-          "next": "Private temporary IKE configuration staging passed source CI; key enrollment staging hardened in source, awaiting tests. Complete wizards, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53203752642"
+          "next": "Private IKE configuration and atomic key enrollment staging passed 32-test source CI; all-engine credential preflight and bounded VICI readiness added in source, pending CI. Complete wizards, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53210554784"
         },
         {
           "id": "P08-03",

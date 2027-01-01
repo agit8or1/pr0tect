@@ -172,27 +172,46 @@ def load_ike_config(profile, local, secret, runtime_dir='/run'):
             path.unlink(missing_ok=True)
 
 
+def wait_ike_ready(process, socket_path=Path('/var/run/charon.vici'), attempts=100):
+    """Require a live child and a real VICI socket within the startup budget."""
+    for _ in range(attempts):
+        if process.poll() is not None:
+            raise ValueError('IKE daemon exited before readiness')
+        if socket_path.is_socket():
+            return
+        time.sleep(.05)
+    raise ValueError('IKE control socket did not become ready')
+
+
 def start(c):
     local=str(ip.IPv4Interface(c['wanIP']).ip)
     a=c.get('advanced',{})
+    # Validate credentials for all requested engines before starting any
+    # process or creating interfaces. Router.switch owns network rollback.
+    if 'openvpn' in a and not (KEY.is_file() and CERT.is_file()):
+        raise ValueError('Create OpenVPN certificate on console 17')
+    secret=None
+    if 'ipsec' in a:
+        if not PSK.is_file():
+            raise ValueError('Set IKE key on console 17')
+        secret=PSK.read_text(encoding='ascii')
+        if not re.fullmatch('[0-9a-fA-F]{64}',secret):
+            raise ValueError('Invalid IKE credential')
     if 'openvpn' in a:
-        if not (KEY.exists() and CERT.exists()):raise ValueError('Create OpenVPN certificate on console 17')
         PROCS['openvpn']=sp.Popen(ovpn(a['openvpn'],local),stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL)
     if 'ipsec' in a:
-        if not PSK.exists():raise ValueError('Set IKE key on console 17')
         v=a['ipsec']
         run('/usr/bin/ip','link','add','ipsec0','type','xfrm','if_id','31')
         run('/usr/bin/ip','addr','add',v['address'],'dev','ipsec0')
         run('/usr/bin/ip','link','set','ipsec0','up')
         Path('/var/run').mkdir(mode=0o700,parents=True,exist_ok=True)
         PROCS['ipsec']=sp.Popen(['/usr/lib/ipsec/charon'],stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL)
-        for _ in range(100):
-            if Path('/var/run/charon.vici').exists():break
-            time.sleep(.05)
-        load_ike_config(v, local, PSK.read_text())
+        wait_ike_ready(PROCS['ipsec'])
+        load_ike_config(v, local, secret)
     if PROCS:
         time.sleep(.25)
         if any(p.poll() is not None for p in PROCS.values()):raise ValueError('VPN daemon failed to start')
+
 
 def stop():
     for p in PROCS.values():
