@@ -1,5 +1,9 @@
 # RC1 readiness and implementation backlog
 
+## Build 42 qualification
+
+[All eight image workflows passed](appliance/BUILD-42.md). Signing continuity remains blocked. Preserve existing installations.
+
 ## Windows management compatibility — mandatory release gate
 
 Windows 10 22H2 and Windows 11 clients must be able to manage the appliance without OS security-setting changes. Support for an older client does not imply that its operating system or browser is still receiving security updates.

@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "asOf": "2027-01-01",
-  "qualifiedBuild": 41,
+  "qualifiedBuild": 42,
   "imageChecks": {
     "passed": 8,
     "total": 8,
-    "evidence": "appliance/BUILD-41.md"
+    "evidence": "appliance/BUILD-42.md"
   },
   "historicalGateway": {
     "verified": 95,
@@ -322,7 +322,7 @@
           "id": "P09-03",
           "title": "Signing continuity and authenticated upgrade/rollback",
           "state": "blocked",
-          "next": "Owner-controlled signing authority, compatible signed .p0u, positive GitHub/local A/B upgrade, retained settings/MFA and rollback. Signing deferred until RC qualification.",
+          "next": "Owner-controlled signing authority, compatible signed .p0u, positive GitHub/local A/B upgrade, retained settings/MFA and rollback. Build 42 rejects invalid signatures. Original signer unavailable. A new owner key only supports a separately provisioned trust cohort.",
           "evidence": "RC1.md"
         },
         {

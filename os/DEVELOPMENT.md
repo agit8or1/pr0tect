@@ -6,7 +6,7 @@ As of 2027-01-01 · standalone appliance · RC1 remains on hold.
 
 `█░░░░░░░░░` 18% verified by group count.
 
-**0/11 RC1 phases closed.** Build 41: [8/8 exact-image qualification checks passed](appliance/BUILD-41.md).
+**0/11 RC1 phases closed.** Build 42: [8/8 exact-image qualification checks passed](appliance/BUILD-42.md).
 
 Counts measure the checklist groups below, not engineering effort or the probability of production readiness. Verified means the narrowly named scope has exact-image evidence, not the entire phase or release. In progress means partial implementation/evidence; open means remaining engineering or testing; blocked requires a stated external prerequisite. No phase closes while any group is unverified.
 
@@ -31,7 +31,7 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 ## Current blockers
 
 - **P01-02 Windows 10/11 Schannel, Edge and Chrome from permitted routed networks:** Build 41 passed actual BIOS/UEFI authenticated HTTPS on a 1,400-byte routed TAP path with upstream PMTU feedback suppressed. Native Windows 10/11 desktop browser verification remains pending. [Evidence / scope](https://github.com/agit8or1/pr0tect/actions/runs/53182436809)
-- **P09-03 Signing continuity and authenticated upgrade/rollback:** Owner-controlled signing authority, compatible signed .p0u, positive GitHub/local A/B upgrade, retained settings/MFA and rollback. Signing deferred until RC qualification. [Evidence / scope](RC1.md)
+- **P09-03 Signing continuity and authenticated upgrade/rollback:** Owner-controlled signing authority, compatible signed .p0u, positive GitHub/local A/B upgrade, retained settings/MFA and rollback. Build 42 rejects invalid signatures. Original signer unavailable. A new owner key only supports a separately provisioned trust cohort. [Evidence / scope](RC1.md)
 - **P11-04 Physical hardware, Secure Boot and independent review:** Physical test systems, signed boot qualification, independent security assessor and artifact provenance; no self-approval. [Evidence / scope](RC1.md)
 - **P11-06 Public front-page download and tracker:** README-only PR #26 remains blocked pending independently reviewed exact historical finding disposition in draft PR #27, whose hosted scan passed. No scan bypass or self-approval. [Evidence / scope](https://github.com/agit8or1/pr0tect/pull/27)
 
@@ -117,7 +117,7 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 | --- | --- | --- | --- |
 | P09-01 Invalid update signature leaves installed slots unchanged | Verified | Maintain negative update test; this does not establish positive signed upgrades. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53189034371) |
 | P09-02 GitHub and local update workflow | In progress | Complete authenticated discovery, channels, progress, scheduling, prebackup, compatibility, notes and history; test actual success and failure. | [Link](appliance/BUILD-41.md) |
-| P09-03 Signing continuity and authenticated upgrade/rollback | Blocked | Owner-controlled signing authority, compatible signed .p0u, positive GitHub/local A/B upgrade, retained settings/MFA and rollback. Signing deferred until RC qualification. | [Link](RC1.md) |
+| P09-03 Signing continuity and authenticated upgrade/rollback | Blocked | Owner-controlled signing authority, compatible signed .p0u, positive GitHub/local A/B upgrade, retained settings/MFA and rollback. Build 42 rejects invalid signatures. Original signer unavailable. A new owner key only supports a separately provisioned trust cohort. | [Link](RC1.md) |
 | P09-04 Encrypted backups and migration | In progress | Scheduled off-device backups, full identity-aware restore, NIC remapping, pfSense/OPNsense mapping/diffs and isolated restore verification. | [Link](RC1.md) |
 | P09-05 Failsafe boot | In progress | Last-known-good A/B image/config, watchdog, bounded trials, corrupt image/power-loss tests and console rescue for BIOS/UEFI. | [Link](ROADMAP.md) |
 | P09-06 Failsafe configuration | In progress | Normalized diff, stale revision rejection, connectivity checks, timed trial, audit and power-interruption recovery without unauthorized forwarding. | [Link](ROADMAP.md) |

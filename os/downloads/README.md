@@ -16,6 +16,8 @@ Unsigned development installer; isolated disposable blank lab disks only. Not RC
 
 
 
+[Build 42 evidence](../appliance/BUILD-42.md) · [Independent readback](https://github.com/agit8or1/pr0tect/actions/runs/53203302389)
+
 [Build 41 evidence](../appliance/BUILD-41.md) · [Independent re-download](https://github.com/agit8or1/pr0tect/actions/runs/53189034419) · [Publication verification](https://github.com/agit8or1/pr0tect/actions/runs/53196003475) · [Original ISO artifact](https://github.com/agit8or1/pr0tect/actions/runs/53182436809/artifacts/18419279624) · [Original checksum artifact](https://github.com/agit8or1/pr0tect/actions/runs/53182436809/artifacts/18420280737). The original Actions artifacts require GitHub sign-in and expire April 1, 2027 UTC. Native Windows desktop acceptance remains open.
 
 ## Build 40 — previous qualified ISO, temporary authenticated download

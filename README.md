@@ -9,11 +9,11 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-**Upgrade warning.** Builds 33–41 retain an inaccessible signing authority. Keep existing installations intact. [Signing setup and release requirements](os/appliance/SIGNING.md)
+**Upgrade warning.** Builds 33–42 retain an inaccessible signing authority. Keep existing installations intact. [Signing setup and release requirements](os/appliance/SIGNING.md)
 
-**[Download pr0tect-os-41.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/pr0tect-os-41.iso)** · [SHA256SUMS-41](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/SHA256SUMS-41) · [Release and test evidence](https://github.com/agit8or1/pr0tect/releases/tag/os-build-41) · [Build 41 test results and limitations](os/appliance/BUILD-41.md) · [GitHub releases](https://github.com/agit8or1/pr0tect/releases)
+**[Download pr0tect-os-42.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-42/pr0tect-os-42.iso)** · [SHA256SUMS-42](https://github.com/agit8or1/pr0tect/releases/download/os-build-42/SHA256SUMS-42) · [Release and test evidence](https://github.com/agit8or1/pr0tect/releases/tag/os-build-42) · [Build 42 test results and limitations](os/appliance/BUILD-42.md) · [GitHub releases](https://github.com/agit8or1/pr0tect/releases)
 
-Latest qualified development ISO: Build 41 — permanent public development prerelease. Installer for disposable blank lab disks only. No in-place update from Build 33 is available. [RC1 is on hold](os/RC1-SCOPE.md).
+Latest qualified development ISO: Build 42 — permanent public development prerelease. Installer for disposable blank lab disks only. No in-place update from Build 33 is available. [RC1 is on hold](os/RC1-SCOPE.md).
 
 [Older Build 31 ISO (lab)](https://github.com/agit8or1/pr0tect/actions/runs/52999867397/artifacts/18344103505) · [Archived Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 30 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-c7f236f1ac3ae56b44d0) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
@@ -27,7 +27,7 @@ Latest qualified development ISO: Build 41 — permanent public development prer
 
 `█░░░░░░░░░`  23 in progress · 16 open · 4 blocked
 
-Build 41 development image: **8/8 exact-image checks passed**; this does not qualify RC1.
+Build 42 development image: **8/8 exact-image checks passed**; this does not qualify RC1.
 
 [Full task list, progress and release blockers](os/DEVELOPMENT.md) · [Release gates](os/RC1.md) · [Latest ISO and checksum](os/downloads/README.md)
 
@@ -37,13 +37,13 @@ Build 41 development image: **8/8 exact-image checks passed**; this does not qua
 
 *Actual Build 37 installed lab VM browser screenshot. [Threat intelligence and source health](docs/images/os/intelligence-37.png) · [Mobile Threat intelligence](docs/images/os/mobile-intelligence-37.png). Unavailable providers are explicitly marked, and the separate workstation collector is not packaged into this ISO.*
 
-## Latest qualified development ISO — Build 41
+## Latest qualified development ISO — Build 42
 
-**[Download pr0tect-os-41.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/pr0tect-os-41.iso)** · [SHA256SUMS-41](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/SHA256SUMS-41) · [Permanent prerelease](https://github.com/agit8or1/pr0tect/releases/tag/os-build-41)
+**[Download pr0tect-os-42.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-42/pr0tect-os-42.iso)** · [SHA256SUMS-42](https://github.com/agit8or1/pr0tect/releases/download/os-build-42/SHA256SUMS-42) · [Permanent prerelease](https://github.com/agit8or1/pr0tect/releases/tag/os-build-42)
 
-Size: 1,113,587,712 bytes (1062.0 MiB). SHA-256: `a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b`. All eight exact-image qualification workflows passed. [Independent re-download](https://github.com/agit8or1/pr0tect/actions/runs/53189034419) verified embedded source and inherited trust; [publication](https://github.com/agit8or1/pr0tect/actions/runs/53196003475) verified both permanent release assets. [Original ISO artifact](https://github.com/agit8or1/pr0tect/actions/runs/53182436809/artifacts/18419279624) and [checksum artifact](https://github.com/agit8or1/pr0tect/actions/runs/53182436809/artifacts/18420280737) require GitHub sign-in and expire April 1, 2027 UTC. Unsigned development installer for **isolated disposable blank lab disks only**. No compatible signed .p0u; preserve existing installations. Not RC1 or production.
+Size: 1,113,653,248 bytes. SHA-256: `f7b1dd01b98340193a0a1066c7725b3230ff3c94f06ef49a9bb58929b096c4db`. All eight exact-image workflows passed. [Independent readback](https://github.com/agit8or1/pr0tect/actions/runs/53203302389) · [Publication](https://github.com/agit8or1/pr0tect/actions/runs/53204195657). Unsigned installer for isolated blank lab disks only. Do not reinstall to recover signing.
 
-[Exact source and test evidence](os/appliance/BUILD-41.md). Both BIOS and non-Secure-Boot UEFI passed actual installation, disk readback, authenticated TLS 1.2/1.3, obsolete/CBC-only rejection, desktop/mobile Chromium and routed HTTPS over a 1,400-byte path with upstream PMTU feedback suppressed. Dual-NIC, firewall/NAT/blacklist, default VGA, invalid signature, report lifecycle and disk safety passed separately. Native Windows 10/11 desktop evidence remains open.
+[Exact source and test evidence](os/appliance/BUILD-42.md). Both BIOS and non-Secure-Boot UEFI passed actual installation, disk readback, authenticated TLS 1.2/1.3, obsolete/CBC-only rejection, desktop/mobile Chromium and routed HTTPS over a 1,400-byte path with upstream PMTU feedback suppressed. Dual-NIC, firewall/NAT/blacklist, default VGA, invalid signature, report lifecycle and disk safety passed separately. Native Windows 10/11 desktop evidence remains open.
 
 ## Build 40 — previous qualified development ISO
 
