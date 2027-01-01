@@ -9,7 +9,7 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-**[Download latest verified development ISO](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/downloads/README.md)** · [GitHub releases](https://github.com/agit8or1/pr0tect/releases) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+**[Download latest verified development ISO](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/downloads/README.md)** · [GitHub releases](https://github.com/agit8or1/pr0tect/releases) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · **[Development tasks and live progress](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/os/DEVELOPMENT.md)** · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
