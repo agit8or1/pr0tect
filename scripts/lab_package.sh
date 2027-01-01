@@ -88,3 +88,74 @@ def install():
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
         raise SystemExit('The demo needs a private directory owned by the current user.')
     launcher = ROOT / 'start'
+    if launcher.exists() and not launcher.is_symlink():
+        raise SystemExit('An unrelated launcher already exists. No files changed.')
+    lock = os.open(ROOT, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    key = REVISION[:14] + '-py' + platform.python_version()
+    release = ROOT / key
+    app = release / 'app'
+    env = release / 'env'
+    python = env / 'bin' / 'python'
+    if release.is_symlink():
+        raise SystemExit('Unexpected release link.')
+    if release.exists():
+        verify(app)
+        if not (release / 'run').is_file() or not python.is_file():
+            raise SystemExit('Incomplete installation. Move the affected build aside and retry.')
+        print('Verified the existing build. Starting now.', flush=True)
+    else:
+        release.mkdir(mode=0o700)
+        try:
+            with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+                archive = os.environ.get('PR0TECT_DEMO_ARCHIVE')
+                if not archive:
+                    archive = str(Path(tmp) / 'source.zip')
+                    print('[1/3] Downloading the pinned build…', flush=True)
+                    subprocess.run(['curl', '-qfsSL', '--proto', '=https', '--proto-redir', '=https',
+                                    '--retry', '2', '--max-time', '120', '-o', archive, SOURCE], check=True)
+                unpack(archive, app)
+            print('[2/3] Installing packages in a private Python environment…', flush=True)
+            subprocess.run([sys.executable, '-I', '-m', 'venv', str(env)], check=True)
+            subprocess.run([str(python), '-I', '-m', 'pip', '--disable-pip-version-check', 'install',
+                            '--only-binary=:all:', '-q', '-r', str(app / 'requirements.txt')], check=True)
+            print('[3/3] Testing the proxy, certificate and origin…', flush=True)
+            subprocess.run([str(python), '-EsB', '-m', 'pr0tect', 'gateway-demo'],
+                           stdout=subprocess.DEVNULL, cwd=app, timeout=60, check=True)
+            run = release / 'run'
+            run.write_text("""#!/usr/bin/env bash
+set -eu
+umask 077
+dir="$(dirname "$(readlink -f "$0")")"
+cd "$dir/app"
+exec "$dir/env/bin/python" -EsB -m pr0tect dashboard "$@"
+""")
+            run.chmod(0o700)
+        except BaseException:
+            shutil.rmtree(release)
+            raise
+    metadata = release / 'build.json'
+    if not metadata.exists():
+        with metadata.open('x') as out:
+            json.dump(dict(revision=REVISION, package_sha256=EXPECTED), out)
+    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+        link = Path(tmp) / 'start'
+        link.symlink_to(release / 'run')
+        os.replace(link, launcher)
+
+
+try:
+    install()
+except (OSError, subprocess.SubprocessError) as error:
+    raise SystemExit('Installation stopped: ' + str(error)) from None
+PY
+    if [[ "${PR0TECT_INSTALL_ONLY:-}" == 1 ]]; then
+        exit 0
+    fi
+    local args=()
+    if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" && -z "${SSH_CONNECTION:-}" ]]; then
+        args+=(--open)
+    fi
+    exec "$HOME/.local/share/pr0tect-demo/start" "${args[@]}"
+)
+pr0tect_install_demo
