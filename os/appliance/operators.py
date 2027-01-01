@@ -125,6 +125,13 @@ def dispatch(net, alerts, actor, role, request, writable, deadline):
         raise ValueError('Read-only session')
     if op=='threat_lookup':
         return threat.lookup(request['config'])
+    if op=='threat_report_import':
+        if net.until:
+            raise ValueError('Resolve the active configuration trial first')
+        threat.import_report(request['config'])
+        alerts.event(actor+' imported workstation intelligence metadata (reference only)')
+        request={'op':'state'}
+        op='state'
     if op in ('preferences', 'account', 'ack'):
         data = request['config']
         if op == 'preferences':
@@ -149,3 +156,4 @@ def dispatch(net, alerts, actor, role, request, writable, deadline):
                       incidents=alerts.sample(result, prefs['memory']))
     result['role'] = role
     return result
+
