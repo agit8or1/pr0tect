@@ -10,9 +10,41 @@ META=Path('/data/catalog/threat.json')
 CVE=re.compile(r'CVE-[0-9]{4}-[0-9]{4,19}')
 def status():
     try:
-        return json.loads(META.read_text())
-    except (OSError,ValueError):
-        return {'state':'Not installed'}
+        with META.open('rb') as source:
+            raw=source.read(16385)
+        if len(raw)>16384:
+            raise ValueError('Oversized catalog metadata')
+        meta=json.loads(raw)
+        if not isinstance(meta,dict):
+            raise ValueError('Invalid catalog metadata')
+    except (OSError,ValueError,RecursionError):
+        meta={}
+    installed=False
+    if DB.is_file():
+        try:
+            with sqlite3.connect(DB.resolve().as_uri()+'?mode=ro&immutable=1',uri=True,timeout=.5) as conn:
+                names={row[0] for row in conn.execute("SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('cve','kev')")}
+                installed=names=={'cve','kev'}
+        except (OSError,sqlite3.Error):
+            pass
+    def source(name,category,count_key,date_key,hash_key):
+        count=meta.get(count_key)
+        if type(count) is not int or count<0:count=None
+        published=meta.get(date_key)
+        if not isinstance(published,str) or len(published)>50:published=None
+        digest=meta.get(hash_key)
+        if not isinstance(digest,str) or not re.fullmatch(r'[a-f0-9]{64}',digest):digest=None
+        available=installed and count is not None and published is not None and digest is not None
+        return dict(name=name,category=category,mode='offline snapshot',
+                    state='Installed' if available else 'Unavailable',
+                    count=count if available else None,published=published if available else None,
+                    sha256=digest if available else None,lastSync=None)
+    sources=[source('NVD','Vulnerabilities','nvdCount','nvdModified','nvdSHA256'),
+             source('CISA KEV','Known exploitation','kevCount','kevReleased','kevSHA256')]
+    # The upstream publication timestamp is not a successful appliance sync.
+    # Keep legacy counts, while distinguishing missing snapshot files from empty catalogs.
+    result={k:meta[k] for k in ('nvdYear','nvdCount','nvdModified','kevCount','kevReleased') if k in meta} if all(s['state']=='Installed' for s in sources) else {}
+    return dict(result,state='Installed' if all(s['state']=='Installed' for s in sources) else 'Unavailable',sources=sources,automaticSync=False)
 
 def lookup(value,db=DB):
     if not isinstance(value,str) or not CVE.fullmatch(value):
@@ -40,3 +72,4 @@ def lookup(value,db=DB):
         item=json.loads(kev[0])
         result['kev']={k:str(item.get(k,''))[:400] for k in ('vendorProject','product','vulnerabilityName','dateAdded','requiredAction','dueDate')}
     return result
+
