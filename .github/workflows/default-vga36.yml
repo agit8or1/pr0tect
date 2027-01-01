@@ -1,0 +1,166 @@
+name: Build 36 default VGA operator acceptance
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/default-vga36.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  default-vga:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - name: Install isolated graphical VM test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf python3-pil tesseract-ocr tesseract-ocr-eng
+      - name: Download and verify the previously published exact ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/vga36"
+          cd "$RUNNER_TEMP/vga36"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18365023247/zip" > download
+          python3 - <<'PY'
+          import shutil,zipfile
+          from pathlib import Path
+          if zipfile.is_zipfile('download'):
+              with zipfile.ZipFile('download') as z:
+                  assert z.namelist()==['pr0tect-os-36.iso']
+                  assert z.infolist()[0].file_size==689242112
+                  with z.open('pr0tect-os-36.iso') as src,open('pr0tect-os-36.iso','xb') as out:
+                      shutil.copyfileobj(src,out)
+              Path('download').unlink()
+          else:
+              shutil.move('download','pr0tect-os-36.iso')
+          assert Path('pr0tect-os-36.iso').stat().st_size==689242112
+          PY
+          echo '2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08  pr0tect-os-36.iso' | sha256sum -c -
+      - name: Default local keyboard install and console test
+        env:
+          MODE: ${{ matrix.firmware }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/vga36"
+          /usr/bin/python3 - <<'PY'
+          """End-to-end default graphical keyboard path, isolated disposable VM."""
+          import hashlib,json,os,re,secrets,shutil,socket,string,subprocess as sp,time
+          from pathlib import Path
+          from PIL import Image
+          mode=os.environ['MODE']
+          assert mode in ('bios','uefi')
+          iso=Path('pr0tect-os-36.iso').resolve()
+          with iso.open('rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()=='2b0558d737f3c23b551e3480a7e47636ea5cec559ae684e7533f92574b8cfe08'
+          work=Path('vm').resolve();work.mkdir()
+          pw=''.join(secrets.choice(string.ascii_lowercase+string.digits) for _ in range(24))
+          disk=work/'disposable.raw'
+          with disk.open('xb') as f:f.truncate(2*1024**3)
+          port=19691
+          def qmp(cmd,args=None):
+              with socket.create_connection(('127.0.0.1',port),timeout=10) as sock:
+                  sock.settimeout(10);f=sock.makefile('rwb');f.readline()
+                  for req in [{'execute':'qmp_capabilities'},dict(execute=cmd,**({'arguments':args} if args else {}))]:
+                      f.write(json.dumps(req).encode()+b'\r\n');f.flush()
+                      while True:
+                          line=f.readline()
+                          if not line:raise RuntimeError('QMP closed unexpectedly')
+                          r=json.loads(line)
+                          if 'return' in r:break
+                          if 'error' in r:raise RuntimeError(r)
+                  return r['return']
+          def capture(label):
+              path=work/(label+'.ppm')
+              qmp('screendump',{'filename':str(path)})
+              with Image.open(path) as img:img.save(path.with_suffix('.png'))
+              path.unlink()
+              result=sp.run(['tesseract',str(path.with_suffix('.png')),'stdout'],check=True,capture_output=True,text=True,timeout=20).stdout
+              return result.lower()
+          def wait_screen(label,check,seconds=420):
+              until=time.monotonic()+seconds
+              o=''
+              while time.monotonic()<until:
+                  if vm.poll() is not None:raise RuntimeError('VM exited '+str(vm.returncode))
+                  try:
+                      o=capture(label)
+                      if check(o):print('PASS',mode,'screen',label,flush=True);return o
+                  except (OSError,RuntimeError): pass
+                  time.sleep(3)
+              raise RuntimeError('Screen timeout: '+label+' '+o)
+          def key(code):
+              qmp('send-key',{'keys':[{'type':'qcode','data':code}],'hold-time':60});time.sleep(.12)
+          def enter(value=''):
+              for c in value:key('spc' if c==' ' else c)
+              key('ret')
+          args=['qemu-system-x86_64','-machine',('q35' if mode=='uefi' else 'pc')+',accel=tcg','-cpu','max','-m','2048','-smp','2','-display','none','-vga','std','-serial','file:'+str(work/'serial.log'),'-monitor','none','-qmp',f'tcp:127.0.0.1:{port},server=on,wait=off','-L','/usr/share/qemu','-no-reboot','-drive',f'if=virtio,format=raw,file={disk}','-netdev','user,id=lan,restrict=on','-device','virtio-net-pci,netdev=lan,mac=52:54:00:36:12:34,romfile=']
+          if mode=='uefi':
+              shutil.copyfile('/usr/share/OVMF/OVMF_VARS_4M.fd',work/'vars.fd')
+              args+=['-drive','if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd','-drive',f'if=pflash,format=raw,file={work/"vars.fd"}']
+          for install in (True,False):
+              vm=sp.Popen(args+(['-cdrom',str(iso),'-boot','d'] if install else []),stdout=sp.DEVNULL,stderr=sp.PIPE)
+              try:
+                  if install:
+                      # No boot menu key input: let the default local entry run.
+                      wait_screen('review',lambda o:'proceed with installation' in o and 'verified' in o)
+                      enter('y')
+                      wait_screen('complete',lambda o:'installation verified' in o and 'press enter' in o)
+                      enter();assert vm.wait(timeout=60)==0
+                      print('PASS',mode,'default VGA optical install and verified readback',flush=True)
+                  else:
+                      wait_screen('enrollment',lambda o:'administrator' in o and 'new pass' in o)
+                      enter(pw)
+                      wait_screen('confirm',lambda o:'confirm pass' in o)
+                      enter(pw)
+                      wait_screen('login',lambda o:'pr0tect login' in o or 'protect login' in o)
+                      enter('admin')
+                      wait_screen('password',lambda o:bool(re.search(r'password\s*:',o)))
+                      enter(pw)
+                      menu=lambda o:bool(re.search(r'select option:\s*_*\s*$',o)) and 'guided network setup' in o
+                      wait_screen('menu',lambda o:menu(o) and 'build 36' in o and '1 adapter' in o)
+                      # Number selection must work from VGA keyboard; inspect hardware.
+                      enter('1')
+                      wait_screen('hardware',lambda o:'detected controllers' in o and 'press enter' in o and '52:54:00:36:12:34' in o)
+                      enter()
+                      wait_screen('menu-return',lambda o:'select option' in o and 'guided network setup' in o)
+                      # Default suggestion 9, one up = restart (8); do not execute.
+                      key('up')
+                      wait_screen('arrow-selection',lambda o:bool(re.search(r'select option:\s*8\s+restart',o)))
+                      key('esc');enter('9')
+                      wait_screen('management-wizard',lambda o:'private management' in o and 'management / lan' in o)
+                      enter('q')
+                      wait_screen('cancel-pause',lambda o:'press enter to return to the menu' in o)
+                      enter()
+                      wait_screen('cancelled',menu)
+                      enter()
+                      time.sleep(3)
+                      wait_screen('empty-enter',menu)
+                      enter('4')
+                      wait_screen('shutdown-confirm',lambda o:'power off this appliance' in o)
+                      enter('y')
+                      wait_screen('shutdown',lambda o:'press enter to power off' in o)
+                      enter();assert vm.wait(timeout=60)==0
+                      print('PASS',mode,'VGA enrollment, same-password login, hardware inventory, key navigation, cancelled setup and shutdown',flush=True)
+              finally:
+                  if vm.poll() is None:vm.terminate();vm.wait(timeout=15)
+          PY
+      - name: Preserve non-secret VGA checkpoints after successful test
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: build36-vga-${{ matrix.firmware }}
+          path: |
+            ${{ runner.temp }}/vga36/vm/review.png
+            ${{ runner.temp }}/vga36/vm/complete.png
+            ${{ runner.temp }}/vga36/vm/menu.png
+            ${{ runner.temp }}/vga36/vm/hardware.png
+            ${{ runner.temp }}/vga36/vm/arrow-selection.png
+            ${{ runner.temp }}/vga36/vm/management-wizard.png
+          if-no-files-found: error
+          retention-days: 30
