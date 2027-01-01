@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "build": 38,
+  "source": "0d8c46d5a04f92911ec3c2af81713966461eacaa",
+  "iso": {
+    "artifact": 18383704509,
+    "size": 922943488,
+    "sha256": "aef172fc453cf57f6dde7934d569380051bf0a902248e22968a8bbd944ff016d"
+  },
+  "checksum": {
+    "artifact": 18384266630,
+    "size": 84,
+    "sha256": "f1f3ac7fe25269552e662aab57daf175ba0f20ac27170a1a33a64706021fa80e"
+  },
+  "checks": [
+    {
+      "id": 53092963876,
+      "name": "Build 38 unsigned development ISO",
+      "source": "0d8c46d5a04f92911ec3c2af81713966461eacaa"
+    },
+    {
+      "id": 53101485393,
+      "name": "Independent Build 38 GitHub readback",
+      "source": "d772a4de42681a83adfb74c90e0d8cd6b9223e5e"
+    },
+    {
+      "id": 53101569439,
+      "name": "Build 38 dual-NIC network lifecycle",
+      "source": "a360795d1c6e8800a61df067917968ea15c451ff"
+    },
+    {
+      "id": 53101573258,
+      "name": "Build 38 real firewall and blacklist traffic",
+      "source": "7029d3344f1ffb186daba7b6e4f3c1bc2ad036f4"
+    },
+    {
+      "id": 53107734689,
+      "name": "Build 38 default local VGA console",
+      "source": "20ac266314425b26e2d238f72d0ddd1dab6427c7"
+    },
+    {
+      "id": 53101582489,
+      "name": "Build 38 invalid update signature rejection",
+      "source": "eb07725313b0d3189a88ac3aea90a88add1cfc36"
+    },
+    {
+      "id": 53101888664,
+      "name": "Build 38 installed source report lifecycle",
+      "source": "049b7acce1b5f86c7ecc997fdf8d22d41839dea4"
+    },
+    {
+      "id": 53102033004,
+      "name": "Build 38 installer disk safety acceptance",
+      "source": "9a00aeafbbaa687e9cb6bfb7ccf790115ee74fe3"
+    }
+  ]
+}
