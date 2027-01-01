@@ -1,6 +1,9 @@
 import threat
 """Named console identities and appliance preferences. Single writer in control.py."""
 import base64
+import functools
+import hashlib
+import subprocess
 import hmac
 import json
 import os
@@ -119,6 +122,20 @@ def manage(actor, request, writable):
     save(USERS, records, writable)
 
 
+@functools.lru_cache(maxsize=1)
+def update_trust():
+    # Read-only identifier of the exact installed public key. This says nothing
+    # about possession of the corresponding signing key or channel availability.
+    try:
+        der=subprocess.check_output(['openssl','pkey','-pubin','-in','/trust.pem','-outform','DER'],
+                                    stderr=subprocess.DEVNULL,timeout=3)
+        if not 16<=len(der)<=4096:
+            raise ValueError('Unexpected key length')
+        return dict(state='Installed public key',sha256=hashlib.sha256(der).hexdigest())
+    except (OSError,ValueError,subprocess.SubprocessError):
+        return dict(state='Unavailable',sha256=None)
+
+
 def dispatch(net, alerts, actor, role, request, writable, deadline):
     op = request['op']
     if role not in ('admin', 'viewer') or role == 'viewer' and op != 'state':
@@ -151,7 +168,7 @@ def dispatch(net, alerts, actor, role, request, writable, deadline):
             alerts.event(actor + ' · ' + op)
     if 'nics' in result:
         prefs = settings()
-        result.update(operator=actor, preferences=prefs, accounts=directory() if role == 'admin' else [],
+        result.update(operator=actor, preferences=prefs, updateTrust=update_trust(), accounts=directory() if role == 'admin' else [],
                       expires=max(0, int(deadline - time.monotonic())),
                       incidents=alerts.sample(result, prefs['memory']))
     result['role'] = role
