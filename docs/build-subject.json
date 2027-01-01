@@ -55,7 +55,7 @@
     "pr0tect/paired.py": "871fdff9c22cc7e13b56bea310e72fd1ee8db4a0e33573307ffa02f1aa837f73",
     "pr0tect/persistent_lab.py": "cd6967677b229c7eaf03d8e1912a7b672af1f04bca7298066416f2adf39b97e9",
     "pr0tect/policy.py": "a735a46f1759cde0497e904acb4cc43977d7faacdce52cf8ab7faa664688c55a",
-    "pr0tect/pool.py": "07e54b293174563e8db893f071e7db7c93ea7fe00d7d10f85f4babd4266019bc",
+    "pr0tect/pool.py": "22f7ca346ad974e2ff4ef894c1f860d76b83a590b64c9b74b653ef61c5c16991",
     "pr0tect/profile.py": "1bf5d6c787a4f5f7006b8b8fbc54c589466aeb4f1a2025d8a19f05151cf01359",
     "pr0tect/publisher.py": "bc0e3f4b8a876ec49d37e6b7eeffc4b4380f47bf15692ba351951a6856a611af",
     "pr0tect/rd_gateway_lab.py": "aac799034c1acad18fb1410afed9ebece7b2a5977e03e85893efdf2c1eb64bc7",
@@ -114,7 +114,7 @@
     "pr0tect/worker.py": "e4133dfe83d11750445747ead388aa24454d0620e0a8f45a432c10554373f04b",
     "requirements.txt": "097bc2eeb1f820f1947a032560581af430d2b6519cb6792e3f989fbbdfeb2a82"
   },
-  "package_sha256": "4bcf37720371b110576f01fb5879fa6ccf4db7dd2b1df8dd77a85753e2c7c222",
+  "package_sha256": "5d63f4be9c13683f5ab760cf0918d6f50fc7cf1eed6d100e49a8e23fca6ded45",
   "project": "agit8or1/pr0tect",
   "requirements": {
     "cryptography": "50.0.0",
@@ -124,6 +124,6 @@
     "hyperframe": "6.1.0",
     "qrcode": "8.2"
   },
-  "revision": "e35d0bf65ce7bb640fa542ca3283e9c5e6dfa5c4",
+  "revision": "172e1e8fadfe4d3fa7ab5aa959b4a9f3422a005b",
   "schema": "pr0tect-reviewed-build-v1"
 }
