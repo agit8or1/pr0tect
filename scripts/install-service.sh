@@ -52,8 +52,8 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 --retry 2 \
- https://raw.githubusercontent.com/agit8or1/pr0tect/4d826f82e0f3ea08923fcec1c2fc3f161bda0702/scripts/lab_package.sh -o "$tmp/package"
-echo 'be3589a92ff6f5761a6fa33e90fe74025cfdc07d55d47429427e2c5d525bb4e7  '"$tmp/package" | sha256sum -c -
+ https://raw.githubusercontent.com/agit8or1/pr0tect/714575a6cb71378516426263b6e9fca14f4ce8ad/scripts/lab_package.sh -o "$tmp/package"
+echo 'ec6189d2313371c2b8ea78d3d080d0e0ed95dfa30e45b2424328cbfbeb60fdd7  '"$tmp/package" | sha256sum -c -
 if ((repair)); then
     old=$(runuser -u pr0tect -- readlink -f "$home/.local/share/pr0tect-demo/start")
     [[ $old == "$home"/.local/share/pr0tect-demo/*/run ]] || die 'Unexpected prior launcher.'
