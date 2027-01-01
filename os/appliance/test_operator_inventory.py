@@ -66,3 +66,6 @@ if __name__ == '__main__':
     print('PASS navigation inventory:', len(data['pages']), 'pages,',
           sum(len(row['panes']) for row in data['pages']), 'named panes; no duplicate IDs')
     print('Controls needing label review:', data['unlabelledControls'])
+    missing = [(row['key'], c['tag'], c['id']) for row in data['pages']
+               for c in row['controls'] if not c['label'] and not c['labelledBy']]
+    assert not missing, f'Static controls missing accessible label metadata: {missing}'
