@@ -75,6 +75,7 @@ class Dashboard(LocalHTTP):
         self.intel = None
         self.updates = None
         self.software = None
+        self.restart_service = None
         self.web = None
         self.service_plan = None
         self.community = None
@@ -251,13 +252,21 @@ class Dashboard(LocalHTTP):
             items.append(health(upstream, now))
         return sorted(items + assets(gateway.inventory), key=lambda x: x['expires'])
 
+    def software_status(self):
+        return dict(self.software.status(), ui_restart=bool(self.restart_service and self.authorization))
+
+    def schedule_restart(self):
+        # Allow the control response to leave before the normal shutdown path
+        # drains listeners. systemd's existing Restart=always starts the trial.
+        asyncio.get_running_loop().call_later(2, self.restart_service)
+
     def snapshot(self):
         cert = self.gateway.tls.status()
         policy = self.gateway.inventory.show('portal', self.gateway.monitor.revision, policy=True)
         allowed = ['GET', 'HEAD', 'POST'] if self.mask & 1 else ['GET', 'HEAD']
         impact = compare_methods(self.gateway.inventory, policy, self.gateway.revision, '/preview', allowed)
         custom = [dict(id=rule_id(r), rule=r) for r in self.base.get('custom_rules', [])]
-        return dict(web=self.web.snapshot() if self.web else None, managed=bool(self.service_plan), software=self.software.status() if self.software else None,
+        return dict(web=self.web.snapshot() if self.web else None, managed=bool(self.service_plan), software=self.software_status() if self.software else None,
                     services=self.services.snapshot() if self.services else None,
                     signedFeeds=offline.status(self.gateway.inventory),
                     profileRevision=self.gateway.revision, custom=custom, customLimit=MAX_RULES, controls=self.gateway.traffic.counts(), runs=list(self.runs), host=HOST, origin=ORIGIN, tenant='Atlas', methodImpact=impact,
@@ -304,11 +313,24 @@ class Dashboard(LocalHTTP):
                 raise Refused(400) from None
             return 'application/json', json.dumps(result).encode()
         if self.software and head.target in (b'/api/software/check', b'/api/software/previous',
-                                             b'/api/software/install', b'/api/software/rollback'):
+                                             b'/api/software/install', b'/api/software/rollback', b'/api/software/restart'):
             code = values(head.headers, b'x-pr0tect-code')
             if len(code) > 1:
                 raise Refused(400)
             operation = head.target.split(b'/')[-1].decode()
+            browser = bool(self.restart_service and self.authorization)
+            options = {}
+            if browser:
+                from .management import session_key
+                key = session_key(head.headers)
+                if key is None:
+                    raise Refused(403)
+                options['browser_session'] = key
+            if operation == 'restart':
+                if not browser or self.software.lock.locked() or self.software.next_launch()['state'] != 'staged':
+                    raise Refused(409)
+                self.schedule_restart()
+                return 'application/json', json.dumps(dict(state='restarting', software=self.software_status())).encode()
             if self.web and operation in ('install', 'rollback'):
                 # Hold the route edit lock across selection so the compatibility
                 # check cannot race a saved policy change.
@@ -316,9 +338,14 @@ class Dashboard(LocalHTTP):
                     result = await self.software.request(operation, code[0] if code else b'',
                                                          requires_screen=self.web.requires_screen(),
                                                          requires_pause=self.web.requires_pause(),
-                                                         requires_probe_path=self.web.requires_probe_path())
+                                                         requires_probe_path=self.web.requires_probe_path(), **options)
             else:
-                result = await self.software.request(operation, code[0] if code else b'')
+                result = await self.software.request(operation, code[0] if code else b'', **options)
+            if 'software' in result:
+                result['software']['ui_restart'] = browser
+            if browser and operation in ('install', 'rollback') and result.get('state') == 'restart' and result.get('revision'):
+                self.schedule_restart()
+                result['state'] = 'restarting'
             return 'application/json', json.dumps(result).encode()
         if self.updates and head.target in (b'/api/updates/preview', b'/api/updates/confirm', b'/api/updates/recovery'):
             if head.target.endswith(b'/preview'):
@@ -437,6 +464,8 @@ async def launch(state, inventory, args):
         else:
             print(f'\n  pr0tect demo   {url}\n  Local session only. Press Ctrl+C to stop.\n', flush=True)
         stop = asyncio.Event()
+        if os.environ.get('PR0TECT_SYSTEMD') == '1':
+            dashboard.restart_service = stop.set
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
             loop.add_signal_handler(sig, stop.set)

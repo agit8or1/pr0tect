@@ -224,6 +224,24 @@ class Updates(unittest.TestCase):
         self.run_test.assert_not_called()
         self.assertEqual(self.link.resolve(), self.base / 'run')
 
+    def test_browser_confirmation_is_bound_to_particular_session(self):
+        session = b'a' * 32
+        for other in (None, b'b' * 32):
+            review = self.up.check('check', session)
+            with self.assertRaises(sw.Invalid):
+                self.up.select('install', review['ticket'].encode(), browser_session=other)
+            self.assertEqual(self.link.resolve(), self.base / 'run')
+        review = self.up.check('check', session)
+        with patch.object(sw.time, 'monotonic', return_value=float('inf')), self.assertRaises(sw.Invalid):
+            self.up.select('install', review['ticket'].encode(), browser_session=session)
+        self.run_test.assert_not_called()
+        review = self.up.check('check', session)
+        self.up.select('install', review['ticket'].encode(), browser_session=session)
+        self.assertTrue(self.up.status()['restart'])
+        with self.assertRaises(sw.Invalid):
+            self.up.select('install', review['ticket'].encode(), browser_session=session)
+        self.run_test.assert_called_once()
+
     def test_failure_preserves_working_build(self):
         for name in ('pr0tect/__main__.py', 'requirements.txt'):
             file = self.app / name

@@ -22,6 +22,12 @@ COOKIE = '__Host-pr0tect'
 FORM = Path(__file__).with_name('ui') / 'login.html'
 
 
+def session_key(headers):
+    tokens = [part.strip().split(b'=',1)[1] for value in values(headers,b'cookie')
+              for part in value.split(b';') if part.strip().startswith(COOKIE.encode()+b'=')]
+    return hashlib.sha256(tokens[0]).digest() if len(tokens) == 1 else None
+
+
 def management_address(folder):
     try:
         address = ipaddress.IPv4Address((folder / 'address').read_text(encoding='ascii').strip())
@@ -77,9 +83,7 @@ class Sessions:
         now = time.monotonic()
         self.sessions = {key: item for key, item in self.sessions.items()
                          if now < min(item[2] + 28800, item[3] + security.policy.config["idle"]*60)}
-        tokens = [part.strip().split(b'=',1)[1] for value in values(head.headers,b'cookie')
-                  for part in value.split(b';') if part.strip().startswith(COOKIE.encode()+b'=')]
-        key = hashlib.sha256(tokens[0]).digest() if len(tokens) == 1 else None
+        key = session_key(head.headers)
         if head.target == b'/setup' and head.method == b'GET':
             with closing(operators.connect(self.db)) as db:
                 if not enrollment.occupied(db):

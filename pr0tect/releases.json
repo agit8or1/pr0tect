@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.16",
+      "date": "2027-01-01",
+      "title": "Update and restart from the management dashboard",
+      "changes": [
+        "Authenticated systemd administrators can review and confirm GitHub updates without a terminal code. Confirmation is specific to their signed-in session and expires after three minutes.",
+        "A verified selection requests a graceful service restart. Verify the running build after signing in again; an interrupted staging operation can be restarted explicitly from Software updates. Package, dependency and startup checks remain in place."
+      ]
+    },
+    {
       "version": "0.1.0-dev.15",
       "date": "2026-12-31",
       "title": "Check saved services after an unconfirmed start",

@@ -170,3 +170,34 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         self.app.software.request.assert_not_awaited()
         self.assertEqual((await self.call(url, 'POST', self.auth))[0], 200)
         self.app.software.request.assert_awaited_once_with('check', b'')
+
+    async def test_managed_update_restarts_only_after_verified_selection(self):
+        from unittest.mock import AsyncMock, Mock
+        from pr0tect.management import COOKIE, session_key
+        self.app.authorization = Mock(guard=AsyncMock(return_value=None))
+        self.app.restart_service = Mock()
+        self.app.schedule_restart = Mock()
+        self.app.software = Mock()
+        self.app.software.lock.locked.return_value = False
+        self.app.software.next_launch.return_value = {'state': 'running'}
+        self.app.software.status.return_value = {'restart': False}
+        self.app.software.request = AsyncMock(return_value={'state': 'review', 'ticket': 'a'*12})
+        headers = dict(self.auth, Cookie=COOKIE+'=fixture')
+        self.assertEqual((await self.call('/api/software/check', 'POST', self.auth))[0], 403)
+        self.assertEqual((await self.call('/api/software/check', 'POST', headers))[0], 200)
+        self.app.software.request.assert_awaited_once_with('check', b'', browser_session=session_key([(b'cookie', headers['Cookie'].encode())]))
+        self.app.schedule_restart.assert_not_called()
+        headers['X-Pr0tect-Code'] = 'a'*12
+        self.app.software.request.return_value = {'state': 'error'}
+        await self.call('/api/software/install', 'POST', headers)
+        self.app.schedule_restart.assert_not_called()
+        self.app.software.request.return_value = {'state': 'restart', 'revision': 'b'*40, 'software': {}}
+        status, _, data = await self.call('/api/software/install', 'POST', headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data)['state'], 'restarting')
+        self.app.schedule_restart.assert_called_once()
+        self.app.schedule_restart.reset_mock()
+        self.assertEqual((await self.call('/api/software/restart', 'POST', headers))[0], 409)
+        self.app.software.next_launch.return_value = {'state': 'staged'}
+        self.assertEqual((await self.call('/api/software/restart', 'POST', headers))[0], 200)
+        self.app.schedule_restart.assert_called_once()

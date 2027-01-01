@@ -286,7 +286,7 @@ class Software:
                     rollback=rollback['revision'] if rollback else None,
                     restart=next_launch['state'] == 'staged')
 
-    def check(self, action):
+    def check(self, action, browser_session=None):
         self.review = None
         launch = self.next_launch()
         if launch['state'] != 'running':
@@ -329,16 +329,21 @@ class Software:
                 raise UpdateError('The rollback build is unavailable. Keep the current service running and inspect the private package storage.') from None
         code = secrets.token_hex(6)
         operation = 'install' if action == 'check' else 'rollback'
-        self.review = (operation, target, code, time.monotonic() + 180)
-        print(f"pr0tect {operation} {target['revision']} · one-time code {code}", flush=True)
-        return dict(state='review', operation=operation, **target)
+        self.review = (operation, target, code, time.monotonic() + 180, browser_session)
+        result = dict(state='review', operation=operation, **target)
+        if browser_session is None:
+            print(f"pr0tect {operation} {target['revision']} · one-time code {code}", flush=True)
+        else:
+            result['ticket'] = code
+        return result
 
-    def select(self, operation, code, *, requires_screen=False, requires_pause=False, requires_probe_path=False):
+    def select(self, operation, code, *, requires_screen=False, requires_pause=False, requires_probe_path=False,
+               browser_session=None):
         import fcntl
         review, self.review = self.review, None
         if not (review and operation == review[0] and time.monotonic() < review[3]
-                and hmac.compare_digest(code, review[2].encode())):
-            raise UpdateError('Review expired or confirmation code incorrect. Start a new review and use its terminal code within three minutes.')
+                and review[4] == browser_session and hmac.compare_digest(code, review[2].encode())):
+            raise UpdateError('Review expired or confirmation invalid. Start a new review in the same session within three minutes.')
         target = review[1]
         fd = os.open(self.root, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
         try:
@@ -399,7 +404,8 @@ class Software:
         return dict(state='restart', revision=target['revision'], history=self.history, history_error=self.history_error,
                     software=self.status())
 
-    async def request(self, action, code, *, requires_screen=False, requires_pause=False, requires_probe_path=False):
+    async def request(self, action, code, *, requires_screen=False, requires_pause=False, requires_probe_path=False,
+                      browser_session=None):
         if self.lock.locked():
             return dict(state='error', message='Another update request is running. Try again shortly.')
         try:
@@ -411,10 +417,10 @@ class Software:
                             software=self.status())
             async with self.lock:
                 if action in ('check', 'previous'):
-                    return await asyncio.to_thread(self.check, action)
+                    return await asyncio.to_thread(self.check, action, browser_session)
                 require(action in ('install', 'rollback'))
                 return await asyncio.to_thread(self.select, action, code, requires_screen=requires_screen, requires_pause=requires_pause,
-                                               requires_probe_path=requires_probe_path)
+                                               requires_probe_path=requires_probe_path, browser_session=browser_session)
         except UpdateError as exc:
             message = str(exc)
         except subprocess.SubprocessError:

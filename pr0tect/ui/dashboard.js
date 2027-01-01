@@ -437,15 +437,18 @@ function softwarePage(){
  let panel='';
  if(!s.next_launch||s.next_launch.state==='unavailable'){
   panel='<h2>Check the next-start build</h2><p>Do not restart until the launcher is available. Reload this page after correcting it. The running version is unchanged.</p>';
+ }else if(r?.state==='restarting'){
+  panel='<h2>Restart requested</h2><p role="status">The dashboard and protected services may briefly disconnect. Wait about 30 seconds, then reload and sign in. Check the running revision and service status before sending traffic.</p>';
  }else if(s.restart||r?.state==='restart'){
+  if(s.ui_restart)panel='<h2>Restart to switch builds</h2><p>A verified change is staged. Restarting briefly interrupts protected services. If the new build fails its startup trial, the preceding build remains selected.</p>'+button('software:restart','Restart now','primary');
+  else
   panel=data.managed?'<h2>Restart to switch builds</h2><p>Run <code>sudo systemctl restart pr0tect</code> and reload. For a new build, startup failure before acceptance leaves the previous build selected. Verify the running revision after restart.</p>':'<h2>Restart to switch builds</h2><p>Stop the preview with Ctrl+C, then run <code>~/.local/share/pr0tect-demo/start</code>. This discards the temporary session.</p>';
  }else if(r?.state==='review'){
   panel=`<h2>${r.operation==='install'?'Review GitHub build':'Review rollback'}</h2>
    <p>Revision <code>${esc(r.revision)}</code></p><p>Package SHA-256 <code>${esc(r.package_sha256)}</code></p>
-   <p>Confirm the revision against the one in your terminal. This runs the selected build’s gateway test and changes the next launch.</p>
+   <p>${s.ui_restart?'Confirm to verify the GitHub package and restart the service. Expect a brief interruption; sign in again after restart.':'Confirm the revision against the one in your terminal. This runs the selected build’s gateway test and changes the next launch.'}</p>
    ${data.managed?'<p>Saved indicator rules and paused services require a compatible build. Once a change is staged, adding services, pausing, resuming and selected rule edits wait until the next build starts. Mode changes and removal remain available. Check protection after restart.</p>':''}
-   ${data.managed?'<p>Read the code with <code>sudo journalctl -u pr0tect -n 10 --no-pager</code></p>':''}
-   <label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>
+   ${!s.ui_restart?(data.managed?'<p>Read the code with <code>sudo journalctl -u pr0tect -n 10 --no-pager</code></p>':'')+'<label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>':''}
    <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;
  }else if(r?.state==='busy'){
   panel='<p role="status">Checking the selected build…</p>';
@@ -467,8 +470,8 @@ async function softwareAction(key){
  if(key==='cancel'){softwareResult=null;render();return;}
  const headers={'X-Pr0tect-Session':data.token};
  if(key==='install'||key==='rollback'){
-  const code=$('buildCode')?.value.trim();
-  if(!/^[0-9a-f]{12}$/.test(code||''))return toast('Enter the 12-character code from the terminal.');
+  const code=data.software?.ui_restart?softwareResult?.ticket:$('buildCode')?.value.trim();
+  if(!/^[0-9a-f]{12}$/.test(code||''))return toast(data.software?.ui_restart?'Review expired. Check GitHub again.':'Enter the 12-character code from the terminal.');
   headers['X-Pr0tect-Code']=code;
  }
  softwareResult={state:'busy'};render();

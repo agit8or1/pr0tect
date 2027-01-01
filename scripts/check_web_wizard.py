@@ -79,6 +79,7 @@ class Wizard(fixtures.WebTests):
                 launch = builds / 'start'
                 launch.symlink_to(builds / 'running/run')
                 app.software = Software(builds / 'running')
+                app.restart_service = lambda: None  # Browser fixture never restarts its host.
                 await app.warmup()
                 await app.start(0)
                 browser = await pw.chromium.launch(
@@ -131,6 +132,14 @@ class Wizard(fixtures.WebTests):
                         await expect(page.get_by_text(label, exact=False)).to_be_visible()
                         if state=='missing':
                             await expect(page.get_by_text('Check GitHub', exact=True)).to_have_count(0)
+                        if state=='staged':
+                            await expect(page.get_by_role('button', name='Restart now')).to_be_visible()
+                    with patch.object(app.software, 'check', return_value=dict(state='review', operation='install',
+                            revision='b'*40, package_sha256='c'*64, ticket='d'*12)):
+                        await page.get_by_role('button', name='Check GitHub').click()
+                        await expect(page.get_by_role('button', name='Install update')).to_be_visible()
+                        await expect(page.locator('#buildCode')).to_have_count(0)
+                        await page.get_by_role('button', name='Cancel').click()
                     await page.locator('.navItem[data-action="about"]').click()
                     await expect(page.locator('#sheetTitle')).to_have_text('About pr0tect')
                     await page.get_by_text('Hardware and capacity', exact=True).click()
