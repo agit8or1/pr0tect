@@ -9,17 +9,80 @@
 
 **An x86-64 firewall and router operating system for legacy BIOS and UEFI appliances.**
 
-[Public Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 29 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-ed38d7367f8740d29849) · [Install](os/appliance/README.md#hardware-and-deployment) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
+**Upgrade warning.** Builds 33–41 retain an inaccessible signing authority. Keep existing installations intact. [Signing setup and release requirements](os/appliance/SIGNING.md)
+
+**[Download pr0tect-os-41.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/pr0tect-os-41.iso)** · [SHA256SUMS-41](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/SHA256SUMS-41) · [Release and test evidence](https://github.com/agit8or1/pr0tect/releases/tag/os-build-41) · [Build 41 test results and limitations](os/appliance/BUILD-41.md) · [GitHub releases](https://github.com/agit8or1/pr0tect/releases)
+
+Latest qualified development ISO: Build 41 — permanent public development prerelease. Installer for disposable blank lab disks only. No in-place update from Build 33 is available. [RC1 is on hold](os/RC1-SCOPE.md).
+
+[Older Build 31 ISO (lab)](https://github.com/agit8or1/pr0tect/actions/runs/52999867397/artifacts/18344103505) · [Archived Build 25 ISO](https://agit8or1.github.io/pr0tect/) · [Build 30 native ISO (maintainer draft)](https://github.com/agit8or1/pr0tect/releases/tag/untagged-c7f236f1ac3ae56b44d0) · [Install](os/appliance/README.md) · [Screenshots](#os-screenshots) · [Roadmap](os/ROADMAP.md) · [Test evidence](os/appliance/EVIDENCE.md) · [Security](SECURITY.md)
 
 </div>
 
-[![Development dashboard with WAN, LAN and management addressing, live interface status and traffic charts](docs/images/os/overview-25.png)](docs/images/os/overview-25.png)
+<!-- BEGIN APPLIANCE DEVELOPMENT PROGRESS -->
 
-*Build 25 development dashboard, captured from the implemented interface with simulated lab telemetry. [Interface view](docs/images/os/interfaces-25.png) · [Light theme](docs/images/os/light-21.png).*
+## Development status
+
+**RC1: 0/11 phases closed** · **10/53 tracked task groups verified** (18% by count, not effort)
+
+`█░░░░░░░░░`  23 in progress · 16 open · 4 blocked
+
+Build 41 development image: **8/8 exact-image checks passed**; this does not qualify RC1.
+
+[Full task list, progress and release blockers](os/DEVELOPMENT.md) · [Release gates](os/RC1.md) · [Latest ISO and checksum](os/downloads/README.md)
+
+<!-- END APPLIANCE DEVELOPMENT PROGRESS -->
+
+[![Build 37 actual installed network protection dashboard](docs/images/os/overview-37.png)](docs/images/os/overview-37.png)
+
+*Actual Build 37 installed lab VM browser screenshot. [Threat intelligence and source health](docs/images/os/intelligence-37.png) · [Mobile Threat intelligence](docs/images/os/mobile-intelligence-37.png). Unavailable providers are explicitly marked, and the separate workstation collector is not packaged into this ISO.*
+
+## Latest qualified development ISO — Build 41
+
+**[Download pr0tect-os-41.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/pr0tect-os-41.iso)** · [SHA256SUMS-41](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/SHA256SUMS-41) · [Permanent prerelease](https://github.com/agit8or1/pr0tect/releases/tag/os-build-41)
+
+Size: 1,113,587,712 bytes (1062.0 MiB). SHA-256: `a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b`. All eight exact-image qualification workflows passed. [Independent re-download](https://github.com/agit8or1/pr0tect/actions/runs/53189034419) verified embedded source and inherited trust; [publication](https://github.com/agit8or1/pr0tect/actions/runs/53196003475) verified both permanent release assets. [Original ISO artifact](https://github.com/agit8or1/pr0tect/actions/runs/53182436809/artifacts/18419279624) and [checksum artifact](https://github.com/agit8or1/pr0tect/actions/runs/53182436809/artifacts/18420280737) require GitHub sign-in and expire April 1, 2027 UTC. Unsigned development installer for **isolated disposable blank lab disks only**. No compatible signed .p0u; preserve existing installations. Not RC1 or production.
+
+[Exact source and test evidence](os/appliance/BUILD-41.md). Both BIOS and non-Secure-Boot UEFI passed actual installation, disk readback, authenticated TLS 1.2/1.3, obsolete/CBC-only rejection, desktop/mobile Chromium and routed HTTPS over a 1,400-byte path with upstream PMTU feedback suppressed. Dual-NIC, firewall/NAT/blacklist, default VGA, invalid signature, report lifecycle and disk safety passed separately. Native Windows 10/11 desktop evidence remains open.
+
+## Build 40 — previous qualified development ISO
+
+**[Download pr0tect-os-40.iso](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411891732)** · [SHA256SUMS-40](https://github.com/agit8or1/pr0tect/actions/runs/53162988380/artifacts/18411448564) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53164997682)
+
+Size: 1,039,859,712 bytes (991.7 MiB). SHA-256: `4d736bf839c5bb17592a3c12162095e1f4b1259f396868eab1832a48c75c87d9`. GitHub sign-in required; artifacts expire April 1, 2027 UTC. All eight exact-image qualification workflows passed. [Permanent publication](https://github.com/agit8or1/pr0tect/actions/runs/53174363745) failed at GitHub release creation (HTTP 403); no permission or signing bypass attempted. At the time of Build 40, Build 38 was the permanent public fallback. Unsigned development installer for **isolated disposable blank lab disks only**. No compatible signed .p0u; preserve existing installations. Not RC1 or production.
+
+[Exact source and test evidence](os/appliance/BUILD-40.md). Both BIOS and non-Secure-Boot UEFI passed installation, real TLS 1.2 and 1.3 HTTPS, rejection of legacy/CBC-only negotiation, desktop/mobile Chromium, dual-NIC DHCP/static rollback and cold boot, actual default-deny/NAT/blacklist traffic, VGA keyboard navigation, invalid update signature rejection, report authorization/persistence, and eight disk-safety cases. Windows 10/11 native-client testing remains an open RC1 gate. No appliance or main branch change.
+
+## Build 38 — previous permanent public development prerelease
+
+**[Download pr0tect-os-38.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/pr0tect-os-38.iso)** (922,943,488 bytes; 880.2 MiB) · [SHA256SUMS-38](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/SHA256SUMS-38) · [Independent re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/53101485393)
+
+SHA-256: `aef172fc453cf57f6dde7934d569380051bf0a902248e22968a8bbd944ff016d`. Permanent GitHub development prerelease assets; the original Actions artifacts expire April 1, 2027 UTC. Unsigned development installer, **fresh disposable blank lab disk only**. No compatible signed .p0u; do not overwrite existing installations. Not RC1 or the stable release.
+
+[Exact source and test evidence](os/appliance/BUILD-38.md). Both BIOS and non-Secure-Boot UEFI passed optical install, disk readback, authenticated HTTPS and installed desktop/mobile browser checks, default VGA keyboard flow and clean shutdown, dual-NIC DHCP/static rollback and cold boot, actual IPv4 NAT/default-deny/reputation packet receipts, invalid update signature rejection with unchanged slots, private intelligence report persistence and viewer denial, and all eight serial installer cancellation/nonblank disk safety cases. [Final VGA qualification](https://github.com/agit8or1/pr0tect/actions/runs/53107734689). The independently downloaded image matches the pinned [source 0d8c46d](https://github.com/agit8or1/pr0tect/commit/0d8c46d5a04f92911ec3c2af81713966461eacaa) and inherited trust. This is derived media, not a clean full-source rebuild. Appliance-managed feed synchronization, live GeoIP/IPS, full VPN interoperability, operator redesign and remaining RC1 gates are open. [Actual installed browser screenshots](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18384510823).
+
+**Archived Build 37:** [ISO](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18381182765) · [Checksum](https://github.com/agit8or1/pr0tect/actions/runs/53089121977/artifacts/18380669230) · [Evidence](os/appliance/BUILD-37.md).
+
+**Archived Build 36:** [ISO](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18365023247) · [Checksum](https://github.com/agit8or1/pr0tect/actions/runs/53050137440/artifacts/18364918623) · [Evidence](os/appliance/BUILD-36.md).
+
+## Build 30 guided setup
+
+[Download Build 30 from GitHub Assets](https://github.com/agit8or1/pr0tect/releases/tag/untagged-c7f236f1ac3ae56b44d0) · [Verified re-download](https://github.com/agit8or1/pr0tect/actions/runs/52880854661) · [Operator notes](os/appliance/SECURITY-30.md)
+
+Maintainer draft, 454,852,608 bytes. Select **Initial setup** for the network, DNS/DHCP and IP list wizards. Select **Help** for the searchable offline guide or console **16** for troubleshooting before browser access. The embedded disk passed a BIOS guest test for console help and routed HTTPS. 67 unit and six browser tests passed. Full installer and packet filtering qualification remain pending.
+
+## Build 29 development checkpoint
+
+**[Download the actual Build 29 ISO — maintainer draft](https://github.com/agit8or1/pr0tect/releases/tag/untagged-ed38d7367f8740d29849)** (454.8 MB; [verified GitHub re-download](https://github.com/agit8or1/pr0tect/actions/runs/52878212249)). Routed VPN HTTPS authentication and one-NIC DHCP temporary WAN recovery passed isolated guest tests. See [management setup and evidence](os/appliance/MANAGEMENT-29.md). Public Build 25 remains unchanged. Not RC1.
+
+
+## Build 28 development checkpoint
+
+**[Download the actual Build 28 ISO — maintainer draft](https://github.com/agit8or1/pr0tect/releases/tag/untagged-bdd97d30cb46fa109f80)** (454.8 MB; [verified GitHub re-download](https://github.com/agit8or1/pr0tect/actions/runs/52874062196)). Login as a repository maintainer. Not RC1; public Build 25 remains unchanged. [Build 28 evidence](os/appliance/ONBOARDING-28.md).
+
+![Build 28 console, rendered from tested serial output](docs/images/os/console-28.png)
 
 ## Install in a lab
-
-> **Maintainer lab checkpoint:** [Build 29 actual ISO attachment](https://github.com/agit8or1/pr0tect/releases/tag/untagged-ed38d7367f8740d29849) (454.8 MB, requires signed-in repository maintainer). [GitHub re-download verification](https://github.com/agit8or1/pr0tect/actions/runs/52878212249) passed. Build 29 is a development draft, not RC1 or the public default. Tested routed VPN management and temporary single-source WAN DHCP recovery; see [draft PR #22](https://github.com/agit8or1/pr0tect/pull/22) for verification and limitations.
 
 **[Download the Build 25 installer ISO](https://agit8or1.github.io/pr0tect/)** (81.1 MiB)
 

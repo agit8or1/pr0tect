@@ -36,7 +36,12 @@ static int scan(int fd, uint64_t offset, uint64_t bytes, int progress)
         if (nonzero) return 1;
         done += want;
         if (progress && done % (64 * 1024 * 1024) == 0) {
-            printf("  Checked %" PRIu64 " / %" PRIu64 " MiB\n", done >> 20, bytes >> 20);
+            unsigned pct = (unsigned)(done * 100 / bytes);
+            if (isatty(STDOUT_FILENO)) fputs("\r\033[2K", stdout);
+            printf("  Checking target  [");
+            for (unsigned i = 0; i < 20; ++i) putchar(i < pct / 5 ? '=' : '.');
+            printf("] %3u%%  %" PRIu64 " / %" PRIu64 " MiB%s", pct, done >> 20, bytes >> 20,
+                   isatty(STDOUT_FILENO) ? "" : "\n");
             fflush(stdout);
         }
     }
@@ -45,7 +50,7 @@ static int scan(int fd, uint64_t offset, uint64_t bytes, int progress)
 
 int main(int argc, char **argv)
 {
-    const uint64_t prefix = 385ULL << 20, tail = 65536;
+    const uint64_t prefix = 1281ULL << 20, tail = 65536;
     if (argc != 2) return 2;
     int fd = open(argv[1], O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) { perror("Cannot open target read-only"); return 2; }
@@ -58,13 +63,14 @@ int main(int argc, char **argv)
         /* Regular files permit safe regression testing; installer insists on a block device. */
         size = (uint64_t)st.st_size;
     } else { close(fd); return 2; }
-    if (size < (512ULL << 20) || size % 512) { close(fd); return 2; }
+    if (size < (2048ULL << 20) || size % 512) { close(fd); return 2; }
     int result = 0;
     if (!result) result = scan(fd, 0, prefix, 1);
     if (!result) result = scan(fd, size-tail, tail, 0);
     close(fd);
     if (result < 0) { fputs("  Disk read failed. No changes made.\n", stderr); return 2; }
-    if (result) { puts("  Existing data detected. No changes made."); return 1; }
-    puts("  Overwrite range and final 64 KiB are blank.");
+    if (result) { puts("\n  Existing data detected. No changes made."); return 1; }
+    if (isatty(STDOUT_FILENO)) fputs("\r\033[2K", stdout);
+    puts("  Checking target  [====================] 100%  Overwrite range and disk tail are blank.");
     return 0;
 }

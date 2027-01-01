@@ -1,0 +1,29 @@
+name: Routed management MTU regression
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths:
+      - os/appliance/ui.py
+      - os/appliance/router.py
+      - os/appliance/management_pmtu_lab.py
+      - .github/workflows/management-pmtu.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  routed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install isolated network lab tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iproute2 nftables curl
+      - name: Test exact management policy, MTU blackhole and recovery
+        working-directory: os/appliance
+        run: |
+          python3 -m unittest -v test_router test_ui
+          sudo /usr/bin/python3 management_pmtu_lab.py

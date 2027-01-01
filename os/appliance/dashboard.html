@@ -64,6 +64,10 @@ td.ok:before,#fresh.ok:before{content:'●';font-size:10px;margin-right:7px}
 #trial{position:sticky;top:8px;z-index:2}#trial .bar{margin:0}
 #notice:empty,[hidden],#wanLease:empty{display:none!important}
 #review{border-color:var(--green)}#file{margin:14px 0}
+#reviewDiff th,#reviewDiff td{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+#reviewDiff td:first-child{font-weight:650}#reviewRisk{margin:10px 0}
+#reviewBlocked{color:var(--amber);margin:8px 0}#reviewBlocked:empty{display:none}
+#review details>summary{cursor:pointer;font-weight:600;margin:12px 0}
 @media(min-width:1001px){
  body{display:grid;grid-template-columns:220px minmax(0,1fr);grid-template-rows:auto 1fr auto;min-height:100vh}
  header{grid-column:1/-1}nav{grid-row:2/4;align-self:start;position:sticky;top:0;max-height:100vh;overflow:auto;border-right:var(--border);min-height:min(100vh,100%)}
@@ -130,30 +134,338 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
  #overview .card{padding:13px;margin:0}
  #healthGrid canvas{height:94px}
 }
+dialog{color:var(--ink);background:var(--panel);border:var(--border);border-radius:16px;width:min(580px,94vw);max-height:88vh;padding:22px;overflow:auto}dialog::backdrop{background:#020818b8}dialog summary{cursor:pointer;color:var(--blue);font-weight:650}dialog details{padding:13px 0;border-bottom:var(--border)}dialog .bar{margin:12px 0}dialog label{margin:8px 0}.hintWrap{position:relative;min-width:0;padding-right:29px}.hintButton{position:absolute;right:0;top:5px;border-radius:50%;padding:0;width:25px;height:25px;min-height:0;color:var(--blue)}.hintWrap small{display:block;padding:8px;color:var(--ink);background:var(--tint);border-radius:7px}.hintWrap [hidden],.hintWrap[hidden]{display:none}#guideError{color:var(--amber)}#guideBody p{overflow-wrap:anywhere;white-space:pre-line}
+
+/* Management workspace: a quieter operator shell, strong hierarchy and
+   consistent targets; all values remain populated by the live state renderer. */
+:root{--base:#10151e;--panel:#19212d;--rail:#141b26;--field:#111923;--line:#354253;--ink:#f1f5fa;--muted:#b0bdcb;--green:#58d8bd;--blue:#9ac4fc;--tint:#1b3b3c;--amber:#f8ca84;--danger:#efa2a2}
+:root.light{--base:#f2f5f9;--panel:#fff;--rail:#f9fbfd;--field:#f4f6f9;--line:#cbd5e0;--ink:#17243a;--muted:#4f6175;--green:#087766;--blue:#245eac;--tint:#dcf0eb;--amber:#985700;--danger:#a51e31}
+body{font-size:14px;line-height:1.55}
+header{gap:20px;padding:15px 26px;min-height:76px;box-shadow:0 2px 10px #0001}
+.brand{white-space:nowrap;gap:9px;font-size:23px;letter-spacing:-.7px}.brand svg{height:30px;width:30px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+#headerInfo{min-width:0;display:flex;flex:1;gap:6px;flex-direction:column;justify-content:center}
+#identity{max-width:none;font-weight:700;color:var(--ink);font-size:14px}#headerInfo small:last-child{font-size:11px}
+#headerActions{justify-content:flex-end;gap:8px}
+#headerActions button{padding:8px 12px;font-size:13px}
+#endSession{color:var(--muted)}
+nav{padding:12px 13px 22px;border-right:var(--border);scrollbar-width:thin}
+nav small{font-size:11px;letter-spacing:.6px;color:var(--muted);padding:21px 10px 7px;text-transform:uppercase}
+nav button{border-radius:7px;min-height:39px;padding:8px 10px;gap:11px}
+nav button.active{background:var(--tint);color:var(--green);box-shadow:inset 3px 0 var(--green)}
+nav button svg{width:17px;height:17px}
+#mobileNav{display:none}
+main{padding:26px 30px 40px;max-width:1680px}
+.titlebar{border-bottom:var(--border);padding-bottom:17px;margin-bottom:20px;gap:12px}
+h1{font-size:29px;letter-spacing:-.65px;font-weight:730}h2{font-size:17px;letter-spacing:-.12px}
+article,.card{border-radius:10px;box-shadow:none;padding:19px}
+article>h2,.bar h2{font-weight:700}
+#overview .card{padding:17px 15px;margin:0}
+#metrics{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;margin:0 0 20px}
+#metrics .card small{font-size:11px;letter-spacing:.25px;display:block;text-transform:none;font-weight:650}
+#metrics .card b{font-size:21px;line-height:1.3;margin-top:9px}
+#metrics .card svg{float:none;display:block;margin-bottom:7px;width:18px;height:18px}
+#onboard{background:var(--tint);border-color:var(--green);border-left:4px solid var(--green);padding:20px}
+#onboard .bar{margin-bottom:6px}#onboard h2{font-size:19px}#onboard p{max-width:840px;color:var(--ink)}
+#networkOverview{padding:0}
+#networkOverview .bar{padding:17px 18px 0;gap:8px}
+#networkTopology{gap:12px;margin:17px 18px 18px}
+#networkTopology>div{background:var(--field);border-radius:8px;padding:16px}
+#networkTopology .nodeLabel{font-size:12px;font-weight:700}
+#networkTopology strong{font-size:16px;margin-top:5px}
+#networkTopology small{line-height:1.5}
+#routingStatus{font-weight:700;padding:5px 10px;white-space:normal}
+#routingStatus.ok{background:var(--tint);border-color:var(--green)}
+#routingStatus.warn{color:var(--amber)}
+#summaryBar{border:var(--border);background:var(--panel);padding:12px 16px;margin-bottom:20px;gap:12px}
+#summaryBar #statusLink{border:var(--border)}
+#healthGrid{gap:16px}
+#healthGrid article{border:var(--border);background:var(--panel);margin-bottom:0}
+#healthGrid article:last-child{margin-bottom:0}
+#healthGrid{margin-bottom:20px}
+#healthGrid canvas{height:120px}
+#healthGrid canvas+div{font-weight:650;font-size:12px}
+table{font-size:13px}th{font-size:11px;letter-spacing:.4px;color:var(--muted)}td,th{padding:11px 12px}
+input,select,textarea{border-color:var(--line);border-radius:7px;font-size:14px}
+button{font-weight:600;border-radius:7px;min-height:36px}
+button.primary{background:var(--green);color:#092622;box-shadow:none}
+:root.light button.primary{color:white}
+button:disabled{opacity:.55}
+.hintWrap{padding-right:38px}.hintButton{height:30px;width:30px;min-height:30px;top:3px;background:var(--field)}
+.hintWrap small{margin-top:6px;padding:10px 12px;font-size:13px;line-height:1.45}
+#guideBody{display:grid;gap:10px}#guideBody label{margin:4px 0}
+#guide .bar:last-child{margin-top:20px;padding-top:12px;border-top:var(--border)}
+#setupChecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:8px;margin:0 0 18px}
+#setupChecks p{padding:12px;border:var(--border);background:var(--field);border-radius:8px;margin:0}
+#setupChecks p.ok{background:var(--tint)}
+#notice,#trial{padding:14px 16px;border-radius:9px}
+footer{font-size:12px;padding:12px 25px;gap:8px}
+@media(min-width:1001px){
+ body{grid-template-columns:236px minmax(0,1fr);background:linear-gradient(to right,var(--rail) 0 236px,var(--base) 236px)}
+ header{position:sticky;top:0;z-index:4}
+ nav{top:76px;max-height:calc(100vh - 76px);min-height:0;padding:8px 13px 15px}
+ nav small{padding:12px 10px 5px}
+ nav button{min-height:32px;padding:5px 10px;margin:1px 0}
+}
+@media(max-width:1170px){main{padding:22px 20px}#headerActions{gap:5px}#headerActions button{padding:7px 9px}}
+@media(max-width:1000px){
+ header{position:static;align-items:center;padding:13px 16px;gap:10px}
+ #headerInfo{flex:1;align-items:flex-end;text-align:right}
+ #headerActions{flex:1 0 100%;justify-content:flex-start;flex-wrap:wrap}
+ #mobileNav{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--rail);border-bottom:var(--border)}
+ #mobileNav label{white-space:nowrap}#mobileNav select{flex:1;margin:0;max-width:none}
+ nav{padding:5px 12px;overflow-x:auto;border-right:0}
+ nav button{width:auto;min-height:38px}
+ main{padding:18px 16px 25px}
+}
+@media(max-width:650px){
+ .brand{font-size:20px;gap:6px}
+ .brand svg{width:25px;height:25px}
+ #identity{font-size:12px;overflow-wrap:anywhere}
+ #headerInfo small:last-child{font-size:10px}
+ #headerActions button{font-size:12px;padding:6px 10px}
+ h1{font-size:24px}article,.card{padding:14px}
+ .titlebar{padding-bottom:12px;margin-bottom:16px}
+ #networkTopology{grid-template-columns:1fr;margin:12px}
+ #networkTopology>div{padding:12px}
+ #metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #metrics .card{padding:13px}#metrics .card b{font-size:18px}
+ #healthGrid canvas{height:90px}
+ #onboard{padding:14px}#onboard .bar{gap:12px}
+ #summaryBar{gap:8px}
+ #networkOverview .bar{padding:13px 12px 0}
+ #healthGrid{gap:12px}
+}
+
+/* RC1 workspace: navigation search, scannable status, and operator-owned layout. */
+:root{--base:#101722;--rail:#111c2b;--panel:#182536;--field:#111c2a;--line:#304154;--ink:#f0f5fb;--muted:#a8b9cc;--green:#5adbc3;--blue:#a1c9ff;--tint:#1b403e}
+:root.light{--base:#f0f4f9;--rail:#fafcfe;--panel:#fff;--field:#f3f6fb;--line:#cbd7e4;--ink:#142539;--muted:#53677d;--green:#007b68;--blue:#245ea7;--tint:#ddf1eb}
+header{min-height:68px;gap:14px;padding:10px 24px}
+.brand{font-size:22px}#headerInfo{flex:1}#headerActions{gap:6px}
+#settingsSearch{display:flex;align-items:center;gap:9px;min-width:158px;color:var(--muted);text-align:left}
+#settingsSearch small{font-size:10px;margin-left:auto;color:var(--muted);border:var(--border);padding:1px 5px;border-radius:4px}
+#breadcrumb{font-size:12px;color:var(--muted);font-weight:550;margin:0 0 3px}
+.titlebar{padding-bottom:15px;margin-bottom:17px}
+h1{font-size:29px}nav button{font-size:13px}nav small{font-size:10px;letter-spacing:1px}
+#dashboardActions{margin:0 0 12px}
+#dashboardActions h2{margin:0}#dashboardActions small{font-size:12px}
+#dashboardWidgets{display:flex;flex-direction:column;gap:16px}
+#dashboardWidgets>div{min-width:0}#dashboardWidgets article,#dashboardWidgets #metrics,#dashboardWidgets #healthGrid{margin-bottom:0}
+#dashboardWidgets #metrics .card{background:var(--panel);border-radius:10px}
+#metrics .card b{font-size:23px}
+#healthGrid canvas{height:148px}
+#networkTopology>div{border-top:2px solid var(--line)}#networkTopology>div:has(.nodeLabel.ok){border-top-color:var(--green)}
+#settingsResults,#widgetOptions{display:grid;gap:8px;margin:12px 0}
+#settingsResults button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:13px;background:var(--field)}
+#settingsResults button span{flex:1}#settingsResults button small{font-size:11px}
+#widgetOptions .widgetRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;border:var(--border);padding:9px;border-radius:8px}
+#widgetOptions label{color:var(--ink);display:flex;gap:9px;align-items:center}
+#widgetOptions button{min-width:35px;padding:5px 9px}
+#setupStepList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 18px}
+#setupStepList button{white-space:normal;text-align:left;font-size:12px;line-height:1.3;padding:12px}
+#setupStepList button[aria-current=step]{border-color:var(--green);background:var(--tint);color:var(--green)}
+#setupStepList button span{display:block;margin-bottom:4px;color:var(--muted);font-size:11px}
+#draftState{font-size:12px;color:var(--amber);font-weight:650}
+#editor{position:sticky;bottom:8px;z-index:1;background:var(--rail);padding:12px;border:var(--border);border-radius:9px;box-shadow:0 3px 18px #0003}
+#editor .bar{margin:0}
+#guideProgress{width:100%;height:6px;accent-color:var(--green);display:block;margin:3px 0 15px}
+@media(min-width:1001px){body{grid-template-columns:224px minmax(0,1fr);background:linear-gradient(to right,var(--rail) 0 224px,var(--base) 224px)}nav{top:68px;max-height:calc(100vh - 68px)}main{padding-top:21px}}
+@media(max-width:1000px){#headerActions{flex-wrap:wrap}#settingsSearch{min-width:124px}#settingsSearch small{display:none}#healthGrid canvas{height:115px}}
+@media(max-width:650px){#setupStepList{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboardActions small{display:none}#editor{position:static}.titlebar h1{font-size:24px}#metrics .card b{font-size:19px}#settingsResults button small{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.tableWrap{max-width:100%;overflow:auto}#clientStatus,#clientText{overflow-wrap:anywhere;white-space:pre-wrap}
+#sessionStrip{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0;font-size:.9rem}
+#factorJump{color:var(--amber);margin-left:auto}
+#networkTopology>div:has(.nodeLabel.ok){border-left:4px solid var(--green);background:linear-gradient(115deg,var(--tint),transparent)}
+/* Security operations workspace. Counts describe the current sample only. */
+:root{--base:#0a1220;--rail:#0e1929;--panel:#142235;--field:#101c2c;--line:#293c51;--ink:#e9f2fc;--muted:#a0b2c7;--green:#59e4c0;--blue:#83baff;--tint:#12362f;--danger:#ff9ba4}
+:root.light{--base:#eef4f9;--rail:#f8fbff;--panel:#ffffff;--field:#f0f5fa;--line:#cedce9;--ink:#15283d;--muted:#536a81;--green:#00765d;--blue:#215ca9;--tint:#def3ea;--danger:#ad3d51}
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+article,.card{border-radius:12px}
+#commandDeck{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-bottom:17px}
+#commandDeck>article{margin:0}
+.protectionHero{padding:22px;background:linear-gradient(145deg,var(--tint),var(--panel) 65%);border-top:3px solid var(--green);display:flex;flex-direction:column;justify-content:space-between}
+.protectionHero.warn{border-top-color:var(--amber);color:var(--ink)}
+.protectionTitle{display:flex;align-items:flex-start;gap:14px;margin:5px 0 14px}
+.protectionTitle>svg{width:42px;height:42px;padding:9px;border:var(--border);border-radius:12px;background:var(--field);color:var(--green)}
+.protectionHero h2{font-size:25px;line-height:1.2;margin:0 0 6px}.protectionHero p{margin:0 0 12px;max-width:66ch}
+.protectionSignals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:7px 0 16px}
+.protectionSignals>div{padding:11px;border:var(--border);border-radius:8px;background:var(--field);min-width:0}
+.protectionSignals b,.intelNumbers b{font-size:17px;display:block;font-weight:750;margin-top:4px;overflow-wrap:anywhere}
+.intelSnapshot{display:flex;flex-direction:column;gap:10px}.intelSnapshot .bar{margin:0}.intelNumbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.intelNumbers>div{padding:11px 12px;background:var(--field);border:var(--border);border-radius:8px}.intelNumbers b{font-size:24px;color:var(--blue)}
+.intelSnapshot p{margin:0}.intelSnapshot .row{margin-top:auto}
+#intelFeedTable td,#intelEventTable td{white-space:normal;vertical-align:top}
+#intelFeedTable{min-width:830px}#intelFeedTable td:nth-child(4){white-space:nowrap;font-variant-numeric:tabular-nums}
+#intelFeedTable td:nth-child(5){min-width:175px}
+.intelSnapshot{gap:8px}.intelSnapshot .row{gap:7px}.intelSnapshot button{font-size:13px;padding:8px 10px}
+.intelSnapshot .intelLegend{margin-bottom:4px}.protectionHero{padding:17px;justify-content:flex-start;gap:8px}
+.protectionTitle{margin:2px 0 8px}.protectionSignals{margin:5px 0 5px}.protectionHero .row{margin-top:auto}
+#intelReportControl{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:12px 0}#intelReportControl label{flex:1;min-width:210px}
+#intelReportControl button{flex-shrink:0}#intelReportStatus{margin-bottom:8px}
+.intelFilters{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:12px 0}.intelFilters label{min-width:170px;flex:1}.intelFilters button{flex:none}
+.intelStatus{display:inline-flex;align-items:center;gap:6px;font-weight:650}.intelStatus:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--muted)}.intelStatus.ok:before{background:var(--green)}.intelStatus.warn:before{background:var(--amber)}
+.intelTableNote{margin-top:12px}.intelLegend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 14px}
+.intelLegend span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.intelLegend i{width:10px;height:10px;border-radius:3px;background:var(--blue)}.intelLegend i.block{background:var(--danger)}
+.eventMeter{height:9px;overflow:hidden;border-radius:5px;background:var(--field);border:var(--border);display:flex;margin:10px 0}.eventMeter i{display:block;background:var(--blue)}.eventMeter .block{background:var(--danger)}
+.dashboardEventPanel{background:var(--panel);border:var(--border)}.dashboardEventPanel small{display:block}
+#intelSources article{margin:0}.intelSection{margin:0 0 17px}.intelSection .tiles{margin-bottom:0}.intelSection .card{margin:0}.intelSection .card b{color:var(--blue)}
+@media(max-width:1150px){#commandDeck{grid-template-columns:1fr}.protectionHero{min-height:0}}
+@media(max-width:650px){.protectionHero{padding:15px}.protectionTitle>svg{width:34px;height:34px;padding:6px}.protectionHero h2{font-size:21px}.protectionSignals{grid-template-columns:1fr 1fr}.protectionSignals>div:last-child{grid-column:1/-1}.intelFilters label{min-width:100%}}
+/* Task views keep all original form nodes and their validation state. */
+.paneInactive{display:none!important}
+#workViews{display:flex;flex-wrap:wrap;gap:4px;border-bottom:var(--border);margin:0 0 18px;padding-bottom:6px}
+#workViews button{background:transparent;border:0;border-radius:5px;padding:8px 12px;color:var(--muted);font-size:13px}
+#workViews button:hover,#workViews button[aria-pressed=true]{background:var(--tint);color:var(--ink);box-shadow:inset 0 -2px var(--green)}
+#nav details{margin:0;padding:0;border:0;background:none}
+#nav summary{padding:12px 9px 5px;cursor:pointer;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+#nav button{min-height:32px;padding:6px 9px;margin:1px 0}
+#pendingJump{border-color:var(--green)}
+@media(max-width:1000px){#nav{display:none}#mobileNav{display:flex}#workViews button{min-height:40px}}
+
+/* Build 38 operations workspace: compact, responsive and browser-local. */
+:root{--base:#0d131d;--rail:#111a26;--panel:#172230;--field:#101a26;--line:#2b3b4e;--ink:#e7edf5;--muted:#9bafc2;--green:#5ed7b6;--blue:#8ab9f5;--tint:#203c37}
+:root.light{--base:#edf2f7;--rail:#f8fafc;--panel:#fff;--field:#f2f5f9;--line:#ccd7e3;--ink:#172738;--muted:#52677d;--green:#006c59;--blue:#215b9e;--tint:#e2f2ec}
+header{box-shadow:none}
+.titlebar{padding-bottom:11px;margin-bottom:13px}
+#breadcrumb{font-size:12px;margin-bottom:2px}
+.titlebar h1{font-size:26px;letter-spacing:-.7px}
+#navShortcuts{padding-bottom:7px;border-bottom:var(--border)}
+#navShortcuts small{padding:8px 10px 1px;letter-spacing:.3px;font-size:10px}
+#navShortcuts button{font-size:12px;min-height:26px;padding:4px 10px}
+#favoritePage{white-space:nowrap;font-size:13px;padding:6px 9px}
+#favoritePage[aria-pressed=true]{color:var(--green);border-color:var(--green)}
+#overviewToolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+#overviewViews{display:flex;gap:3px;flex-wrap:wrap;background:var(--rail);border:var(--border);padding:3px;border-radius:8px}
+#overviewViews button{font-size:12px;padding:5px 11px;border-color:transparent;background:transparent;color:var(--muted)}
+#overviewViews button[aria-pressed=true]{border-color:var(--line);color:var(--ink);background:var(--panel)}
+#overviewToolbar>button{font-size:12px;padding:7px 10px}
+#overview article{padding:13px;border-radius:9px}
+#overview .bar{margin-bottom:8px}
+#commandDeck{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
+#overview .protectionHero{padding:13px;background:var(--panel);border-top:2px solid var(--green);gap:5px;justify-content:space-between}
+#overview .protectionHero.warn{border-top-color:var(--amber)}
+.protectionTitle{gap:9px;align-items:center;margin:0 0 7px}
+.protectionTitle>svg{width:31px;height:31px;padding:5px;border-radius:7px}
+.protectionTitle small{font-size:11px}
+.protectionHero h2{font-size:19px;margin:0 0 3px}
+.protectionHero p{font-size:12px;line-height:1.4;margin:0 0 5px}
+.protectionSignals{gap:6px;margin:3px 0 5px}
+.protectionSignals>div{padding:7px 8px;border-radius:6px}
+.protectionSignals small,.intelNumbers small{font-size:11px}
+.protectionSignals b{font-size:13px;margin-top:2px}
+#overview button:not(.primary){font-size:12px}
+#commandDeck button,#onboard button,#networkOverview button,#attention button{padding:5px 9px;font-size:12px}
+.intelSnapshot{gap:5px}
+.intelSnapshot h2{font-size:15px}
+.intelNumbers{gap:6px}
+.intelNumbers>div{padding:5px 9px;border-radius:6px}
+.intelNumbers b{font-size:21px;margin-top:0}
+.intelSnapshot p{font-size:11px;line-height:1.4}
+.eventMeter{margin:4px 0;height:6px}
+.intelSnapshot .intelLegend{margin:0;gap:12px}
+.intelSnapshot .intelLegend span{font-size:11px}
+#overview #onboard{padding:10px 13px;margin-bottom:10px;border-left:3px solid var(--amber)}
+#onboard p{font-size:12px;margin:0}
+#onboard h2{font-size:15px}
+#operationsRow{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
+#operationsRow article{margin:0}
+#overview #networkOverview{padding:0}
+#networkOverview .bar{padding:11px 12px 0;margin:0}
+#networkOverview .bar h2,#attention h2{font-size:15px}
+#networkTopology{margin:10px 12px 12px;gap:7px}
+#networkTopology>div{padding:9px 10px}
+#networkTopology .nodeLabel{font-size:11px}
+#networkTopology strong{font-size:14px;padding:2px 0 0;margin:3px 0}
+#networkTopology small{font-size:11px;margin:2px 0 0}
+#sessionStrip{margin:7px 12px;padding:5px 0;gap:6px;font-size:11px}
+#attention .bar{align-items:center}
+#attentionList{display:grid;gap:4px}
+.attentionItem{display:flex;align-items:center;gap:8px;border-top:var(--border);padding:6px 0;min-width:0}
+.attentionItem>span{display:block;flex:1;min-width:0;font-size:12px;line-height:1.35}
+.attentionItem>span strong{display:block;font-size:12px;color:var(--ink)}
+.attentionItem>span small{display:block;font-size:11px}
+.attentionItem button{flex:none;max-width:40%}
+#summaryBar{margin:0 0 10px;padding:6px 10px;font-size:11px;gap:7px}
+#overview #dashboardWidgets{gap:10px}
+#overview #metrics{gap:8px}
+#overview #metrics .card{padding:10px;margin:0}
+#overview #metrics .card small{font-size:10px;letter-spacing:.4px}
+#overview #metrics .card b{font-size:19px;margin:4px 0 0}
+#overview #metrics .card svg{width:15px;height:15px}
+#healthGrid{gap:10px}
+#healthGrid canvas{height:105px}
+#dashboardWidgets .scroll{max-width:100%}
+#dashboardActions h2{font-size:16px}
+#dashboardActions{margin:14px 0 8px}
+#dashboardActions small{font-size:11px}
+#overview #wanLease{font-size:12px;margin:5px 0}
+@media(min-width:1001px){
+ body{grid-template-columns:228px minmax(0,1fr);background:linear-gradient(to right,var(--rail) 0 228px,var(--base) 228px)}
+ main{padding:17px 22px 32px}
+ nav{padding:6px 11px 12px}
+}
+@media(max-width:1000px){
+ #mobileNav{flex-wrap:wrap}
+ #mobileNav #quickPage{flex:1 1 100%;margin:0}
+ #operationsRow{grid-template-columns:1fr}
+}
+@media(max-width:650px){
+ #commandDeck{grid-template-columns:1fr}
+ #networkTopology{grid-template-columns:1fr}
+ #networkTopology>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 8px}
+ #networkTopology small{grid-column:1/-1}
+ .protectionSignals{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .protectionSignals>div:last-child{grid-column:auto}
+ .protectionSignals b{font-size:12px}
+ #overview #metrics .card b{font-size:17px}
+ #overview #metrics .card:last-child{grid-column:1/-1}
+ #healthGrid canvas{height:92px}
+ .titlebar h1{font-size:23px}
+ #overviewViews button{padding:5px 8px}
+}
+
+#securityFocus{gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));margin-bottom:10px}
+#securityFocus article{margin:0}#securityFocus h2{font-size:15px}
+.focusLine{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 0;border-top:var(--border);font-size:12px}
+.focusLine small{text-align:right;font-size:11px;overflow-wrap:anywhere}
+@media(min-width:1001px){.noc body{grid-template-columns:minmax(0,1fr);background:var(--base)}.noc #nav{display:none}.noc footer{grid-column:1}.noc main{max-width:1920px}}
 </style>
-<header><div class=brand><span>pr<em>0</em>tect OS</span><small>LAB</small></div>
-<div class=row><small id=identity></small><small>Build BUILD_VALUE · Slot SLOT_VALUE</small><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
+<header><div class=brand><span>pr<em>0</em>tect OS</span></div>
+<div id=headerInfo><span id=identity>Appliance management</span><small>Development build BUILD_VALUE · Slot SLOT_VALUE</small></div>
+<div class=row id=headerActions><button id=pendingJump hidden>Review draft</button><button id=settingsSearch><span>Search settings</span><small>Ctrl K</small></button><button id=openHelp>Help</button><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
+<div id=mobileNav><label for=jumpTo>Go to</label><select id=jumpTo aria-label="Go to page"></select><select id=quickPage aria-label="Favorites and recent pages"></select></div>
 <nav id=nav aria-label="Firewall management"></nav>
-<main><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Roll back</button><button class=primary id=keep>Keep changes</button></div></div></div>
-<div id=notice role=status></div><div class=titlebar><h1 id=heading>Overview</h1><div class=row><small id=sample></small><span id=fresh class=pill>Awaiting data</span></div></div>
+<main><article id=systemTrial hidden><h2>Firmware boot trial</h2><p id=trialInfo></p><button id=commitSystem class=primary>Confirm system update</button></article><div id=trial hidden><div class=bar><b id=clock></b><div class=row><button id=undo>Revert network changes</button><button class=primary id=keep>Confirm connectivity</button></div></div><p>Check required LAN, WAN and management paths before confirming. If access is lost, do not reconnect blindly; allow the trial to expire or recover from the console.</p></div>
+<div id=notice role=status></div><div class=titlebar><div><p id=breadcrumb>Monitor</p><h1 id=heading tabindex="-1">Overview</h1></div><div class=row><button id=favoritePage aria-pressed=false title="Save this page in this browser">☆ Favorite</button><small id=sample></small><span id=fresh class=pill title="Dashboard data freshness, not internet reachability">Awaiting data</span></div></div>
 <button id=alarm aria-live=polite hidden></button>
+<div id=workViews role=group aria-label="Page views" hidden></div>
 <section id=overview>
-<article id=onboard hidden><div class=bar><h2>Set up your firewall</h2><button class=primary id=startSetup>Start setup</button></div><p>No routing has been committed. Start with interface assignments, then review services and firewall policy.</p></article>
-<article id=networkOverview hidden>
-<div class=bar><h2>Network at a glance</h2><button id=overviewInterfaces>Configure interfaces</button></div>
+<div id=overviewToolbar><div id=overviewViews role=group aria-label="Dashboard view"><button data-view=all aria-pressed=true>Overview</button><button data-view=network aria-pressed=false>Network</button><button data-view=security aria-pressed=false>Security</button><button data-view=activity aria-pressed=false>Activity</button><button data-view=noc aria-pressed=false>NOC</button></div><button id=customizeDashboard>Customize layout</button></div>
+<div id=commandDeck>
+<article class=protectionHero id=protectionHero><div><div class=protectionTitle id=protectionTitle><div><small>Network protection</small><h2 id=protectionHeadline>Awaiting appliance status</h2><p id=protectionDetail></p></div></div><div class=protectionSignals><div><small>IP reputation</small><b id=heroReputation>Unknown</b></div><div><small>Inspection</small><b id=heroInspection>Unknown</b></div><div><small>Management</small><b id=heroManagement>Unknown</b></div></div></div><div class=row><button class=primary id=heroFirewall>Manage firewall</button><button id=heroIntelligence>Threat intelligence</button></div></article>
+<article class=intelSnapshot><div class=bar><h2>Threat intelligence</h2><span id=heroFeedState class=pill>Awaiting data</span></div><div class=intelNumbers><div><small>Vulnerability records</small><b id=heroCves>—</b></div><div><small>Known exploited</small><b id=heroKev>—</b></div></div><div><div class=bar><small>Recent IP reputation events</small><b id=heroEventTotal>—</b></div><div class=eventMeter aria-label="Distribution of recent logged IP reputation events"><i id=heroObservedBar></i><i class=block id=heroBlockedBar></i></div><div class=intelLegend><span><i></i><b id=heroObserved>—</b> Observed</span><span><i class=block></i><b id=heroBlocked>—</b> Blocked</span></div></div><p id=heroSync></p><div class=row><button id=heroSources>Sources</button><button id=heroEvents>Events</button></div></article>
+</div>
+<article id=onboard hidden><div class=bar><h2 id=onboardTitle>Set up your firewall</h2><button class=primary id=startSetup>Start setup</button></div><p id=onboardDetail>No routing has been committed. Start with interface assignments, then review services and firewall policy.</p></article>
+<div id=operationsRow><article id=networkOverview hidden>
+<div class=bar><h2>Network overview</h2><div class=row><span id=routingStatus class=pill>Awaiting data</span><button id=overviewInterfaces>Configure interfaces</button></div></div>
+<div id=sessionStrip hidden><button id=accessJump>Management access</button><span id=accessScope></span><button id=factorJump hidden>Review MFA</button></div>
 <div id=networkTopology>
 <div><span id=wanNodeLabel class=nodeLabel>WAN / upstream</span><strong id=wanNodeAddress>Unassigned</strong><small id=wanNodeDetails>Choose an upstream adapter</small></div>
 <div><span id=lanNodeLabel class=nodeLabel>LAN / private</span><strong id=lanNodeAddress>Unassigned</strong><small id=lanNodeDetails>Choose a private adapter</small></div>
 <div><span id=adminNodeLabel class=nodeLabel>Management / HTTPS</span><strong id=adminNodeAddress>Unavailable</strong><small id=adminNodeDetails>Private management</small></div>
 </div></article>
-<div class=bar id=summaryBar hidden><div class=row><progress id=ram max=100 aria-label="Memory usage"></progress><span id=ramText></span></div><span id=serviceBrief></span><span id=idsBrief></span><button id=statusLink></button></div>
-<p id=wanLease></p><div class=tiles id=metrics></div>
-<div class=grid id=healthGrid></div><article><div class=bar><h2>Interfaces</h2><div class=row><small id=linkCount></small><button id=managePorts>Manage interfaces</button></div></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article>
-<div class=grid><article><h2>Active routes</h2><pre id=routes></pre></article><article><h2>Recent changes</h2><pre id=recent></pre></article></div>
+<article id=attention><div class=bar><h2>Needs attention</h2><button id=attentionAlerts>All alerts</button></div><div id=attentionList><small>Awaiting appliance data</small></div></article></div>
+<div class=bar id=summaryBar hidden><div class=row><progress id=ram max=100 aria-label="Memory usage"></progress><span id=ramText></span></div><span id=serviceBrief></span><span id=idsBrief></span><button id=statusLink>View alerts</button></div>
+<p id=wanLease></p>
+<div id=securityFocus hidden class=grid><article><div class=bar><h2>Protection coverage</h2><button id=focusInspection>Inspection</button></div><div id=securityCoverage></div></article><article><div class=bar><h2>VPN engines</h2><button id=focusVpn>VPN status</button></div><div id=securityVpn></div></article><article><div class=bar><h2>Feed availability</h2><button id=focusSources>Sources</button></div><div id=securityFeeds></div></article><article><div class=bar><h2>Recent reputation events</h2><button id=focusEvents>All events</button></div><div id=securityEvents></div></article></div>
+<div class=bar id=dashboardActions><div><h2>Live telemetry</h2></div></div><div id=dashboardWidgets><div data-widget=metrics><div class=tiles id=metrics></div></div>
+<div data-widget=traffic><div class=grid id=healthGrid></div></div><div data-widget=interfaces><article><div class=bar><h2>Interfaces</h2><div class=row><small id=linkCount></small><button id=managePorts>Manage interfaces</button></div></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article></div>
+<div data-widget=activity class=grid><article><h2>Active routes</h2><pre id=routes></pre></article><article><h2>Recent changes</h2><pre id=recent></pre></article></div></div>
 </section>
 <section id=setup hidden>
+<article><h2>Guided configuration</h2><div class=row><button class=primary id=wizard-network>Network wizard</button><button id=wizard-services>DNS &amp; DHCP wizard</button><button id=wizard-wireguard>WireGuard wizard</button><button id=wizard-openvpn>OpenVPN wizard</button><button id=wizard-ipsec>IPsec wizard</button><button id=wizard-reputation>IP list wizard</button></div></article>
 <article><div class=bar><h2 id=setupTitle>Initial setup</h2><span id=setupProgress class=pill></span></div>
-<p id=setupHelp></p><div class=row><button id=setupConfigure class=primary></button><button id=setupBack>Back</button><button id=setupNext>Next</button></div></article>
+<div id=setupStepList aria-label="Setup steps"></div><p id=setupHelp></p><div class=row><button id=setupConfigure class=primary>Open setup step</button><button id=setupBack>Back</button><button id=setupNext>Next</button></div></article>
 <article><h2>Configuration checklist</h2><div id=setupChecks></div><h3>Physical adapter cabling</h3><div class=scroll><table><thead><tr><th>Device</th><th>MAC</th><th>Link</th><th>Draft role</th></tr></thead><tbody id=setupCabling></tbody></table></div><p>No configuration is applied automatically. Changes remain drafts until validated, reviewed and confirmed through the timed trial.</p></article>
 </section>
 <section id=devices hidden><article><div class=bar><h2>Observed devices</h2><span class=pill id=deviceCount></span></div>
@@ -173,7 +485,7 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
 <div class=grid><article><h2>Add a user</h2><p>Sign in as the built-in admin at the appliance console. Select option 13, confirm the name and role, then enroll a passphrase and a six-digit authenticator code with the operator.</p>
 <small>Viewers can only open a read-only dashboard on the configured LAN. Administrators manage routing, policy and signed updates.</small></article>
 <article><h2>Two-factor authentication</h2><p>Use console option 10 to protect the owner. Every named operator needs a separate authenticator. Check the appliance clock before enrolling.</p>
-<small>Sign in at the console to open a temporary HTTPS session. Verify its fingerprint, then use the temporary credentials displayed there.</small></article></div>
+<small>Sign in at the console to open a temporary HTTPS session. Verify its fingerprint, then use the sign-in page. Use the enrolled owner password or the temporary token shown after local MFA.</small></article></div>
 </section>
 <section id=prefs hidden>
 <form id=prefsForm><article><div class=bar><h2>Appliance settings</h2><span id=editStatus class=pill>Saved</span></div>
@@ -205,82 +517,120 @@ button.primary{box-shadow:0 2px 8px rgba(0,0,0,.12)}
 <label><input type=checkbox id=migrationAck> I reviewed omissions and will verify this replacement on an isolated network.</label>
 <button id=migrationLoad>Validate and load draft</button></article></div></section>
 <section id=network hidden>
-<article><div class=bar><h2>Detected interfaces</h2><span class=pill id=adapterCount></span></div>
+<article data-pane=ports><div class=bar><h2>Detected interfaces</h2><span class=pill id=adapterCount></span></div>
 <p>Match physical adapters by MAC address before assigning WAN and LAN. This inventory shows actual link state and IPv4 addresses, not draft values.</p>
 <div class=scroll><table><thead><tr><th>Device</th><th>Assignment</th><th>Live IPv4</th><th>Link</th><th>Speed / duplex</th><th>MTU</th><th>RX errors / drops</th><th>TX errors / drops</th><th>MAC</th></tr></thead><tbody id=adapterInventory></tbody></table></div>
 <p id=inventoryEmpty hidden>No physical Ethernet adapters detected.</p></article>
-<article><div class=bar><h2>Interface assignments</h2><small>IPv4 · preview before applying</small></div><p id=management></p>
+<article data-pane=ports><div class=bar><h2>Interface assignments</h2><small>IPv4 · preview before applying</small></div><p id=management></p>
 <label><input type=checkbox id=enabled> Enable routing between WAN and LAN</label><p>Disabling clears saved network and rule settings on confirmation. Management remains available.</p>
 <div class=fields><label>WAN interface<select id=wan></select></label><label>WAN IPv4 / prefix<input id=wanIP placeholder="192.168.44.2/24"></label><label>Default gateway<input id=gateway placeholder="192.168.44.1"></label></div>
 <div class=fields><label>LAN interface<select id=lan></select></label><label>LAN IPv4 / prefix<input id=lanIP placeholder="172.20.10.1/24"></label></div>
-<p>Set LAN clients to use the LAN address as their gateway. Configure DHCP and DNS in Services.</p><label><input id=wanAuto type=checkbox> Obtain primary WAN address and gateway by DHCP</label><p>Leave both WAN fields empty for the first trial. Confirm the actual address above. Reapply if the lease is lost or changes.</p></article><article><div class=bar><h2>Tagged networks on the LAN trunk</h2><button id=newVlan>+ VLAN</button></div>
+<p>Set LAN clients to use the LAN address as their gateway. Configure DHCP and DNS in Services.</p><label><input id=wanAuto type=checkbox> Obtain primary WAN address and gateway by DHCP</label><p>Leave both WAN fields empty for the first trial. Confirm the actual address above. Reapply if the lease is lost or changes.</p></article><article data-pane=vlans><div class=bar><h2>Tagged networks on the LAN trunk</h2><button id=newVlan>+ VLAN</button></div>
 <p>Use unique zone names and private IPv4 subnets. Traffic between zones starts denied. Add rules under Firewall. Optional DHCP relay targets must be on the untagged LAN. Turn off local DHCP when using relay.</p><div id=vlans></div></article><article><h2>Related interface settings</h2><div class=row><button id=moreGateways>Backup WANs & routes</button><button id=moreServices>DHCP & DNS</button><button id=moreAccess>Management interface</button><button id=moreVPN>WireGuard tunnel</button></div></article></section>
 <section id=gateways hidden>
-<article><h2>ISP reachability</h2><label>Off-link ICMP targets in primary and backup order<input id=probes placeholder="One IPv4 per WAN, comma separated"></label><p>Use approved public hosts that answer ping. Leave empty for gateway ARP only. Three failures remove a WAN from default routing. Pinned flows stay on their original WAN.</p></article>
-<article><div class=bar><h2>WAN priority</h2><button id=addBackup>+ Add backup WAN</button></div>
+<article data-pane=failover><h2>ISP reachability</h2><label>Off-link ICMP targets in primary and backup order<input id=probes placeholder="One IPv4 per WAN, comma separated"></label><p>Use approved public hosts that answer ping. Leave empty for gateway ARP only. Three failures remove a WAN from default routing. Pinned flows stay on their original WAN.</p></article>
+<article data-pane=failover><div class=bar><h2>WAN priority</h2><button id=addBackup>+ Add backup WAN</button></div>
 <p id=primary></p><p>First reachable gateway wins. Three missed ARP checks trigger failover. Four successful checks restore a higher priority link. This tests the gateway only. Existing sessions can disconnect.</p>
 <div id=backups></div></article>
-<article><div class=bar><h2>Static routes</h2><button id=addRoute>+ Add route</button></div><p>These networks always use the specified WAN. Only the default route follows failover.</p><div id=static></div></article>
-<article><div class=bar><h2>Weighted default routes</h2><button id=newWeight>+ Weight</button></div>
+<article data-pane=static><div class=bar><h2>Static routes</h2><button id=addRoute>+ Add route</button></div><p>These networks always use the specified WAN. Only the default route follows failover.</p><div id=static></div></article>
+<article data-pane=policy><div class=bar><h2>Weighted default routes</h2><button id=newWeight>+ Weight</button></div>
 <p>Leave empty for ordered failover. Otherwise add a weight from 1 to 100 for each WAN. Distribution is by flow. Pinned routes and connected networks take precedence.</p><div id=weights></div>
-<div class=bar><h2>Policy routes</h2><button id=newPath>+ Route policy</button></div><p>First matching source and destination pair selects a WAN. Use zone names LAN, VPN or a VLAN name. A failed pinned gateway can interrupt traffic.</p><div id=paths></div></article><article><h2>Gateway events</h2><pre id=history></pre></article></section>
-<section id=access hidden><article><h2>Configuration recovery</h2><p id=roleLabel></p>
+<div class=bar><h2>Policy routes</h2><button id=newPath>+ Route policy</button></div><p>First matching source and destination pair selects a WAN. Use zone names LAN, VPN or a VLAN name. A failed pinned gateway can interrupt traffic.</p><div id=paths></div></article><article data-pane=events><h2>Gateway events</h2><pre id=history></pre></article></section>
+<section id=access hidden><article data-pane=backup><h2>Configuration recovery</h2><p id=roleLabel></p>
 <p>Network policy only. Console credentials, private keys and live sessions are excluded. A standby needs matching port names and separate management. Disconnect the previous gateway before promotion with console option 12.</p>
 <label>Backup passphrase<input type=password autocomplete=new-password id=passphrase minlength=16></label>
-<button id=saveBackup>Download encrypted backup</button><input type=file id=backupFile accept=".p0b">
-<button id=restoreBackup>Restore as draft</button><button id=stageBackup>Stage offline standby</button></article><article><h2>Current management session</h2><div class=tiles id=accessInfo></div>
-<p>Choose option 3 on the local console. Verify the TLS fingerprint there before entering the temporary password. Access closes after 30 minutes.</p></article>
-<div class=grid><article><h2>Shared LAN</h2><p>Enter the LAN device name. An existing LAN keeps its address. For first setup, enter the same private IPv4 address and prefix in Interfaces.</p></article>
+<button id=saveBackup>Download encrypted backup</button><label>Encrypted backup file (.p0b)<input type=file id=backupFile accept=".p0b"></label>
+<button id=restoreBackup>Restore as draft</button><button id=stageBackup>Stage offline standby</button></article><article data-pane=session><h2>Current management session</h2><div class=tiles id=accessInfo></div>
+<p>Choose option 3 on the local console. Verify the TLS fingerprint there before signing in. Access expires at the time shown on the console.</p></article>
+<div data-pane=session class=grid><article><h2>Shared LAN</h2><p>Enter the LAN device name. An existing LAN keeps its address. For first setup, enter the same private IPv4 address and prefix in Interfaces.</p></article>
 <article><h2>Optional interface</h2><p>Enter the unused port name and a separate private management subnet. Connect trusted administrators to that port.</p></article>
-<article><h2>Tagged VLAN</h2><p>Enter a device and VLAN ID like eth2.30. Tag that VLAN on the switch port and use a separate subnet. WAN ports cannot carry management.</p></article></div></section>
+<article><h2>Tagged VLAN</h2><p>Enter a device and VLAN ID like eth2.30. Tag that VLAN on the switch port and use a separate subnet. Regular management stays private. Temporary, source-restricted WAN recovery is a separate console operation.</p></article></div></section>
 <section id=services hidden>
-<article><div class=bar><h2>LAN DNS forwarder</h2><b id=serviceState></b></div>
+<article data-pane=dns><div class=bar><h2>LAN DNS forwarder</h2><b id=serviceState></b></div>
 <label><input type=checkbox id=dnsOn> Enable DNS on the LAN address</label>
 <p>Use up to three trusted IPv4 upstreams, separated by commas. Queries use port 53. The gateway answers locally at gateway.home.arpa.</p>
 <label>Upstream resolvers<input id=servers placeholder="192.0.2.53, 192.0.2.54"></label><p>Private upstream answers can be filtered by rebinding protection. For an approved internal name, use an explicit local record.</p>
-<div class=bar><h2>Local DNS records</h2><button id=newRecord>+ Record</button></div><div id=records></div></article>
-<article><h2>LAN DHCP server</h2><label><input type=checkbox id=dhcpOn> Assign IPv4 addresses and advertise this router for DNS</label>
+<div class=bar><h2>Local DNS records</h2><button id=newRecord>+ Record</button></div><div id=records></div><label>Blocked DNS suffixes (comma separated)<textarea id=dnsBlock placeholder="example.invalid"></textarea></label><small>Returns NXDOMAIN for the suffix and subdomains. Requires LAN DNS.</small></article>
+<article data-pane=dhcp><h2>LAN DHCP server</h2><label><input type=checkbox id=dhcpOn> Assign IPv4 addresses and advertise this router for DNS</label>
 <p>Enable LAN DNS first. Check for another DHCP server before applying. Already issued leases survive rollback on clients.</p>
 <div class=fields><label>First address<input id=firstIP placeholder="172.20.10.50"></label><label>Last address<input id=lastIP placeholder="172.20.10.150"></label><label>Lease in minutes<input type=number min=5 max=10080 id=leaseTime></label></div>
 <div class=bar><h2>Reservations</h2><button id=addReservation>+ Reserve address</button></div>
 <p>Use an address outside the dynamic pool. Reserve any port forward target.</p><div id=reservations></div></article>
-<article><div class=bar><h2>Current leases</h2><small>Cleared on appliance restart</small></div><div class=scroll><table><thead><tr><th>Client MAC</th><th>IPv4 address</th><th>Expires</th></tr></thead><tbody id=leases></tbody></table></div></article></section>
+<article data-pane=leases><div class=bar><h2>Current leases</h2><small>Cleared on appliance restart</small></div><div class=scroll><table><thead><tr><th>Client MAC</th><th>IPv4 address</th><th>Expires</th></tr></thead><tbody id=leases></tbody></table></div></article></section>
 <section id=aliases hidden><article><div class=bar><h2>Network aliases</h2><button id=addAlias>+ Add alias</button></div><p>Give each group a unique name. Enter networks separated by commas. Use @Name in a firewall source or destination to match any member.</p><div id=groups></div><div class=bar><h2>Port aliases</h2><button id=newPortGroup>+ Group</button></div><div id=portGroups></div>
 <div class=bar><h2>Weekly schedules · UTC</h2><button id=newSchedule>+ Schedule</button></div><p>Days use Sun,Mon,Tue,Wed,Thu,Fri,Sat. Times are 24-hour UTC. Use separate rules for overnight periods. Verify the appliance clock before use.</p><div id=schedules></div></article></section>
-<section id=zones hidden>
+<section id=zones hidden><article><div class=bar><h2>VPN setup</h2><button id=vpnNetwork>Configure WAN and LAN</button></div>
+<div class=row><button id=startWireGuard>WireGuard wizard</button><button id=startOpenVPN>OpenVPN wizard</button><button id=startIPsec>IPsec wizard</button></div>
+<p id=vpnPrereq></p></article>
+<article data-pane=status><h2>VPN engine status</h2><div id=vpnEngines class=tiles></div><h3>WireGuard peer activity</h3>
+<div class=tableWrap><table><thead><tr><th>Peer address</th><th>Last handshake (UTC)</th><th>Received</th><th>Sent</th><th>Client</th></tr></thead><tbody id=peerActivity></tbody></table></div>
+<details open><summary>Public key activity</summary><pre id=vpnPeerActivity></pre></details><p>Running means the process and interface exist. A handshake is historical evidence. Verify permitted traffic to confirm connectivity.</p></article>
+<article data-pane=status><h2>WireGuard client setup</h2>
+<p>1. <a href="https://www.wireguard.com/install/" rel="noopener noreferrer" target="_blank">Get WireGuard ↗</a> and create an empty tunnel on the client. Keep its private key on that device.</p>
+<p>2. Use the wizard to register the client public key and a unique tunnel address. Review and apply the draft.</p>
+<p>3. Select a saved peer in Status & clients. Enter the reachable server address and routed networks. Paste the generated settings into the client, retaining its existing PrivateKey line.</p>
+<div class=fields><label>Server DNS name or IPv4<input id=clientEndpoint autocomplete=off></label><label>Allowed IPv4 networks<input id=clientRoutes placeholder="192.168.10.0/24"></label></div>
+<p id=clientStatus role=status></p><pre id=clientText></pre><button id=saveClient hidden>Download client settings (.txt)</button>
+<p>OpenVPN and IPsec currently support fixed peers. Their protocol settings describe the remote gateway, not a remote-access account.</p></article>
 
-<article><h2>WireGuard</h2><label><input id=wgEnabled type=checkbox> Listen on the primary WAN</label>
+
+<article data-pane=wireguard><h2>WireGuard</h2><label><input id=wgEnabled type=checkbox> Listen on the primary WAN</label>
 <p>Allow only trusted peers. Each peer owns one /32. Use VPN as the source zone for traffic rules. The private key stays on the appliance boot volume.</p>
 <div class=fields><label>Tunnel address<input id=wgIP placeholder="172.21.0.1/24"></label><label>UDP port<input id=wgPort type=number></label></div>
-<div class=bar><small id=wgPublic></small><button id=newPeer>+ Peer</button></div><div id=peers></div></article></section>
-<section id=security hidden><article><h2>Import reviewed service templates</h2><p>Choose a projection generated with the offline feed tool. This replaces the catalog and inventory in your draft and clears approvals. Verify inventory and ports before approving.</p>
-<input type=file id=projection accept=".json"><button id=importProjection>Load draft</button></article><article><h2>Passive LAN inspection</h2>
+<div class=bar><small id=wgPublic></small><button id=newPeer>+ Peer</button></div><div id=peers></div></article>
+<div hidden><label>Peer public key<input id=peerKey></label><label>Peer address<input id=peerIP></label></div>
+<article data-pane=openvpn><h2>OpenVPN</h2><p>Fixed peer · UDP 1194 · Zone OVPN. Use console 17 to create and exchange certificate fingerprints.</p>
+<label><input id=ovOn type=checkbox> Enable OpenVPN</label>
+<div class=fields><label>TLS role<select id=ovRole><option value=client>Client</option><option value=server>Server</option></select></label>
+<label>Peer WAN IPv4<input id=ovHost></label><label>Local tunnel IPv4 /30<input id=ovIP placeholder="172.18.1.1/30"></label><label>Peer SHA-256 fingerprint<input id=ovPin></label></div></article>
+<article data-pane=ipsec><h2>IPsec · IKEv2</h2><p>Fixed peer · UDP 500 and 4500, ESP · Zone IPSEC. Set the shared key on both consoles with option 17.</p>
+<label><input id=ikeOn type=checkbox> Enable IPsec</label><div class=fields><label>Peer WAN IPv4<input id=ikeHost></label><label>Local tunnel IPv4 /30<input id=ikeIP placeholder="172.18.2.1/30"></label></div></article>
+</section>
+<section id=intelligence hidden>
+<div data-pane=sources class=intelSection><div class=tiles id=intelMetrics></div></div>
+<article data-pane=sources><div class=bar><h2>Intelligence sources and sync status</h2><div class=row><button id=intelRefresh>Refresh local status</button><button id=checkKev disabled>Check upstream CISA KEV</button></div></div><p>Installed offline snapshots, configured local lists and integration availability. Source publication dates are not appliance sync times.</p><p id=kevCheckStatus role=status></p><details><summary>Import a management-workstation source report</summary><p>The workstation collector can sync selected sources on a schedule. Import its small status JSON here; this imports metadata only, not feeds or firewall rules. The report is operator-supplied and is not a verified appliance sync.</p><div id=intelReportControl><label>Collector status JSON<input type=file id=intelReportFile accept=".json,application/json"></label><button id=intelReportImport disabled>Import source report</button></div><p id=intelReportStatus role=status></p></details><div class=intelFilters><label>Category<select id=intelCategory><option value=all>All categories</option><option>Vulnerabilities</option><option>Known exploitation</option><option>Malicious IP</option><option>DNS filtering</option><option>Network inspection</option><option>GeoIP</option><option>Anonymity networks</option></select></label><label>Source search<input id=intelSearch type=search placeholder="Source, category or status"></label></div><div class=scroll><table id=intelFeedTable><thead><tr><th>Source</th><th>Category</th><th>Status</th><th>Items</th><th>Source publication / sync</th><th>Use</th></tr></thead><tbody id=intelFeedRows></tbody></table></div><p id=intelFeedEmpty hidden>No matching sources.</p><p class=intelTableNote id=intelSyncDetail></p></article>
+<div data-pane=imports class=grid><article><h2>Import a reviewed IPv4 feed</h2><p>Import an offline text file with one IPv4 address or CIDR per line. Comments beginning with # are allowed. Imported entries are added to an Observe-mode draft; nothing changes until you review and apply the trial.</p><label>Direction<select id=intelDirection><option value=ingress>WAN inbound sources</option><option value=egress>WAN outbound destinations</option></select></label><label>IPv4 feed text file<input id=intelFile type=file accept=".txt,.csv,text/plain"></label><div class=row><button id=intelImport class=primary>Import into draft</button><button id=intelPolicy>Open reputation policy</button></div><p id=intelImportStatus role=status></p></article><article><h2>Vulnerability lookup</h2><p>Search the installed NVD and known-exploited catalog. Catalog records are reference data, not proof of compromise or an active IPS signature.</p><button class=primary id=intelLookup>Search CVE catalog</button><h2 style="margin-top:20px">Domain filtering</h2><p>Local DNS block suffixes apply only when clients use the appliance DNS resolver.</p><button id=intelDNS>Manage DNS filtering</button></article></div>
+<article data-pane=events id=intelEvents><div class=bar><h2>Recent IP reputation events</h2><span class=pill id=intelEventCount></span></div><p>Latest rate-limited kernel log entries; this is not total packet count or persistent history.</p><div class=intelFilters><label>Action<select id=intelEventFilter><option value=all>All events</option><option value=log>Observed</option><option value=block>Blocked</option></select></label><label>Direction<select id=intelEventDirection><option value=all>All directions</option><option value=ingress>Inbound</option><option value=egress>Outbound</option></select></label></div><div class=scroll><table id=intelEventTable><thead><tr><th>Action</th><th>Direction</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Interface</th></tr></thead><tbody id=intelEventRows></tbody></table></div><p id=intelEventEmpty hidden>No matching logged events.</p></article>
+</section>
+<section id=security hidden><article data-pane=reputation><h2>IP reputation policy</h2><p>Manual WAN IPv4 blocklists. Observe matches before enabling enforcement. Applies before regular forwarding, DNS and VPN rules; DHCP and explicitly opened WAN recovery remain accessible.</p>
+<label>Mode<select id=ipBlockMode><option value="">Off</option><option value=log>Observe / log only</option><option value=block>Enforce / block</option></select></label>
+<div class=fields><label>Inbound source CIDRs<textarea id=ipBlockIngress placeholder="198.51.100.0/24"></textarea></label><label>Outbound destination CIDRs<textarea id=ipBlockEgress placeholder="203.0.113.10/32"></textarea></label></div>
+<p>Max 256 unique IPv4 CIDRs per direction. Space, comma or newline separated. No entire Internet block. Changes use the normal preview and rollback workflow.</p>
+<details><summary>Recent reputation events</summary><pre id=repEvents></pre></details></article><article data-pane=catalog><h2>Offline vulnerability catalog</h2><p id=threatStatus></p>
+<div class=fields><label>CVE ID<input id=lookupCve placeholder="CVE-2026-12345" maxlength=28></label><button id=lookupCveButton>Find CVE</button></div><pre id=lookupResult></pre>
+<p>Reference data only. A catalog match does not automatically enable or block traffic.</p></article><article data-pane=templates><h2>Import reviewed service templates</h2><p>Choose a projection generated with the offline feed tool. This replaces the catalog and inventory in your draft and clears approvals. Verify inventory and ports before approving.</p>
+<label>Reviewed service template file (.json)<input type=file id=projection accept=".json"></label><button id=importProjection>Load draft</button></article><article data-pane=inspection><h2>Passive LAN inspection</h2>
 <label><input type=checkbox id=inspectOn> Enable asset matching and approved Suricata alerts</label>
 <p>Exact product matches only. Templates alert on TCP connection attempts to listed LAN assets. These are service alerts, not exploit detection. Use synthetic lab data only.</p>
 <div class=bar><h2>Asset inventory</h2><button id=newAsset>+ Asset</button></div><div id=assets></div>
 <div class=bar><h2>Service templates</h2><button id=newTemplate>+ Template</button></div><div id=catalog></div>
 <label>Approved template IDs, comma separated<input id=approveIDs></label>
+<label>Stock protocol rule groups (optional, comma separated)<input id=protocolRules placeholder="dns, http, tls"></label>
+<small>Available: decoder, app-layer, dns, dhcp, http, http2, tls, ssh, smb, smtp, ftp, ntp, quic, stream. Passive alerts only.</small>
 <p>Use lowercase product and template IDs. Review matched hosts and compiled signatures before applying.</p></article>
-<article><div class=bar><h2>Local recommendations</h2><button id=newExample>+ Training example</button></div>
+<article data-pane=advice><div class=bar><h2>Local recommendations</h2><button id=newExample>+ Training example</button></div>
 <p>Enter three or more reviewed examples. A three-nearest-neighbor classifier compares severity (0–10), exposure and known exploitation. Votes never enable a rule.</p><div id=training></div></article>
-<article><h2>Live IDS status and recent alerts</h2><pre id=sensorReport></pre><h2>Temporary IPS</h2><p>Review matching inbound service alerts. Blocking affects this source, LAN destination and TCP port on every WAN for two minutes. A connection attempt alone does not prove abuse.</p><div id=guards></div><button id=unguard>Clear temporary blocks</button>
+<article data-pane=ids><h2>Live IDS status and recent alerts</h2><pre id=sensorReport></pre><h2>Temporary IPS</h2><p>Review matching inbound service alerts. Blocking affects this source, LAN destination and TCP port on every WAN for two minutes. A connection attempt alone does not prove abuse.</p><div id=guards></div><button id=unguard>Clear temporary blocks</button>
 <details><summary>Observed LAN and VLAN neighbors</summary><pre id=neighbors></pre></details>
-<article><h2>Virtualization and guest agent</h2><p id=platformStatus></p><p>Read-only QEMU guest discovery is available only over the named VirtIO serial channel. Guest shutdown, shell, file and freeze RPCs are not enabled.</p></article><details><summary>Appliance software</summary><pre id=software></pre></details></article></section>
+<article><h2>Virtualization and guest agent</h2><p id=platformStatus></p><p id=storageStatus></p><pre id=hardwareDetails></pre><p>Read-only QEMU guest discovery is available only over the named VirtIO serial channel. Guest shutdown, shell, file and freeze RPCs are not enabled.</p></article><details><summary>Appliance software</summary><pre id=software></pre></details></article></section>
 <section id=firewall hidden><article><div class=bar><h2>Zone rules</h2><button id=add>+ Add rule</button></div>
-<p>Egress matches the routed WAN. First match wins. Unmatched traffic is dropped. Use LAN, VPN or a VLAN name as source zone. Target WAN or another zone. Leave schedule empty for always. Ports support @Group. Enter a source subnet and a destination CIDR or @Alias. Use /32 for one host. Leave the port empty for any destination port.</p><div id=rules></div></article></section>
-<section id=nat hidden><article><h2>Outbound translation</h2><label><input type=checkbox id=natEnabled> Masquerade LAN traffic behind the WAN address</label><p>When off, upstream routers need a return route to the LAN.</p></article>
-<article><div class=bar><h2>WAN → LAN port forwards</h2><button id=addForward>+ Add mapping</button></div><p>Each mapping permits inbound traffic from the specified source CIDR. Restrict sources to trusted hosts. TCP/UDP 8443 is reserved. Use mappings only where replies route back through the same WAN.</p><div id=forwards></div></article></section>
-<section id=diagnostics hidden><article><h2>Logged traffic · recent packets</h2><p>Enable logging per rule. Rate limited to five packets per second per compiled rule. The kernel provides the latest 50 matching events; this is not a persistent audit trail.</p>
-<div class=row><label>Filter packets<input id=trafficSearch type=search placeholder="Source, destination, interface or rule"></label><label>Action<select id=trafficAction><option value=all>All actions</option><option value=accept>Accept</option><option value=drop>Drop</option></select></label><label>Order<select id=trafficOrder><option value=newest>Newest first</option><option value=oldest>Oldest first</option></select></label><small id=trafficCount></small></div><div class=scroll><table><thead><tr><th>Rule</th><th>Action</th><th>Ingress → egress</th><th>Protocol</th><th>Source</th><th>Destination</th></tr></thead><tbody id=packetRows></tbody></table></div><details><summary>Raw matching log entries</summary><pre id=traffic></pre></details></article><article><h2>Live nftables policy and packet counters</h2><p>Rule counters reset when the policy is reloaded.</p><pre id=policy></pre></article><article><h2>Memory</h2><pre id=mem></pre></article><article><h2>Configuration events · current boot</h2><pre id=events></pre></article></section>
-<section id=updates hidden><article><h2>Signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. You must type KEEP at the console after the trial boot. Expect temporary downtime.</p><input id=file type=file accept=".p0u"><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
-<section id=editor hidden><div class=bar><small>Network, service and firewall changes are reviewed together.</small><div class=row><button id=discard>Discard draft</button><button id=preview class=primary>Review changes</button></div></div>
-<article hidden id=review><h2>Review before applying</h2><p id=delta></p><p>Applying may interrupt existing connections. Confirm within 120 seconds or the previous policy returns.</p><pre id=compiled></pre><button id=apply class=primary>Apply for 120 seconds</button></article></section>
-</main><footer><span>Private management · TLS 1.3</span><span id=session></span></footer>
+<p>Egress matches the routed WAN. First match wins. Unmatched traffic is dropped. Use LAN, VPN, OVPN, IPSEC or a VLAN name as source zone. Target WAN or another zone. Leave schedule empty for always. Ports support @Group. Enter a source subnet and a destination CIDR or @Alias. Use /32 for one host. Leave the port empty for any destination port.</p><div id=rules></div></article></section>
+<section id=nat hidden><article data-pane=outbound><h2>Outbound translation</h2><label><input type=checkbox id=natEnabled> Masquerade LAN traffic behind the WAN address</label><p>When off, upstream routers need a return route to the LAN.</p></article>
+<article data-pane=forwards><div class=bar><h2>WAN → LAN port forwards</h2><button id=addForward>+ Add mapping</button></div><p>Each mapping permits inbound traffic from the specified source CIDR. Restrict sources to trusted hosts. TCP/UDP 8443 is reserved. Use mappings only where replies route back through the same WAN.</p><div id=forwards></div></article></section>
+<section id=diagnostics hidden><article data-pane=traffic><h2>Logged traffic · recent packets</h2><p>Enable logging per rule. Rate limited to five packets per second per compiled rule. The kernel provides the latest 50 matching events; this is not a persistent audit trail.</p>
+<div class=row><label>Filter packets<input id=trafficSearch type=search placeholder="Source, destination, interface or rule"></label><label>Action<select id=trafficAction><option value=all>All actions</option><option value=accept>Accept</option><option value=drop>Drop</option></select></label><label>Order<select id=trafficOrder><option value=newest>Newest first</option><option value=oldest>Oldest first</option></select></label><small id=trafficCount></small></div><div class=scroll><table><thead><tr><th>Rule</th><th>Action</th><th>Ingress → egress</th><th>Protocol</th><th>Source</th><th>Destination</th></tr></thead><tbody id=packetRows></tbody></table></div><details><summary>Raw matching log entries</summary><pre id=traffic></pre></details></article><article data-pane=policy><h2>Live nftables policy and packet counters</h2><p>Rule counters reset when the policy is reloaded.</p><pre id=policy></pre></article><article data-pane=memory><h2>Memory</h2><pre id=mem></pre></article><article data-pane=audit><h2>Configuration events · current boot</h2><pre id=events></pre></article></section>
+<section id=updates hidden><article data-pane=github><h2>Signed GitHub updates</h2><p>Installed build BUILD_VALUE. Only signed update packages compatible with the installed trust key can upgrade this appliance. Development installer ISOs are separate from upgrade packages.</p><div class=card><small>Installed update public key · SHA-256 (DER)</small><b id=updateTrustFingerprint style="font-size:12px;overflow-wrap:anywhere">Awaiting appliance</b><small>Compare this public fingerprint with your signing authority. It does not prove the private signer or a signed channel is available.</small></div><label>Update channel<select id=updateChannel><option value=stable>Stable</option><option value=development>Development · lab only</option></select></label><div class=row><button id=githubUpdate disabled>Check signed update availability</button><a href="https://github.com/agit8or1/pr0tect/tree/dev/rc1-operator-experience-33" target="_blank" rel="noopener noreferrer">Development ISO and release evidence ↗</a></div><p role=status id=githubStatus>Signed channel availability has not been checked.</p></article><article data-pane=local><h2>Local signed system update</h2><p>Choose a newer .p0u package signed for this installation. The inactive slot is verified before restart. Reconnect to private HTTPS and confirm the build within five minutes of trial startup or it rolls back. MFA owners still authenticate locally. Expect temporary downtime.</p><label>Signed update package (.p0u)<input id=file type=file accept=".p0u"></label><button class=primary id=install>Verify and restart</button><p id=progress></p></article></section>
+<section id=editor hidden><div class=bar><small id=draftState>Network, service and firewall changes are reviewed together.</small><div class=row><button id=discard>Discard draft</button><button id=preview class=primary>Review changes</button></div></div><p id=reviewBlocked role=status></p>
+<article hidden id=review><h2>Review before applying</h2><p id=delta></p><p id=reviewRisk class=warn></p><div class=scroll><table id=reviewDiff><thead><tr><th scope=col>Setting</th><th scope=col>Current</th><th scope=col>Proposed</th></tr></thead><tbody id=reviewRows></tbody></table></div><p>Review the full draft in the relevant editors; collection summaries do not show every entry. The configuration was validated, but connectivity has not been tested. Confirm within 120 seconds or the previous policy returns.</p><details id=reviewTechnical><summary>Validated firewall and inspection output</summary><pre id=compiled></pre></details><button id=apply class=primary disabled>Start 120-second network trial</button></article></section>
+</main>
+<dialog id=settingsFinder aria-labelledby=settingsFinderTitle><div class=bar><h2 id=settingsFinderTitle>Find a setting</h2><button id=closeFinder>Close</button></div><input type=search id=settingsQuery aria-label="Search settings" placeholder="Try WAN, DHCP, aliases, OpenVPN…" autocomplete=off><div id=settingsResults></div></dialog>
+<dialog id=widgetDialog aria-labelledby=widgetTitle><div class=bar><h2 id=widgetTitle>Customize dashboard</h2><button id=closeWidgets>Done</button></div><p>Show or reorder telemetry widgets in this browser. The overview always includes setup, network status and attention items.</p><div id=widgetOptions></div><button id=resetWidgets>Restore default layout</button></dialog><dialog id=helpDesk aria-labelledby=helpTitle><div class=bar><h2 id=helpTitle>Offline operator guide</h2><button id=closeHelp>Close</button></div><input type=search id=helpSearch aria-label="Search help" placeholder="Search guides and troubleshooting"><div id=helpResults></div></dialog>
+<dialog id=guide aria-labelledby=guideTitle><div class=bar><small id=guideCount></small><button id=guideCancel>Cancel</button></div><progress id=guideProgress aria-label="Wizard progress" max=1 value=0></progress><h2 id=guideTitle></h2><div id=guideBody></div><p id=guideError role=alert></p><div class=bar><button id=guidePrev>Back</button><button id=guideNext class=primary>Continue</button></div></dialog><footer><span id=managementFooter>Management · TLS 1.2+</span><span id=session></span></footer>
 <script nonce="NONCE_VALUE">
 'use strict';
 const $=s=>document.getElementById(s), el=t=>document.createElement(t), txt=(k,v)=>$(k).textContent=v;
-const tabs={overview:'Overview',setup:'Initial setup',devices:'Devices',alerts:'Alerts',people:'Users & 2FA',prefs:'Settings',network:'Interfaces',gateways:'Gateways & routes',zones:'VPN',security:'Inspection',access:'Management',services:'Services',firewall:'Firewall',aliases:'Aliases',nat:'NAT',diagnostics:'Diagnostics',migrate:'Import',updates:'Updates'};
-let state,revision,draft,until=0,started=Date.now(),busy=false,dirty=false;
+const tabs={overview:'Overview',setup:'Initial setup',devices:'Devices',alerts:'Alerts',people:'Users & 2FA',prefs:'Settings',network:'Interfaces',gateways:'Gateways & routes',zones:'VPN',intelligence:'Threat intelligence',security:'Inspection & IP lists',access:'Management',services:'Services',firewall:'Firewall',aliases:'Aliases',nat:'NAT',diagnostics:'Diagnostics',migrate:'Import',updates:'Updates'};
+let state,revision,draft,baseline,reviewRevision,reviewOffline=false,until=0,started=Date.now(),busy=false,dirty=false;
 const paths={
  setup:'M5 5h14v14H5z M9 12l2 2 4-4',
  devices:'M3 5h18v11H3z M8 20h8 M12 16v4',
@@ -292,6 +642,7 @@ const paths={
  gateways:'M3 7h18l-4-4 M21 17H3l4 4 M17 11l4-4 M7 13l-4 4',
  zones:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M3 12h18 M12 3q-8 9 0 18q8-9 0-18',
  security:'M2 12Q12-3 22 12Q12 27 2 12 M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+ intelligence:'M12 3a9 9 0 1 0 9 9 M12 7a5 5 0 1 0 5 5 M12 12l8-8 M16 4h4v4',
  access:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
  services:'M3 4h18v6H3z M3 14h18v6H3z M6 7h1 M6 17h1',
  firewall:'M12 2l9 4v5q0 7-9 11q-9-4-9-11V6z M8 12l3 3 5-6',
@@ -309,37 +660,114 @@ function icon(key){
  path.setAttribute('d',paths[key]);svg.append(path);return svg
 }
 document.querySelector('.brand').prepend(icon('firewall'));
-let setupStep=0;
-function show(id){
+$('protectionTitle').prepend(icon('firewall'));
+let setupStep=0,activePage='overview',dashboardView='all';
+const validPages=value=>Array.isArray(value)?[...new Set(value.filter(k=>typeof k==='string'&&Object.hasOwn(tabs,k)))]:[];
+let favorites=validPages(readDisplay('favorites')).slice(0,8),recentPages=validPages(readDisplay('recentPages')).slice(0,4);
+function paintShortcuts(){
+ const box=$('navShortcuts');box.replaceChildren();
+ for(const [label,pages] of [['Favorites',favorites],['Recent',recentPages.filter(k=>!favorites.includes(k)).slice(0,3)]]){
+  if(!pages.length)continue;const title=el('small');title.textContent=label;box.append(title);
+  for(const k of pages){const b=el('button');b.type='button';b.append(icon(k),tabs[k]);b.onclick=()=>show(k);box.append(b)}
+ }box.hidden=!box.children.length;
+ const quick=$('quickPage');quick.replaceChildren(new Option('Favorites & recent',''));
+ for(const k of [...new Set([...favorites,...recentPages])])quick.append(new Option(tabs[k],k));
+ const chosen=favorites.includes(activePage);$('favoritePage').setAttribute('aria-pressed',String(chosen));txt('favoritePage',chosen?'★ Saved':'☆ Favorite');
+}
+$('favoritePage').onclick=()=>{
+ if(favorites.includes(activePage))favorites=favorites.filter(k=>k!==activePage);
+ else if(favorites.length<8)favorites.push(activePage);
+ else{txt('notice','Remove a favorite before saving another (8 maximum).');return}
+ saveDisplay('favorites',favorites);paintShortcuts()
+};
+$('quickPage').onchange=()=>{const k=$('quickPage').value;if(Object.hasOwn(tabs,k))show(k)};
+
+const groups={
+ Monitor:['overview','devices','alerts','diagnostics'],
+ Network:['network','gateways','services','zones'],
+ Firewall:['firewall','aliases','nat'],
+ Security:['intelligence','security'],
+ System:['access','people','prefs','migrate','updates','setup']
+};
+Object.assign(tabs,{overview:'Dashboard',firewall:'Rules',aliases:'Aliases & schedules',services:'DHCP & DNS',access:'Management access',diagnostics:'Logs & diagnostics',security:'Inspection & IDS'});
+const views={
+ network:{ports:'Interfaces',vlans:'VLANs'},
+ gateways:{failover:'WAN failover',static:'Static routes',policy:'Weights & policy routes',events:'Gateway events'},
+ access:{session:'Session & binding',backup:'Backup & restore'},
+ services:{dhcp:'DHCP & reservations',leases:'Active leases',dns:'DNS & records'},
+ zones:{status:'Status & clients',wireguard:'WireGuard',openvpn:'OpenVPN',ipsec:'IPsec'},
+ intelligence:{sources:'Sources & sync',imports:'Import & lookup',events:'Reputation events'},
+ security:{reputation:'IP reputation',ids:'IDS & temporary IPS',inspection:'LAN inspection',catalog:'CVE catalog',templates:'Service templates',advice:'Recommendations'},
+ nat:{forwards:'Port forwards',outbound:'Outbound NAT'},
+ diagnostics:{traffic:'Firewall traffic',policy:'Policy counters',audit:'Configuration events',memory:'Memory'},
+ updates:{github:'GitHub channel',local:'Local package'}
+};
+const editable=['network','gateways','zones','security','services','aliases','firewall','nat'];
+let lastEdit='network',lastPane;
+function show(id,requested,record=true){
+ if(!Object.hasOwn(tabs,id))id='overview';
+ const choices=views[id],bar=$('workViews');
+ const pane=choices&&(requested==='all'||Object.hasOwn(choices,requested)?requested:Object.keys(choices)[0]);
  for(const key of Object.keys(tabs)){
   $(key).hidden=key!==id;
   const b=$('go'+key);
   b.classList.toggle('active',key===id);
-  if(key===id)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  if(key===id){b.setAttribute('aria-current','page');b.parentElement.open=true}
+  else b.removeAttribute('aria-current');
  }
- txt('heading',tabs[id]);
+ activePage=id;document.documentElement.classList.toggle('noc',id==='overview'&&dashboardView==='noc');recentPages=[id,...recentPages.filter(k=>k!==id)].slice(0,4);saveDisplay('recentPages',recentPages);paintShortcuts();txt('heading',tabs[id]);$('jumpTo').value=id;
+ txt('breadcrumb',Object.keys(groups).find(group=>groups[group].includes(id)));
+ bar.hidden=!choices;bar.replaceChildren();
+ if(choices){
+  for(const [key,name] of Object.entries({...choices,all:'Show all'})){
+   const b=el('button');b.textContent=name;
+   b.setAttribute('aria-pressed',String(key===pane));
+   b.onclick=()=>{show(id,key);bar.querySelector('[aria-pressed=true]').focus({preventScroll:true})};
+   bar.append(b)
+  }
+  for(const node of $(id).querySelectorAll(':scope > [data-pane]'))
+   node.classList.toggle('paneInactive',pane!=='all'&&node.dataset.pane!==pane);
+ }
  if(id==='setup'&&state)paintSetup();
- $('editor').hidden=!['network','gateways','zones','security','services','aliases','firewall','nat'].includes(id)
+ if(id==='intelligence'&&state)paintIntelligence(state);
+ $('editor').hidden=!editable.includes(id);
+ const path='#/'+id+(pane?'/'+pane:'');
+ if(record&&location.hash!==path)window.history.pushState(null,'',path);
+ window.scrollTo(0,0)
 }
-const groups={
- Monitor:['overview','devices','alerts','diagnostics'],
- Connectivity:['network','gateways','zones','services'],
- Protection:['firewall','aliases','nat','security'],
- System:['setup','prefs','people','access','migrate','updates']
-};
+function restoreView(){
+ const [id,pane]=location.hash.startsWith('#/')?location.hash.slice(2).split('/'):[];
+ show(id,pane,false)
+}
+const shortcutBox=el('div');shortcutBox.id='navShortcuts';$('nav').append(shortcutBox);
 for(const [group,keys] of Object.entries(groups)){
- const title=el('small');title.textContent=group;$('nav').append(title);
+ const folder=el('details'),title=el('summary');
+ title.textContent=group;
+ const stored=readDisplay('collapsedGroups');folder.open=!(Array.isArray(stored)&&stored.includes(group));
+ folder.addEventListener('toggle',()=>{const previous=readDisplay('collapsedGroups'),closed=new Set(Array.isArray(previous)?previous:[]);if(folder.open)closed.delete(group);else closed.add(group);saveDisplay('collapsedGroups',[...closed])});
+ folder.append(title);$('nav').append(folder);
+ const options=el('optgroup');options.label=group;$('jumpTo').append(options);
  for(const key of keys){
+  options.append(new Option(tabs[key],key));
   const b=el('button');b.id='go'+key;b.append(icon(key),tabs[key]);
-  b.onclick=()=>{show(key);window.scrollTo(0,0)};$('nav').append(b)
+  b.onclick=()=>{show(key);window.scrollTo(0,0)};folder.append(b)
  }
 }
 $('theme').onclick=()=>{
  const light=document.documentElement.classList.toggle('light');
- txt('theme',light?'Dark mode':'Light mode');
+ saveDisplay('theme',light?'light':'dark');txt('theme',light?'Dark mode':'Light mode');
  if(state)paint(state)
 };
-show('overview');
+$('jumpTo').onchange=()=>{$('go'+$('jumpTo').value).click()};
+function readDisplay(key){try{return JSON.parse(localStorage.getItem('pr0tect-display-'+key))}catch{return null}}
+function saveDisplay(key,value){try{localStorage.setItem('pr0tect-display-'+key,JSON.stringify(value))}catch{}}
+if(readDisplay('theme')==='light'){document.documentElement.classList.add('light');txt('theme','Dark mode')}
+window.addEventListener('popstate',restoreView);
+restoreView();
+$('pendingJump').onclick=()=>{
+ show(lastEdit,lastPane);
+ $('preview').focus();$('preview').scrollIntoView({block:'center'})
+};
 for(const [button,tab] of Object.entries({managePorts:'network',moreGateways:'gateways',moreServices:'services',moreAccess:'access',moreVPN:'zones'}))$(button).onclick=()=>$('go'+tab).click();
 
 const setupSteps=[
@@ -349,8 +777,10 @@ const setupSteps=[
  ['Validate and apply','Use the normal review step. Check generated rules, test from isolated peers, then keep changes before the trial expires.','network']
 ];
 function paintSetup(){
- const [title,help,tab]=setupSteps[setupStep];txt('setupTitle',title);txt('setupHelp',help);
+ const [title,help,tab]=setupSteps[setupStep];txt('setupTitle',title);txt('setupHelp',state.nics.length<2?'Management-only mode. Add a second physical or virtual network adapter for separate WAN and LAN. Routing is disabled.':help);
  txt('setupProgress','Step '+(setupStep+1)+' of '+setupSteps.length);
+ const rail=$('setupStepList');rail.replaceChildren();
+ setupSteps.forEach(([name],i)=>{const b=el('button'),n=el('span');n.textContent='Step '+(i+1);b.append(n,name);if(i===setupStep)b.setAttribute('aria-current','step');b.onclick=()=>{setupStep=i;paintSetup()};rail.append(b)});
  txt('setupConfigure',setupStep===3?'Open review controls':'Open '+tabs[tab]);
  $('setupBack').disabled=setupStep===0;$('setupNext').disabled=setupStep===setupSteps.length-1;
  const checks=$('setupChecks');checks.replaceChildren();
@@ -358,9 +788,9 @@ function paintSetup(){
  for(const [label,ok] of rows){const row=el('p');row.textContent=(ok?'✓ ':'— ')+label;row.className=ok?'ok':'';checks.append(row)}
  const cabling=$('setupCabling');cabling.replaceChildren();
  for(const nic of state.nics){const tr=el('tr');const selected=[nic.name===$('wan').value?'WAN':'',nic.name===$('lan').value?'LAN':'',nic.name===state.mgmt?'Management':''].filter(Boolean).join(' + ');
-  for(const value of [nic.name,nic.mac||'Unavailable',nic.state||'Unknown',selected||'Unassigned']){const td=el('td');td.textContent=value;tr.append(td)}cabling.append(tr)
+  for(const value of [nic.name,nic.mac||'Unavailable',nic.linkStatus||nic.state||'Unknown',selected||'Unassigned']){const td=el('td');td.textContent=value;tr.append(td)}cabling.append(tr)
  }
- $('setupConfigure').disabled=state.role==='viewer';
+ $('setupConfigure').disabled=state.role==='viewer'||state.managementScope==='wan-recovery'||state.nics.length<2;
 }
 $('startSetup').onclick=()=>$('gosetup').click();
 $('setupBack').onclick=()=>{if(setupStep>0)setupStep--;paintSetup()};
@@ -408,7 +838,10 @@ async function call(op,config){
  const r=await fetch('/api',{method:'POST',headers:{'X-Token':'NONCE_VALUE'},body:JSON.stringify({op,config,revision})});
  if(!r.ok)throw Error('Session unavailable. Reopen the dashboard from the console.');
  const j=await r.json();if(j.error)throw Error(j.error);return j}
-function changed(){dirty=true;draft=undefined;$('review').hidden=true}
+function changed(){dirty=true;$('pendingJump').hidden=false;
+ const current=$('jumpTo').value;
+ if(editable.includes(current)){lastEdit=current;lastPane=location.hash.split('/')[2]}
+ invalidateReview();txt('draftState','Unsaved configuration · review before applying');reviewControls()}
 function line(kind,r={}){
  const f=kind==='forwards', row=el('div');row.className='rule';
  const choices=state.nics.map(n=>n.name).filter(n=>n!==state.mgmt.split('.')[0]);
@@ -423,13 +856,14 @@ function line(kind,r={}){
  for(const [key,title,opts] of fields){
  const l=el('label');l.textContent=title;const x=el(opts?'select':'input');x.dataset.key=key;
  if(opts)for(const o of opts)x.add(new Option(o,o));else if(['external','internal','severity','tag','weight'].includes(key)){x.type='number';x.min=key==='severity'?0:1;x.max=65535}
- if(r[key]!=null)x.value=typeof r[key]==='boolean'?(r[key]?'yes':'no'):r[key];l.append(x);row.append(l)}
+ if(r[key]!=null)x.value=typeof r[key]==='boolean'?(r[key]?'yes':'no'):r[key];l.append(x);row.append(l);addHint(x,key)}
  const actions=el('div');actions.className='row';
  for(const [name,fn] of [['↑',()=>row.previousElementSibling?.before(row)],['↓',()=>row.nextElementSibling?.after(row)],['Remove',()=>row.remove()]]){
  const b=el('button');b.textContent=name;b.onclick=()=>{fn();changed()};actions.append(b)}
  row.append(actions);$(kind).append(row)}
 function safeAddress(k,c){return (c.advanced?.dhcpWAN&&['wanIP','gateway'].includes(k))?'':c[k]||''}
 function load(){
+ baseline=undefined;
  const c=state.config||{};revision=state.revision;
  $('enabled').checked=!!state.config;$('natEnabled').checked=c.nat??true;
  for(const k of ['wan','lan']){const x=$(k);x.replaceChildren(new Option('Select interface',''));for(const n of state.nics)if(k==='lan'||n.name!==state.mgmt.split('.')[0])x.add(new Option(n.name+' · '+n.mac,n.name));x.value=c[k]||''}
@@ -439,13 +873,17 @@ function load(){
  $('dhcpOn').checked=!!c.dhcp;$('firstIP').value=c.dhcp?.start||'';$('lastIP').value=c.dhcp?.end||'';$('leaseTime').value=c.dhcp?.minutes||720;
  $('reservations').replaceChildren();for(const r of c.dhcp?.reservations||[])line('reservations',r);
  $('groups').replaceChildren();for(const [name,items] of Object.entries(c.aliases||{}))line('groups',{name,values:items.join(', ')});
- const a=c.advanced||{},v=a.vpn||{},i=a.inspect||{};
+ const a=c.advanced||{},v=a.vpn||{},i=a.inspect||{};$('dnsBlock').value=(a.dnsBlock||[]).join(', ');
+ $('ipBlockMode').value=a.ipBlock?.mode||'';$('ipBlockIngress').value=(a.ipBlock?.ingress||[]).join('\n');$('ipBlockEgress').value=(a.ipBlock?.egress||[]).join('\n');
  $('probes').value=[c.wan,...(c.backups||[]).map(r=>r.nic)].map(n=>a.probes?.[n]).filter(Boolean).join(', ');
+ $('ovOn').checked=!!a.openvpn;$('ovRole').value=a.openvpn?.role||'client';$('ovHost').value=a.openvpn?.endpoint||'';$('ovIP').value=a.openvpn?.address||'';$('ovPin').value=a.openvpn?.fingerprint||'';
+ $('ikeOn').checked=!!a.ipsec;$('ikeHost').value=a.ipsec?.endpoint||'';$('ikeIP').value=a.ipsec?.address||'';
  $('wanAuto').checked=!!a.dhcpWAN;$('wgEnabled').checked=!!a.vpn;$('wgIP').value=v.address||'';$('wgPort').value=v.listen||51820;
- $('inspectOn').checked=!!a.inspect;$('approveIDs').value=(i.approved||[]).join(', ');
+ $('inspectOn').checked=!!a.inspect;$('approveIDs').value=(i.approved||[]).join(', ');$('protocolRules').value=(i.protocols||[]).join(', ');
  const blocks={records:a.records,vlans:a.vlans,peers:v.peers,weights:Object.entries(a.weights||{}).map(([nic,weight])=>({nic,weight})),paths:a.paths,portGroups:Object.entries(a.ports||{}).map(([name,values])=>({name,values:values.join(', ')})),schedules:Object.entries(a.schedules||{}).map(([name,row])=>({name,...row,days:row.days.join(',')})),assets:i.assets,catalog:i.catalog,training:i.training};
  for(const [k,items] of Object.entries(blocks)){$(k).replaceChildren();for(const item of items||[])line(k,item)}
- changed();dirty=false}
+ changed();dirty=false;$('pendingJump').hidden=true;txt('draftState','No unsaved configuration');
+ try{baseline=read()}catch{baseline=undefined}reviewControls()}
 function read(){
  if(!$('enabled').checked)return null;
  const c={nat:$('natEnabled').checked,macs:{}};
@@ -462,33 +900,117 @@ function read(){
  const pairs=items=>{const o=Object.create(null);for(const [k,v] of items){if(Object.hasOwn(o,k))throw Error('Duplicate entry '+k);o[k]=v}return o};
  const convert=k=>rows(k).map(r=>Object.fromEntries(Object.entries(r).map(([n,v])=>[n,['tag','port','severity','weight'].includes(n)?(v===''?null:Number(v)):['exposed','exploited','recommend'].includes(n)?v==='yes':v])));
  for(const r of c.rules){if(r.port&&!r.port.startsWith('@')&&!/^[0-9]{1,5}$/.test(r.port))throw Error('Use a numeric port or @Group');r.port=r.port===''?null:r.port.startsWith('@')?r.port:Number(r.port);r.log=r.log==='yes'}
- const a=c.advanced={records:rows('records'),dhcpWAN:$('wanAuto').checked,vlans:convert('vlans'),paths:rows('paths'),ports:pairs(rows('portGroups').map(r=>[r.name,list(r.values).map(Number)])),schedules:pairs(rows('schedules').map(r=>[r.name,{days:list(r.days),start:r.start,end:r.end}]))};
+ const a=c.advanced={records:rows('records'),...($('dnsBlock').value.trim()?{dnsBlock:list($('dnsBlock').value).filter(Boolean)}:{}),dhcpWAN:$('wanAuto').checked,vlans:convert('vlans'),paths:rows('paths'),ports:pairs(rows('portGroups').map(r=>[r.name,list(r.values).map(Number)])),schedules:pairs(rows('schedules').map(r=>[r.name,{days:list(r.days),start:r.start,end:r.end}]))};
+ if($('ipBlockMode').value)a.ipBlock={mode:$('ipBlockMode').value,ingress:$('ipBlockIngress').value.trim().split(/[\s,]+/).filter(Boolean),egress:$('ipBlockEgress').value.trim().split(/[\s,]+/).filter(Boolean)};
  if($('probes').value.trim()){
  const targets=list($('probes').value),nics=[c.wan,...(c.backups||[]).map(r=>r.nic)];
  if(targets.length!==nics.length)throw Error('Enter one probe per WAN');
  a.probes=pairs(nics.map((nic,j)=>[nic,targets[j]]))}
  if(rows('weights').length)a.weights=pairs(convert('weights').map(r=>[r.nic,r.weight]));
+ if($('ovOn').checked)a.openvpn={role:$('ovRole').value,address:$('ovIP').value.trim(),endpoint:$('ovHost').value.trim(),fingerprint:$('ovPin').value.trim()};
+ if($('ikeOn').checked)a.ipsec={address:$('ikeIP').value.trim(),endpoint:$('ikeHost').value.trim()};
  if($('wgEnabled').checked)a.vpn={address:$('wgIP').value.trim(),listen:Number($('wgPort').value),peers:rows('peers')};
- if($('inspectOn').checked)a.inspect={assets:rows('assets'),catalog:convert('catalog'),training:convert('training'),approved:list($('approveIDs').value).filter(Boolean)};
+ if($('inspectOn').checked)a.inspect={assets:rows('assets'),catalog:convert('catalog'),training:convert('training'),approved:list($('approveIDs').value).filter(Boolean),...($('protocolRules').value.trim()?{protocols:list($('protocolRules').value).filter(Boolean)}:{})};
  return c}
+// Compare normalized editor snapshots, not raw configuration or telemetry.
+// Never emit arbitrary object values: lists are summarized, known scalars are
+// allowlisted, and unknown fields are reported without exposing their contents.
+function normalized(value){
+ if(Array.isArray(value))return value.map(normalized);
+ if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,normalized(value[k])]));
+ return value
+}
+function sameConfig(a,b){return JSON.stringify(normalized(a))===JSON.stringify(normalized(b))}
+function invalidateReview(){
+ draft=undefined;reviewRevision=undefined;$('review').hidden=true;$('apply').disabled=true;
+ $('reviewRows').replaceChildren();txt('compiled','');$('reviewTechnical').open=false;
+}
+function reviewReason(){
+ if(!state||!Number.isSafeInteger(revision)||baseline===undefined)return 'Load a valid appliance configuration before reviewing.';
+ if(state.revision!==revision)return 'The live configuration changed. Your entries are retained. Discard draft to reload the latest configuration, then re-enter the intended changes.';
+ if(state.role!=='admin'||state.managementScope!=='private')return 'Configuration changes require a private administrator session.';
+ if(until||state.remaining||state.systemTrial)return 'Resolve the active network or firmware trial first.';
+ if(reviewOffline||lastSample===null||Date.now()-lastSample>Math.max(20000,interval*1500))return 'Live configuration is unavailable or stale. Refresh before reviewing or applying.';
+ return '';
+}
+function reviewControls(){
+ const reason=reviewReason();
+ txt('reviewBlocked',reason);$('preview').disabled=!!reason;
+ $('apply').disabled=!!reason||draft===undefined||reviewRevision!==revision;
+ if(reason&&draft!==undefined)invalidateReview();
+}
+const reviewFields=[
+ ['Routing','routing',v=>v?'Enabled':'Disabled'],
+ ['WAN interface','wan'],['WAN IPv4','wanIP'],['WAN gateway','gateway'],['LAN interface','lan'],['LAN IPv4','lanIP'],
+ ['WAN address method','advanced.dhcpWAN',v=>v===undefined?'Not configured':v?'DHCP':'Static'],
+ ['Source NAT','nat',v=>v===undefined?'Not configured':v?'Enabled':'Disabled'],
+ ['Firewall rules','rules','items'],['NAT port forwards','forwards','items'],['Backup WANs','backups','items'],['Static routes','static','items'],
+ ['DNS resolvers','dns','items'],['DHCP settings','dhcp','settings'],['IPv4 aliases','aliases','map'],
+ ['Adapter assignments','macs','map'],['Local DNS records','advanced.records','items'],['DNS block list','advanced.dnsBlock','items'],
+ ['VLANs','advanced.vlans','items'],['Policy routes','advanced.paths','items'],['Port groups','advanced.ports','map'],
+ ['Schedules','advanced.schedules','map'],['Reputation policy','advanced.ipBlock','settings'],
+ ['Gateway probes','advanced.probes','map'],['WAN weights','advanced.weights','map'],
+ ['WireGuard','advanced.vpn','settings'],['OpenVPN','advanced.openvpn','settings'],['IPsec','advanced.ipsec','settings'],
+ ['Inspection profiles','advanced.inspect','settings']
+];
+function reviewValue(config,path){
+ if(path==='routing')return !!config;
+ return path.split('.').reduce((v,k)=>v&&Object.hasOwn(v,k)?v[k]:undefined,config);
+}
+function reviewText(value,kind){
+ if(typeof kind==='function')return kind(value);
+ if(value===undefined||value===null)return 'Not configured';
+ if(kind==='items')return Array.isArray(value)?value.length+(value.length===1?' entry':' entries'):'Configured';
+ if(kind==='map')return Object.keys(value).length+(Object.keys(value).length===1?' entry':' entries');
+ if(kind==='settings')return 'Configured';
+ // Interface/IP/gateway are the only raw scalar fields; reject other types
+ // and any value outside the expected address/interface character set.
+ return typeof value==='string'&&/^[A-Za-z0-9_.:/-]{1,64}$/.test(value)?value:value===''?'Not assigned':'Value changed';
+}
+function paintReview(before,after){
+ const rows=$('reviewRows');rows.replaceChildren();const changedPaths=[];
+ const add=(label,a,b)=>{const row=el('tr');for(const value of [label,a,b]){const td=el('td');td.textContent=value;row.append(td)}rows.append(row)};
+ for(const [name,path,kind] of reviewFields){
+  const a=reviewValue(before,path),b=reviewValue(after,path);
+  if(sameConfig(a,b))continue;
+  changedPaths.push(path);const av=reviewText(a,kind),bv=reviewText(b,kind);
+  add(name,av,av===bv?bv+' · contents changed':bv);
+ }
+ const known=new Set(reviewFields.map(f=>f[1]));
+ const other=config=>Object.fromEntries(Object.entries(config||{}).flatMap(([k,v])=>k==='advanced'?Object.entries(v||{}).filter(([n])=>!known.has('advanced.'+n)).map(([n,x])=>['advanced.'+n,x]):known.has(k)?[]:[[k,v]]));
+ if(!sameConfig(other(before),other(after))){add('Other settings','Prior values','Changed · see editor');changedPaths.push('other')}
+ if(!changedPaths.length)add('No differences','Current draft','Matches loaded settings');
+ const networkRisk=changedPaths.some(k=>['routing','wan','lan','wanIP','lanIP','gateway','advanced.dhcpWAN','advanced.vlans','backups','static','advanced.paths','macs','other'].includes(k));
+ txt('reviewRisk',networkRisk?'Management access may be interrupted by these network changes. Keep the local console available and verify required paths during the trial.':'Policy or service changes may interrupt existing connections. Keep console access and verify required paths during the trial.');
+}
 const series=new Map();
 function paint(s){
  const c=s.config,h=s.health;
  $('accessInfo').replaceChildren();
- for(const [label,value] of [['Interface',s.mgmt],['Local address',s.address],['HTTPS port','8443'],['WAN access','Denied']]){
+ for(const [label,value] of [['Interface',s.mgmt],['Local address',s.address],['HTTPS port','8443'],['WAN access',s.managementScope==='wan-recovery'?'Temporary / source restricted':'Denied']]){
  const a=el('div'),t=el('small'),v=el('b');a.className='card';t.textContent=label;v.textContent=value;a.append(t,v);$('accessInfo').append(a)}
  $('healthGrid').replaceChildren();
+ const links=c?[{nic:c.wan,gateway:c.gateway},...c.backups||[]]:[{nic:s.mgmt}];
+ const current=new Set(links.map(link=>link.nic));
  if(!c){
-  series.clear();
-  const panel=el('article'),heading=el('h2'),start=el('button');
-  heading.textContent='Configure your first WAN and LAN';
-  start.textContent='Open network settings';start.onclick=()=>$('gonetwork').click();
-  panel.append(heading,start);$('healthGrid').append(panel);return
+  const bar=el('div'),title=el('h2'),jump=el('button');
+  bar.className='bar';title.textContent='Management traffic';
+  jump.textContent='View interfaces';jump.onclick=()=>$('gonetwork').click();
+  bar.append(title,jump);$('healthGrid').append(bar)
  }
- const current=new Set([c.wan,...(c.backups||[]).map(b=>b.nic)]);
+ if(!c&&!s.nics.some(n=>n.name===s.mgmt)){
+  series.clear();
+  const detail=el('p');detail.textContent='Management interface telemetry unavailable.';
+  $('healthGrid').append(detail);return
+ }
  for(const nic of series.keys())if(!current.has(nic))series.delete(nic);
- [{nic:c.wan,gateway:c.gateway},...c.backups||[]].forEach(({nic,gateway},i)=>{
+ links.forEach(({nic,gateway},i)=>{
  const n=s.nics.find(n=>n.name===nic);if(!n)return;
+ if(![s.uptime,n.rx_bytes,n.tx_bytes].every(Number.isFinite)){
+  series.delete(nic);const panel=el('article'),title=el('h2'),detail=el('p');
+  title.textContent=(!c?'Management':i?'Backup '+i:'Primary')+' / '+nic;detail.textContent='Traffic counters unavailable. Refresh and check the interface status.';
+  panel.append(title,detail);$('healthGrid').append(panel);return
+ }
  let list=series.get(nic)||[],last=list.at(-1);
  if(last&&(s.uptime-last.time>20||last.mac!==n.mac||s.uptime<last.time||n.rx_bytes<last.rx_bytes||n.tx_bytes<last.tx_bytes)){
   list=[];last=undefined
@@ -497,11 +1019,18 @@ function paint(s){
  const rate=k=>last?Math.max(0,n[k]-last[k])*8/(s.uptime-last.time)/1e6:0;
  list.push({...n,time:s.uptime,rx:rate('rx_bytes'),tx:rate('tx_bytes')});if(list.length>60)list.shift();series.set(nic,list)}
  const a=el('article'),bar=el('div'),label=el('b'),badge=el('span'),info=el('small'),chart=el('canvas'),legend=el('div');
- bar.className='bar';legend.className='bar';label.textContent=(i?'Backup '+i:'Primary')+'  /  '+nic;
+ bar.className='bar';legend.className='bar';label.textContent=(!c?'Management':i?'Backup '+i:'Primary')+'  /  '+nic;
+ if(!c){
+  badge.textContent=n.state==='up'?'Link up':n.state==='down'?'Link down':'Link unknown';
+  badge.className='pill '+(n.state==='up'?'ok':'warn');
+  info.textContent='Interface traffic · '+bytes(n.rx_bytes)+' received · '+bytes(n.tx_bytes)+' sent';
+  bar.append(label,badge)
+ }else{
  const good=h?.samples[i]>=2,active=h?h.eligible?h.eligible.includes(i):h.active===i:!c.backups?.length;
- badge.textContent=n.state!=='up'?'Link down':!h&&c.backups?.length?'No telemetry':h&&h.samples[i]<=-3?'Unreachable':active?(h?.eligible?'Weighted':'Default route'):good?'Ready':'Checking';
+ badge.textContent=n.state!=='up'?(n.state==='down'?'Link down':'Link unknown'):!h&&c.backups?.length?'No telemetry':h&&h.samples[i]<=-3?'Unreachable':active?(h?.eligible?'Weighted':'Default route'):good?'Ready':'Checking';
  badge.className='pill '+(n.state==='up'&&(good||!h&&active)?'ok':'warn');
  bar.append(label,badge);info.textContent='Gateway  '+gateway+(h?'   ·   '+Math.abs(h.samples[i])+(h.samples[i]>0?' consecutive replies':' missed probes'):'');
+ }
  const palette=getComputedStyle(document.documentElement);
  chart.setAttribute('aria-hidden','true');
  chart.width=940;chart.height=180;const g=chart.getContext('2d'),peak=Math.max(.001,...list.flatMap(r=>[r.rx,r.tx]));
@@ -631,38 +1160,214 @@ function operations(s){
  $('alarm').hidden=!pending.length;
  document.title=(pending.length?'('+pending.length+') ':'')+p.name+' · pr0tect OS';
  syncPrefs(s);paintUsers(s);paintLog();
- if(s.role==='viewer'){
-  for(const key of ['preview','install','keep','undo','unguard','stageBackup','restoreBackup'])$(key).disabled=true;
-  for(const btn of $('guards').children)btn.disabled=true
- }
+
 }
 $('alarm').onclick=$('statusLink').onclick=()=>$('goalerts').click();
 $('endSession').onclick=()=>{
  if(!confirm('Close HTTPS and roll back any unconfirmed network trial?'))return;
  task(async()=>{await call('logout');clearInterval(timer);clearInterval(ticker);document.body.textContent='Session closed. Reopen management at the console.'})
 };
+$('accessJump').onclick=()=>$('goaccess').click();
+$('factorJump').onclick=()=>$('gopeople').click();
 $('overviewInterfaces').onclick=()=>$('managePorts').click();
+$('attentionAlerts').onclick=()=>$('goalerts').click();
+function attention(s){
+ const items=[];
+ const add=(title,detail,tab,label)=>items.push({title,detail,tab,label});
+ if(s.managementScope==='wan-recovery')add('Temporary WAN management','Use private management for configuration.','access','Review');
+ if(!s.config)add('Routing is not configured',s.nics.length<2?'Add a separate adapter before assigning WAN.':'Assign WAN and LAN to begin.','setup','Setup');
+ else{
+  if(s.wanPending)add('WAN DHCP pending','No upstream lease is available.','network','Review');
+  else if(s.forward!==true)add('Forwarding is not confirmed','Review current configuration and connectivity.','network','Review');
+  for(const [role,id] of [['WAN',s.config.wan],['LAN',s.config.lan]]){
+   const nic=s.nics.find(n=>n.name===id);
+   if(!nic||nic.state!=='up')add(role+' link '+(nic?.state==='down'?'down':'unconfirmed'),id||'Not assigned','network','Review');
+  }
+ }
+ if(s.incidents){
+  for(const e of [...s.incidents.open].sort((a,b)=>(a.level==='critical'?0:1)-(b.level==='critical'?0:1)).slice(0,3))add(e.level==='critical'?'Critical condition':'Active condition',e.message,'alerts','Details');
+ }
+ const box=$('attentionList');box.replaceChildren();
+ for(const item of items.slice(0,3)){
+  const row=el('div'),body=el('span'),title=el('strong'),detail=el('small'),button=el('button');
+  row.className='attentionItem';title.textContent=item.title;detail.textContent=item.detail;body.append(title,detail);
+  button.textContent=item.label;button.onclick=()=>$('go'+item.tab).click();row.append(body,button);box.append(row)
+ }
+ if(items.length>3){const p=el('small');p.textContent=(items.length-3)+' more conditions · review status and alerts';box.append(p)}
+ if(!items.length){const p=el('small');p.textContent=s.incidents?'No active conditions reported in this sample.':'Incident telemetry unavailable.';box.append(p)}
+}
 function networkOverview(s){
  const c=s.config, w=s.nics.find(n=>n.name===c?.wan), l=s.nics.find(n=>n.name===c?.lan), m=s.nics.find(n=>n.name===s.mgmt);
  const label=(id,up)=>$(id).className='nodeLabel'+(up?' ok':'');
  txt('wanNodeAddress',s.wanPending?'Awaiting DHCP':c?.wanIP||'Unassigned');txt('wanNodeDetails',c?c.wan+' · '+(c.advanced?.dhcpWAN?'DHCP':'Static')+' · '+(w?.state||'unknown'):'Choose an upstream adapter');
  txt('lanNodeAddress',c?.lanIP||'Unassigned');txt('lanNodeDetails',c?c.lan+' · Static · '+(l?.state||'unknown'):'Choose a private adapter');
- txt('adminNodeAddress',s.address||'Unavailable');txt('adminNodeDetails',s.mgmt?s.mgmt+' · Private HTTPS':'Private management');
+ txt('adminNodeAddress',s.address||'Unavailable');txt('adminNodeDetails',s.mgmt?s.mgmt+' · '+(s.managementScope==='wan-recovery'?'Temporary WAN HTTPS':'Private HTTPS'):'Private management');
  label('wanNodeLabel',w?.state==='up');label('lanNodeLabel',l?.state==='up');label('adminNodeLabel',m?.state==='up');
+ const forwarding=s.forward===true?'Forwarding enabled':s.forward===false?(c?'Forwarding stopped':'Management only'):'Forwarding unknown';
+ txt('routingStatus',forwarding);$('routingStatus').className='pill '+(s.forward===true?'ok':s.forward===false&&!c?'':'warn');
  $('networkOverview').hidden=false;
+ $('sessionStrip').hidden=s.role!=='admin'||s.managementScope==='wan-recovery';
+ const countPasswords=(s.accounts||[]).filter(u=>u.enabled&&u.role==='admin'&&u.mfa===false).length;
+ $('factorJump').hidden=!countPasswords;
+ txt('factorJump',countPasswords+' password-only admin'+(countPasswords===1?'':'s')+' · Review MFA');
+ txt('accessScope',s.mgmt===c?.lan?'Shared LAN':!c?'Management only':'Management via '+s.mgmt);
+
  $('overviewInterfaces').textContent=s.role==='viewer'?'View interfaces':'Configure interfaces';
 }
+function reputationEvents(s){
+ const entries=Array.isArray(s.edge?.reputationEvents)?s.edge.reputationEvents:[];
+ return entries.slice(-50).flatMap(text=>{
+  if(typeof text!=='string')return [];
+  const match=text.match(/p0rep-(ingress|egress)-(log|block)\s/);if(!match)return [];
+  const field=k=>text.match(new RegExp('(?:^|\\s)'+k+'=([^\\s]+)'))?.[1]||'—';
+  return [{direction:match[1],action:match[2],source:field('SRC'),destination:field('DST'),protocol:field('PROTO'),interface:field(match[1]==='ingress'?'IN':'OUT')}]
+ }).reverse()
+}
+function intelligenceSources(s){
+ const sources=(Array.isArray(s.threat?.sources)?s.threat.sources:[]).filter(x=>x&&typeof x.name==='string').map(x=>({...x,use:'Reference only'}));
+ const a=s.config?.advanced||{},rep=a.ipBlock;
+ const local=(name,category,count,state,use)=>({name,category,count,state,mode:'Local configuration',use,published:null,lastSync:null});
+ const repState=s.forward===true?(rep?.mode==='block'?'Enforced':'Observe'):'Configured / inactive';
+ sources.push(local('Administrator inbound list','Malicious IP',Array.isArray(rep?.ingress)?rep.ingress.length:0,rep?.ingress?.length?repState:'Not configured','WAN source match'));
+ sources.push(local('Administrator outbound list','Malicious IP',Array.isArray(rep?.egress)?rep.egress.length:0,rep?.egress?.length?repState:'Not configured','WAN destination match'));
+ sources.push(local('Local DNS suffixes','DNS filtering',Array.isArray(a.dnsBlock)?a.dnsBlock.length:0,a.dnsBlock?.length?(s.services?.state==='Running'?'Configured / DNS running':'Configured / service inactive'):'Not configured','Resolver clients only'));
+ sources.push(local('Suricata approved templates','Network inspection',Array.isArray(a.inspect?.approved)?a.inspect.approved.length:0,a.inspect?'Configured / '+(s.inspection?.state||'Unknown'):'Not configured','Passive alert only'));
+ const reports=Array.isArray(s.threat?.workstation?.sources)?s.threat.workstation.sources:[];
+ for(const report of reports)sources.push({...report,use:'Workstation reference · not installed'});
+ for(const [id,name,category] of [['drop4','Spamhaus DROP IPv4','Malicious IP'],['drop6','Spamhaus DROP IPv6','Malicious IP'],['feodo','Feodo Tracker recommended','Malicious IP'],['tor','Tor exit addresses','Anonymity networks'],['other','AbuseIPDB','Malicious IP'],['other','ThreatFox','Malicious IP'],['other','URLhaus','DNS filtering'],['other','OTX','Malicious IP'],['other','EPSS','Vulnerabilities'],['other','ET Open','Network inspection'],['other','GeoIP country database','GeoIP']])if(!reports.some(x=>x.id===id))sources.push({name,category,state:'Not integrated',count:null,mode:'Unavailable on appliance',use:'No enforcement'});
+ return sources
+}
+function paintSecurityFocus(s){
+ const line=(box,label,detail)=>{const n=el('div'),a=el('strong'),b=el('small');n.className='focusLine';a.textContent=label;b.textContent=detail;n.append(a,b);$(box).append(n)};
+ for(const id of ['securityCoverage','securityVpn','securityFeeds','securityEvents'])$(id).replaceChildren();
+ const a=s.config?.advanced||{},mode=a.ipBlock?.mode;
+ line('securityCoverage','IP reputation',mode?(s.forward===true?(mode==='block'?'Enforced':'Observe'):'Configured / inactive'):'Off');
+ line('securityCoverage','Inspection',s.inspection?.state||'Unknown');
+ line('securityCoverage','DNS filtering',a.dnsBlock?.length?(a.dnsBlock.length+' suffixes · '+(s.services?.state||'Unknown')):'Not configured');
+ line('securityCoverage','Firewall forwarding',s.forward===true?'Active':s.forward===false?'Off':'Unknown');
+ for(const [label,key] of [['WireGuard','wireguard'],['OpenVPN','openvpn'],['IPsec / IKEv2','ipsec']]){
+  const e=s.edge?.vpnEngines?.[key];line('securityVpn',label,!e?'Unknown':e.running?'Running':e.configured?'Configured / unavailable':e.engine?'Installed / not configured':'Not installed')
+ }
+ for(const row of intelligenceSources(s).filter(x=>x.mode==='offline snapshot'||x.mode==='workstation report').slice(0,8))line('securityFeeds',row.name,row.state+' · '+intelNumber(row.count));
+ if(!$('securityFeeds').children.length)line('securityFeeds','Source status','Unavailable');
+ for(const event of reputationEvents(s).slice(0,5))line('securityEvents',event.action==='block'?'Blocked':'Observed',event.direction+' · '+event.source+' → '+event.destination);
+ if(!$('securityEvents').children.length)line('securityEvents','No recent logged matches','This is not an aggregate packet counter.')
+}
+for(const [id,tab,pane] of [['focusInspection','security','ids'],['focusVpn','zones','status'],['focusSources','intelligence','sources'],['focusEvents','intelligence','events']])$(id).onclick=()=>show(tab,pane);
+const intelNumber=value=>Number.isSafeInteger(value)&&value>=0?value.toLocaleString():'—';
+const intelTime=value=>Number.isSafeInteger(value)&&value>0&&value<10000000000?new Date(value*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':'Unknown';
+function intelPublication(value){const date=new Date(value);return typeof value==='string'&&Number.isFinite(date.getTime())?date.toISOString().slice(0,16).replace('T',' ')+' UTC':'Unknown'}
+function paintIntelligence(s){
+ const sources=intelligenceSources(s),events=reputationEvents(s),catalog=Array.isArray(s.threat?.sources)?s.threat.sources:[],installed=catalog.filter(x=>x?.state==='Installed'),nvd=catalog.find(x=>x?.name==='NVD'),kev=catalog.find(x=>x?.name==='CISA KEV');
+ const rep=s.config?.advanced?.ipBlock,block=events.filter(x=>x.action==='block').length,log=events.length-block;
+ const mode=rep?.mode==='block'?'Enforced':rep?.mode==='log'?'Observe':'Off';
+ txt('protectionHeadline',s.forward===true?'Firewall forwarding active':s.config?'Forwarding stopped':'Management-only mode');
+ txt('protectionDetail',s.forward===true?'Inspect current firewall policy, intelligence coverage and interface activity.':s.config?'Check WAN lease and link state before routing traffic.':'No traffic is forwarded. Configure WAN and LAN to activate the firewall.');
+ $('protectionHero').classList.toggle('warn',s.forward!==true);
+ txt('heroReputation',s.forward===true?mode:rep?'Configured / inactive':'Off');
+ txt('heroInspection',s.inspection?.state||'Unknown');txt('heroManagement',s.managementScope==='wan-recovery'?'Temporary WAN':s.managementScope==='private'?'Private HTTPS':'Unknown');
+ txt('heroFeedState',installed.length?installed.length+' offline snapshots':'No catalog');
+ $('heroFeedState').className='pill '+(installed.length?'ok':'warn');
+ txt('heroCves',intelNumber(nvd?.count));txt('heroKev',intelNumber(kev?.count));
+ txt('heroEventTotal',events.length+' logged');txt('heroObserved',log);txt('heroBlocked',block);
+ $('heroObservedBar').style.width=(events.length?log/events.length*100:0)+'%';$('heroBlockedBar').style.width=(events.length?block/events.length*100:0)+'%';
+ const external=Array.isArray(s.threat?.workstation?.sources)?s.threat.workstation.sources:[];
+ const checked=external.filter(row=>row.lastSync!==null).length;
+ txt('heroSync',checked?checked+' workstation source reports · no appliance sync':'Offline snapshots · appliance sync unavailable');
+ const metricBox=$('intelMetrics');metricBox.replaceChildren();
+ for(const [name,val] of [['Installed snapshots',installed.length],['Known exploited records',intelNumber(kev?.count)],['Configured IP entries',(rep?.ingress?.length||0)+(rep?.egress?.length||0)],['Recent logged blocks',block]]){const box=el('div'),caption=el('small'),number=el('b');box.className='card';caption.textContent=name;number.textContent=val;box.append(caption,number);metricBox.append(box)}
+ const search=$('intelSearch').value.trim().toLowerCase(),category=$('intelCategory').value,body=$('intelFeedRows');body.replaceChildren();
+ for(const source of sources){
+  if(category!=='all'&&source.category!==category||search&&![source.name,source.category,source.state].join(' ').toLowerCase().includes(search))continue;
+  const row=el('tr'),values=[source.name,source.category,source.state,intelNumber(source.count),source.mode==='offline snapshot'?(source.published?intelPublication(source.published)+' · offline':'Unavailable'):source.mode==='workstation report'?(source.lastSync?'Synced '+intelTime(source.lastSync)+' · published '+intelTime(source.published):'Not synced'):(source.mode||'Not synced'),source.use];
+  values.forEach((value,i)=>{const td=el('td');td.textContent=value??'—';if(i===2){const tag=el('span');tag.className='intelStatus '+(['Installed','Enforced','Observe','Reported available'].includes(value)?'ok':value==='Unavailable'||source.stale||value.includes('Failed')||value.includes('failed')?'warn':'');tag.textContent=value;td.replaceChildren(tag)}row.append(td)});body.append(row)
+ }
+ $('intelFeedEmpty').hidden=body.children.length!==0;
+ txt('intelSyncDetail',s.threat?.workstation?.imported?'Workstation report imported '+intelTime(s.threat.workstation.imported)+'. Times are operator-reported; no appliance feed sync or enforcement.':'Appliance feed synchronization is unavailable. The public CISA check does not replace the installed catalog.');
+ $('intelReportImport').disabled=!(s.role==='admin'&&s.managementScope==='private'&&!until&&!s.systemTrial);
+ $('checkKev').disabled=!(s.role==='admin'&&s.managementScope==='private'&&!until&&!s.systemTrial)||kevChecking;
+ const eventBody=$('intelEventRows'),filter=$('intelEventFilter').value,direction=$('intelEventDirection').value;eventBody.replaceChildren();
+ for(const event of events){if(filter!=='all'&&event.action!==filter||direction!=='all'&&event.direction!==direction)continue;const row=el('tr');for(const value of [event.action==='block'?'Blocked':'Observed',event.direction==='ingress'?'Inbound':'Outbound',event.source,event.destination,event.protocol,event.interface]){const td=el('td');td.textContent=value;row.append(td)}eventBody.append(row)}
+ txt('intelEventCount',eventBody.children.length+' / '+events.length+' entries');$('intelEventEmpty').hidden=eventBody.children.length!==0;
+ $('intelImport').disabled=!(s.role==='admin'&&s.managementScope==='private'&&!until&&!s.systemTrial&&s.config);
+}
+for(const id of ['intelCategory','intelSearch','intelEventFilter','intelEventDirection'])$(id).oninput=()=>{if(state)paintIntelligence(state)};
+for(const [id,target] of Object.entries({heroFirewall:'firewall',heroIntelligence:'intelligence',heroSources:'intelligence',heroEvents:'intelligence',intelPolicy:'security',intelLookup:'security',intelDNS:'services'}))$(id).onclick=()=>{show(target,({heroEvents:'events',intelLookup:'catalog',intelDNS:'dns'})[id]);if(id==='heroEvents')$('intelEvents').scrollIntoView();if(id==='intelLookup')$('lookupCve').focus()};
+$('intelRefresh').onclick=refresh;
+$('intelReportImport').onclick=()=>task(async()=>{
+ try{
+  if(!state||state.role!=='admin'||state.managementScope!=='private'||until||state.systemTrial)throw Error('Use private administrator access outside an active trial.');
+  const file=$('intelReportFile').files[0];
+  if(!file||file.size>16384)throw Error('Select a collector status JSON file up to 16 KiB.');
+  const report=JSON.parse(await file.text());
+  if(!Array.isArray(report))throw Error('Expected a collector status report.');
+  render(await call('threat_report_import',report));
+  txt('intelReportStatus','Workstation source metadata saved. Firewall policy and local catalog unchanged.');
+ }catch(e){txt('intelReportStatus',String(e.message||e).slice(0,180))}
+});
+let kevChecking=false;
+$('checkKev').onclick=async()=>{
+ if(kevChecking||!state||state.role!=='admin'||state.managementScope!=='private'||until||state.systemTrial)return;
+ kevChecking=true;$('checkKev').disabled=true;txt('kevCheckStatus','Checking the official CISA KEV public snapshot…');
+ try{
+  const url='https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json';
+  const response=await fetch(url,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(45000)});
+  if(!response.ok)throw Error('Source unavailable (HTTP '+response.status+')');
+  const reader=response.body.getReader(),parts=[];let size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8*1024*1024){await reader.cancel();throw Error('Source exceeds eight MiB')}parts.push(value)}
+  const raw=await new Blob(parts).arrayBuffer(),data=JSON.parse(new TextDecoder().decode(raw));
+  if(!Number.isSafeInteger(data.count)||data.count<1||data.count>10000||!Array.isArray(data.vulnerabilities)||data.vulnerabilities.length!==data.count||typeof data.dateReleased!=='string'||data.dateReleased.length>50||!Number.isFinite(Date.parse(data.dateReleased)))throw Error('Invalid CISA source metadata');
+  const ids=new Set();for(const row of data.vulnerabilities){if(typeof row?.cveID!=='string'||!/^CVE-[0-9]{4}-[0-9]{4,19}$/.test(row.cveID)||ids.has(row.cveID))throw Error('Invalid or duplicate CVE ID');ids.add(row.cveID)}
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),v=>v.toString(16).padStart(2,'0')).join('');
+  const local=(Array.isArray(state.threat?.sources)?state.threat.sources:[]).find(x=>x.name==='CISA KEV');
+  txt('kevCheckStatus','Checked '+new Date().toLocaleTimeString()+' · upstream '+data.count.toLocaleString()+' entries · published '+data.dateReleased+'. '+(local?.sha256===digest?'Matches installed snapshot.':local?.sha256?'Upstream differs from installed snapshot.':'No comparable local digest.')+' No catalog or firewall policy was changed.');
+ }catch(e){txt('kevCheckStatus','Source check failed: '+String(e.message||e).slice(0,160)+'. Installed snapshot unchanged.')}
+ finally{kevChecking=false;if(state)paintIntelligence(state)}
+};
+function normalizeFeed(text){
+ const items=text.split(/\r?\n/).flatMap(line=>line.split('#')[0].trim().split(/[\s,]+/)).filter(Boolean);
+ if(!items.length||items.length>256)throw Error('Use between 1 and 256 IPv4 addresses or CIDRs.');
+ const result=new Set();for(const item of items){const chunks=item.split('/'),ip=wizardIP(chunks[0]),prefix=chunks.length===1?32:/^(?:[1-9]|[12][0-9]|3[0-2])$/.test(chunks[1])?Number(chunks[1]):0;if(ip===null||prefix===0||chunks.length>2)throw Error('Invalid IPv4 CIDR: '+item.slice(0,50));const step=2**(32-prefix),n=Math.floor(ip/step)*step;result.add([n>>>24,n>>>16&255,n>>>8&255,n&255].join('.')+'/'+prefix)}
+ return [...result]
+}
+$('intelImport').onclick=async()=>{
+ const msg=$('intelImportStatus');try{
+  if(!state||state.role!=='admin'||state.managementScope!=='private'||!state.config||until||state.systemTrial)throw Error('Use private administrator access with configured routing outside a trial.');
+  const f=$('intelFile').files[0];if(!f||f.size>32768)throw Error('Choose a feed text file up to 32 KiB.');
+  const dir=$('intelDirection').value==='ingress'?'ipBlockIngress':'ipBlockEgress',field=$(dir),before=field.value,rev=revision,mode=$('ipBlockMode').value;
+  const values=normalizeFeed(await f.text());
+  if(revision!==rev||field.value!==before||$('ipBlockMode').value!==mode||until||state.role!=='admin'||state.managementScope!=='private'||state.systemTrial)throw Error('Configuration changed. Retry the import.');
+  const existing=before.trim()?normalizeFeed(before):[],merged=[...new Set([...existing,...values])];if(merged.length>256)throw Error('Combined list exceeds 256 entries. Review existing entries first.');
+  field.value=merged.join('\n');$('ipBlockMode').value='log';changed();msg.textContent=values.length+' unique entries read. '+merged.length+' total in the Observe-mode draft. Review via IP reputation policy; the live policy is unchanged.';
+ }catch(e){msg.textContent=String(e.message||e).slice(0,180)}
+};
 function render(s,reset=false){
- txt('roleLabel',s.role==='viewer'?'Read-only session':'Administrator · console option 10 enrolls TOTP');
- const old=state;state=s;const c=s.config;networkOverview(s);
+ txt('updateTrustFingerprint',/^[0-9a-f]{64}$/.test(s.updateTrust?.sha256||'')?s.updateTrust.sha256:'Unavailable');
+ txt('roleLabel',s.role==='viewer'?'Read-only session':s.managementScope==='wan-recovery'?'Temporary WAN recovery':'Administrator · console option 10 enrolls TOTP');
+ txt('managementFooter',(s.managementScope==='wan-recovery'?'Temporary WAN recovery':'Private management')+' · TLS 1.2+');
+ const old=state;state=s;reviewOffline=false;const c=s.config;networkOverview(s);
  if(!old||reset||!dirty&&revision!==s.revision)load();
  until=s.remaining?Date.now()+s.remaining*1000:0;$('trial').hidden=!until;$('preview').disabled=$('install').disabled=!!until;
- txt('management','Management via '+s.mgmt+' · '+s.address+'. If sharing LAN, keep the same address and prefix. Use separate networks for all other ports.');
+ txt('management',(s.managementScope==='wan-recovery'?'Temporary WAN access. Network changes require local/private management. ':c?'':'Management-only: routing disabled. ')+ 'Management via '+s.mgmt+' · '+s.address+'. Trusted sources: '+(s.managementSources||[]).join(', ')+'.');
  txt('primary','Preferred WAN · '+(c?c.wan+' via '+c.gateway:'Configure in Interfaces')+'   /   Up to three backups in order below');
  txt('history',s.health?.history.join('\n')||'No recent gateway events');
  txt('wanLease',s.wanPending?'WAN DHCP pending · LAN only; retry from console':s.edge.lease==null?'':s.edge.lease?'WAN DHCP lease · '+s.edge.lease+' seconds remaining':'WAN lease lost · reapply from Interfaces');paintTraffic(s);txt('wgPublic',s.edge.vpn?'Public key · '+s.edge.vpn:'Tunnel off');txt('sensorReport',JSON.stringify(s.inspection,null,2));
+ txt('repEvents',(s.edge.reputationEvents||[]).join('\n')||'No recent reputation events');
+ renderVpnPeers(s);$('vpnEngines').replaceChildren();
+ for(const [name,key] of [['WireGuard','wireguard'],['IPsec / IKEv2','ipsec'],['OpenVPN','openvpn']]){
+  const e=s.edge.vpnEngines?.[key],card=el('div'),label=el('small'),value=el('b');card.className='card';label.textContent=name;
+  value.textContent=!e?'Unknown':e.running?'Running':e.configured?'Configured / unavailable':e.engine?'Engine installed · not configured':'Not installed';const cfg=s.config?.advanced?.[key==='wireguard'?'vpn':key],detail=el('small');
+  const peerLabels={'established':'Authenticated IKE / installed child SA','ike-only':'IKE established / child SA not installed','not-observed':'Matching established SA not observed','stopped':'Engine stopped or interface absent','unavailable':'Peer authentication state unavailable'};
+  const totals=e&&[e.rx,e.tx].every(n=>Number.isFinite(n)&&n>=0)?' · Interface RX '+bytes(e.rx)+' / TX '+bytes(e.tx):' · Interface counters unavailable';
+  detail.textContent=!cfg?'':key==='wireguard'?cfg.address+' · UDP '+cfg.listen+' · '+cfg.peers.length+' peers':(cfg.role||'IKEv2')+' · '+cfg.endpoint+' · '+(peerLabels[e?.peerState]||peerLabels.unavailable)+totals;
+  card.append(label,value,detail);$('vpnEngines').append(card);
+ }
+ txt('vpnPeerActivity',(s.edge.vpnPeers||[]).map(p=>p.publicKey.slice(0,12)+'…  '+(p.address?p.address+'  ':'')+(p.lastHandshake===0?'No handshake recorded':Number.isFinite(p.lastHandshake)&&p.lastHandshake>0&&p.lastHandshake<=Date.now()/1000+300?new Date(p.lastHandshake*1000).toISOString():'Handshake unavailable')+'  RX '+(Number.isFinite(p.rx)?bytes(p.rx):'Unavailable')+'  TX '+(Number.isFinite(p.tx)?bytes(p.tx):'Unavailable')).join('\n')||'No peer activity available');
  txt('neighbors',(s.neighbors||[]).map(n=>[n.interface,n.host,n.mac,n.state].join('  ')).join('\n')||'No observed neighbors');
  txt('software',(s.software||[]).join('\n'));
+ txt('storageStatus',s.storage?.state==='Mounted'?'Persistent data · '+Math.round(s.storage.free/1048576)+' MiB free / '+Math.round(s.storage.total/1048576)+' MiB':'Persistent data storage unavailable');
+ const t=s.threat;txt('threatStatus',t?.nvdCount?('NVD '+t.nvdYear+' · '+t.nvdCount+' records · '+t.nvdModified+' | CISA KEV · '+t.kevCount+' entries · '+t.kevReleased):'Offline catalog unavailable');
+ paintIntelligence(s);attention(s);paintSecurityFocus(s);
+ txt('hardwareDetails',s.hardware?[s.hardware.cpu+' logical CPU(s) · '+s.hardware.memory,...(s.hardware.controllers||[]).map(c=>c.pci+' · '+c.vendor+':'+c.device+' · '+(c.driver||'NO DRIVER')+' · '+(c.interfaces.join(', ')||'NO INTERFACE')),...(s.hardware.disks||[]).map(d=>d.name+' · '+(d.model||'Storage')+' · '+bytes(d.bytes))].join('\n'):'Hardware inventory unavailable');
  txt('platformStatus',s.platform?[s.platform.platform,s.platform.vendor,s.platform.model,s.platform.agent].filter(Boolean).join(' · '):'Platform details unavailable');
  $('guards').replaceChildren();
  for(const g of s.inspection.guards||[]){
@@ -679,15 +1384,26 @@ function render(s,reset=false){
  lastSample=Date.now();txt('linkCount',s.nics.filter(n=>n.state==='up').length+' of '+s.nics.length+' links up');
  txt('sample','Updated '+new Date().toLocaleTimeString());txt('routes',s.routes||'No routes');txt('policy',s.policy);txt('mem',s.mem.join('\n'));
  txt('events',s.events.join('\n')||'No configuration changes');txt('recent',s.events.slice(0,4).join('\n')||'No configuration changes');
- $('metrics').replaceChildren();for(const [label,value] of [['Forwarding',s.forward?'Enabled':'Off'],['Masquerade',c?.nat?'On':'Off'],['Zone rules',c?.rules.length||0],['Port forwards',c?.forwards.length||0],['Uptime',Math.floor(s.uptime/3600)+'h '+Math.floor(s.uptime%3600/60)+'m']]){
- let a=el('div');a.className='card';let t=el('small'),b=el('b');t.textContent=label;b.textContent=value;if(label==='Forwarding')b.className=s.forward?'ok':'warn';
+ $('metrics').replaceChildren();for(const [label,value] of [['Forwarding',s.forward===true?'Enabled':s.forward===false?'Off':'Unknown'],['Masquerade',c?typeof c.nat==='boolean'?(c.nat?'On':'Off'):'Unknown':'Off'],['Zone rules',Array.isArray(c?.rules)?c.rules.length:c?'Unknown':0],['Port forwards',Array.isArray(c?.forwards)?c.forwards.length:c?'Unknown':0],['Uptime',Number.isFinite(s.uptime)?Math.floor(s.uptime/3600)+'h '+Math.floor(s.uptime%3600/60)+'m':'Unknown']]){
+ let a=el('div');a.className='card';let t=el('small'),b=el('b');t.textContent=label;b.textContent=value;if(label==='Forwarding')b.className=s.forward===true?'ok':'warn';
  const glyph={'Forwarding':'gateways','Masquerade':'nat','Zone rules':'firewall','Port forwards':'network','Uptime':'clock'};
  a.append(icon(glyph[label]),t,b);$('metrics').append(a)}
  $('ports').replaceChildren();for(const n of s.nics){
  const backup=c?.backups?.find(r=>r.nic===n.name);
  const role=n.name===c?.lan?(n.name===s.mgmt?'LAN + admin':'LAN'):n.name===s.mgmt?'Management':n.name===c?.wan?'WAN':backup?'Backup WAN':s.mgmt.startsWith(n.name+'.')?'VLAN parent':'Unused';
- const tr=el('tr');for(const val of [role,n.name,Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':n.name===s.mgmt?s.address:role==='WAN'?(s.wanPending?'—':c.wanIP):n.name===c?.lan?c.lanIP:backup?.address||'—',n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
- paintAdapters(s);paintDevices(s);$('onboard').hidden=!!s.config||s.role==='viewer';if(!$('setup').hidden)paintSetup();operations(s);tick()}
+ const tr=el('tr');for(const val of [role,n.name,Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':n.name===s.mgmt?s.address:role==='WAN'?(s.wanPending?'—':c.wanIP):n.name===c?.lan?c.lanIP:backup?.address||'—',n.linkStatus||n.state,bytes(n.rx_bytes),bytes(n.tx_bytes),n.mac]){const td=el('td');td.textContent=val;if(val==='up')td.className='ok';else if(val==='down')td.className='warn';tr.append(td)}$('ports').append(tr)}
+ paintAdapters(s);paintDevices(s);$('onboard').hidden=!!s.config||s.role==='viewer'||s.managementScope==='wan-recovery';
+ const oneNic=s.nics.length<2;txt('onboardTitle',oneNic?'Management-only setup':'Set up your firewall');
+ txt('onboardDetail',oneNic?'Routing needs two separate network adapters. Management is available now. Add another adapter and use guided setup when you are ready.':'No routing has been committed. Use guided setup to assign interfaces, configure DNS and DHCP if needed, then review the firewall policy.');
+ txt('startSetup',oneNic?'View setup guide':'Start setup');if(!$('setup').hidden)paintSetup();operations(s);
+ $('githubUpdate').disabled=!privateUpdate();
+ $('systemTrial').hidden=!s.systemTrial;
+ if(s.systemTrial)txt('trialInfo','Build '+s.systemTrial[0]+' · Slot '+s.systemTrial[1]+' · '+s.trialSeconds+' seconds left at last refresh. Check connectivity before confirming. Signing out or timing out rolls back.');
+ if(s.systemTrial||s.role==='viewer'||s.managementScope==='wan-recovery'){
+  for(const key of ['preview','install','keep','undo','unguard','stageBackup','restoreBackup'])$(key).disabled=true;
+  for(const btn of $('guards').children)btn.disabled=true
+ }
+ tick()}
 function paintAdapters(s){
  const c=s.config,body=$('adapterInventory');body.replaceChildren();
  txt('adapterCount',s.nics.length+' detected');
@@ -702,7 +1418,7 @@ function paintAdapters(s){
   if(s.mgmt.startsWith(n.name+'.'))roles.push('Management VLAN parent');
   if(n.name===c?.lan&&c?.advanced?.vlans?.length)roles.push('VLAN trunk');
   const row=el('tr');
-  for(const val of [n.name,roles.join(' + ')||'Unassigned',Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':'—',n.state,
+  for(const val of [n.name,roles.join(' + ')||'Unassigned',Array.isArray(n.ipv4)?n.ipv4.join(', ')||'—':'—',n.linkStatus||n.state,
     Number.isFinite(n.speed)&&n.speed>0?n.speed+' Mbps / '+(n.duplex||'unknown'):'—',count(n.mtu),
     count(n.rx_errors)+' / '+count(n.rx_dropped),count(n.tx_errors)+' / '+count(n.tx_dropped),n.mac]){
    const cell=el('td');cell.textContent=val??'—';if(val==='up')cell.className='ok';else if(val==='down')cell.className='warn';row.append(cell)
@@ -754,7 +1470,7 @@ async function restore(standby){
 }
 $('restoreBackup').onclick=()=>task(()=>restore(false));
 $('stageBackup').onclick=()=>task(()=>restore(true));
-function tick(){freshness();txt('session','Console session · up to '+Math.max(0,Math.ceil(((sessionEnd??(started+1800000))-Date.now())/60000))+' min remaining');if(until)txt('clock','Trial · '+Math.max(0,Math.ceil((until-Date.now())/1000))+'s to confirm')}
+function tick(){freshness();reviewControls();txt('session','Console session · up to '+Math.max(0,Math.ceil(((sessionEnd??(started+1800000))-Date.now())/60000))+' min remaining');if(until)txt('clock','Trial · '+Math.max(0,Math.ceil((until-Date.now())/1000))+'s to confirm')}
 /* MIGRATION */
 let pending=null,manualBusy=false;
 async function task(fn,manual=true){
@@ -769,22 +1485,425 @@ async function task(fn,manual=true){
  pending=job;
  try{await job}finally{if(pending===job){pending=null;busy=false}if(manual)manualBusy=false}
 }
-function refresh(){return task(async()=>render(await call('state')),false)}
+$('lookupCveButton').onclick=()=>task(async()=>txt('lookupResult',JSON.stringify(await call('threat_lookup',$('lookupCve').value.trim().toUpperCase()),null,2)));
+function refresh(){return task(async()=>{try{render(await call('state'))}catch(e){reviewOffline=true;reviewControls();resetClient();clientRevision='';for(const button of $('peerActivity').querySelectorAll('button'))button.disabled=true;throw e}},false)}
 $('refresh').onclick=refresh;$('discard').onclick=()=>{load();txt('notice','')};
-for(const k of ['network','gateways','zones','security','services','aliases','firewall','nat'])$(k).oninput=changed;
+for(const k of ['network','gateways','zones','security','services','aliases','firewall','nat'])$(k).oninput=e=>{if(k==='zones'&&['clientEndpoint','clientRoutes'].includes(e.target.id))return;changed()};
 for(const [b,k] of Object.entries({newRecord:'records',newVlan:'vlans',newPeer:'peers',newPath:'paths',newWeight:'weights',newPortGroup:'portGroups',newSchedule:'schedules',newAsset:'assets',newTemplate:'catalog',newExample:'training'}))$(b).onclick=()=>{line(k);changed()};
 $('addReservation').onclick=()=>{line('reservations');changed()};
 $('addAlias').onclick=()=>{line('groups');changed()};
 $('addBackup').onclick=()=>{line('backups');changed()};$('addRoute').onclick=()=>{line('static');changed()};
 $('add').onclick=()=>{line('rules',{dest:'0.0.0.0/0'});changed()};$('addForward').onclick=()=>{line('forwards');changed()};
-$('preview').onclick=()=>task(async()=>{const c=read();if(!c&&!state.config)throw Error('Enable routing in Interfaces and assign WAN and LAN first.');
-const p=await call('preview',c);if(JSON.stringify(read())!==JSON.stringify(c))throw Error('Draft changed. Review again.');
-draft=c;txt('delta',c?c.lan+' '+c.lanIP+' → '+c.wan+' '+c.wanIP+' via '+c.gateway+' · '+c.rules.length+' rules · '+c.forwards.length+' inbound mappings':'Disable routing and clear all mappings and rules.');
-txt('compiled',(c?JSON.stringify({config:c,inspection:p.inspection},null,2)+'\n':'')+p.policy);$('review').hidden=false;$('review').scrollIntoView()});
-$('apply').onclick=()=>task(async()=>{if(draft===undefined||JSON.stringify(draft)!==JSON.stringify(read()))throw Error('Review the current draft first.');render(await call('apply',draft),true);show('overview');scrollTo(0,0)});
+$('preview').onclick=()=>task(async()=>{
+ const blocked=reviewReason();if(blocked)throw Error(blocked);
+ invalidateReview();const c=read(),rev=revision;if(!c&&!state.config)throw Error('Enable routing in Interfaces and assign WAN and LAN first.');
+ const p=await call('preview',c);if(reviewReason()||revision!==rev||!sameConfig(read(),c))throw Error('Draft or appliance changed. Review again.');
+ draft=c;reviewRevision=rev;txt('delta',c?'Validated draft · '+c.rules.length+' rules · '+c.forwards.length+' inbound mappings':'Disable routing and clear all mappings and rules.');
+ paintReview(baseline,c);txt('compiled',String(p.policy||'')+(p.inspection?'\n'+JSON.stringify(p.inspection,null,2):''));$('review').hidden=false;reviewControls();$('review').scrollIntoView()
+});
+$('apply').onclick=()=>task(async()=>{
+ const blocked=reviewReason();if(blocked)throw Error(blocked);
+ if(draft===undefined||reviewRevision!==revision||!sameConfig(draft,read()))throw Error('Review the current draft first.');
+ const candidate=draft;invalidateReview();reviewOffline=true;reviewControls();
+ try{render(await call('apply',candidate),true)}catch(e){reviewOffline=true;reviewControls();throw Error('Apply outcome unconfirmed. Refresh live configuration before taking further action. '+e.message)}
+ show('overview');scrollTo(0,0)
+});
 for(const [id,op] of [['keep','confirm'],['undo','rollback']])$(id).onclick=()=>{const expected=revision;return task(async()=>{if(!until||revision!==expected)throw Error('Trial changed or expired. Review live settings.');render(await call(op),true)})};
-$('install').onclick=()=>task(async()=>{const f=$('file').files[0];if(!f||!confirm('Install the signed image and restart now?'))return;
+const channelRoots={stable:'https://raw.githubusercontent.com/agit8or1/pr0tect/main/os/channel/',development:'https://raw.githubusercontent.com/agit8or1/pr0tect/pr0tect-lab-channel/os/channel/'};
+const chunkSize=16*1024*1024;
+function privateUpdate(){
+ return state?.role==='admin'&&state.managementScope==='private'&&!state.systemTrial&&!until
+}
+async function githubBytes(channelRoot,name,max){
+ const response=await fetch(channelRoot+name,{credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(90000)});
+ if(name==='stable.json'&&response.status===404)return null;
+ if(!response.ok)throw Error('Published update download failed (HTTP '+response.status+'). No update was installed.');
+ const reader=response.body.getReader(),parts=[];let size=0;
+ while(true){
+  const {done,value}=await reader.read();if(done)break;
+  size+=value.length;if(size>max){await reader.cancel();throw Error('Oversized update data')}
+  parts.push(value)
+ }
+ return new Uint8Array(await new Blob(parts).arrayBuffer())
+}
+async function githubUpdate(){
+ if(!privateUpdate())throw Error('Use private administrator access outside a trial.');
+ const selector=$('updateChannel'),channel=selector.value==='development'?'development':'stable',root=channelRoots[channel];
+ const info=$('githubStatus');info.textContent='Checking GitHub…';selector.disabled=true;
+ try{
+  const manifest=await githubBytes(root,'stable.json',4096);
+  if(manifest===null){info.textContent='No signed '+channel+' update channel is published. Your installation is unchanged. Local upload requires a compatible signed .p0u; an ISO cannot be used as an upgrade.';return}
+  const {build,size,sha256}=JSON.parse(new TextDecoder().decode(manifest));
+  if(!Number.isSafeInteger(build)||build<1||!Number.isSafeInteger(size)||size<121||size>268435456||typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256))throw Error('Invalid GitHub update metadata');
+  if(build<=Number('BUILD_VALUE')){info.textContent='No newer '+channel+' build.';return}
+  info.textContent=channel+' build '+build+' · '+Math.ceil(size/1048576)+' MiB';
+  if(!confirm('Download '+info.textContent+' from GitHub for verification?'))return;
+  const parts=[];
+  for(let offset=0;offset<size;offset+=chunkSize){
+   const count=Math.min(chunkSize,size-offset);
+   const part=await githubBytes(root,sha256+'/'+parts.length+'.part',count);
+   if(part.length!==count)throw Error('Incomplete GitHub update');
+   parts.push(part);info.textContent='Downloaded '+Math.round((offset+count)*100/size)+'%';
+  }
+  const file=new Blob(parts);
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');
+  if(hash!==sha256||new DataView(parts[0].buffer).getBigUint64(8)!==BigInt(build))throw Error('GitHub update integrity check failed');
+  info.textContent='Build '+build+' · SHA-256 '+hash+' · signature verification required';
+  if(privateUpdate())await installPackage(file)
+ }catch(e){info.textContent='Update stopped. No update was installed. Check the published channel and connection.';throw e}finally{selector.disabled=false}
+}
+$('githubUpdate').onclick=()=>task(githubUpdate);
+$('commitSystem').onclick=()=>task(async()=>{
+ if(state.systemTrial&&confirm('Confirm this system build as the default boot slot?')){
+  render(await call('confirm_system',state.systemTrial));txt('notice','System build confirmed.')
+ }
+});
+$('install').onclick=()=>task(()=>installPackage($('file').files[0]));
+async function installPackage(f){
+ if(!f||state.systemTrial||until||!confirm('Verify the signed image and restart for a five-minute trial now?'))return;
  $('install').disabled=true;txt('progress','Verifying package…');clearInterval(timer);
- const r=await fetch('/install',{method:'POST',headers:{'X-Token':'NONCE_VALUE'},body:f});txt('progress',await r.text())});
+ const r=await fetch('/install',{method:'POST',headers:{'X-Token':'NONCE_VALUE'},body:f});txt('progress',await r.text())
+}
+const manual={
+ overview:'Install on a blank disk in an isolated VM. Choose local console for a screen and keyboard. Verify the disk model and size before approving erasure. After verification eject the ISO and boot the disk. Enroll admin with a 15–128 character passphrase. Compare live addresses, link state and forwarding here. Stale data means refresh before making changes.',
+ setup:'Use console 16 for offline troubleshooting. For one adapter, use console 9 to save private management. Use 3 to start HTTPS. For a router, match each NIC by MAC to its cable or hypervisor bridge. Choose WAN and LAN, then optionally set up DNS and DHCP. Add explicit allow rules for intended flows. Review the draft, apply the trial and verify connectivity before Keep changes. A trial expires after 120 seconds.',
+ network:'WAN connects upstream. LAN serves trusted devices. Use DHCP for an automatic WAN lease or enter an IPv4 address with prefix and an on-link gateway. LAN must be private and distinct from WAN. Keep the management address unchanged when sharing LAN. For VLANs match the 802.1Q tag on the switch trunk. If no lease arrives, inspect cabling and upstream DHCP, then use console 14.',
+ gateways:'Add a separate adapter, subnet and next hop for each backup. Static routes require a destination network and reachable next hop. Use one probe per uplink when configured. Check actual routes and test failover with new connections before relying on it.',
+ zones:'For WireGuard, choose a distinct tunnel subnet and UDP port. Add the remote public key and unique peer /32. Configure the peer with the appliance public key and endpoint. Add explicit VPN zone rules. Verify a recent handshake and increasing RX and TX counters. OpenVPN and IPsec each connect one fixed peer. Use a single WAN without policy routes. Prepare credentials at console 17 before applying. OpenVPN requires opposite TLS roles and verified SHA-256 peer fingerprints. For IKEv2 enter the same random 64-hex-digit key at both consoles. Never paste secrets into this page. Use different host addresses on the same private /30 per pair, such as 172.18.1.1/30 and 172.18.1.2/30. Permit only required sources and services from OVPN or IPSEC to LAN. Check peer WAN addresses, port filters, clock and blocklist events if traffic fails. Disable the profile and remove related rules to disconnect.',
+ services:'Enable LAN DNS with trusted resolvers before enabling LAN DHCP. Use an unused pool within LAN, excluding the gateway and reservations. Check for other DHCP servers. Renew a test client and confirm its address, gateway and DNS. Blocked DNS suffixes cover subdomains only for clients using this resolver.',
+ firewall:'Rules are ordered. Set the source zone, destination zone, source network, destination, protocol, port and action. Place exceptions before broader rules. Enable logging while testing. Unmatched forwarded traffic is denied. Use Diagnostics to confirm which rule matched.',
+ aliases:'Create named network or port groups and refer to them as @Name. Keep source members inside the selected zone. Check all references before deleting a group. Weekly schedules use UTC. Split overnight windows at midnight.',
+ nat:'Masquerading translates LAN sources to the outgoing WAN address. Without translation the upstream router needs a return route. Each port forward permits inbound traffic. Limit sources, choose the correct WAN and use a stable LAN target. Port 8443 is reserved.',
+ intelligence:'View installed NVD and CISA KEV snapshot coverage and upstream publication dates. Refresh checks appliance metadata and current policy. Check upstream CISA KEV compares the official public source digest without writing the local database. Sources marked Not integrated do not affect traffic. Import a reviewed IPv4 text list to the selected direction; the import is an Observe-mode draft, not a committed change. The source and category are local operator lists, not verified external subscriptions. Review and apply through the usual trial. Reputation event counts describe the latest rate-limited kernel entries, not total dropped packets.',
+ security:'Start IP reputation lists in Observe mode and review matches before blocking. Separate inbound sources and outbound destinations. DHCP and temporary WAN recovery are exempt. The offline CVE catalog provides reference data. Passive Suricata alerts require reviewed templates and monitored assets. Review a match before applying a temporary block.',
+ access:'Console 3 opens private HTTPS on port 8443. Verify the fingerprint and use the enrolled admin password or the session token shown after MFA. For routed VPN access in single-NIC mode use console 9, enter the local gateway; private LAN and VPN addresses are allowed automatically after saving. Public source addresses remain blocked. Console 15 opens WAN recovery for one IPv4 for up to 60 minutes. Sign out to close early. Network changes and upgrades require private access. Export a backup with a separate passphrase. Test restores on matching ports. Keys, credentials and leases are excluded.',
+ people:'Use console 10 to enroll admin MFA. Check appliance time before pairing. Console 13 creates a named operator. Assign viewer for monitoring. Test another login before disabling an account. Keep local console access for recovery.',
+ prefs:'Set the appliance name, site, refresh interval, session duration, console idle lock and alert thresholds. Save settings and check the displayed values. Existing sessions keep their original expiration.',
+ devices:'Filter by observed neighbors and DHCP leases. Match a device by MAC and address. A stale neighbor can be offline. Static clients may have no DHCP lease.',
+ alerts:'Open an event to inspect the affected service and time. Acknowledge after review. Acknowledgment does not repair a service. Verify recovery in Overview and export event history before troubleshooting or restarting.',
+ diagnostics:'If HTTPS times out, check the session is open, NIC carrier, IP/prefix, bridge or VLAN, trusted source, return route and upstream access to TCP 8443. A pr0tect sign-in page indicates HTTPS is reachable. Ping may be filtered by your upstream firewall even when HTTPS works. Inspect routes and policy counters. Packet logs show only logged matches.',
+ migrate:'Export a configuration backup from the source firewall. Review the import report, map ports by MAC, and check unsupported features manually. Verify rules, NAT and services in isolation before applying. Preserve the source configuration for rollback.',
+ updates:'Back up configuration and keep console access. Select a compatible signed .p0u bundle over private management. The inactive slot is verified before a trial restart. Confirm in private HTTPS only after checking the trial. If startup fails, boot the stable recovery entry. An installer ISO erases the target disk.'
+};
+const tips={ovRole:'One endpoint is the TLS server. The other is the client.',ovIP:'Choose one host of a dedicated private /30.',ikeIP:'Use this host IP as your IKE identity. The other usable host is the remote identity.',ovPin:'Enter the other certificate fingerprint as 32 colon-separated hex pairs.',ovHost:'Fixed remote WAN address for UDP 1194.',ikeHost:'Fixed remote WAN address for IKE and ESP.',peerKey:'Paste the remote public key only.',peerIP:'Use an unused host in this tunnel subnet without /32.',wan:'Select the adapter facing your provider. The active management port cannot be WAN.',lan:'Select a separate trusted adapter. Match its MAC to the VM hardware.',wanAuto:'DHCP obtains the address and gateway from upstream. Leave static fields blank.',wanIP:'Use a host address with prefix, such as 192.0.2.10/24.',gateway:'Enter another host on the WAN subnet, such as 192.0.2.1.',lanIP:'Use a private host address with prefix. /24 is 255.255.255.0.',natEnabled:'Translate outgoing LAN addresses. This does not create allow rules.',dnsOn:'Listen for DNS queries on LAN. Required for the LAN DHCP server.',servers:'Comma-separated upstream resolver addresses outside LAN and management.',dhcpOn:'Enable only if this LAN has no other DHCP server.',firstIP:'First unused client IP inside LAN. Exclude the router.',lastIP:'Last client IP. Use at most 512 addresses.',leaseTime:'Lease duration in minutes, from 5 to 10080.',wgIP:'Choose a private tunnel subnet distinct from all local networks.',wgPort:'The UDP port peers connect to on the primary WAN.',dnsBlock:'Enter domain suffixes without URLs or wildcards.',ipBlockMode:'Observe records matches. Enforce drops matching packets.',ipBlockIngress:'IPv4 sources arriving on WAN. Use /32 for one address.',ipBlockEgress:'IPv4 destinations reached through WAN.',enabled:'Clearing routing also removes the saved network policy when confirmed.',source:'Use an IPv4 CIDR. /32 means one host.',dest:'Use a destination network or @alias.',external:'The incoming WAN port. 8443 is reserved.',internal:'The service port on the LAN host.',tag:'Use a VLAN ID from 1 to 4094.',public:'Paste only the remote WireGuard public key.',
+ optname:'Name displayed on the dashboard. Changing it does not rename DNS records or affect networking.',
+ optsite:'A short location label for this appliance.',optminutes:'Management closes automatically after this many minutes. Reopen from the console if needed.',
+ optidle:'Local console menu locks after this much inactivity.',optrefresh:'How often the dashboard requests fresh information.',
+ optmemory:'Raise a warning when observed memory usage reaches this percentage.',optfailures:'Alert after this many consecutive failed console sign-ins; the web session retains its separate attempt limit.',
+ passphrase:'Use a unique backup-encryption passphrase (at least 16 characters). Keep it safe; the appliance cannot recover it.',
+ probes:'Optional IPv4 health-check targets, in WAN priority order. Leave blank for normal gateway checks.',
+ wgEnabled:'Enable the WireGuard tunnel only after assigning a separate private subnet and configuring peers.',
+ inspectOn:'Enables approved passive Suricata alert rules. Alerts do not automatically block traffic.',
+ lookupCve:'Find a CVE by its identifier in the local catalog. A match does not prove the appliance is vulnerable.',
+ approveIDs:'Enter reviewed service template IDs, separated by commas. This changes which templates can alert.',
+ protocolRules:'Choose only protocols used in the monitored network. These stock groups generate passive alerts.',
+ migrationGateway:'If the imported gateway is not suitable for the target WAN, enter the correct on-link gateway.',
+ mapwan:'Match the imported upstream interface to a physical adapter or VM NIC here.',
+ maplan:'Match the imported private network to a different trusted adapter.',
+ migrationNAT:'Include only reviewed inbound port mappings. They explicitly permit matching incoming traffic.',
+ action:'Accept permits matching traffic. Drop blocks it. Earlier matching rules take precedence.',
+ proto:'Select the traffic protocol. Any matches all supported IP protocols.',
+ port:'Destination port or a named port group. Leave blank when no port match is required.',
+ via:'Choose the WAN interface for this rule or port mapping.',
+ schedule:'Choose a named time schedule, or leave blank for an always-active rule.',
+ log:'Record matching traffic for troubleshooting. Logging does not change the selected action.',
+ host:'Use a stable private destination address; for port forwards ensure it belongs to the LAN.',
+ mac:'Use the device MAC from inventory; reservations associate it with a stable IPv4 address.',
+ relay:'Optional upstream DHCP relay destination. Leave blank if no relay is needed.',
+ weight:'Relative traffic share for this WAN when weighted routing is enabled.',
+ severity:'Use a severity value from 0 to 10. This is review metadata, not automatic blocking.',
+ exposed:'Whether the matching service is exposed to untrusted traffic.',
+ exploited:'Whether exploitation is known, based on reviewed evidence.',
+ recommend:'A reviewed recommendation used for suggestions only; it never enables protection by itself.'};
+function addHint(field,key){
+ const hint=tips[key];if(!hint||!field)return;
+ field.title=hint;
+ const label=field.closest('label');if(!label)return;
+ const wrap=el('div'),button=el('button'),note=el('small');
+ wrap.className='hintWrap';label.before(wrap);wrap.append(label,button,note);
+ button.type='button';button.className='hintButton';button.textContent='?';
+ button.setAttribute('aria-label','Help for '+(Array.from(label.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim()||key));
+ note.id='hint-'+(++hintNumber);note.hidden=true;note.textContent=hint;
+ field.setAttribute('aria-describedby',note.id);button.setAttribute('aria-controls',note.id);
+ function toggle(open){note.hidden=!open;button.setAttribute('aria-expanded',String(open))}
+ toggle(false);button.onclick=()=>toggle(note.hidden);
+ wrap.onkeydown=e=>{if(e.key==='Escape'&&!note.hidden){e.preventDefault();toggle(false);button.focus()}};
+}
+let hintNumber=0;
+for(const key of Object.keys(tips))addHint($(key),key);
+function searchManual(){
+ const q=$('helpSearch').value.trim().toLowerCase(),list=$('helpResults');list.replaceChildren();
+ const current=document.querySelector('nav .active')?.id.slice(2);
+ for(const key of [current,...Object.keys(manual).filter(k=>k!==current)]){
+  if(!manual[key]||!(tabs[key]+' '+manual[key]).toLowerCase().includes(q))continue;
+  const item=el('details'),title=el('summary'),body=el('p'),link=el('button');
+  title.textContent=tabs[key];body.textContent=manual[key];link.textContent='Open '+tabs[key];
+  link.onclick=()=>{$('helpDesk').close();$('go'+key).click()};
+  item.open=!!q||key===current;item.append(title,body,link);list.append(item)
+ }
+ if(!list.children.length)list.textContent='No matches. Try DHCP, VPN, gateway or rollback.'
+}
+$('helpSearch').oninput=searchManual;
+$('openHelp').onclick=()=>{$('helpSearch').value='';searchManual();$('helpDesk').showModal();$('helpSearch').focus()};
+$('closeHelp').onclick=()=>$('helpDesk').close();
+const flows={
+ wireguard:[['WireGuard listener','wgIP wgPort','Enter a private subnet with the router address and listening port.'],['Add one peer','peerKey peerIP','Existing peers are kept. Copying enables WireGuard. After applying, copy the router public key to the peer and add explicit VPN rules.']],
+ openvpn:[['Connect a peer','ovRole ovHost','Set the opposite role on the other appliance. Each side uses UDP 1194.'],['Verify the peer','ovPin ovIP','Use console 17 on both sides. Exchange fingerprints over a trusted channel. Pick opposite hosts on one private /30. Copying enables OpenVPN in the draft.']],
+ ipsec:[['IKEv2 peer','ikeHost','First set the same random 32-byte secret at console 17 on both appliances. Allow UDP 500, UDP 4500 and ESP between them.'],['Tunnel addresses','ikeIP','Use opposite hosts of one private /30. These are also the IKE identities. Copying enables IPsec in the draft.']],
+
+ network:[['Choose adapters','wan lan','Match the MAC addresses to your upstream and trusted networks.'],['WAN address','wanAuto wanIP gateway','Use DHCP or enter the static settings provided by your upstream network.'],['LAN address','lanIP natEnabled','Keep the current management address when sharing LAN. Routing starts with your existing rules. New configurations deny unmatched traffic.']],
+ services:[['LAN DNS','dnsOn servers','Enter trusted upstream resolvers. Existing DNS records are retained.'],['Client addressing','dhcpOn firstIP lastIP leaseTime','Check for another DHCP server first. Exclude the router and reserved addresses.']],
+ reputation:[['Choose a policy','ipBlockMode','Start with Observe to check matches before enforcing.'],['Choose addresses','ipBlockIngress ipBlockEgress','Enter one IPv4 address or CIDR per line. The lists apply to every WAN.']]
+};
+let flow,step,values,revisionAtStart;
+function guideAllowed(){return state&&state.role==='admin'&&state.managementScope==='private'&&!state.systemTrial&&!state.remaining&&!until&&!busy}
+function openFlow(name){
+ if(!guideAllowed()){txt('notice','Use a private administrator session and finish any network or firmware trial before opening a wizard.');return}
+ if(name==='network'&&state.nics.length<2){$('openHelp').click();$('helpSearch').value='single-NIC';searchManual();return}
+ if(name!=='network'&&!$('enabled').checked){txt('notice','Set up WAN and LAN in the network wizard first.');return}
+ flow=name;step=0;revisionAtStart=revision;values={};
+ for(const [,keys] of flows[flow])for(const key of keys.split(' ')){
+  const f=$(key);values[key]=f.type==='checkbox'?f.checked:f.value
+ }
+ if(flow==='wireguard'){values.peerKey=values.peerIP='';values.wgPort=values.wgPort||'51820'}
+ if(flow==='network'&&!state.config&&!values.wanIP){values.wanAuto=true;if(!values.lan&&Array.from($('lan').options).some(o=>o.value===state.mgmt))values.lan=state.mgmt;if(!values.lanIP&&values.lan===state.mgmt)values.lanIP=state.address}
+ drawFlow();$('guide').showModal()
+}
+function drawFlow(){
+ const pages=flows[flow],page=pages[step],body=$('guideBody');body.replaceChildren();txt('guideError','');
+ txt('guideTitle',page?page[0]:'Review draft');txt('guideCount','Step '+(step+1)+' of '+(pages.length+1));$('guideProgress').max=pages.length+1;$('guideProgress').value=step+1;
+ $('guidePrev').disabled=!step;txt('guideNext',page?'Continue':'Copy to draft');
+ if(!page){
+  for(const [key,value] of Object.entries(values)){const row=el('p');row.textContent=fieldName(key)+' · '+(typeof value==='boolean'?value?'On':'Off':value||'—');body.append(row)}
+  const msg=el('small');msg.textContent='Only the draft changes. Use Review changes to validate the complete configuration before applying.';body.append(msg);return
+ }
+ const description=el('p');description.textContent=page[2];body.append(description);
+ for(const key of page[1].split(' ')){
+  const f=$(key).cloneNode(true);f.id='guided-'+key;f.removeAttribute('aria-describedby');
+  const label=el('label');label.textContent=fieldName(key);label.append(f);body.append(label);
+  if(f.type==='checkbox')f.checked=values[key];else f.value=values[key];
+  f.oninput=()=>{values[key]=f.type==='checkbox'?f.checked:f.value.trim();visibility()};
+  addHint(f,key)
+ }
+ visibility()
+}
+function fieldName(key){return Array.from($(key).closest('label').childNodes).filter(x=>x.nodeType===3).map(x=>x.textContent).join('').trim()||key}
+function visibility(){
+ for(const key of ['wanIP','gateway','servers','firstIP','lastIP','leaseTime']){
+  const f=$('guided-'+key);if(f)f.closest('.hintWrap').hidden=key==='servers'?!values.dnsOn:key==='gateway'||key==='wanIP'?values.wanAuto:!values.dhcpOn
+ }
+}
+$('vpnNetwork').onclick=()=>$('gonetwork').click();
+for(const [id,key] of [['startWireGuard','wireguard'],['startOpenVPN','openvpn'],['startIPsec','ipsec']]){
+ $(id).onclick=()=>openFlow(key)
+}
+let clientRevision='',clientSnapshot='';
+function profileRevision(s){return JSON.stringify([s?.role,s?.managementScope,!!s?.systemTrial,!!s?.remaining,s?.revision,s?.edge?.vpn,s?.config?.advanced?.vpn])}
+function resetClient(){
+ clientSnapshot='';
+ txt('clientText','');txt('clientStatus','');$('saveClient').hidden=true
+}
+for(const id of ['clientEndpoint','clientRoutes'])$(id).oninput=resetClient;
+function clientSettings(peer){
+ resetClient();
+ if(!guideAllowed()||clientRevision!==profileRevision(state))return;
+ const vpn=state.config?.advanced?.vpn,server=state.edge?.vpn;
+ if(!vpn?.peers.some(x=>x.public===peer.public&&x.address===peer.address)||!server)return;
+ const host=$('clientEndpoint').value.trim(),routes=$('clientRoutes').value.split(',').map(x=>x.trim());
+ const fail=msg=>{txt('clientStatus',msg);$('clientStatus').scrollIntoView({block:'center'})};
+ if(!host||host.length>253||(/^[0-9.]+$/.test(host)?wizardIP(host)===null:!host.split('.').every(x=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(x))))return fail('Enter the server DNS name or IPv4 address, without a port.');
+ if(routes.length>64||routes.some(x=>{
+  const [ip,bits,...rest]=x.split('/'),n=wizardIP(ip);
+  return rest.length||n===null||! /^(?:[1-9]|[12][0-9]|3[0-2])$/.test(bits)||n%2**(32-Number(bits))!==0
+ }))return fail('Use split tunnel network addresses with prefixes /1 through /32, separated by commas.');
+ if(!/^[a-zA-Z0-9+/]{43}=$/.test(server)||wizardIP(peer.address)===null||!Number.isInteger(vpn.listen)||vpn.listen<1||vpn.listen>65535)return fail('Invalid server or peer data.');
+ txt('clientStatus','Client public key '+peer.public+' · Retain the private key on the client.');
+ txt('clientText',['[Interface]','# Keep the client PrivateKey entry here','Address = '+peer.address+'/32','','[Peer]','PublicKey = '+server,'Endpoint = '+host+':'+vpn.listen,'AllowedIPs = '+routes.join(', ')].join('\n'));
+ clientSnapshot=profileRevision(state);$('saveClient').hidden=false;$('clientStatus').scrollIntoView({block:'center'})
+}
+$('saveClient').onclick=()=>{
+ if($('saveClient').hidden)return;
+ if(!guideAllowed()||!clientSnapshot||clientSnapshot!==profileRevision(state)){resetClient();txt('clientStatus','Session or saved VPN configuration changed. Refresh and generate client settings again.');return}
+ const a=el('a');a.download='wireguard-client-settings.txt';a.href=URL.createObjectURL(new Blob([$('clientText').textContent],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+function renderVpnPeers(s){
+ const a=s.config?.advanced||{},peers=a.vpn?.peers||[],out=$('peerActivity');
+ const allowed=s.role==='admin'&&s.managementScope==='private'&&!s.systemTrial&&!s.remaining;
+ const current=profileRevision(s);
+ if(current!==clientRevision){resetClient();clientRevision=current}
+ txt('vpnPrereq',s.config?'Wizards update a draft for review.':'Assign WAN and LAN before configuring a tunnel.');
+ out.replaceChildren();
+ if(!peers.length){const tr=el('tr'),td=el('td');td.colSpan=5;td.textContent='No saved WireGuard peers';tr.append(td);out.append(tr)}
+ for(const peer of peers){
+  const p=s.edge.vpnPeers?.find(x=>x.publicKey===peer.public),tr=el('tr');
+  for(const value of [peer.address,!p?'Unavailable':p.lastHandshake?new Date(p.lastHandshake*1000).toUTCString():'No handshake',p?bytes(p.rx):'—',p?bytes(p.tx):'—']){
+   const td=el('td');td.textContent=value;tr.append(td)
+  }
+  const td=el('td'),button=el('button');button.textContent='Client settings';button.disabled=!allowed||!s.edge.vpn;
+  button.onclick=()=>clientSettings(peer);td.append(button);tr.append(td);out.append(tr)
+ }
+}
+function wizardIP(text){
+ const octets=text.split('.');
+ if(octets.length!==4||octets.some(x=>! /^(0|[1-9][0-9]{0,2})$/.test(x)||Number(x)>255))return null;
+ return octets.reduce((n,x)=>n*256+Number(x),0)
+}
+function wizardSubnet(text){
+ const [host,bits,...more]=text.split('/'),ip=wizardIP(host);
+ if(more.length||ip===null||!bits||!/^([1-9]|[12][0-9]|30)$/.test(bits))return null;
+ const size=2**(32-Number(bits)),start=Math.floor(ip/size)*size,end=start+size-1;
+ return ip>start&&ip<end?{ip,start,end}:null
+}
+function wizardPrivateSubnet(n){
+ return !!n&&[[167772160,184549375],[2886729728,2887778303],[3232235520,3232301055]].some(([a,b])=>n.start>=a&&n.end<=b)
+}
+function wizardUnicastPeer(n){
+ return n!==null&&n!==0&&n<3758096384&&Math.floor(n/16777216)!==127&&Math.floor(n/65536)!==43518
+}
+// Early draft-only overlap feedback. The supervisor revalidates the complete
+// configuration (including actual DHCP addresses) before any policy change.
+function wizardTunnelOverlap(n,current){
+ const candidates=[['LAN',$('lanIP').value],['WAN',$('wanIP').value],
+  ['active management',state?.address],
+  ...Array.from($('backups').children,row=>['backup WAN',row.querySelector('[data-key="address"]')?.value]),
+  ...Array.from($('vlans').children,row=>['VLAN',row.querySelector('[data-key="address"]')?.value])];
+ for(const [kind,enabled,field,label] of [
+  ['wireguard','wgEnabled','wgIP','WireGuard'],
+  ['openvpn','ovOn','ovIP','OpenVPN'],
+  ['ipsec','ikeOn','ikeIP','IPsec']]){
+  if(current!==kind&&$(enabled).checked)candidates.push([label,$(field).value])
+ }
+ for(const [label,address] of candidates){
+  const other=typeof address==='string'?wizardSubnet(address.trim()):null;
+  if(other&&n.start<=other.end&&other.start<=n.end)return 'Tunnel subnet overlaps '+label+'. Choose a separate private network.';
+ }
+ return ''
+}
+function wizardForwardConflict(ports){
+ return Array.from($('forwards').children).some(row=>ports.includes(Number(row.querySelector('[data-key="external"]')?.value)))
+}
+function guideCheck(){
+ const v=values;
+ if(flow==='wireguard'){
+  const n=wizardSubnet(v.wgIP),p=wizardIP(v.peerIP);
+  if(!wizardPrivateSubnet(n)||!Number.isInteger(+v.wgPort)||+v.wgPort<1||+v.wgPort>65535)return 'Use a private tunnel host/prefix and a UDP port from 1 to 65535.';
+  const overlap=wizardTunnelOverlap(n,flow);if(overlap)return overlap;
+  const port=Number(v.wgPort);
+  if([53,67,68,8443].includes(port)||wizardForwardConflict([port])||$('ovOn').checked&&port===1194||$('ikeOn').checked&&[500,4500].includes(port))return 'Choose another UDP port: this port is reserved or used by an existing mapping or tunnel.';
+  for(const row of $('peers').children){
+   const address=wizardIP(row.querySelector('[data-key="address"]')?.value.trim()||'');
+   if(address===null||address<=n.start||address>=n.end||address===n.ip)return 'The new tunnel subnet would invalidate an existing peer. Edit the existing peer or keep its subnet.';
+  }
+  if(step&&(!/^[A-Za-z0-9+/]{43}=$/.test(v.peerKey)||p===null||p<=n.start||p>=n.end||p===n.ip))return 'Enter the public key and a separate peer host in this subnet.';
+  if(step){
+   for(const row of $('peers').children){
+    if(row.querySelector('[data-key="public"]')?.value.trim()===v.peerKey)return 'This public key is already in the peer draft. Edit the existing peer instead.';
+    const address=wizardIP(row.querySelector('[data-key="address"]')?.value.trim()||'');
+    if(address===p)return 'This tunnel address is already assigned in the peer draft. Choose another host.';
+   }
+  }
+ }else if(flow==='openvpn'||flow==='ipsec'){
+  const ports=flow==='openvpn'?[1194]:[500,4500];
+  if($('backups').children.length||$('paths').children.length)return 'Fixed-peer tunnels require a single WAN without policy routes. Review Network routes before configuring this tunnel.';
+  if(wizardForwardConflict(ports)||$('wgEnabled').checked&&ports.includes(Number($('wgPort').value)))return 'A required UDP port is already used by a mapping or WireGuard. Resolve that conflict before configuring this tunnel.';
+  const peer=wizardIP(v.ovHost||v.ikeHost||''),wan=wizardIP($('wanIP').value.split('/')[0]);
+  if(!wizardUnicastPeer(peer)||peer===wan)return 'Enter a distinct remote unicast WAN IPv4 address.';
+  const addr=v.ovIP||v.ikeIP||'',n=wizardSubnet(addr);
+  if(step&&(!wizardPrivateSubnet(n)||!addr.endsWith('/30')))return 'Use a private tunnel host with /30.';
+  if(step&&peer>=n.start&&peer<=n.end)return 'The remote WAN address must be outside the tunnel subnet.';
+  if(step){const overlap=wizardTunnelOverlap(n,flow);if(overlap)return overlap}
+  if(step&&flow==='openvpn'&&!/^(?:[0-9a-fA-F]{2}:){31}[0-9a-fA-F]{2}$/.test(v.ovPin))return 'Verify the remote certificate fingerprint.';
+ }else if(flow==='network'){
+  if(!v.wan||!v.lan||v.wan===v.lan)return 'Choose two different adapters.';
+  const wan=wizardSubnet(v.wanIP),lan=wizardSubnet(v.lanIP),gw=wizardIP(v.gateway);
+  if(step>=1&&!v.wanAuto&&(!wan||gw===null||gw<=wan.start||gw>=wan.end||gw===wan.ip))return 'Enter a WAN host/prefix and a different gateway on that subnet or choose DHCP.';
+  if(step>=2&&!lan)return 'Enter a usable LAN host and prefix, such as 192.168.10.1/24.';
+  if(step>=2&&!v.wanAuto&&wan.start<=lan.end&&lan.start<=wan.end)return 'WAN and LAN networks overlap.';
+  if(step>=2&&!wizardPrivateSubnet(lan))return 'LAN must use a private subnet.';
+  if(step>=2&&(!v.lanIP.includes('/')||v.lan===state.mgmt&&v.lanIP!==state.address))return 'Enter LAN IPv4/prefix and preserve the active management address.'
+ }else if(flow==='services'){
+  if(v.dnsOn&&(v.servers.split(',').length>3||v.servers.split(',').some(x=>wizardIP(x.trim())===null)))return 'Enter one to three comma-separated resolver IPv4 addresses.';
+  if(step&&v.dhcpOn&&v.dnsOn){
+   const lan=wizardSubnet($('lanIP').value),a=wizardIP(v.firstIP),b=wizardIP(v.lastIP);
+   if(!lan||a===null||b===null||a<=lan.start||b>=lan.end||a>b||b-a>=512||a<=lan.ip&&lan.ip<=b)return 'Choose up to 512 LAN addresses excluding the router, network and broadcast.';
+   if(!Number.isInteger(+v.leaseTime)||+v.leaseTime<5||+v.leaseTime>10080)return 'Lease time must be 5 to 10080 minutes.'
+  }
+  if(step&&v.dhcpOn&&(!v.dnsOn||!v.firstIP||!v.lastIP||!v.leaseTime))return 'Enable LAN DNS and enter the pool and lease time.'
+ }else if(step&&v.ipBlockMode&&!v.ipBlockIngress&&!v.ipBlockEgress)return 'Enter at least one address or network.';
+ return ''
+}
+$('guideNext').onclick=()=>{
+ const error=guideCheck();if(error){txt('guideError',error);return}
+ if(step<flows[flow].length){
+  if(flow==='network'&&step===1&&values.wanAuto)values.wanIP=values.gateway='';
+  step++;drawFlow();return
+ }
+ if(!guideAllowed()||revisionAtStart!==state.revision||flow==='network'&&![values.wan,values.lan].every(name=>state.nics.some(n=>n.name===name))){txt('guideError','Session or configuration changed. Close and reopen the wizard.');return}
+ for(const [key,value] of Object.entries(values)){const f=$(key);if(f.type==='checkbox')f.checked=value;else f.value=value}
+ if(flow==='wireguard'){$('wgEnabled').checked=true;line('peers',{public:values.peerKey,address:values.peerIP})}
+ if(flow==='openvpn')$('ovOn').checked=true;
+ if(flow==='ipsec')$('ikeOn').checked=true;
+ if(flow==='network')$('enabled').checked=true;
+ changed();$('guide').close();show(['wireguard','openvpn','ipsec'].includes(flow)?'zones':flow==='reputation'?'security':flow,flow);txt('notice','Draft updated. Review changes to validate before applying.');window.scrollTo(0,0)
+};
+$('guidePrev').onclick=()=>{if(step){step--;drawFlow()}};
+$('guideCancel').onclick=()=>$('guide').close();
+for(const name of Object.keys(flows))$('wizard-'+name).onclick=()=>openFlow(name);
+
+
+const widgetLabels={metrics:'System metrics',traffic:'WAN traffic graphs',interfaces:'Interface inventory',activity:'Routes and recent changes'};
+function defaultWidgets(){return Object.keys(widgetLabels).map(id=>({id,visible:true}))}
+function validWidgets(value){
+ return Array.isArray(value)&&value.length===4&&new Set(value.map(w=>w?.id)).size===4&&value.every(w=>w&&Object.hasOwn(widgetLabels,w.id)&&typeof w.visible==='boolean')
+}
+let widgets=readDisplay('widgets');if(!validWidgets(widgets))widgets=defaultWidgets();
+const widgetNodes=new Map([...$('dashboardWidgets').children].map(node=>[node.dataset.widget,node]));
+const viewWidgets={noc:['metrics','traffic','interfaces'],all:Object.keys(widgetLabels),network:['metrics','traffic','interfaces'],security:['metrics','activity'],activity:['traffic','activity']};
+function applyWidgets(){
+ for(const w of widgets){const node=widgetNodes.get(w.id);node.hidden=!w.visible||!viewWidgets[dashboardView].includes(w.id);$('dashboardWidgets').append(node)}
+ for(const b of $('overviewViews').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.view===dashboardView));
+ $('securityFocus').hidden=dashboardView!=='security';
+ document.documentElement.classList.toggle('noc',dashboardView==='noc'&&activePage==='overview');
+ if(state&&dashboardView==='security')paintSecurityFocus(state);
+}
+for(const b of $('overviewViews').querySelectorAll('button'))b.onclick=()=>{dashboardView=b.dataset.view;applyWidgets()};
+function editWidgets(){
+ const container=$('widgetOptions');container.replaceChildren();
+ widgets.forEach((w,i)=>{
+  const row=el('div'),label=el('label'),check=el('input');row.className='widgetRow';check.type='checkbox';check.checked=w.visible;
+  check.onchange=()=>{w.visible=check.checked;applyWidgets();saveDisplay('widgets',widgets)};
+  label.append(check,widgetLabels[w.id]);row.append(label);
+  for(const [delta,name] of [[-1,'Move up'],[1,'Move down']]){
+   const b=el('button');b.textContent=delta<0?'↑':'↓';b.setAttribute('aria-label',name+' '+widgetLabels[w.id]);b.disabled=i+delta<0||i+delta>=widgets.length;
+   b.onclick=()=>{[widgets[i],widgets[i+delta]]=[widgets[i+delta],widgets[i]];applyWidgets();saveDisplay('widgets',widgets);editWidgets();const r=container.children[i+delta];r.querySelector('input').focus()};row.append(b)
+  }container.append(row)
+ })
+}
+applyWidgets();
+$('customizeDashboard').onclick=()=>{editWidgets();$('widgetDialog').showModal()};
+$('closeWidgets').onclick=()=>$('widgetDialog').close();
+$('resetWidgets').onclick=()=>{widgets=defaultWidgets();applyWidgets();saveDisplay('widgets',widgets);editWidgets()};
+const searchAliases={overview:'dashboard graph traffic status',setup:'wizard first run install onboarding',network:'wan lan static dhcp nic interface vlan ip address',gateways:'gateway route failover multi wan',zones:'peer client configurator wizard server status vpn wireguard openvpn ipsec ikev2 tunnels',services:'dns dhcp reservations resolver leases',intelligence:'threat intelligence sources feeds sync category cve kev nvd spamhaus threatfox urlhaus geoip reputation blacklist',security:'threat intelligence feeds cve kev nvd ips suricata blacklist ip reputation ids inspection',firewall:'spi rules allow deny block policy',aliases:'ip networks port groups',nat:'port forwarding outbound masquerade',devices:'clients leases neighbors mac',alerts:'incident event notification',diagnostics:'logs packets counters hardware troubleshooting',people:'admin user totp password MFA',prefs:'settings name time refresh preferences',access:'backup recovery management https certificate shared lan tagged vlan binding wan access trusted sources',migrate:'import pfsense opnsense',updates:'upgrade firmware signed update'};
+function findSettings(){
+ const q=$('settingsQuery').value.toLowerCase().trim().split(/\s+/).filter(Boolean),out=$('settingsResults');out.replaceChildren();
+ for(const [group,keys] of Object.entries(groups))for(const key of keys){
+  if(q.length)for(const [pane,name] of Object.entries(views[key]||{})){
+   if(!q.every(word=>(tabs[key]+' '+name+' '+pane).toLowerCase().includes(word)))continue;
+   const result=el('button');result.textContent=tabs[key]+' / '+name;
+   result.onclick=()=>{$('settingsFinder').close();show(key,pane);$('heading').focus()};
+   out.insertBefore(result,out.querySelector("button:not(.directView)"));result.className="directView"
+  }
+  if(!q.every(word=>(tabs[key]+' '+group+' '+(searchAliases[key]||'')+' '+(manual[key]||'')).toLowerCase().includes(word)))continue;
+  const button=el('button'),label=el('span'),area=el('small');label.textContent=tabs[key];area.textContent=group;button.append(icon(key),label,area);
+  button.onclick=()=>{$('settingsFinder').close();$('go'+key).click();$('heading').setAttribute('tabindex','-1');$('heading').focus()};out.append(button)
+ }if(!out.children.length){const p=el('p');p.textContent='No matching setting. Try a shorter search.';out.append(p)}
+}
+function openFinder(){if(document.querySelector('dialog[open]'))return;$('settingsQuery').value='';findSettings();$('settingsFinder').showModal();$('settingsQuery').focus()}
+$('settingsSearch').onclick=openFinder;$('closeFinder').onclick=()=>$('settingsFinder').close();$('settingsQuery').oninput=findSettings;
+$('settingsFinder').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('settingsFinder').close()}});
+$('settingsQuery').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('settingsResults').querySelector('button')?.click()}else if(e.key==='ArrowDown'){$('settingsResults').querySelector('button')?.focus();e.preventDefault()}};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){e.preventDefault();openFinder()}});
+
 let timer=setInterval(refresh,8000);const ticker=setInterval(tick,1000);refresh()
 </script></html>
+

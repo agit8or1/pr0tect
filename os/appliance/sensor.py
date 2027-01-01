@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import resource
+import signal
 import subprocess
 import time
 import lan
@@ -12,12 +13,15 @@ import lan
 DIR=Path('/ids')
 EVENTS=DIR/'eve.json'
 check=lan.check
+PROTOCOLS=('decoder','app-layer','dns','dhcp','http','http2','tls','ssh','smb','smtp','ftp','ntp','quic','stream')
 
 
 def validate(x,subnet):
-    check(type(x) is dict and set(x)=={'assets','catalog','training','approved'},'Invalid inspection settings')
+    check(type(x) is dict and {'assets','catalog','training','approved'}<=set(x)<={'assets','catalog','training','approved','protocols'},'Invalid inspection settings')
     for k in x:
         check(type(x[k]) is list and len(x[k])<=64,'Limit each inspection list to 64 entries')
+    protocols=x.get('protocols',[])
+    check(all(type(p) is str and p in PROTOCOLS for p in protocols) and len(set(protocols))==len(protocols),'Invalid protocol rule groups')
     def token(v):
         return type(v) is str and re.fullmatch('[a-z0-9_.-]{1,40}',v)
     for a in x['assets']:
@@ -99,16 +103,32 @@ def limit():
     resource.setrlimit(resource.RLIMIT_FSIZE,(4194304,4194304))
 
 
+def startup_failure(returncode):
+    """Bounded diagnostics without exposing child logs or weakening policy."""
+    if returncode == -signal.SIGILL:
+        return ('Suricata stopped with an illegal instruction. Inspect CPU compatibility '
+                'and package integrity; inspection was not activated.')
+    if returncode is None:
+        return 'Suricata did not become ready before the startup deadline.'
+    if returncode < 0:
+        return f'Suricata exited on signal {-returncode}; inspection was not activated.'
+    return f'Suricata exited before becoming ready (status {returncode}).'
+
+
 def start(c):
     if not c or 'inspect' not in c.get('advanced',{}):
         return None
-    rules,_=compile_alerts(c['advanced']['inspect'])
-    if not rules:
+    x=c['advanced']['inspect']
+    rules,_=compile_alerts(x)
+    protocols=x.get('protocols',[])
+    if not rules and not protocols:
         return None
     DIR.mkdir(mode=0o750,exist_ok=True)
     os.chown(DIR,65532,65532)
     EVENTS.unlink(missing_ok=True)
-    for path,data in [('/local.rules','\n'.join(rules)+'\n'),('/sensor.yaml',YAML)]:
+    groups=''.join('  - /etc/suricata/rules/'+p+'-events.rules\n' for p in protocols)
+    config=YAML.replace('  - local.rules\n','  - local.rules\n'+groups)
+    for path,data in [('/local.rules','\n'.join(rules)+'\n'),('/sensor.yaml',config)]:
         Path(path).write_text(data)
         os.chmod(path,0o644)
     args=['suricata','-c','/sensor.yaml','--init-errors-fatal','--runmode','single','--user','ids','--group','ids',
@@ -119,10 +139,16 @@ def start(c):
         for _ in range(150):
             if proc.poll() is not None:
                 break
-            if EVENTS.is_file() and re.search(r'^Uid:\s+65532\s+65532\s',Path('/proc',str(proc.pid),'status').read_text(),re.M):
-                return proc
+            if EVENTS.is_file():
+                try:
+                    status = Path('/proc', str(proc.pid), 'status').read_text()
+                except FileNotFoundError:
+                    # The child may exit between the poll and procfs read.
+                    break
+                if re.search(r'^Uid:\s+65532\s+65532\s', status, re.M) and proc.poll() is None:
+                    return proc
             time.sleep(.1)
-        raise ValueError('Suricata startup failed')
+        raise ValueError(startup_failure(proc.poll()))
     except Exception:
         lan.stop(proc)
         raise
@@ -135,7 +161,8 @@ def report(c,proc):
     rules,proposals=compile_alerts(x)
     alive=proc and proc.poll() is None
     events=[]
-    if rules and EVENTS.exists():
+    protocols=x.get('protocols',[])
+    if (rules or protocols) and EVENTS.exists():
         fd=os.open(EVENTS,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
         with os.fdopen(fd,'rb') as f:
             f.seek(max(0,os.fstat(fd).st_size-32768))
@@ -145,7 +172,7 @@ def report(c,proc):
                     events.append([str(e[k])[:48] for k in ('timestamp','src_ip','dest_ip','dest_port')]+[str(e['alert']['signature'])[:96]])
                 except (ValueError,KeyError,TypeError,RecursionError):
                     continue
-    return dict(state='Running' if alive else 'Stopped' if rules else 'No approved matches',proposals=proposals,alerts=events[-24:],guards=candidates(c,events[-24:]) if alive else [])
+    return dict(state='Running' if alive else 'Stopped' if rules or protocols else 'No approved matches',protocolGroups=protocols,proposals=proposals,alerts=events[-24:],guards=candidates(c,events[-24:]) if alive else [])
 
 
 def candidates(c,events):

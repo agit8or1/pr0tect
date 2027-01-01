@@ -1,0 +1,10 @@
+{
+  "nvdYear": 2026,
+  "nvdCount": 121396,
+  "nvdSHA256": "60865acc21224163a47a69600a54ffc4c3e72328e2b8aa52d296b7a6653c0eb8",
+  "nvdModified": "2026-12-30T03:00:44-05:00",
+  "kevCount": 1882,
+  "kevReleased": "2026-12-30T15:51:05.4745Z",
+  "kevSHA256": "5366a7d791b71dcb12d9b89432ff4c618ac70158e6c0521bcdf8cdcc527aa6fe",
+  "databaseSHA256": "0986e18bc79370095c03a7ac0cc8071ae031bad9cada180036161e4d364b5781"
+}

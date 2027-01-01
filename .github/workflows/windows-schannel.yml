@@ -1,0 +1,39 @@
+name: Native Windows Schannel management regression
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths:
+      - os/appliance/ui.py
+      - os/appliance/test_ui.py
+      - os/appliance/test_schannel.py
+      - .github/workflows/windows-schannel.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  schannel:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Record OS and native TLS client
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
+          & "$env:SystemRoot\System32\curl.exe" --version
+      - name: Run source fixture with native Windows Schannel
+        working-directory: os/appliance
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $gitOpenSSL = Join-Path $env:ProgramFiles 'Git\usr\bin'
+          if (Test-Path (Join-Path $gitOpenSSL 'openssl.exe')) {
+            $env:Path = "$gitOpenSSL;$env:Path"
+          }
+          Get-Command openssl -ErrorAction Stop
+          python -m unittest -v test_schannel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

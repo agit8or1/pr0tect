@@ -1,0 +1,159 @@
+name: Build 41 dual-NIC network lifecycle
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/network41.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  network:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - name: Install isolated VM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf python3-pexpect dnsmasq-base iproute2
+      - name: Download and verify the previously published exact ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/network41"
+          cd "$RUNNER_TEMP/network41"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18419279624/zip" > download
+          python3 - <<'PY'
+          import shutil,zipfile
+          from pathlib import Path
+          if zipfile.is_zipfile('download'):
+              with zipfile.ZipFile('download') as z:
+                  assert z.namelist()==['pr0tect-os-41.iso']
+                  assert z.infolist()[0].file_size==1113587712
+                  with z.open('pr0tect-os-41.iso') as src,open('pr0tect-os-41.iso','xb') as out:
+                      shutil.copyfileobj(src,out)
+              Path('download').unlink()
+          else:
+              shutil.move('download','pr0tect-os-41.iso')
+          assert Path('pr0tect-os-41.iso').stat().st_size==1113587712
+          PY
+          echo 'a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b  pr0tect-os-41.iso' | sha256sum -c -
+      - name: Assign real NICs, acquire DHCP, test static trial rollback and verify cold-boot persistence
+        env:
+          MODE: ${{ matrix.firmware }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/network41"
+          # The WAN bridge has no host address or physical uplink. Only the disposable DHCP namespace and guest join it.
+          cleanup() {
+            for pid in $(sudo ip netns pids p0isp 2>/dev/null); do sudo kill "$pid" 2>/dev/null || true; done
+            sudo ip netns del p0isp 2>/dev/null || true
+            sudo ip link del p0wan 2>/dev/null || true
+            sudo ip link del p0bridge 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          sudo ip netns add p0isp
+          sudo ip link add p0bridge type bridge
+          sudo ip tuntap add dev p0wan mode tap user "$(id -un)"
+          sudo ip link add p0host type veth peer name p0provider netns p0isp
+          sudo ip link set p0host master p0bridge
+          sudo ip link set p0wan master p0bridge
+          sudo ip link set p0bridge up
+          sudo ip link set p0host up
+          sudo ip link set p0wan up
+          sudo ip -n p0isp link set lo up
+          sudo ip -n p0isp addr add 10.203.36.2/24 dev p0provider
+          sudo ip -n p0isp link set p0provider up
+          sudo ip netns exec p0isp dnsmasq --conf-file=/dev/null --port=0 --no-resolv --no-hosts --interface=p0provider --bind-interfaces --dhcp-range=10.203.36.15,10.203.36.15,255.255.255.0,1h --dhcp-option=3,10.203.36.2 --leasefile-ro --pid-file="$RUNNER_TEMP/network41/isp.pid"
+          sudo ip netns exec p0isp ss -lun | grep -E ':67[[:space:]]'
+          test -z "$(sudo ip -n p0isp route show default)"
+          /usr/bin/python3 - <<'PY'
+          """Exact optical-media integration test with isolated VirtIO and e1000 LAN/WAN."""
+          import hashlib,json,os,pexpect,re,secrets,shutil,socket
+          from pathlib import Path
+          
+          mode=os.environ['MODE']
+          assert mode in ('bios','uefi')
+          iso=Path('pr0tect-os-41.iso').resolve()
+          with iso.open('rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest()=='a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b'
+          work=Path('vm').resolve();work.mkdir()
+          disk=work/'fresh.raw'
+          with disk.open('xb') as f:f.truncate(2*1024**3)
+          pw=secrets.token_urlsafe(24)
+          wanmac='52:54:00:36:00:01';lanmac='52:54:00:36:00:02'
+          ga_port=18543
+          opts=['-machine',('q35' if mode=='uefi' else 'pc')+',accel=tcg','-cpu','max','-m','2048','-smp','2','-display','none','-serial','stdio','-monitor','none','-drive',f'if=virtio,format=raw,file={disk}','-no-reboot','-L','/usr/share/qemu',
+                '-netdev','tap,id=wan,ifname=p0wan,script=no,downscript=no','-device',f'virtio-net-pci,netdev=wan,mac={wanmac},romfile=',
+                '-netdev','user,id=lan,restrict=on,net=192.168.10.0/24,host=192.168.10.254','-device',f'e1000,netdev=lan,mac={lanmac},romfile=',
+                '-device','virtio-serial-pci','-chardev',f'socket,id=ga,host=127.0.0.1,port={ga_port},server=on,wait=off','-device','virtserialport,chardev=ga,name=org.qemu.guest_agent.0']
+          if mode=='uefi':
+              shutil.copyfile('/usr/share/OVMF/OVMF_VARS_4M.fd',work/'vars.fd')
+              opts+=['-drive','if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd','-drive',f'if=pflash,format=raw,file={work/"vars.fd"}']
+          
+          def addresses(wan_ip,lan_ip):
+              # Independent kernel data through the restricted guest agent, not menu text.
+              with socket.create_connection(('127.0.0.1',ga_port),timeout=20) as sock,sock.makefile('rb') as reader:
+                  sock.sendall(b'{"execute":"guest-network-get-interfaces"}\n')
+                  rows=json.loads(reader.readline())['return']
+              by_mac={row.get('hardware-address','').lower():row for row in rows}
+              for mac,want in ((wanmac,wan_ip),(lanmac,lan_ip)):
+                  ips=[i['ip-address'] for i in by_mac[mac].get('ip-addresses',[]) if i.get('ip-address-type')=='ipv4']
+                  assert ips==[want],(mac,ips,want)
+          
+          for phase in ('install','setup','cold-boot'):
+              with pexpect.spawn('qemu-system-x86_64',opts+(['-cdrom',str(iso),'-boot','d'] if phase=='install' else []),encoding='utf-8',codec_errors='replace',timeout=360) as v:
+                  def send(q,value):v.expect_exact(q);v.sendline(value)
+                  v.expect_exact('serial 115200');v.send('\x1b[B\r')
+                  if phase=='install':
+                      v.expect_exact('QEMU Guest Agent channel detected')
+                      send('Proceed with installation? [y/N]: ','y')
+                      v.expect_exact('Installation verified')
+                      send('Press Enter to power off','')
+                      v.expect(pexpect.EOF,timeout=60)
+                      print('PASS',mode,'optical installation and disk readback',flush=True)
+                      continue
+                  v.expect_exact('build 41 | slot A | stable A')
+                  if phase=='setup':
+                      send('New password: ',pw);send('Confirm password: ',pw)
+                  send('pr0tect login: ','admin');send('Password: ',pw)
+                  if phase=='setup':
+                      for style,keep,wan_ip in (('dhcp',True,'10.203.36.15'),('static',False,'10.203.36.21'),('static',True,'10.203.36.20')):
+                          send('Select option: ','9')
+                          v.expect_exact('WAN / upstream adapter');v.expect_exact(': ');v.sendline(wanmac)
+                          v.expect_exact('LAN / private adapter');v.expect_exact(': ')
+                          if style=='dhcp':
+                              v.sendline(wanmac)
+                              v.expect_exact('Choose a displayed, unassigned adapter.')
+                              v.expect_exact('LAN / private adapter');v.expect_exact(': ')
+                          v.sendline(lanmac)
+                          v.expect(r'WAN mode \[[12]\] \(q to cancel\): ');v.sendline('1' if style=='dhcp' else '2')
+                          if style=='static':
+                              v.expect_exact('WAN IPv4 address or CIDR: ');v.sendline(wan_ip+'/24')
+                              v.expect_exact('WAN gateway: ');v.sendline('10.203.36.2')
+                          v.expect_exact('LAN IPv4 address or CIDR: ');v.expect_exact('] ');v.sendline('192.168.10.1/24')
+                          send('Enable private LAN DHCP server? [y/N]: ','n')
+                          send('Apply this configuration for a 120-second trial [y/N]: ','y')
+                          v.expect_exact('Active WAN: '+wan_ip+'/24')
+                          v.expect_exact('Active LAN: 192.168.10.1/24')
+                          addresses(wan_ip,'192.168.10.1')
+                          send('Keep this configuration before the trial expires [y/N]: ','y' if keep else 'n')
+                          v.expect_exact('Configuration saved.' if keep else 'Previous configuration restored.')
+                          addresses(wan_ip if keep else '10.203.36.15','192.168.10.1')
+                          send('Press Enter to return to the menu: ','')
+                          print('PASS',mode,style,'MAC-based assignment and kernel IPv4 state;', 'saved' if keep else 'rollback',flush=True)
+                  else:
+                      v.expect_exact('10.203.36.20/24');v.expect_exact('192.168.10.1/24')
+                      addresses('10.203.36.20','192.168.10.1')
+                      print('PASS',mode,'cold boot restores real static WAN and LAN addresses',flush=True)
+                  send('Select option: ','4')
+                  send('Power off this appliance [y/N]: ','y')
+                  send('Press Enter to power off','')
+                  v.expect(pexpect.EOF,timeout=60)
+          PY

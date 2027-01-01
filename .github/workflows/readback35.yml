@@ -1,0 +1,48 @@
+name: Read back the Build 35 GitHub binary
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/readback35.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  readback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download exact GitHub artifact again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18354609304/zip" > "$RUNNER_TEMP/download"
+      - name: Validate the ISO, trust key and installed source
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          python3 - <<'PY'
+          import shutil,zipfile
+          if zipfile.is_zipfile('download'):
+              with zipfile.ZipFile('download') as z:
+                  assert z.namelist()==['pr0tect-os-35.iso']
+                  assert z.infolist()[0].file_size==572391424
+                  with z.open('pr0tect-os-35.iso') as src,open('image.iso','xb') as out:
+                      shutil.copyfileobj(src,out)
+          else:
+              shutil.move('download','image.iso')
+          PY
+          echo '75cab431da50e2c1fa3636f3eb71ceb57e26b7a263da315a271d05f307b0a0cc  image.iso' | sha256sum -c -
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorriso mtools cpio
+          xorriso -osirrox on -indev image.iso -extract /boot/disk.gz disk.gz
+          gzip -dc disk.gz > disk.raw
+          mcopy -i disk.raw@@1048576 ::/A/initrd initrd
+          mcopy -i disk.raw@@1048576 ::/A/linux linux
+          gzip -dc initrd | cpio --no-absolute-filenames -id trust.pem version dashboard.html ui.py control.py console.py
+          test "$(cat version)" = 35
+          for item in dashboard.html ui.py control.py console.py; do cmp "$item" "$GITHUB_WORKSPACE/os/appliance/$item"; done
+          python3 "$GITHUB_WORKSPACE/os/appliance/lab_bundle.py" linux initrd trust.pem . --version 35
+          sha256sum pr0tect-35.header
