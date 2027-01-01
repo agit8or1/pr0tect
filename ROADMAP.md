@@ -49,6 +49,10 @@ Each additional track needs its own compatibility and release review.
 - [F7 · Application profiles](#f7) (4 items)
 - [F8 · Certificate management across services](#f8) (3 items)
 
+## Appliance safety requirements (separate scope)
+
+[OS hardening, failsafe boot and failsafe configuration changes](docs/APPLIANCE_SAFETY_ROADMAP.md) — planned appliance RC gates, not counted in the service gateway acceptance inventory.
+
 ## Acceptance criteria
 
 Each row lists development, testing, pilot readiness and production use in that order. Evidence follows its phase when recorded. An open blocker suspends both readiness and production credit.

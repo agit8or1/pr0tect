@@ -226,6 +226,11 @@ def roadmap(plan, data, table):
     for p in plan['phases']:
         if p['scope'] == 'future':
             lines.append(f"- [{p['id']} · {p['title']}](#{p['id'].lower()}) ({len(p['items'])} items)")
+    if plan.get('applianceSafetyRoadmap'):
+        lines += ['', '## Appliance safety requirements (separate scope)', '',
+                  '[OS hardening, failsafe boot and failsafe configuration changes]('
+                  + plan['applianceSafetyRoadmap'] + ') — planned appliance RC gates, '
+                  'not counted in the service gateway acceptance inventory.']
     lines += ['', '## Acceptance criteria', '',
               'Each row lists development, testing, pilot readiness and production use in that order. '
               'Evidence follows its phase when recorded. An open blocker suspends both readiness and production credit.']

@@ -1,5 +1,6 @@
 {
   "asOf": "2026-12-14",
+  "applianceSafetyRoadmap": "docs/APPLIANCE_SAFETY_ROADMAP.md",
   "phases": [
     {
       "id": "P1",
