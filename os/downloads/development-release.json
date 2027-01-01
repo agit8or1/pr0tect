@@ -1,57 +1,57 @@
 {
   "schema": 1,
-  "build": 41,
-  "source": "2798c101989c167188199830a022590e383750e6",
+  "build": 42,
+  "source": "8961abda297da7553a7af9ca1e37f134bd4fc449",
   "iso": {
-    "artifact": 18419279624,
-    "size": 1113587712,
-    "sha256": "a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b"
+    "artifact": 18425929523,
+    "size": 1113653248,
+    "sha256": "f7b1dd01b98340193a0a1066c7725b3230ff3c94f06ef49a9bb58929b096c4db"
   },
   "checksum": {
-    "artifact": 18420280737,
+    "artifact": 18426453253,
     "size": 84,
-    "sha256": "1605ce55b1c19a91c420c0313837b60ace6279a08aeaa8ff55c6dda8f3f68db2"
+    "sha256": "c4c79b79d8eb19426bc4579756fc0db11b9c25302048eef75344d8ef0ed65fe0"
   },
   "checks": [
     {
-      "id": 53182436809,
-      "name": "Build 41 unsigned development ISO",
-      "source": "2798c101989c167188199830a022590e383750e6"
+      "id": 53201120700,
+      "name": "Build 42 unsigned development ISO",
+      "source": "8961abda297da7553a7af9ca1e37f134bd4fc449"
     },
     {
-      "id": 53189034419,
-      "name": "Independent Build 41 GitHub readback",
-      "source": "b08e628fce1859b38ba9d7203b9ee5b40950b535"
+      "id": 53203302389,
+      "name": "Independent Build 42 GitHub readback",
+      "source": "31c372dfda541e488335c03ec0b2942ecb4ee760"
     },
     {
-      "id": 53189034383,
-      "name": "Build 41 dual-NIC network lifecycle",
-      "source": "b08e628fce1859b38ba9d7203b9ee5b40950b535"
+      "id": 53203302416,
+      "name": "Build 42 dual-NIC network lifecycle",
+      "source": "31c372dfda541e488335c03ec0b2942ecb4ee760"
     },
     {
-      "id": 53189034382,
-      "name": "Build 41 real firewall and blacklist traffic",
-      "source": "b08e628fce1859b38ba9d7203b9ee5b40950b535"
+      "id": 53203302433,
+      "name": "Build 42 real firewall and blacklist traffic",
+      "source": "31c372dfda541e488335c03ec0b2942ecb4ee760"
     },
     {
-      "id": 53189034391,
-      "name": "Build 41 default local VGA console",
-      "source": "b08e628fce1859b38ba9d7203b9ee5b40950b535"
+      "id": 53203302491,
+      "name": "Build 42 default local VGA console",
+      "source": "31c372dfda541e488335c03ec0b2942ecb4ee760"
     },
     {
-      "id": 53189034371,
-      "name": "Build 41 invalid update signature rejection",
-      "source": "b08e628fce1859b38ba9d7203b9ee5b40950b535"
+      "id": 53203302365,
+      "name": "Build 42 invalid update signature rejection",
+      "source": "31c372dfda541e488335c03ec0b2942ecb4ee760"
     },
     {
-      "id": 53189034438,
-      "name": "Build 41 installed source report lifecycle",
-      "source": "b08e628fce1859b38ba9d7203b9ee5b40950b535"
+      "id": 53203302469,
+      "name": "Build 42 installed source report lifecycle",
+      "source": "31c372dfda541e488335c03ec0b2942ecb4ee760"
     },
     {
-      "id": 53189034367,
-      "name": "Build 41 installer disk safety acceptance",
-      "source": "b08e628fce1859b38ba9d7203b9ee5b40950b535"
+      "id": 53203302385,
+      "name": "Build 42 installer disk safety acceptance",
+      "source": "31c372dfda541e488335c03ec0b2942ecb4ee760"
     }
   ]
 }
