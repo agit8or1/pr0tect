@@ -359,26 +359,40 @@ jobs:
           cd /run/p0peer
           timeout 15 swanctl --load-creds --file /run/p0peer/swanctl.conf
           timeout 15 swanctl --load-conns --file /run/p0peer/swanctl.conf
-          timeout 5 swanctl --list-conns | grep -q '^peer:'
+          timeout 5 swanctl --list-conns > profiles
+          grep -Eq '^peer:' profiles
+          grep -Eq '^[[:space:]]+link:' profiles
           echo peer-profile-verified
           touch "$2"
           timeout 25 swanctl --initiate --ike peer --child link --timeout 20 || echo "initiate-status-$?"
-          while kill -0 "$daemon" 2>/dev/null; do timeout 3 swanctl --list-sas 2>/dev/null || true; sleep 5; done
+          while kill -0 "$daemon" 2>/dev/null; do
+            if timeout 3 swanctl --list-sas > associations 2>/dev/null && awk '
+              /^[^[:space:]]/ { active = ($1 == "peer:" && /ESTABLISHED, IKEv2/) }
+              active && $1 == "link:" && /INSTALLED, TUNNEL/ { found = 1 }
+              END { exit !found }
+            ' associations; then
+              touch "$2.installed"
+            else
+              rm -f "$2.installed"
+            fi
+            sleep 1
+          done
           exit 1
           '''
                           command=['sudo','ip','netns','exec','p0isp','unshare','--mount','--propagation','private',
                                    '/bin/bash','-c',script,'peer',str(conf),str(ready_path)]
                           with log.open('xb') as output:
                               p=sp.Popen(command,stdin=sp.DEVNULL,stdout=output,stderr=sp.STDOUT)
-                          for _ in range(100):
+                          for _ in range(250):
                               if p.poll() is not None:
                                   text=log.read_bytes()[-30000:].decode('utf-8','replace').lower()
                                   labels=('no connections found','loaded connection','loading connection','unknown option','failed to load connection','permission denied','no such file','invalid value','failed to load config','parsing','error','no files found','no authorities found','no pools found','cannot open','no matches','unable to open','not supported','no connections','failed to connect','peer-profile-verified','no shared key')
                                   print('Peer setup checks:',[item for item in labels if item in text], flush=True)
+                                  conf.unlink(missing_ok=True)
                                   raise AssertionError('Independent IKE peer did not prove profile loading')
                               if ready_path.exists():return p,log,conf
                               time.sleep(.2)
-                          p.terminate()
+                          stop_peer(p,conf)
                           raise AssertionError('Independent IKE peer did not load its profile')
                       def stop_peer(p,conf):
                           p.terminate()
@@ -389,10 +403,11 @@ jobs:
                           value=rpc('state')['edge']['vpnEngines']['ipsec']
                           assert value['configured'] and value['running']
                           return value
-                      def ready(p):
+                      def ready(p,log):
+                          installed=log.with_suffix('.ready.installed')
                           for _ in range(40):
                               assert p.poll() is None,'Independent IKE peer exited'
-                              if info()['peerState']=='established':return
+                              if info()['peerState']=='established' and installed.exists():return
                               time.sleep(1)
                           # Output only fixed labels, never raw daemon logs or credentials.
                           diagnostic=log.read_bytes()[-131072:].decode('utf-8','replace').lower()
@@ -403,7 +418,7 @@ jobs:
                               'established, ikev2','installed, tunnel','initiate-status-', 'failed', 'error', 'timeout', 'unable', 'not found','no config','not established','not supported','no socket','no route','unreachable','no private','no matching','no peer','not available','rejected','invalid','not usable','not configured','cannot','no acceptable','loaded connection','loaded ike','installing trap','no trusted','no proposal','no key','no provider','no algorithm','unable to resolve','no local','initiating ike_sa','generating ike_sa_init','parsed ike_sa_init','no rng','no dh','no such','plugin','connecting','created','no ike','no socket implementation','no usable','no proposal found','no config named','failed to initiate','failed to create','not supported by kernel','could not','failed to load','unable to create','no proposal chosen','no shared','child_sa','no response','giving up')
                           print('Peer categories:',[term for term in ('initiate-status-1','initiate-status-124','no such config','not found','no such child','not configured','not able','unable to resolve','failed to establish','no matching','failed to initiate','initiate failed','no child','establishing child_sa','establishing ike_sa','failed to establish','no ike_sa','no child_sa','not supported','no such file','socket-default','kernel-netlink','cannot bind','no such device','unrecognized','unknown option','address already in use','missing configuration','no config','invalid value','no shared key','no proposal','no such connection') if term in diagnostic],flush=True)
                           print('Peer diagnostics:',[(m,diagnostic.count(m)) for m in markers if m in diagnostic],flush=True)
-                          print('Appliance state:',info()['peerState'],flush=True)
+                          print('Appliance state:',info()['peerState'],'Independent CHILD_SA:',installed.exists(),flush=True)
                           raise AssertionError('Appliance did not observe authenticated IKEv2 and installed CHILD_SA')
                       def ping_peer():
                           result=sp.run(['sudo','ip','netns','exec','p0isp','ping','-I','ipsec9','-c','3','-W','2','172.18.1.1'],
@@ -413,7 +428,7 @@ jobs:
                           assert counters['peerState']=='established' and counters['rx']>0 and counters['tx']>0
                       p,log,conf=start_peer('initial',shared_key)
                       try:
-                          ready(p)
+                          ready(p,log)
                           ping_peer()
                           probe(False)
                           print('PASS',mode,'authenticated IKEv2 CHILD_SA and counters; IPSEC-to-LAN default deny',flush=True)
@@ -424,7 +439,7 @@ jobs:
                       state=configure(c,state)
                       p,log,conf=start_peer('allowed',shared_key)
                       try:
-                          ready(p)
+                          ready(p,log)
                           ping_peer()
                           probe(True)
                           print('PASS',mode,'explicit IPSEC-to-LAN allow; independent application receipt',flush=True)
