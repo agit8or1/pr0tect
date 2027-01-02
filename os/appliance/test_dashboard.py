@@ -426,6 +426,28 @@ def test_operator_workspace():
         page.click('#closeWidgets')
         assert page.is_visible('[data-widget=traffic]')
         assert page.evaluate("Array.from(document.querySelectorAll('#dashboardWidgets>div')).map(n=>n.dataset.widget)")==['metrics','traffic','interfaces','activity']
+        page.click('#customizeDashboard')
+        page.fill('#layoutName','NOC shift')
+        page.click('#copyLayout')
+        page.get_by_role('checkbox',name='Traffic map',exact=True).check()
+        page.click('#closeWidgets')
+        page.click('#siteSetup')
+        page.fill('#siteText','10.0.0.1/24, Invalid, 0, 0')
+        page.click('#saveSites')
+        assert 'Check row' in page.inner_text('#siteError')
+        page.fill('#siteText','10.0.0.0/24, East, 30, -81\n10.1.0.0/24, West, 34, -118')
+        page.click('#saveSites')
+        page.reload()
+        page.wait_for_selector('#geoPlot')
+        page.evaluate('clearInterval(timer)')
+        assert page.input_value('#layoutPick')=='0'
+        page.evaluate("""state.edge.traffic=['pr0tect-1-accept IN=a OUT=b SRC=10.0.0.1 DST=10.1.0.2 PROTO=TCP','pr0tect-2-drop IN=b OUT=a SRC=10.1.0.2 DST=10.8.0.2 PROTO=UDP'];paintTraffic(state)""")
+        assert page.locator('#geoLines path').count()==1
+        assert '1 unmatched' in page.inner_text('#mapSummary')
+        page.select_option('#mapFilter','drop')
+        assert page.locator('#geoLines path').count()==0
+        page.select_option('#layoutPick','-1')
+        assert not page.is_visible('#geoPlot')
         go(page,'setup')
         page.locator('#setupStepList button').nth(2).click()
         assert page.inner_text('#setupProgress')=='Step 3 of 4'

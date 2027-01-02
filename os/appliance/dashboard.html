@@ -429,7 +429,7 @@ header{box-shadow:none}
 .focusLine{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 0;border-top:var(--border);font-size:12px}
 .focusLine small{text-align:right;font-size:11px;overflow-wrap:anywhere}
 @media(min-width:1001px){.noc body{grid-template-columns:minmax(0,1fr);background:var(--base)}.noc #nav{display:none}.noc footer{grid-column:1}.noc main{max-width:1920px}}
-</style>
+#overviewToolbar{flex-wrap:wrap;gap:10px}#overviewToolbar select,#mapFilter{width:auto;max-width:100%;margin:0}#overview .insights,.atlasGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}#overview [data-widget][hidden]{display:none!important}#overview article{border-radius:12px}#overview .insights article{margin:0;min-width:0;padding:16px;background:linear-gradient(120deg,color-mix(in srgb,var(--blue) 5%,var(--panel)),var(--panel))}#overview .insights h2{font-size:13px;letter-spacing:.03em;color:var(--muted);margin-bottom:14px}.decisionStats{display:flex;align-items:center;gap:18px;font-variant-numeric:tabular-nums}#decisionRing{display:grid;place-items:center;border-radius:50%;width:98px;height:98px;flex:none}#sampleTotal{display:grid;place-items:center;background:var(--panel);width:80px;height:80px;border-radius:50%;font-size:26px}#okCount{color:var(--green)}#denyCount{color:var(--danger)}.meterLine{display:grid;grid-template-columns:minmax(65px,1fr) 1fr 26px;align-items:center;gap:8px;font-size:12px;margin:7px 0}.meterLine span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.meterLine i{height:6px;background:var(--line);border-radius:6px}.meterLine em{height:100%;display:block;border-radius:6px;background:linear-gradient(90deg,var(--blue),var(--green))}.atlasGrid{grid-template-columns:2fr 1fr;align-items:center}#geoPlot{width:100%;color:var(--blue);background:var(--field);border-radius:10px}#widgetDialog,#siteDialog{width:min(560px,95vw);max-height:90vh;overflow:auto}#siteText{width:100%;min-height:150px}#overview .tiles{gap:10px}#overview .tiles .card{box-shadow:inset 0 2px var(--blue)}#overview .tiles .card:nth-child(even){box-shadow:inset 0 2px var(--green)}@media(max-width:1050px){#overview .insights,.atlasGrid{grid-template-columns:1fr}}</style>
 <header><div class=brand><span>pr<em>0</em>tect OS</span></div>
 <div id=headerInfo><span id=identity>Appliance management</span><small>Development build BUILD_VALUE · Slot SLOT_VALUE</small></div>
 <div class=row id=headerActions><button id=pendingJump hidden>Review draft</button><button id=settingsSearch><span>Search settings</span><small>Ctrl K</small></button><button id=openHelp>Help</button><button id=theme>Light mode</button><button id=refresh>Refresh</button><button id=endSession>Sign out</button></div></header>
@@ -440,7 +440,7 @@ header{box-shadow:none}
 <button id=alarm aria-live=polite hidden></button>
 <div id=workViews role=group aria-label="Page views" hidden></div>
 <section id=overview>
-<div id=overviewToolbar><div id=overviewViews role=group aria-label="Dashboard view"><button data-view=all aria-pressed=true>Overview</button><button data-view=network aria-pressed=false>Network</button><button data-view=security aria-pressed=false>Security</button><button data-view=activity aria-pressed=false>Activity</button><button data-view=noc aria-pressed=false>NOC</button></div><button id=customizeDashboard>Customize layout</button></div>
+<div id=overviewToolbar><div id=overviewViews role=group aria-label="Dashboard view"><button data-view=all aria-pressed=true>Overview</button><button data-view=network aria-pressed=false>Network</button><button data-view=security aria-pressed=false>Security</button><button data-view=activity aria-pressed=false>Activity</button><button data-view=noc aria-pressed=false>NOC</button></div><select id=layoutPick aria-label="Saved dashboards"></select><button id=customizeDashboard>Customize layout</button></div>
 <div id=commandDeck>
 <article class=protectionHero id=protectionHero><div><div class=protectionTitle id=protectionTitle><div><small>Network protection</small><h2 id=protectionHeadline>Awaiting appliance status</h2><p id=protectionDetail></p></div></div><div class=protectionSignals><div><small>IP reputation</small><b id=heroReputation>Unknown</b></div><div><small>Inspection</small><b id=heroInspection>Unknown</b></div><div><small>Management</small><b id=heroManagement>Unknown</b></div></div></div><div class=row><button class=primary id=heroFirewall>Manage firewall</button><button id=heroIntelligence>Threat intelligence</button></div></article>
 <article class=intelSnapshot><div class=bar><h2>Threat intelligence</h2><span id=heroFeedState class=pill>Awaiting data</span></div><div class=intelNumbers><div><small>Vulnerability records</small><b id=heroCves>—</b></div><div><small>Known exploited</small><b id=heroKev>—</b></div></div><div><div class=bar><small>Recent IP reputation events</small><b id=heroEventTotal>—</b></div><div class=eventMeter aria-label="Distribution of recent logged IP reputation events"><i id=heroObservedBar></i><i class=block id=heroBlockedBar></i></div><div class=intelLegend><span><i></i><b id=heroObserved>—</b> Observed</span><span><i class=block></i><b id=heroBlocked>—</b> Blocked</span></div></div><p id=heroSync></p><div class=row><button id=heroSources>Sources</button><button id=heroEvents>Events</button></div></article>
@@ -459,7 +459,14 @@ header{box-shadow:none}
 <p id=wanLease></p>
 <div id=securityFocus hidden class=grid><article><div class=bar><h2>Protection coverage</h2><button id=focusInspection>Inspection</button></div><div id=securityCoverage></div></article><article><div class=bar><h2>VPN engines</h2><button id=focusVpn>VPN status</button></div><div id=securityVpn></div></article><article><div class=bar><h2>Feed availability</h2><button id=focusSources>Sources</button></div><div id=securityFeeds></div></article><article><div class=bar><h2>Recent reputation events</h2><button id=focusEvents>All events</button></div><div id=securityEvents></div></article></div>
 <div class=bar id=dashboardActions><div><h2>Live telemetry</h2></div></div><div id=dashboardWidgets><div data-widget=metrics><div class=tiles id=metrics></div></div>
-<div data-widget=traffic><div class=grid id=healthGrid></div></div><div data-widget=interfaces><article><div class=bar><h2>Interfaces</h2><div class=row><small id=linkCount></small><button id=managePorts>Manage interfaces</button></div></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article></div>
+<section data-widget=insights class=insights><article><h2>Logged decisions</h2><div class=decisionStats><div id=decisionRing><strong id=sampleTotal></strong></div><div><b id=okCount></b><br><b id=denyCount></b><br><small>Latest 50 logged packets</small></div></div></article><article><h2>Protocols</h2><div id=protocolBars></div></article><article><h2>Top interface paths</h2><div id=pathBars></div></article></section>
+<section data-widget=atlas hidden><article><div class=bar><h2>Traffic map</h2><div class=row><select id=mapFilter aria-label="Traffic map decisions"><option value=all>All logged decisions</option><option value=accept>Accepted</option><option value=drop>Dropped</option></select><button id=siteSetup>Edit sites</button></div></div>
+<div class=atlasGrid><svg id=geoPlot viewBox="0 0 720 360" role=img aria-label="Approximate world map of configured network sites and logged paths"><defs><pattern id=mapGrid width=60 height=60 patternUnits=userSpaceOnUse><path d="M60 0H0V60" stroke="currentColor" opacity=".1" fill="none"/></pattern></defs><rect width="720" height="360" fill="url(#mapGrid)"/><g fill="currentColor" opacity=".24" stroke="currentColor" stroke-linejoin="round" stroke-width="3">
+<path d="M22 48L56 36 92 43 116 36 155 38 180 53 199 46 234 61 248 82 225 89 205 105 192 127 183 119 167 121 165 138 186 147 199 163 178 156 149 138 124 116 111 87 91 68 71 60 45 68 60 51 32 57Z M217 28L276 13 315 26 299 46 263 62 240 48Z"/>
+<path d="M203 157L229 158 252 173 264 188 289 198 276 225 259 238 248 260 235 281 228 292 218 271 219 238 207 211 192 190Z"/>
+<path d="M342 108L355 114 373 97 395 101 404 112 414 108 402 94 428 86 453 98 484 105 506 132 518 131 531 138 544 163 551 139 565 146 577 175 584 152 602 143 608 126 625 112 632 84 650 93 686 55 713 48 673 34 605 39 564 31 508 43 476 34 440 53 406 47 389 56 372 72 383 82 397 65 386 87 361 91Z M337 78L351 80 354 67 348 62Z"/>
+<path d="M326 148L343 116 379 107 391 119 426 119 446 157 462 158 436 191 441 211 419 237 396 249 381 217 376 192 364 171 339 173Z M430 120L453 128 472 146 449 155Z M451 211L460 205 454 226 446 229Z"/>
+<path d="M585 226L611 211 638 207 647 220 657 203 666 226 668 247 652 258 636 248 619 242 589 251Z M595 178L613 172 619 193 596 197Z M622 182L661 191 651 201Z M635 111L646 92 642 108Z M690 274L710 253 699 274Z"/></g><g id=geoLines></g></svg><div><p id=mapSummary role=status></p><div id=siteBars></div><small>Configured sites only · teal accepted · red dropped. Lines show logged attempts, not confirmed delivery.</small></div></div></article></section><div data-widget=traffic><div class=grid id=healthGrid></div></div><div data-widget=interfaces><article><div class=bar><h2>Interfaces</h2><div class=row><small id=linkCount></small><button id=managePorts>Manage interfaces</button></div></div><div class=scroll><table><thead><tr><th>Role</th><th>Device</th><th>Address</th><th>Link</th><th>Received</th><th>Sent</th><th>MAC</th></tr></thead><tbody id=ports></tbody></table></div></article></div>
 <div data-widget=activity class=grid><article><h2>Active routes</h2><pre id=routes></pre></article><article><h2>Recent changes</h2><pre id=recent></pre></article></div></div>
 </section>
 <section id=setup hidden>
@@ -624,7 +631,7 @@ header{box-shadow:none}
 <article hidden id=review><h2>Review before applying</h2><p id=delta></p><p id=reviewRisk class=warn></p><div class=scroll><table id=reviewDiff><thead><tr><th scope=col>Setting</th><th scope=col>Current</th><th scope=col>Proposed</th></tr></thead><tbody id=reviewRows></tbody></table></div><p>Review the full draft in the relevant editors; collection summaries do not show every entry. The configuration was validated, but connectivity has not been tested. Confirm within 120 seconds or the previous policy returns.</p><details id=reviewTechnical><summary>Validated firewall and inspection output</summary><pre id=compiled></pre></details><button id=apply class=primary disabled>Start 120-second network trial</button></article></section>
 </main>
 <dialog id=settingsFinder aria-labelledby=settingsFinderTitle><div class=bar><h2 id=settingsFinderTitle>Find a setting</h2><button id=closeFinder>Close</button></div><input type=search id=settingsQuery aria-label="Search settings" placeholder="Try WAN, DHCP, aliases, OpenVPN…" autocomplete=off><div id=settingsResults></div></dialog>
-<dialog id=widgetDialog aria-labelledby=widgetTitle><div class=bar><h2 id=widgetTitle>Customize dashboard</h2><button id=closeWidgets>Done</button></div><p>Show or reorder telemetry widgets in this browser. The overview always includes setup, network status and attention items.</p><div id=widgetOptions></div><button id=resetWidgets>Restore default layout</button></dialog><dialog id=helpDesk aria-labelledby=helpTitle><div class=bar><h2 id=helpTitle>Offline operator guide</h2><button id=closeHelp>Close</button></div><input type=search id=helpSearch aria-label="Search help" placeholder="Search guides and troubleshooting"><div id=helpResults></div></dialog>
+<dialog id=siteDialog><h2>Local traffic map</h2><p>One site per line. Enter IPv4 network, site name, latitude, longitude. The most specific network wins. Only paths with both endpoints mapped appear.</p><label>Site networks<textarea id=siteText maxlength=12000 placeholder="10.0.0.0/24, Jacksonville, 30.33, -81.66"></textarea></label><p>Stored in this browser only. Clear the list and save to remove it.</p><p id=siteError role=alert></p><button id=cancelSites>Cancel</button> <button id=saveSites class=primary>Save sites</button></dialog><dialog id=widgetDialog aria-labelledby=widgetTitle><div class=bar><h2 id=widgetTitle>Customize dashboard</h2><button id=closeWidgets>Done</button></div><p>Show or reorder telemetry widgets in this browser. The overview always includes setup, network status and attention items.</p><label>Dashboard name<input id=layoutName maxlength=36 placeholder="NOC morning shift"></label><div class=row><button id=copyLayout>Save as new</button><button id=renameLayout>Rename</button><button id=deleteLayout>Delete</button></div><small>Layout changes save automatically to this browser. Choose Overview to see all enabled widgets.</small><p role=status id=layoutError></p><div id=widgetOptions></div><button id=resetWidgets>Restore default layout</button></dialog><dialog id=helpDesk aria-labelledby=helpTitle><div class=bar><h2 id=helpTitle>Offline operator guide</h2><button id=closeHelp>Close</button></div><input type=search id=helpSearch aria-label="Search help" placeholder="Search guides and troubleshooting"><div id=helpResults></div></dialog>
 <dialog id=guide aria-labelledby=guideTitle><div class=bar><small id=guideCount></small><button id=guideCancel>Cancel</button></div><progress id=guideProgress aria-label="Wizard progress" max=1 value=0></progress><h2 id=guideTitle></h2><div id=guideBody></div><p id=guideError role=alert></p><div class=bar><button id=guidePrev>Back</button><button id=guideNext class=primary>Continue</button></div></dialog><footer><span id=managementFooter>Management · TLS 1.2+</span><span id=session></span></footer>
 <script nonce="NONCE_VALUE">
 'use strict';
@@ -811,9 +818,9 @@ function packetEvent(line){
  const fields={};
  if(match){const payload=line.slice(match.index+match[0].length);for(const item of payload.matchAll(/(?:^| )((?:IN|OUT|SRC|DST|PROTO|SPT|DPT))=([^ ]*)/g)){if(!(item[1] in fields))fields[item[1]]=item[2]}}
  const endpoint=(address,port)=>address?address+(port?':'+port:''):'—';
- return {raw:line,rule:match?match[1]:'—',action:match?match[2]:'unknown',path:(fields.IN||'—')+' → '+(fields.OUT||'—'),proto:fields.PROTO||'—',src:endpoint(fields.SRC,fields.SPT),dst:endpoint(fields.DST,fields.DPT)}
+ return {origin:fields.SRC||'',target:fields.DST||'',raw:line,rule:match?match[1]:'—',action:match?match[2]:'unknown',path:(fields.IN||'—')+' → '+(fields.OUT||'—'),proto:fields.PROTO||'—',src:endpoint(fields.SRC,fields.SPT),dst:endpoint(fields.DST,fields.DPT)}
 }
-function paintTraffic(s){
+function paintTraffic(s){paintInsights(s);
  const q=$('trafficSearch').value.trim().toLowerCase(),kind=$('trafficAction').value,all=s.edge.traffic||[];
  const ordered=$('trafficOrder').value==='newest'?all.slice().reverse():all;
  const rows=ordered.map(packetEvent).filter(packet=>packet.raw.toLowerCase().includes(q)&&(kind==='all'||packet.action===kind));
@@ -1862,38 +1869,125 @@ $('guideCancel').onclick=()=>$('guide').close();
 for(const name of Object.keys(flows))$('wizard-'+name).onclick=()=>openFlow(name);
 
 
-const widgetLabels={metrics:'System metrics',traffic:'WAN traffic graphs',interfaces:'Interface inventory',activity:'Routes and recent changes'};
-function defaultWidgets(){return Object.keys(widgetLabels).map(id=>({id,visible:true}))}
-function validWidgets(value){
- return Array.isArray(value)&&value.length===4&&new Set(value.map(w=>w?.id)).size===4&&value.every(w=>w&&Object.hasOwn(widgetLabels,w.id)&&typeof w.visible==='boolean')
+function showBars(id,labels){
+ const count=new Map();for(const k of labels) count.set(k,(count.get(k)||0)+1);
+ const pane=$(id);pane.replaceChildren();
+ if(!labels.length){pane.textContent='No logged events in this sample';return}
+ for(const [name,n] of [...count].sort((a,b)=>b[1]-a[1]).slice(0,5)){
+  const row=el('div'),label=el('span'),track=el('i'),bar=el('em'),v=el('b');
+  row.className='meterLine';label.textContent=name;label.title=name;v.textContent=String(n);bar.style.width=(100*n/labels.length)+'%';track.append(bar);row.append(label,track,v);pane.append(row)
+ }
 }
-let widgets=readDisplay('widgets');if(!validWidgets(widgets))widgets=defaultWidgets();
+function addressInt(ip){
+ const parts=ip.split('.');
+ if(parts.length!==4||parts.some(p=>!/^(0|[1-9]\d{0,2})$/.test(p)||Number(p)>255))return null;
+ return parts.reduce((n,p)=>n*256+Number(p),0)
+}
+function siteTable(raw){
+ if(typeof raw!=='string'||raw.length>12000)throw Error('Site list too long');
+ const sites=[],seen=new Set();
+ for(const line of raw.split('\n')){
+  if(!line.trim())continue;
+  const fields=line.split(',').map(x=>x.trim()),[cidr,name,lat,lon]=fields;
+  const [ip,bits]=cidr.split('/'),addr=addressInt(ip),size=2**(32-Number(bits));
+  if(fields.length!==4||cidr.split('/').length!==2||addr===null||!/^(?:[1-9]|[12]\d|3[0-2])$/.test(bits)||addr%size||!name||name.length>32||![lat,lon].every(x=>/^-?\d+(\.\d+)?$/.test(x))||Math.abs(+lat)>90||Math.abs(+lon)>180||seen.has(cidr)||sites.length>=128)throw Error('Check row '+(sites.length+1)+'. Use a unique IPv4 network /1–32, label, latitude and longitude. Maximum 128 sites.');
+  seen.add(cidr);sites.push({addr,size,name,x:360+2*Number(lon),y:180-2*Number(lat)})
+ }return sites.sort((a,b)=>a.size-b.size)
+}
+let mappedSites=[];
+try{mappedSites=siteTable(readDisplay('atlasSites')||'')}catch{}
+$('siteSetup').onclick=()=>{$('siteText').value=readDisplay('atlasSites')||'';txt('siteError','');$('siteDialog').showModal()};
+$('saveSites').onclick=()=>{
+ try{const raw=$('siteText').value,next=siteTable(raw);localStorage.setItem('pr0tect-display-atlasSites',JSON.stringify(raw));mappedSites=next;$('siteDialog').close();paintInsights(state)}catch(e){txt('siteError',e.message)}
+};
+$('cancelSites').onclick=()=>$('siteDialog').close();
+$('mapFilter').onchange=()=>paintInsights(state);
+function paintInsights(s){
+ const packets=(s?.edge?.traffic||[]).slice(-50).map(packetEvent).filter(p=>p.action!=='unknown');
+ const ok=packets.filter(p=>p.action==='accept').length,n=packets.length;
+ txt('sampleTotal',String(n));txt('okCount',ok+' accepted');txt('denyCount',(n-ok)+' dropped');
+ $('decisionRing').style.background=n?'conic-gradient(var(--green) '+100*ok/n+'%,var(--danger) 0)':'var(--line)';
+ showBars('protocolBars',packets.map(p=>p.proto));showBars('pathBars',packets.map(p=>p.path));
+ if($('geoPlot').closest('[data-widget]').hidden)return;
+ const layer=$('geoLines');layer.replaceChildren();
+ function shape(tag,attrs,title){const item=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))item.setAttribute(k,v);const tip=document.createElementNS(item.namespaceURI,'title');tip.textContent=title;item.append(tip);layer.append(item)}
+ const locate=addr=>{const ip=addressInt(addr);return ip===null?null:mappedSites.find(t=>ip>=t.addr&&ip<t.addr+t.size)};
+ const paths=[],filter=$('mapFilter').value,rows=packets.filter(p=>filter==='all'||p.action===filter);
+ for(const p of rows){
+  const a=locate(p.origin),b=locate(p.target);if(!a||!b)continue;
+  const pair=a.name+' → '+b.name;paths.push(pair);
+  const color=p.action==='accept'?'var(--green)':'var(--danger)';
+  if(a===b)shape('circle',{cx:a.x,cy:a.y,r:8,fill:'none',stroke:color},pair);
+  else shape('path',{d:'M'+a.x+' '+a.y+' Q'+(a.x+b.x)/2+' '+Math.max(0,Math.min(a.y,b.y)-30)+' '+b.x+' '+b.y,stroke:color,fill:'none','stroke-width':2,opacity:.8},pair+' · '+p.action)
+ }
+ for(const site of mappedSites)shape('circle',{cx:site.x,cy:site.y,r:4,fill:'var(--ink)',stroke:'var(--panel)'},site.name);
+ txt('mapSummary',mappedSites.length?paths.length+' of '+rows.length+' events mapped · '+(rows.length-paths.length)+' unmatched':'Add site networks to plot logged paths. No external lookups.');
+ showBars('siteBars',paths)
+}
+const widgetLabels={metrics:'System metrics',insights:'Logged traffic breakdown',traffic:'WAN traffic graphs',interfaces:'Interface inventory',activity:'Routes and recent changes',atlas:'Traffic map'};
+function defaultWidgets(){return Object.keys(widgetLabels).map(id=>({id,visible:id!=='atlas'}))}
+function validWidgets(value){
+ return Array.isArray(value)&&value.length===6&&new Set(value.map(w=>w?.id)).size===6&&value.every(w=>w&&Object.hasOwn(widgetLabels,w.id)&&typeof w.visible==='boolean')
+}
+let widgets=readDisplay('widgets');
+if(Array.isArray(widgets)&&widgets.length===4)widgets=[...widgets,...defaultWidgets().filter(w=>['insights','atlas'].includes(w.id))];
+if(!validWidgets(widgets))widgets=defaultWidgets();
+const savedLayouts=readDisplay('layouts'),layouts=Array.isArray(savedLayouts)?savedLayouts.filter(t=>t&&typeof t.name==='string'&&t.name.trim()&&t.name.length<=36&&validWidgets(t.items)).slice(0,12):[];
+let selected=layouts.findIndex(t=>t.name===readDisplay('layoutName'));
+if(selected>=0)widgets=layouts[selected].items;
+function storeLayout(){
+ if(selected<0)saveDisplay('widgets',widgets);else{layouts[selected].items=widgets;saveDisplay('layouts',layouts)}
+ saveDisplay('layoutName',layouts[selected]?.name||'')
+}
+function layoutMenu(){
+ const sel=$('layoutPick');sel.replaceChildren(new Option('Default dashboard','-1'));
+ layouts.forEach((t,i)=>sel.add(new Option(t.name,String(i))));
+ sel.value=String(selected);$('deleteLayout').disabled=selected<0;$('renameLayout').disabled=selected<0;
+ $('layoutName').value=layouts[selected]?.name||'';txt('layoutError','')
+}
+function selectLayout(i){
+ selected=i;const base=readDisplay('widgets');widgets=layouts[i]?.items||(validWidgets(base)?base:defaultWidgets());
+ dashboardView='all';storeLayout();layoutMenu();applyWidgets();editWidgets()
+}
+$('layoutPick').onchange=()=>selectLayout(Number($('layoutPick').value));
+function nameLayout(copy){
+ const name=$('layoutName').value.trim();
+ if(!name||name.length>36||name.toLowerCase()==='default dashboard'||layouts.some((t,i)=>(copy||i!==selected)&&t.name.toLowerCase()===name.toLowerCase()))return txt('layoutError','Use a unique name of 1–36 characters.');
+ if(copy){
+  if(layouts.length>=12)return txt('layoutError','Maximum 12 saved dashboards.');
+  layouts.push({name,items:widgets.map(w=>({...w}))});selectLayout(layouts.length-1)
+ }else if(selected>=0){layouts[selected].name=name;storeLayout();layoutMenu()}
+}
+$('copyLayout').onclick=()=>nameLayout(true);
+$('renameLayout').onclick=()=>nameLayout(false);
+$('deleteLayout').onclick=()=>{if(selected>=0&&confirm('Remove this saved dashboard from this browser?')){layouts.splice(selected,1);saveDisplay('layouts',layouts);selectLayout(-1)}};
+layoutMenu();
 const widgetNodes=new Map([...$('dashboardWidgets').children].map(node=>[node.dataset.widget,node]));
 const viewWidgets={noc:['metrics','traffic','interfaces'],all:Object.keys(widgetLabels),network:['metrics','traffic','interfaces'],security:['metrics','activity'],activity:['traffic','activity']};
 function applyWidgets(){
- for(const w of widgets){const node=widgetNodes.get(w.id);node.hidden=!w.visible||!viewWidgets[dashboardView].includes(w.id);$('dashboardWidgets').append(node)}
+ for(const w of widgets){const node=widgetNodes.get(w.id);node.hidden=!w.visible||!(viewWidgets[dashboardView].includes(w.id)||w.id==='insights'||w.id==='atlas');$('dashboardWidgets').append(node)}
  for(const b of $('overviewViews').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.view===dashboardView));
  $('securityFocus').hidden=dashboardView!=='security';
  document.documentElement.classList.toggle('noc',dashboardView==='noc'&&activePage==='overview');
- if(state&&dashboardView==='security')paintSecurityFocus(state);
+ if(state)paintInsights(state);if(state&&dashboardView==='security')paintSecurityFocus(state);
 }
 for(const b of $('overviewViews').querySelectorAll('button'))b.onclick=()=>{dashboardView=b.dataset.view;applyWidgets()};
 function editWidgets(){
  const container=$('widgetOptions');container.replaceChildren();
  widgets.forEach((w,i)=>{
   const row=el('div'),label=el('label'),check=el('input');row.className='widgetRow';check.type='checkbox';check.checked=w.visible;
-  check.onchange=()=>{w.visible=check.checked;applyWidgets();saveDisplay('widgets',widgets)};
+  check.onchange=()=>{w.visible=check.checked;applyWidgets();storeLayout()};
   label.append(check,widgetLabels[w.id]);row.append(label);
   for(const [delta,name] of [[-1,'Move up'],[1,'Move down']]){
    const b=el('button');b.textContent=delta<0?'↑':'↓';b.setAttribute('aria-label',name+' '+widgetLabels[w.id]);b.disabled=i+delta<0||i+delta>=widgets.length;
-   b.onclick=()=>{[widgets[i],widgets[i+delta]]=[widgets[i+delta],widgets[i]];applyWidgets();saveDisplay('widgets',widgets);editWidgets();const r=container.children[i+delta];r.querySelector('input').focus()};row.append(b)
+   b.onclick=()=>{[widgets[i],widgets[i+delta]]=[widgets[i+delta],widgets[i]];applyWidgets();storeLayout();editWidgets();const r=container.children[i+delta];r.querySelector('input').focus()};row.append(b)
   }container.append(row)
  })
 }
 applyWidgets();
 $('customizeDashboard').onclick=()=>{editWidgets();$('widgetDialog').showModal()};
 $('closeWidgets').onclick=()=>$('widgetDialog').close();
-$('resetWidgets').onclick=()=>{widgets=defaultWidgets();applyWidgets();saveDisplay('widgets',widgets);editWidgets()};
+$('resetWidgets').onclick=()=>{widgets=defaultWidgets();applyWidgets();storeLayout();editWidgets()};
 const searchAliases={overview:'dashboard graph traffic status',setup:'wizard first run install onboarding',network:'wan lan static dhcp nic interface vlan ip address',gateways:'gateway route failover multi wan',zones:'peer client configurator wizard server status vpn wireguard openvpn ipsec ikev2 tunnels',services:'dns dhcp reservations resolver leases',intelligence:'threat intelligence sources feeds sync category cve kev nvd spamhaus threatfox urlhaus geoip reputation blacklist',security:'threat intelligence feeds cve kev nvd ips suricata blacklist ip reputation ids inspection',firewall:'spi rules allow deny block policy',aliases:'ip networks port groups',nat:'port forwarding outbound masquerade',devices:'clients leases neighbors mac',alerts:'incident event notification',diagnostics:'logs packets counters hardware troubleshooting',people:'admin user totp password MFA',prefs:'settings name time refresh preferences',access:'backup recovery management https certificate shared lan tagged vlan binding wan access trusted sources',migrate:'import pfsense opnsense',updates:'upgrade firmware signed update'};
 function findSettings(){
  const q=$('settingsQuery').value.toLowerCase().trim().split(/\s+/).filter(Boolean),out=$('settingsResults');out.replaceChildren();
