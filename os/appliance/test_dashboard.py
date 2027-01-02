@@ -441,6 +441,10 @@ def test_operator_workspace():
         page.wait_for_selector('#geoPlot')
         page.evaluate('clearInterval(timer)')
         assert page.input_value('#layoutPick')=='0'
+        for width in (390,1440):
+            page.set_viewport_size({'width':width,'height':900})
+            bounds=page.locator('#geoPlot').bounding_box()
+            assert bounds['height']>100 and abs(bounds['width']-2*bounds['height'])<3,bounds
         page.evaluate("""state.edge.traffic=['pr0tect-1-accept IN=a OUT=b SRC=10.0.0.1 DST=10.1.0.2 PROTO=TCP','pr0tect-2-drop IN=b OUT=a SRC=10.1.0.2 DST=10.8.0.2 PROTO=UDP'];paintTraffic(state)""")
         assert page.locator('#geoLines path').count()==1
         assert '1 unmatched' in page.inner_text('#mapSummary')
