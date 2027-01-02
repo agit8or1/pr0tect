@@ -20,7 +20,7 @@ jobs:
       - name: Install isolated VM tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf python3-pexpect iproute2 util-linux strongswan-charon strongswan-swanctl libstrongswan-standard-plugins iputils-ping
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf python3-pexpect iproute2 util-linux xorriso mtools strongswan-charon strongswan-swanctl libstrongswan-standard-plugins iputils-ping
           if pgrep -x charon >/dev/null; then echo 'Unexpected host IKE daemon; refusing lab'; exit 1; fi
       - name: Download and verify exact Build 43 media
         env:
@@ -45,6 +45,54 @@ jobs:
           assert Path('pr0tect-os-43.iso').stat().st_size==1113653248
           PY
           echo '161622c2ae34308a09f2d2fc00515b07ca3efb94b240fc09c6bb69609fbec157  pr0tect-os-43.iso' | sha256sum -c -
+      - name: Inspect exact installed kernel and XFRM module inventory
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ipsec43"
+          mkdir -m 700 inspection
+          cd inspection
+          xorriso -osirrox on -indev ../pr0tect-os-43.iso -extract /boot/disk.gz disk.gz
+          gzip -dc disk.gz | dd of=disk.raw bs=1M conv=sparse status=none
+          mcopy -i disk.raw@@1048576 ::/A/initrd initrd
+          python3 - <<'PY'
+          import gzip, re
+          wanted = re.compile(r'(^|/)(xfrm[-_](interface|user|algo)|esp4|ah4|gcm|ghash[-_]generic|seqiv)(\.ko(?:\.(?:xz|zst|gz))?)?$')
+          found = []
+          indexes = {}
+          with gzip.open('initrd', 'rb') as f:
+              while True:
+                  h = f.read(110)
+                  assert len(h) == 110 and h[:6] == b'070701', 'Invalid newc header'
+                  n, size = int(h[94:102], 16), int(h[54:62], 16)
+                  assert 1 <= n <= 4096
+                  raw = f.read(n)
+                  assert len(raw) == n and raw[-1:] == b'\0'
+                  name = raw[:-1].decode().removeprefix('./')
+                  f.read(-(110+n)%4)
+                  data = f.read(size)
+                  assert len(data) == size
+                  f.read(-size%4)
+                  if name == 'TRAILER!!!':
+                      break
+                  if wanted.search(name) or (name.startswith('modules/') and 'xfrm' in name):
+                      found.append(name)
+                  if name.endswith(('/modules.dep', '/modules.builtin', '/modules.alias')):
+                      indexes[name] = data.decode(errors='replace')
+                  if name in ('init', 'hardware-init.sh'):
+                      print('Boot module-loading statements:', name)
+                      for line in data.decode(errors='replace').splitlines():
+                          if any(t in line for t in ('modprobe', 'insmod', 'modules_disabled', 'xfrm', 'hardware-init')):
+                              print(line)
+          print('Packaged XFRM/crypto module paths:', *sorted(found), sep='\n')
+          for name, data in sorted(indexes.items()):
+              print('Relevant index entries:', name)
+              for line in data.splitlines():
+                  if re.search(r'xfrm[-_](interface|user|algo)|(?:/|alias )esp4(?:[. _]|$)|rtnl-link-xfrm', line):
+                      print(line)
+          print('Inventory only; module files do not prove successful loading.')
+          PY
+          cd ..
+          rm -rf inspection
       - name: Verify authenticated IKEv2 traffic, policy and wrong-key rejection
         env:
           MODE: ${{ matrix.firmware }}
@@ -179,6 +227,10 @@ jobs:
                       print('PASS',mode,'optical install and disk readback',flush=True)
                       continue
                   v.expect_exact('build 43 | slot A | stable A')
+                  # Only pre-credential boot diagnostics; never log the interactive transcript.
+                  for line in v.before.splitlines():
+                      if re.search(r'Module unavailable|xfrm|Unknown symbol|module verification|invalid module', line, re.I):
+                          print('BOOT MODULE DIAGNOSTIC:', line[:500], flush=True)
                   send('New password: ',pw);send('Confirm password: ',pw)
                   send('pr0tect login: ','admin');send('Password: ',pw)
                   send('Select option: ','17')
