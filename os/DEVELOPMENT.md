@@ -1,6 +1,6 @@
 # pr0tect OS development tracker
 
-As of 2027-01-01 · standalone appliance · RC1 remains on hold.
+As of 2027-01-02 · standalone appliance · RC1 remains on hold.
 
 **10/53 task groups verified** · 23 in progress · 16 open · 4 blocked
 
@@ -33,7 +33,7 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 - **P01-02 Windows 10/11 Schannel, Edge and Chrome from permitted routed networks:** Build 41 passed actual BIOS/UEFI authenticated HTTPS on a 1,400-byte routed TAP path with upstream PMTU feedback suppressed. Native Windows 10/11 desktop browser verification remains pending. [Evidence / scope](https://github.com/agit8or1/pr0tect/actions/runs/53182436809)
 - **P09-03 Signing continuity and authenticated upgrade/rollback:** Owner-controlled signing authority, compatible signed .p0u, positive GitHub/local A/B upgrade, retained settings/MFA and rollback. Build 42 rejects invalid signatures. Original signer unavailable. A new owner key only supports a separately provisioned trust cohort. [Evidence / scope](RC1.md)
 - **P11-04 Physical hardware, Secure Boot and independent review:** Physical test systems, signed boot qualification, independent security assessor and artifact provenance; no self-approval. [Evidence / scope](RC1.md)
-- **P11-06 Public front-page download and tracker:** Main now displays Build 41 via merged PR #28, while Build 42 is published and indexed on development. Main still needs a reviewed current download link; PR #26 is closed unmerged and exact historical disposition PR #27 remains draft. Do not self-approve or bypass required checks. [Evidence / scope](https://github.com/agit8or1/pr0tect/pull/28)
+- **P11-06 Public front-page download and tracker:** Main now displays Build 41 via merged PR #28, while Build 43 is permanently published and indexed on development. Main still needs a reviewed current download link; PR #26 is closed unmerged and exact historical disposition PR #27 remains draft. Do not self-approve or bypass required checks. [Evidence / scope](https://github.com/agit8or1/pr0tect/pull/28)
 
 ## Complete task list
 
@@ -107,7 +107,7 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 | Task | Status | Remaining work / maintenance | Evidence or scope |
 | --- | --- | --- | --- |
 | P08-01 WireGuard profiles and peer status | In progress | Complete multiple site/remote instances, split/full routing, QR and config download, permissions, live peer stats, reconnect/revocation tests. | [Link](RC1.md) |
-| P08-02 OpenVPN and IPsec | In progress | Build 43 packages bounded credential reads, IKE identity matching/readiness and OpenVPN key/certificate/expiry preflight. Installed local certificate enrollment and repeat fingerprint passed both firmware paths. Complete routed credential failure/rollback, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53237479615) |
+| P08-02 OpenVPN and IPsec | In progress | Build 43 packages bounded credential reads, IKE identity matching/readiness and OpenVPN key/certificate/expiry preflight. Installed local certificate enrollment and repeat fingerprint passed both firmware paths. Separate exact Build 43 routed missing-credential rollback lab added; results pending. Complete real failure/rollback acceptance, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53237479615) |
 | P08-03 Authentication and operator security | In progress | Complete web RBAC, TOTP recovery, FIDO2, LDAP/RADIUS/Entra optional, API tokens, session management and lockout tests. | [Link](RC1.md) |
 | P08-04 Certificate and system administration | Not complete | Import/generate CA/certs, ACME auto-renewal, rotation, timezone/NTP, scheduler, storage, services and power/reset controls. | [Link](RC1-SCOPE.md) |
 
@@ -141,8 +141,8 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 | P11-02 High availability and failover | In progress | Complete sync, quorum/fencing, split-brain, VIP/state replication, automatic failback and disaster recovery. | [Link](RC1.md) |
 | P11-03 Performance, soak and interoperability | Not complete | Dedicated multi-NIC throughput/latency, IDS/QoS/IPv6, sustained load, ISP failover, storage exhaustion and interop evidence. | [Link](RC1.md) |
 | P11-04 Physical hardware, Secure Boot and independent review | Blocked | Physical test systems, signed boot qualification, independent security assessor and artifact provenance; no self-approval. | [Link](RC1.md) |
-| P11-05 Permanent latest development ISO publication | Verified | Build 42 permanent public prerelease and both asset digests verified; maintain the latest download index for every subsequent qualified ISO. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53204195657) |
-| P11-06 Public front-page download and tracker | Blocked | Main now displays Build 41 via merged PR #28, while Build 42 is published and indexed on development. Main still needs a reviewed current download link; PR #26 is closed unmerged and exact historical disposition PR #27 remains draft. Do not self-approve or bypass required checks. | [Link](https://github.com/agit8or1/pr0tect/pull/28) |
+| P11-05 Permanent latest development ISO publication | Verified | Build 43 permanent public prerelease and both asset digests verified; maintain the latest download index for every subsequent qualified ISO. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53249058639) |
+| P11-06 Public front-page download and tracker | Blocked | Main now displays Build 41 via merged PR #28, while Build 43 is permanently published and indexed on development. Main still needs a reviewed current download link; PR #26 is closed unmerged and exact historical disposition PR #27 remains draft. Do not self-approve or bypass required checks. | [Link](https://github.com/agit8or1/pr0tect/pull/28) |
 | P11-07 Final RC1 and release acceptance | Not complete | All 11 phases and exit gates, two verified builds, production signing, support/recovery docs, maintainer approval and user installation authorization. | [Link](RC1.md) |
 
 ## Maintenance
