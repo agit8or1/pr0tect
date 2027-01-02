@@ -1,5 +1,15 @@
 # RC1 readiness and implementation backlog
 
+## Build 43 qualification — January 2, 2027 UTC
+
+[All eight standard exact-image suites passed](appliance/BUILD-43.md). [Permanent unsigned development ISO](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/pr0tect-os-43.iso) · [SHA256SUMS](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/SHA256SUMS-43) · [Verified publication](https://github.com/agit8or1/pr0tect/actions/runs/53249058639). Both release asset digests match the qualified manifest. [Routed VPN credential refusal/rollback](https://github.com/agit8or1/pr0tect/actions/runs/53255246927) and [isolated WireGuard authenticated traffic and peer revocation](https://github.com/agit8or1/pr0tect/actions/runs/53267188977) passed on both firmware paths. [Isolated fixed-peer OpenVPN authentication, traffic policy and replacement-certificate rejection](https://github.com/agit8or1/pr0tect/actions/runs/53279422267) also passed both firmware paths. Native Windows desktop, authenticated OpenVPN peer status, IPsec authenticated tunnels, broader peer interoperability, signed upgrades and other RC1 gates remain open. Isolated blank lab disks only. The public download index is documentation, not a promotion of the runtime or a release candidate.
+
+The [IPsec fixed-peer qualification](https://github.com/agit8or1/pr0tect/actions/runs/53292057681) failed on both firmware paths at XFRM interface creation. [Diagnostic rerun](https://github.com/agit8or1/pr0tect/actions/runs/53296773869) is open; no successful IPsec authentication is claimed.
+
+## Build 42 qualification
+
+[All eight image workflows passed](appliance/BUILD-42.md). Signing continuity remains blocked. Preserve existing installations.
+
 ## Windows management compatibility — mandatory release gate
 
 Windows 10 22H2 and Windows 11 clients must be able to manage the appliance without OS security-setting changes. Support for an older client does not imply that its operating system or browser is still receiving security updates.
@@ -35,7 +45,7 @@ All eight exact-image workflows passed; [Build 40 evidence](appliance/BUILD-40.m
 **Build 38 is the previous verified development ISO and permanent public fallback; RC1 remains gated.** [Exact evidence](appliance/BUILD-38.md) · [Raw ISO](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/pr0tect-os-38.iso) · [SHA256SUMS](https://github.com/agit8or1/pr0tect/releases/download/os-build-38/SHA256SUMS-38). Both BIOS and non-Secure-Boot UEFI passed optical install, disk readback, authenticated HTTPS and installed desktop/mobile browser checks, default VGA keyboard flow and clean shutdown, dual-NIC DHCP/static rollback and cold boot, actual IPv4 NAT/default-deny/reputation packet receipts, invalid update signature rejection with unchanged slots, private intelligence report persistence and viewer denial, and all eight serial installer cancellation/nonblank disk safety cases. [Final VGA qualification](https://github.com/agit8or1/pr0tect/actions/runs/53107734689). The independently downloaded image matches the pinned [source 0d8c46d](https://github.com/agit8or1/pr0tect/commit/0d8c46d5a04f92911ec3c2af81713966461eacaa) and inherited trust. This is derived media, not a clean full-source rebuild. Appliance-managed feed synchronization, live GeoIP/IPS, full VPN interoperability, operator redesign and remaining RC1 gates are open. [Actual installed browser screenshots](https://github.com/agit8or1/pr0tect/actions/runs/53092963876/artifacts/18384510823). No stable release, signed upgrade or main promotion.
 
 
-**Repository front-page gate:** [README-only draft PR #26](https://github.com/agit8or1/pr0tect/pull/26) remains unmerged. [Latest secret scan](https://github.com/agit8or1/pr0tect/actions/runs/53091314692) independently classified six working-tree and six historical findings as known non-secret values; the two unresolved historical findings are `os/RC1.md` line 7 at `770962f7a62aea4e706999c237e9fde776b17dca` and `6b97770bd8c61dd88b558223bac841529cb7c3be`. Direct review of both exact historical lines found only prose describing password authentication test results, not credential material. This is triage evidence, not an approved scanner disposition. A separately authorized review of these exact findings is required; do not weaken scanning, ignore history, rewrite commits, or expand the README-only PR. Main remains unchanged.
+**Repository front-page gate:** The Build 43 public download documentation is updated for the verified development prerelease. No runtime promotion or signed release is implied. Independent review and all other RC1 gates remain mandatory.
 
 ## Build 36 qualification checkpoint — 2026-12-31
 

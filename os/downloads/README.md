@@ -1,11 +1,11 @@
 # Download pr0tect OS — lab development
 
 <!-- BEGIN VERIFIED DEVELOPMENT DOWNLOAD -->
-## Latest verified development ISO — Build 41
+## Latest verified development ISO — Build 43
 
-**[Download pr0tect-os-41.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/pr0tect-os-41.iso)** · [SHA256SUMS-41](https://github.com/agit8or1/pr0tect/releases/download/os-build-41/SHA256SUMS-41) · [Release and test evidence](https://github.com/agit8or1/pr0tect/releases/tag/os-build-41)
+**[Download pr0tect-os-43.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/pr0tect-os-43.iso)** · [SHA256SUMS-43](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/SHA256SUMS-43) · [Release and test evidence](https://github.com/agit8or1/pr0tect/releases/tag/os-build-43)
 
-Size: 1,113,587,712 bytes. SHA-256: `a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b`.
+Size: 1,113,653,248 bytes. SHA-256: `161622c2ae34308a09f2d2fc00515b07ca3efb94b240fc09c6bb69609fbec157`.
 
 Unsigned development installer; isolated disposable blank lab disks only. Not RC1, production, or an in-place update. Runtime update signature verification remains mandatory.
 <!-- END VERIFIED DEVELOPMENT DOWNLOAD -->
@@ -15,6 +15,10 @@ Unsigned development installer; isolated disposable blank lab disks only. Not RC
 [GitHub development releases](https://github.com/agit8or1/pr0tect/releases) · [Current qualification manifest](development-release.json). Each verified ISO should be published as a versioned **prerelease**, with the original SHA256SUMS asset. The [publication workflow](https://github.com/agit8or1/pr0tect/blob/dev/rc1-operator-experience-33/.github/workflows/publish-development-iso.yml) runs when the exact candidate manifest changes. It verifies eight required successful runs, the source, both original artifacts and the uploaded release asset digests before clearing the draft flag. A failed check leaves the prior download available; never replace an existing ISO or publish an unsigned update package. The download index below links the permanent release once confirmed, retaining the temporary artifact as fallback. On every future build update the manifest after exact candidate qualification. The publication workflow automatically refreshes the managed download block only after verifying the published assets; do not promote a development release to stable or change the runtime update trust.
 
 
+
+[Build 43 evidence](../appliance/BUILD-43.md) · [Independent readback](https://github.com/agit8or1/pr0tect/actions/runs/53243130610) · [Verified publication](https://github.com/agit8or1/pr0tect/actions/runs/53249058639). IPsec interface creation failed on both firmware paths; the signed upgrade and native Windows acceptance gates remain open.
+
+[Build 42 evidence](../appliance/BUILD-42.md) · [Independent readback](https://github.com/agit8or1/pr0tect/actions/runs/53203302389)
 
 [Build 41 evidence](../appliance/BUILD-41.md) · [Independent re-download](https://github.com/agit8or1/pr0tect/actions/runs/53189034419) · [Publication verification](https://github.com/agit8or1/pr0tect/actions/runs/53196003475) · [Original ISO artifact](https://github.com/agit8or1/pr0tect/actions/runs/53182436809/artifacts/18419279624) · [Original checksum artifact](https://github.com/agit8or1/pr0tect/actions/runs/53182436809/artifacts/18420280737). The original Actions artifacts require GitHub sign-in and expire April 1, 2027 UTC. Native Windows desktop acceptance remains open.
 
