@@ -281,8 +281,8 @@
           "id": "P08-02",
           "title": "OpenVPN and IPsec",
           "state": "partial",
-          "next": "Build 43 packages bounded credential reads, IKE identity matching/readiness and OpenVPN key/certificate/expiry preflight. Installed local certificate enrollment and repeat fingerprint passed both firmware paths. Separate exact Build 43 routed missing-credential rollback lab added; results pending. Complete real failure/rollback acceptance, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53237479615"
+          "next": "Build 43 packages credential and identity preflight hardening. Both firmware paths passed local certificate enrollment and routed missing-credential refusal/rollback with independent endpoint receipts for committed deny and allow policy. Complete authenticated peer traffic, daemon failure and revocation recovery, interoperable clients, site/remote tunnels, pools, routing and status/history.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53255246927"
         },
         {
           "id": "P08-03",
