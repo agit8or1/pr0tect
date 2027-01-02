@@ -20,7 +20,7 @@ Open that URL from a workstation with private network access. Verify the dashboa
 If the older installer is prompting for a workstation address, cancel with Ctrl+C. Run this in an interactive terminal on the VM to update the service and enable browser setup. It never asks for the workstation address.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/37a14c95cdca25df0df6970b365aaf4604e7f32e/scripts/install-service.sh -o "$f"; echo "5c2569f28056c502a27391d229139a6d203ba2d6f184999f2a667e89dcb50931  $f" | sha256sum -c -; sudo bash "$f" --repair)
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/837b892b448b773ffe7c86e897611e00a00366b3/scripts/install-service.sh -o "$f"; echo "da58438a1cb9d230afaa04b161a9fe40683ae61d2f391bed62abbff16f3bb6fb  $f" | sha256sum -c -; sudo bash "$f" --repair)
 ```
 
 The repair removes the legacy client restriction. Every source that can reach HTTPS on the VM address and port 8787 can load the login page by default. Password and authenticator code remain required. Existing Admin security policies, accounts, certificates and saved monitors are preserved. The service restarts and checks the setup or sign-in page and unauthenticated API denial. If startup verification fails it tries to restore the previous launcher.
@@ -49,7 +49,7 @@ Choose a unique password of at least 15 characters. In your authenticator, add a
 Stop any old foreground demo with Ctrl+C. On a fresh VM with curl and sudo, paste this one line. The installer automatically selects a single active private IPv4 address. If more than one is available, use `ip -br -4 address` locally and supply the chosen address immediately after `sudo bash "$f"` in the command.
 
 ```bash
-(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/37a14c95cdca25df0df6970b365aaf4604e7f32e/scripts/install-service.sh -o "$f"; echo "5c2569f28056c502a27391d229139a6d203ba2d6f184999f2a667e89dcb50931  $f" | sha256sum -c -; sudo bash "$f")
+(set -e; f=$(mktemp); trap 'rm -f "$f"' EXIT; curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 https://raw.githubusercontent.com/agit8or1/pr0tect/837b892b448b773ffe7c86e897611e00a00366b3/scripts/install-service.sh -o "$f"; echo "da58438a1cb9d230afaa04b161a9fe40683ae61d2f391bed62abbff16f3bb6fb  $f" | sha256sum -c -; sudo bash "$f")
 ```
 
 Use the private VM address shown by the installer. Existing network firewalls remain unchanged. Configure any source restrictions after login under **Admin → Security**.
@@ -122,7 +122,7 @@ If curl or Python is missing, run this once.
 sudo apt-get update && sudo apt-get install -y curl ca-certificates python3 python3-venv
 ```
 
-Paste this block in Bash. It downloads a fixed installer and verifies the checksum before execution. The installer verifies the [preview file table](https://github.com/agit8or1/pr0tect/blob/fdc1525e13529fc5bd708afb59282857738bdea3/docs/build-subject.json), creates a private Python environment and tests the certificate, proxy and example origin. Allow a few minutes on first use.
+Paste this block in Bash. It downloads a fixed installer and verifies the checksum before execution. The installer verifies the [preview file table](https://github.com/agit8or1/pr0tect/blob/0974e89395b12613ed891bb3504f7e1b5f07f793/docs/build-subject.json), creates a private Python environment and tests the certificate, proxy and example origin. Allow a few minutes on first use.
 
 ```bash
 (
@@ -130,13 +130,13 @@ Paste this block in Bash. It downloads a fixed installer and verifies the checks
   installer=$(mktemp)
   trap 'rm -f -- "$installer"' EXIT
   curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 120 \
-    https://raw.githubusercontent.com/agit8or1/pr0tect/fdc1525e13529fc5bd708afb59282857738bdea3/scripts/lab_package.sh -o "$installer"
-  echo "0eacb5f96be1420ad3ab3520f897b062cf15af3f63397555b70dae69c6f18a4b  $installer" | sha256sum -c -
+    https://raw.githubusercontent.com/agit8or1/pr0tect/0974e89395b12613ed891bb3504f7e1b5f07f793/scripts/lab_package.sh -o "$installer"
+  echo "0c32afd274a537efffb682ffc7fdbbf822f52920841e56c26edb5dca798956dc  $installer" | sha256sum -c -
   bash "$installer"
 )
 ```
 
-This fixed dashboard preview predates the Exchange policy example. For that example use the current development checkout. Leave the terminal running. On a desktop VM open [the dashboard](http://127.0.0.1:8787). For a headless VM with SSH already available, open a second terminal on your workstation and replace `user` and `VM_IP` below. Keep the tunnel running and open the same link on your workstation.
+This pinned preview is for isolated synthetic tests only; the full installation decision remains HOLD. Leave the terminal running. On a desktop VM open [the dashboard](http://127.0.0.1:8787). For a headless VM with SSH already available, open a second terminal on your workstation and replace `user` and `VM_IP` below. Keep the tunnel running and open the same link on your workstation.
 
 ```bash
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8787:127.0.0.1:8787 user@VM_IP
