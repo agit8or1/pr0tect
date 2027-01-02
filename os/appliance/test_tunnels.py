@@ -310,7 +310,7 @@ time.sleep(15)
                 self.addCleanup(child.stdout.close)
                 self.addCleanup(child.wait, timeout=5)
                 self.addCleanup(child.kill)
-                self.assertEqual(child.stdout.readline(), b'ready\\n')
+                self.assertEqual(child.stdout.readline().rstrip(), b'ready')
                 return child
 
             old = launch()
