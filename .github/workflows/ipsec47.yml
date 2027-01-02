@@ -343,7 +343,7 @@ jobs:
                           script=r'''
           set -euo pipefail
           mount -t tmpfs -o mode=0755 tmpfs /run
-          /usr/lib/ipsec/charon &
+          /usr/lib/ipsec/charon --debug-ike 1 --debug-knl 1 --debug-net 1 &
           daemon=$!
           trap 'kill "$daemon" 2>/dev/null || true; wait "$daemon" || true' EXIT
           trap 'exit 143' TERM INT
@@ -356,7 +356,7 @@ jobs:
           timeout 15 swanctl --load-all --file "$1"
           touch "$2"
           timeout 25 swanctl --initiate --child link --timeout 20 || true
-          while kill -0 "$daemon" 2>/dev/null; do sleep 1; done
+          while kill -0 "$daemon" 2>/dev/null; do timeout 3 swanctl --list-sas || true; sleep 2; done
           exit 1
           '''
                           command=['sudo','ip','netns','exec','p0isp','unshare','--mount','--propagation','private',
@@ -383,6 +383,15 @@ jobs:
                               assert p.poll() is None,'Independent IKE peer exited'
                               if info()['peerState']=='established':return
                               time.sleep(1)
+                          # Output only fixed labels, never raw daemon logs or credentials.
+                          diagnostic=log.read_bytes()[-131072:].decode('utf-8','replace').lower()
+                          markers=('sending packet','received packet','retransmit','no proposal chosen',
+                              'no shared key','authentication failed','auth_failed','no matching peer config',
+                              'failed to establish','failed to install','unable to install','not supported',
+                              'invalid syntax','no acceptable','no private key','no ike config','ts_unacceptable',
+                              'established, ikev2','installed, tunnel','child_sa','no response','giving up')
+                          print('Peer diagnostics:',[(m,diagnostic.count(m)) for m in markers if m in diagnostic],flush=True)
+                          print('Appliance state:',info()['peerState'],flush=True)
                           raise AssertionError('Appliance did not observe authenticated IKEv2 and installed CHILD_SA')
                       def ping_peer():
                           result=sp.run(['sudo','ip','netns','exec','p0isp','ping','-I','ipsec9','-c','3','-W','2','172.18.1.1'],
