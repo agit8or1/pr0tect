@@ -208,16 +208,39 @@ def read_ike_key(path):
     return data.decode('ascii')
 
 
+def check_openvpn_credentials(key, cert):
+    """Verify enrolled local credentials before creating a tunnel.
+
+    The fixed-peer console enrollment creates a nonencrypted key. Never
+    prompt for a passphrase, print OpenSSL diagnostics, or emit private
+    key material. Certificate expiry is a preflight check, not proof of
+    remote authentication.
+    """
+    if (key.is_symlink() or cert.is_symlink() or
+            not key.is_file() or not cert.is_file()):
+        raise ValueError('Create OpenVPN certificate on console 17')
+    try:
+        key_public = run('openssl', 'pkey', '-in', str(key),
+                         '-passin', 'pass:', '-pubout').stdout
+        cert_public = run('openssl', 'x509', '-in', str(cert),
+                          '-pubkey', '-noout').stdout
+        run('openssl', 'x509', '-in', str(cert), '-checkend', '0', '-noout')
+    except (OSError, sp.SubprocessError):
+        raise ValueError('Cannot validate OpenVPN credentials; check console 17') from None
+    if not key_public or key_public != cert_public:
+        raise ValueError('OpenVPN certificate and key do not match; check console 17')
+
+
 def start(c):
     local=str(ip.IPv4Interface(c['wanIP']).ip)
     a=c.get('advanced',{})
     # Validate credentials for all requested engines before starting any
     # process or creating interfaces. Router.switch owns network rollback.
-    if 'openvpn' in a and not (KEY.is_file() and CERT.is_file()):
-        raise ValueError('Create OpenVPN certificate on console 17')
     secret=None
     if 'ipsec' in a:
         secret=read_ike_key(PSK)
+    if 'openvpn' in a:
+        check_openvpn_credentials(KEY, CERT)
     if 'openvpn' in a:
         PROCS['openvpn']=sp.Popen(ovpn(a['openvpn'],local),stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL)
     if 'ipsec' in a:

@@ -276,3 +276,60 @@ class TunnelStartup(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'did not become ready'):
                 tunnels.wait_ike_ready(child,sock,attempts=3)
             self.assertEqual(sleep.call_count,3)
+
+class OpenVPNCredentialPreflight(unittest.TestCase):
+    def test_real_openssl_keypair_and_malformed_credentials(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            key, cert = root / 'key.pem', root / 'cert.pem'
+            other, other_cert = root / 'other.pem', root / 'other-cert.pem'
+            for k, c in ((key, cert), (other, other_cert)):
+                tunnels.run('openssl', 'req', '-new', '-x509', '-newkey', 'ec',
+                            '-pkeyopt', 'ec_paramgen_curve:P-256', '-noenc',
+                            '-subj', '/CN=isolated-fixture', '-days', '1',
+                            '-keyout', str(k), '-out', str(c))
+            tunnels.check_openvpn_credentials(key, cert)
+            with self.assertRaisesRegex(ValueError, 'do not match'):
+                tunnels.check_openvpn_credentials(other, cert)
+            other.write_text('invalid fixture')
+            with self.assertRaisesRegex(ValueError, 'Cannot validate'):
+                tunnels.check_openvpn_credentials(other, cert)
+            other.unlink()
+            other.symlink_to(key)
+            with self.assertRaisesRegex(ValueError, 'Create OpenVPN certificate'):
+                tunnels.check_openvpn_credentials(other, cert)
+            cert.write_text('invalid certificate fixture')
+            with self.assertRaisesRegex(ValueError, 'Cannot validate'):
+                tunnels.check_openvpn_credentials(key, cert)
+
+    def test_failed_expiry_preflight_never_starts_tunnel(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import subprocess
+
+        profile = Profiles()
+        profile.setUp()
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            key, cert, psk = (root / name for name in ('key', 'cert', 'ike'))
+            key.touch()
+            cert.touch()
+            psk.write_text('ab' * 32)
+            public = subprocess.CompletedProcess([], 0, stdout=b'fixture-public')
+            failure = subprocess.CalledProcessError(1, ['openssl'],
+                                                     stderr=b'fixture-diagnostic')
+            with patch.multiple(tunnels, KEY=key, CERT=cert, PSK=psk), \
+                 patch.object(tunnels, 'PROCS', {}) as processes, \
+                 patch.object(tunnels.sp, 'Popen') as process, \
+                 patch.object(tunnels, 'run', side_effect=[public, public, failure]) as command:
+                with self.assertRaisesRegex(ValueError, 'Cannot validate') as error:
+                    tunnels.start(profile.c)
+                self.assertNotIn('fixture-diagnostic', str(error.exception))
+                self.assertEqual(command.call_count, 3)
+                self.assertTrue(all(c.args[0] == 'openssl' for c in command.call_args_list))
+                self.assertFalse(process.called)
+                self.assertEqual(processes, {})
