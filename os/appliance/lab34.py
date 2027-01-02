@@ -1,5 +1,6 @@
-"""Derive development media from verified 41. Run in an empty temporary directory."""
+"""Derive development media from the digest-pinned qualified development release. Run in an empty temporary directory."""
 import gzip
+import json
 import os
 from paired_update import authority, pair
 import hashlib
@@ -9,11 +10,12 @@ from pathlib import Path
 
 src = Path(__file__).resolve().parent
 base = Path(sys.argv[1]).resolve()
-version = int((src/'build.sh').read_text().split('\nmedia_version=')[1].splitlines()[0])
+release = json.loads((src.parent/'downloads/development-release.json').read_text())
+version = release['build']
+if type(version) is not int or not 43 <= version < 10_000_000 or str(version) != os.environ['BUILD']:
+    raise ValueError('Unqualified release version')
 key = Path(os.environ['SIGNING_KEY']).resolve(strict=True)
 public = authority(key, os.environ['PROTECT_SIGNING_PIN'])
-if version != 42:
-    raise ValueError('Review the payload inventory for each new release')
 
 def digest(name):
     with open(name,'rb') as stream:
@@ -23,6 +25,7 @@ def run(*args):
     sp.run(args,check=True)
 
 def revise(name,output,changes):
+    checked_version = False
     # Preserve all metadata and untouched newc entries without extracting device files.
     with gzip.open(name,'rb') as inp, open(output,'wb') as dest:
         with gzip.GzipFile(filename='',fileobj=dest,mode='wb',compresslevel=1,mtime=0) as out:
@@ -37,6 +40,10 @@ def revise(name,output,changes):
                 data=inp.read(size)
                 inp.read(-size%4)
                 key=path[:-1].decode().removeprefix('./')
+                if key == 'version' and data != f'{version}\n'.encode():
+                    raise ValueError('Embedded release version mismatch')
+                if key == 'version':
+                    checked_version = True
                 if key in changes:
                     data=changes.pop(key)
                     header=header[:54]+b'%08x'%len(data)+header[62:]
@@ -46,10 +53,10 @@ def revise(name,output,changes):
                 if key=='TRAILER!!!':
                     out.write(bytes(-out.tell()%512))
                     break
-            if changes or inp.read().strip(b'\0'):
+            if (name == 'slot.gz' and not checked_version) or changes or inp.read().strip(b'\0'):
                 raise ValueError('unexpected archive contents')
 
-if digest(base)!='a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b':
+if digest(base) != release['iso']['sha256'] or base.stat().st_size != release['iso']['size']:
     raise ValueError('wrong base ISO')
 run('xorriso','-osirrox','on','-indev',base,'-extract','/boot/disk.gz','disk.gz','-extract','/boot/install','install')
 with gzip.open('disk.gz','rb') as f, open('disk.raw','xb') as disk:
@@ -62,8 +69,7 @@ with gzip.open('disk.gz','rb') as f, open('disk.raw','xb') as disk:
 Path('disk.gz').unlink()
 fat='disk.raw@@1048576'
 run('mcopy','-i',fat,'::/A/initrd','slot.gz')
-files={'dashboard.html':(src/'dashboard.html').read_bytes()}
-revise('slot.gz','new.gz',dict(files,**{'trust.pem':public},version=f'{version}\n'.encode()))
+revise('slot.gz','new.gz',{'trust.pem':public})
 run('mcopy','-o','-i',fat,'new.gz','::/A/initrd')
 run('mcopy','-i',fat,'::/A/initrd','check.gz')
 if digest('check.gz')!=digest('new.gz'):

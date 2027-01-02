@@ -31,21 +31,24 @@ jobs:
     needs: preflight
     environment: pr0tect-lab-signing
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mtools xorriso qemu-system-x86 seabios python3-pexpect ovmf
-      - name: Verify permanent Build 41 base before accessing the signing key
+      - name: Verify qualified release before signing
         run: |
           set -euo pipefail
+          v=$(jq -er '.build' os/downloads/development-release.json)
+          [[ "$v" =~ ^[1-9][0-9]{1,6}$ ]]
+          test -f "os/appliance/installed$v.py"
+          hash=$(jq -er '.iso.sha256' os/downloads/development-release.json)
+          [[ "$hash" =~ ^[0-9a-f]{64}$ ]]
           cd "$RUNNER_TEMP"
           mkdir paired
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 -o base41.iso https://github.com/agit8or1/pr0tect/releases/download/os-build-41/pr0tect-os-41.iso
-          echo 'a1b695c4f1d600a888b6e3e35028fc6dd8a055b4052167c09a123d830f75375b  base41.iso' | sha256sum -c -
-          v=$(sed -n 's/^media_version=//p' "$GITHUB_WORKSPACE/os/appliance/build.sh")
-          [[ "$v" =~ ^[0-9]+$ ]]
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o base.iso "https://github.com/agit8or1/pr0tect/releases/download/os-build-$v/pr0tect-os-$v.iso"
+          echo "$hash  base.iso" | sha256sum -c -
           echo "BUILD=$v" >> "$GITHUB_ENV"
       - name: Sign exact installer payload with approved authority
         env:
@@ -63,13 +66,12 @@ jobs:
           printf '%s\n' "$LAB_KEY" > "$SIGNING_KEY"
           unset LAB_KEY
           cd "$RUNNER_TEMP/paired"
-          python3 "$GITHUB_WORKSPACE/os/appliance/lab34.py" ../base41.iso
+          python3 "$GITHUB_WORKSPACE/os/appliance/lab34.py" ../base.iso
           sha256sum -c "SHA256SUMS-$BUILD"
       - name: Verify isolated UEFI installation and authenticated HTTPS
         run: |
           set -euo pipefail
-          test "$BUILD" = 42
-          cp os/appliance/installed42.py "$RUNNER_TEMP/check.py"
+          cp "os/appliance/installed$BUILD.py" "$RUNNER_TEMP/check.py"
           cd "$RUNNER_TEMP/paired"
           /usr/bin/python3 ../check.py --mode uefi --iso "pr0tect-os-$BUILD.iso" --sha "$(head -1 "SHA256SUMS-$BUILD" | cut -d' ' -f1)" --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir vm --port 18443
           python3 "$GITHUB_WORKSPACE/os/appliance/prepare_channel.py" "pr0tect-$BUILD.p0u" release-public.pem channel

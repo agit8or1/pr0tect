@@ -1,0 +1,49 @@
+name: Owner signing packaging regression (disposable key)
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/paired-regression.yml, os/appliance/lab34.py, os/appliance/paired_update.py]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mtools xorriso qemu-system-x86 seabios python3-pexpect ovmf
+      - name: Verify qualified release before signing
+        run: |
+          set -euo pipefail
+          v=$(jq -er '.build' os/downloads/development-release.json)
+          [[ "$v" =~ ^[1-9][0-9]{1,6}$ ]]
+          test -f "os/appliance/installed$v.py"
+          hash=$(jq -er '.iso.sha256' os/downloads/development-release.json)
+          [[ "$hash" =~ ^[0-9a-f]{64}$ ]]
+          cd "$RUNNER_TEMP"
+          mkdir paired
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o base.iso "https://github.com/agit8or1/pr0tect/releases/download/os-build-$v/pr0tect-os-$v.iso"
+          echo "$hash  base.iso" | sha256sum -c -
+          echo "BUILD=$v" >> "$GITHUB_ENV"
+      - name: Sign locally with a single-use test key and verify the package
+        run: |
+          set -euo pipefail
+          umask 077
+          export SIGNING_KEY="$(mktemp /dev/shm/fixture-XXXXXXXX)"
+          trap 'rm -f "$SIGNING_KEY"' EXIT
+          openssl genpkey -algorithm ED25519 -out "$SIGNING_KEY"
+          export PROTECT_SIGNING_PIN="$(openssl pkey -in "$SIGNING_KEY" -pubout -outform DER | sha256sum | cut -d' ' -f1)"
+          cd "$RUNNER_TEMP/paired"
+          python3 "$GITHUB_WORKSPACE/os/appliance/lab34.py" ../base.iso
+          sha256sum -c "SHA256SUMS-$BUILD"
+      - name: Verify isolated UEFI installation and authenticated HTTPS
+        run: |
+          set -euo pipefail
+          cp "os/appliance/installed$BUILD.py" "$RUNNER_TEMP/check.py"
+          cd "$RUNNER_TEMP/paired"
+          /usr/bin/python3 ../check.py --mode uefi --iso "pr0tect-os-$BUILD.iso" --sha "$(head -1 "SHA256SUMS-$BUILD" | cut -d' ' -f1)" --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir vm --port 18443
+          python3 "$GITHUB_WORKSPACE/os/appliance/prepare_channel.py" "pr0tect-$BUILD.p0u" release-public.pem channel
+          sha256sum -c "SHA256SUMS-$BUILD"
