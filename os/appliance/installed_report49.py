@@ -83,7 +83,7 @@ for phase in ("install","setup","readback"):
         cookie=h['Set-Cookie'].split(';')[0]
         status,h,html=request('GET','/',extra={'Cookie':cookie})
         assert status==200 and 'Development build 49' in html
-        token=re.search(r"'X-Token':'([a-f0-9]{49})'",html)[1]
+        token=re.search(r"'X-Token':'([a-f0-9]{48})'",html)[1]
         assert request('POST','/api','{}',{'Cookie':cookie})[0]==403
         headers={'Cookie':cookie,'Origin':'https://10.0.2.15:8443','X-Token':token,'Content-Type':'application/json'}
         status,_,body=request('POST','/api',json.dumps({'op':'state'}),headers)
@@ -165,7 +165,7 @@ for phase in ("install","setup","readback"):
             cookie=h['Set-Cookie'].split(';')[0]
             status,_,html=request('GET','/',extra={'Cookie':cookie})
             assert status==200
-            token=re.search(r"'X-Token':'([a-f0-9]{49})'",html)[1]
+            token=re.search(r"'X-Token':'([a-f0-9]{48})'",html)[1]
             headers={'Cookie':cookie,'Origin':'https://10.0.2.15:8443','X-Token':token,'Content-Type':'application/json'}
             state=api('state')
             assert state['role']=='viewer'

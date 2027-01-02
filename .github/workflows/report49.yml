@@ -1,3 +1,4 @@
+# Match the 48-character session token independent of the build number.
 name: Build 49 installed source report lifecycle
 on:
   push:
