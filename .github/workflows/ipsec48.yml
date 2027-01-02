@@ -354,11 +354,13 @@ jobs:
           done
           test -S /var/run/charon.vici
           # Keep the peer configuration in the private runtime namespace.
-          install -d -m 700 /run/p0peer
-          install -m 600 "$1" /run/p0peer/swanctl.conf
-          cd /run/p0peer
-          timeout 15 swanctl --load-creds --file /run/p0peer/swanctl.conf
-          timeout 15 swanctl --load-conns --file /run/p0peer/swanctl.conf
+          test -d /etc/swanctl
+          mount -t tmpfs -o mode=0700,nodev,nosuid,noexec tmpfs /etc/swanctl
+          install -m 600 "$1" /etc/swanctl/swanctl.conf
+          test -s /etc/swanctl/swanctl.conf
+          cd /etc/swanctl
+          timeout 15 swanctl --load-creds
+          timeout 15 swanctl --load-conns
           timeout 5 swanctl --list-conns > profiles
           grep -Eq '^peer:' profiles
           grep -Eq '^[[:space:]]+link:' profiles
