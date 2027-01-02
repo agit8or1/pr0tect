@@ -4,6 +4,8 @@
 
 [All eight standard exact-image suites passed](appliance/BUILD-43.md). [Permanent unsigned development ISO](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/pr0tect-os-43.iso) · [SHA256SUMS](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/SHA256SUMS-43) · [Verified publication](https://github.com/agit8or1/pr0tect/actions/runs/53249058639). Both release asset digests match the qualified manifest. [Routed VPN credential refusal/rollback](https://github.com/agit8or1/pr0tect/actions/runs/53255246927) and [isolated WireGuard authenticated traffic and peer revocation](https://github.com/agit8or1/pr0tect/actions/runs/53267188977) passed on both firmware paths. [Isolated fixed-peer OpenVPN authentication, traffic policy and replacement-certificate rejection](https://github.com/agit8or1/pr0tect/actions/runs/53279422267) also passed both firmware paths. Native Windows desktop, authenticated OpenVPN peer status, IPsec authenticated tunnels, broader peer interoperability, signed upgrades and other RC1 gates remain open. Isolated blank lab disks only; no main or appliance change.
 
+[Build 43 IPsec diagnostic repeat](https://github.com/agit8or1/pr0tect/actions/runs/53296773869) failed on BIOS and UEFI despite the packaged XFRM dependency index. [Build 44 candidate](appliance/BUILD-44.md) exercises corrected boot-time dependency loading and the real XFRM link capability before module lockdown. Actual authenticated IKEv2 traffic remains unverified.
+
 ## Build 42 qualification
 
 [All eight image workflows passed](appliance/BUILD-42.md). Signing continuity remains blocked. Preserve existing installations.
