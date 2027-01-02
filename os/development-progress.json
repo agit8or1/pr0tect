@@ -281,7 +281,7 @@
           "id": "P08-02",
           "title": "OpenVPN and IPsec",
           "state": "partial",
-          "next": "Build 43 passed fixed-peer OpenVPN authentication, counters, default deny, explicit allow and replacement-certificate rejection on both firmware paths. Build 45 failed XFRM initialization with address-family errors. Builds 46/47 passed actual XFRM boot link probes, IPv6 addressing disable and HTTPS on BIOS/UEFI. Build 47 still failed authenticated IKEv2 and CHILD_SA on both paths. Diagnose negotiation, then verify authenticated traffic, counters, default deny, scoped allow, wrong-key denial, OpenVPN peer status, reconnect and broader interoperability. Build 43 remains primary while candidate qualification continues.",
+          "next": "Build 43 passed fixed-peer OpenVPN authentication, counters, default deny, explicit allow and replacement-certificate rejection on both firmware paths. Builds 46/47 passed XFRM boot probes. Build 48 independently authenticated IKEv2/CHILD_SA, tunnel ping/counters and default deny on BIOS/UEFI in run 53314647385, but subsequent policy apply failed at swanctl load-all (exit 111). Build 49 changes VICI listener readiness on daemon replacement; installed smoke/routed HTTPS and independent exact-image readback passed, full IPsec and standard qualification remain pending. Verify scoped allow, wrong-key denial, peer status, reconnect and interoperability. Build 43 remains primary.",
           "evidence": "appliance/BUILD-44.md"
         },
         {
