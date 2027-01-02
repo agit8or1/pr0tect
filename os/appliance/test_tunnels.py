@@ -292,6 +292,41 @@ class TunnelStartup(unittest.TestCase):
             self.assertTrue(path.is_socket())
             self.assertFalse(tunnels.ike_listener(path, os.getpid()))
 
+    def test_vici_replacement_requires_new_process(self):
+        import subprocess, sys, tempfile
+        from pathlib import Path
+        script = """import socket,sys,time
+listener = socket.socket(socket.AF_UNIX)
+listener.bind(sys.argv[1])
+listener.listen(8)
+print('ready', flush=True)
+time.sleep(15)
+"""
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'charon.vici'
+            def launch():
+                child = subprocess.Popen([sys.executable, '-c', script, str(path)],
+                                         stdout=subprocess.PIPE)
+                self.addCleanup(child.stdout.close)
+                self.addCleanup(child.wait, timeout=5)
+                self.addCleanup(child.kill)
+                self.assertEqual(child.stdout.readline(), b'ready\\n')
+                return child
+
+            old = launch()
+            tunnels.wait_ike_ready(old, path, attempts=2)
+            path.unlink()
+            current = launch()
+            # The old daemon is alive but the same pathname now leads to its successor.
+            with self.assertRaisesRegex(ValueError, 'did not become ready'):
+                tunnels.wait_ike_ready(old, path, attempts=2)
+            tunnels.wait_ike_ready(current, path, attempts=2)
+            current.terminate()
+            current.wait(timeout=5)
+            with self.assertRaisesRegex(ValueError, 'exited before readiness'):
+                tunnels.wait_ike_ready(current, path, attempts=2)
+
+
 class OpenVPNCredentialPreflight(unittest.TestCase):
     def test_real_openssl_keypair_and_malformed_credentials(self):
         from pathlib import Path
