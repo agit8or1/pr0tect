@@ -1,0 +1,70 @@
+name: Build 43 invalid update signature rejection
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/update-rejection43.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  update-rejection:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 42df94928d876ea822def7c9a490974253f99e47
+          persist-credentials: false
+      - name: Install isolated VM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf python3-pexpect mtools
+      - name: Download and verify the exact candidate ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/update-rejection43"
+          cd "$RUNNER_TEMP/update-rejection43"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18441448657/zip" > download
+          python3 - <<'PY'
+          import shutil,zipfile
+          from pathlib import Path
+          if zipfile.is_zipfile('download'):
+              with zipfile.ZipFile('download') as z:
+                  assert z.namelist()==['pr0tect-os-43.iso']
+                  assert z.infolist()[0].file_size==1113653248
+                  with z.open('pr0tect-os-43.iso') as src,open('pr0tect-os-43.iso','xb') as out:
+                      shutil.copyfileobj(src,out)
+              Path('download').unlink()
+          else:
+              shutil.move('download','pr0tect-os-43.iso')
+          assert Path('pr0tect-os-43.iso').stat().st_size==1113653248
+          PY
+          echo '161622c2ae34308a09f2d2fc00515b07ca3efb94b240fc09c6bb69609fbec157  pr0tect-os-43.iso' | sha256sum -c -
+      - name: Prove the installed supervisor rejects well-formed invalid signature fixture
+        env:
+          MODE: ${{ matrix.firmware }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/update-rejection43"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p=Path(os.environ['GITHUB_WORKSPACE'])/'os/appliance/installed33.py'
+          source=p.read_text().replace('build 33','build 43').replace("=='33'","=='43'")
+          marker="            continue\n"
+          assert source.count(marker)==1
+          source=source.replace(marker,"            def slot_snapshot():\n                vol=str(disk)+'@@1048576'\n                result={}\n                for slot in ('A','B'):\n                    listing=subprocess.run(['mdir','-b','-i',vol,'::/'+slot+'/'],capture_output=True)\n                    result[slot]=(listing.returncode,listing.stdout,listing.stderr)\n                for name in ('protect.env','A/linux','A/initrd'):\n                    result[name]=hashlib.sha256(subprocess.check_output(['mtype','-i',vol,'::/'+name])).hexdigest()\n                assert b'stable=A\\n' in subprocess.check_output(['mtype','-i',vol,'::/protect.env'])\n                return result\n            before=slot_snapshot()\n            continue\n")
+          # These bytes exist only in this isolated guest test. No .p0u is saved or published.
+          source+="\n        import struct\n        payload=b'fixture-kernel'+b'fixture-initrd'\n        header=struct.pack('>8sQII32s',b'PR0TOS01',44,len(b'fixture-kernel'),len(b'fixture-initrd'),hashlib.sha256(payload).digest())\n        forged=header+bytes(64)+payload\n        status,_,response=request('POST','/install',forged,headers)\n        assert status==400 and 'Rejected' in response,(status,response)\n        v.expect_exact('pr0tect login: ')\n        assert 'pkeyutl' in v.before,'Signature verification was not observed at the supervisor'\n        v.sendline('admin')\n        send('Password: ',pw)\n        send('Select option: ','4')\n        send('Power off this appliance [y/N]: ','y')\n        send('Press Enter to power off','')\n        v.expect(pexpect.EOF, timeout=60)\nassert slot_snapshot()==before,'An unsigned fixture changed the boot record or slot contents'\nprint('PASS',a.mode,'valid header and digest, invalid signature rejected; stable boot record, kernel, initrd and inactive directory unchanged',flush=True)\n"
+          compile(source,'check43.py','exec')
+          Path('check43.py').write_text(source)
+          PY
+          /usr/bin/python3 check43.py --mode "$MODE" --iso pr0tect-os-43.iso --sha 161622c2ae34308a09f2d2fc00515b07ca3efb94b240fc09c6bb69609fbec157 --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir vm --port 18443

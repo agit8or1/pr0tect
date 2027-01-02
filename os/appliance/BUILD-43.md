@@ -1,9 +1,15 @@
 # Build 43 development candidate — not qualified
 
-Build 42 remains the latest qualified public development prerelease. This candidate is intentionally not downloadable or recommended until the exact-image gates pass. No signed update or RC1 claim.
+Build 42 remains the latest qualified public development prerelease. This candidate is not recommended until the exact-image gates pass. Candidate artifacts exist but are not a qualified release. No signed update or RC1 claim.
 
 Pinned VPN source: [c0b5e07](https://github.com/agit8or1/pr0tect/commit/c0b5e072098fcbb82d40f5a2218713d280cfc333); [39 successful hosted source regression tests](https://github.com/agit8or1/pr0tect/actions/runs/53236917357). Build 43 derives from the exact Build 42 ISO (1,113,653,248 bytes, SHA-256 `f7b1dd01b98340193a0a1066c7725b3230ff3c94f06ef49a9bb58929b096c4db`) and replaces only the existing `tunnels.py`, `edge.py` and version entries. The derivation must compare every other archive entry and preserve the installed trust and boot chain. This is not a full reproducible source rebuild.
 
 The candidate adds the accumulated fixed-peer VPN hardening: private atomic IKE credential staging, bounded reads, daemon readiness, authenticated local/remote SA identity matching, and OpenVPN certificate/key matching and expiry preflight. It does not establish broad VPN client or native Windows interoperability. The qualification workflow must pass both isolated optical installations, exact disk readback, installed TLS/HTTPS/browser checks, local OpenVPN certificate enrollment and repeat fingerprint, and routed HTTPS. A repeat public certificate fingerprint is not evidence of VPN authentication.
 
 Before publication obtain independent exact artifact readback and all remaining exact-image network, traffic, VGA/serial safety, invalid-signature and report/persistence checks. Also exercise routed VPN credential preflight failure and rollback with the actual installed image and independent receipts; keep external VPN client interoperability open until tested. Do not modify Build 42 or existing installations. No change to trust, release keys, update channels or main.
+
+## Initial exact-image result — January 1, 2027 Eastern
+
+[Build 43 optical installation and routed management run](https://github.com/agit8or1/pr0tect/actions/runs/53237479615) passed on BIOS and non-Secure-Boot UEFI. Job 164864770971 logs report exact disk readback, OpenVPN local certificate enrollment/repeat fingerprint, authenticated TLS 1.2 and 1.3, obsolete/CBC-only rejection, console and QEMU agent checks, management-only guard, desktop/mobile browser checks, and routed HTTPS with upstream PMTU feedback suppressed. Archive comparison preserved all untouched entries including `trust.pem`.
+
+Exact candidate source `42df94928d876ea822def7c9a490974253f99e47`; ISO artifact 18441448657, checksum artifact 18440963941; 1,113,653,248 bytes; SHA-256 `161622c2ae34308a09f2d2fc00515b07ca3efb94b240fc09c6bb69609fbec157`. Authenticated artifact retention ends April 2 UTC. Independent readback and six additional installed-image suites remain pending; no promotion of downloads. Real VPN authentication, routing/rollback and external-client interoperability remain open.
