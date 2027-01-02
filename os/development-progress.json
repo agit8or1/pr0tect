@@ -281,8 +281,8 @@
           "id": "P08-02",
           "title": "OpenVPN and IPsec",
           "state": "partial",
-          "next": "Build 43 passed fixed-peer OpenVPN TLS 1.3 authentication, live counters, default deny, explicit allow with independent application receipt, and replacement-certificate traffic rejection on BIOS and UEFI. Complete authenticated IPsec traffic, OpenVPN authenticated peer status, daemon failure/reconnect and broader client interoperability, site/remote tunnels, pools, routing and status/history.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53279422267"
+          "next": "Build 43 passed fixed-peer OpenVPN TLS 1.3 authentication, live counters, default deny, explicit allow with independent application receipt, and replacement-certificate traffic rejection on BIOS and UEFI. Complete authenticated IPsec traffic, OpenVPN authenticated peer status, daemon failure/reconnect and broader client interoperability, site/remote tunnels, pools, routing and status/history. Build 43 failed XFRM interface creation on both firmware paths even with packaged dependencies. Build 44 boot-loader correction and capability qualification are running; no IKEv2 pass yet.",
+          "evidence": "appliance/BUILD-44.md"
         },
         {
           "id": "P08-03",
