@@ -281,7 +281,7 @@
           "id": "P08-02",
           "title": "OpenVPN and IPsec",
           "state": "partial",
-          "next": "Build 43 passed fixed-peer OpenVPN TLS 1.3 authentication, live counters, default deny, explicit allow with independent application receipt, and replacement-certificate traffic rejection on BIOS and UEFI. Complete authenticated IPsec traffic, OpenVPN authenticated peer status, daemon failure/reconnect and broader client interoperability, site/remote tunnels, pools, routing and status/history. Build 43 failed XFRM interface creation on both firmware paths even with packaged dependencies. Build 44 passed BIOS optical disk readback but failed the installed XFRM boot capability assertion before UEFI or HTTPS; Build 45 adds pre-authentication boot diagnostics on both paths. No IKEv2 pass yet.",
+          "next": "Build 43 passed fixed-peer OpenVPN authentication, counters, default deny, explicit allow and replacement-certificate rejection on both firmware paths. Build 45 failed XFRM initialization with address-family errors. Builds 46/47 passed actual XFRM boot link probes, IPv6 addressing disable and HTTPS on BIOS/UEFI. Build 47 still failed authenticated IKEv2 and CHILD_SA on both paths. Diagnose negotiation, then verify authenticated traffic, counters, default deny, scoped allow, wrong-key denial, OpenVPN peer status, reconnect and broader interoperability. Build 43 remains primary while candidate qualification continues.",
           "evidence": "appliance/BUILD-44.md"
         },
         {
