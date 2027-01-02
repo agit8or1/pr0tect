@@ -41,6 +41,16 @@ class LiveStatus(unittest.TestCase):
         self.assertEqual(tunnels.ipsec_peer_state(self.parent.replace("'172.18.2.2'","'172.18.2.3'")+self.child,self.profile),'not-observed')
         self.assertEqual(tunnels.ipsec_peer_state(self.parent.replace('ESTABLISHED','CONNECTING')+self.child,self.profile),'not-observed')
         self.assertEqual(tunnels.ipsec_peer_state(self.parent+self.child.replace('INSTALLED','REKEYING'),self.profile),'ike-only')
+    def test_both_parent_identities_required(self):
+        local = self.parent.splitlines(keepends=True)[1]
+        remote = self.parent.splitlines(keepends=True)[2]
+        for parent in (self.parent.replace(local, ''),
+                       self.parent.replace("'172.18.2.1'", "'172.18.2.3'"),
+                       self.parent + local, self.parent + remote):
+            with self.subTest(parent=parent):
+                self.assertEqual(tunnels.ipsec_peer_state(parent+self.child,self.profile),
+                                 'not-observed')
+
     def test_other_sa_never_counts(self):
         unrelated=self.parent.replace('peer:','other:')+self.child
         self.assertEqual(tunnels.ipsec_peer_state(self.parent+unrelated,self.profile),'ike-only')

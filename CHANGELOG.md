@@ -2,6 +2,8 @@
 
 ## Unreleased — appliance source after Build 42 candidate
 
+- Require both configured IKE identities in one authenticated parent SA before reporting installed IPsec child status; reject missing or duplicate identity lines. Eight isolated parser fixtures passed; full hosted regression and installed interoperability remain outstanding. Credential preflight and bounded daemon readiness passed the previous 34-test source CI. Source-only, not in Build 42.
+
 - Stage enrolled IKE key replacements privately on the same filesystem, flush the new file before atomic replacement, and preserve the old key on staging or replacement failure. Add synthetic permission, cleanup and failure tests. Source-only; hosted regression pending. No power-loss durability claim or change to existing installations.
 
 - Harden private IPsec configuration staging and add cleanup/permission regression tests. Source-only; not packaged in Build 42. Hosted regression and exact-image qualification required before claiming a verified runtime change.

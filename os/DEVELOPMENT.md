@@ -107,7 +107,7 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 | Task | Status | Remaining work / maintenance | Evidence or scope |
 | --- | --- | --- | --- |
 | P08-01 WireGuard profiles and peer status | In progress | Complete multiple site/remote instances, split/full routing, QR and config download, permissions, live peer stats, reconnect/revocation tests. | [Link](RC1.md) |
-| P08-02 OpenVPN and IPsec | In progress | Private IKE configuration and atomic key enrollment staging passed 32-test source CI; all-engine credential preflight and bounded VICI readiness added in source, pending CI. Complete wizards, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53210554784) |
+| P08-02 OpenVPN and IPsec | In progress | Credential preflight and bounded VICI readiness passed 34-test source CI; exact local and remote IKE identity matching added in source, pending hosted regression. Complete wizards, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53217353463) |
 | P08-03 Authentication and operator security | In progress | Complete web RBAC, TOTP recovery, FIDO2, LDAP/RADIUS/Entra optional, API tokens, session management and lockout tests. | [Link](RC1.md) |
 | P08-04 Certificate and system administration | Not complete | Import/generate CA/certs, ACME auto-renewal, rotation, timezone/NTP, scheduler, storage, services and power/reset controls. | [Link](RC1-SCOPE.md) |
 
