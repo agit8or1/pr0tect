@@ -116,6 +116,19 @@ fi
 # rtnetlink registered it. The temporary interface is never assigned an IP,
 # stays down and is removed immediately; no firewall rules are changed.
 if [ -x /usr/bin/ip ]; then
+    # The tunnel driver requires AF_INET6, but IPv6 addressing stays disabled.
+    for flag in /proc/sys/net/ipv6/conf/*/disable_ipv6; do
+        [ -f "$flag" ] || continue
+        echo 1 > "$flag" || exit 1
+    done
+    if [ -r /proc/net/if_inet6 ] && [ -z "$(cat /proc/net/if_inet6)" ] &&
+       [ "$(cat /proc/sys/net/ipv6/conf/default/disable_ipv6)" = 1 ] &&
+       [ "$(cat /proc/sys/net/ipv6/conf/all/disable_ipv6)" = 1 ]; then
+        echo 'IPv6 interface addressing disabled'
+    else
+        echo 'IPv6 interface policy not verified'
+        exit 1
+    fi
     if /usr/bin/ip link add p0xfrmprobe type xfrm if_id 4294967294; then
         if /usr/bin/ip link del p0xfrmprobe; then
             echo 'IPsec XFRM boot capability verified'
