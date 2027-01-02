@@ -6,7 +6,7 @@ As of 2027-01-01 · standalone appliance · RC1 remains on hold.
 
 `█░░░░░░░░░` 18% verified by group count.
 
-**0/11 RC1 phases closed.** Build 42: [8/8 exact-image qualification checks passed](appliance/BUILD-42.md).
+**0/11 RC1 phases closed.** Build 43: [8/8 exact-image qualification checks passed](appliance/BUILD-43.md).
 
 Counts measure the checklist groups below, not engineering effort or the probability of production readiness. Verified means the narrowly named scope has exact-image evidence, not the entire phase or release. In progress means partial implementation/evidence; open means remaining engineering or testing; blocked requires a stated external prerequisite. No phase closes while any group is unverified.
 
@@ -41,9 +41,9 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 
 | Task | Status | Remaining work / maintenance | Evidence or scope |
 | --- | --- | --- | --- |
-| P01-01 Private HTTPS login, certificate fingerprint, TLS 1.2/1.3 and legacy rejection | Verified | Maintain exact-image regression; actual Windows clients are separate gates. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53182436809) |
+| P01-01 Private HTTPS login, certificate fingerprint, TLS 1.2/1.3 and legacy rejection | Verified | Maintain exact-image regression; actual Windows clients are separate gates. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53237479615) |
 | P01-02 Windows 10/11 Schannel, Edge and Chrome from permitted routed networks | Blocked | Build 41 passed actual BIOS/UEFI authenticated HTTPS on a 1,400-byte routed TAP path with upstream PMTU feedback suppressed. Native Windows 10/11 desktop browser verification remains pending. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53182436809) |
-| P01-03 Dual-NIC DHCP/static setup, rollback and cold-boot persistence | Verified | Maintain both BIOS and UEFI regression. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53189034383) |
+| P01-03 Dual-NIC DHCP/static setup, rollback and cold-boot persistence | Verified | Maintain both BIOS and UEFI regression. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53243130590) |
 | P01-04 Management binding and access policy | In progress | Complete shared/dedicated/VLAN/VPN listeners, aliases/CIDRs, explicit WAN MFA/expiry, SSH controls, lockout diagnostics and audit. | [Link](RC1.md) |
 | P01-05 Advanced interfaces | Not complete | Implement OPT, interface groups/descriptions, IPv6/PD, PPPoE, MTU/MSS/MAC, arbitrary VLAN parents, bridges, LACP, VIP, per-zone services and live graph/error evidence. | [Link](RC1-SCOPE.md) |
 
@@ -51,9 +51,9 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 
 | Task | Status | Remaining work / maintenance | Evidence or scope |
 | --- | --- | --- | --- |
-| P02-01 Optical installation and slot/disk readback | Verified | Keep BIOS and non-Secure-Boot UEFI evidence current. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53182436809) |
-| P02-02 Installer consent, nonblank disk refusal and cancellation | Verified | Maintain eight exact-image safety cases. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53189034367) |
-| P02-03 Default VGA console, enrollment and keyboard/menu navigation | Verified | Maintain both firmware paths and clean shutdown. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53189034391) |
+| P02-01 Optical installation and slot/disk readback | Verified | Keep BIOS and non-Secure-Boot UEFI evidence current. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53237479615) |
+| P02-02 Installer consent, nonblank disk refusal and cancellation | Verified | Maintain eight exact-image safety cases. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53243130599) |
+| P02-03 Default VGA console, enrollment and keyboard/menu navigation | Verified | Maintain both firmware paths and clean shutdown. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53243130597) |
 | P02-04 Dashboard and navigation | In progress | Complete accessible sidebar, search, recents, breadcrumbs, per-user layouts, NOC views, drilldowns, filters and responsive workflow. | [Link](appliance/BUILD-41.md) |
 | P02-05 First-run and service configuration wizards | In progress | Complete coherent console/web guided setup, destination verification, retry, tooltips and all VPN/service flows; conduct human usability review. | [Link](RC1.md) |
 | P02-06 Real telemetry and operator incident workflow | In progress | Complete uptime, temperature, storage, CPU/RAM, WAN latency/jitter/loss, topology, talkers, apps, devices, evidence-linked threats and unknown/stale states. | [Link](ROADMAP.md) |
@@ -63,7 +63,7 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 
 | Task | Status | Remaining work / maintenance | Evidence or scope |
 | --- | --- | --- | --- |
-| P03-01 IPv4 default-deny, NAT and blacklist observe/block/restore packets | Verified | Maintain independent endpoint receipts and exact-image regression. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53189034382) |
+| P03-01 IPv4 default-deny, NAT and blacklist observe/block/restore packets | Verified | Maintain independent endpoint receipts and exact-image regression. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53243130713) |
 | P03-02 Rules and aliases | In progress | Complete floating/interface rules, reorder/clone/move/bulk, labels, FQDN/URL/port aliases, negation, schedules, policy routing, state limits and counters. | [Link](RC1.md) |
 | P03-03 NAT and multi-WAN routing | In progress | Complete outbound modes, linked forwards, 1:1, reflection, static ports, SNAT/DNAT, gateway groups and multi-WAN behavior. | [Link](RC1.md) |
 | P03-04 Policy evidence and IPv6 parity | Not complete | Persistent rule identities/revisions, shadow/conflict diagnostics, packet explanation, retained diffs and independent IPv6 allowed/denied flows. | [Link](RC1-SCOPE.md) |
@@ -81,7 +81,7 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 
 | Task | Status | Remaining work / maintenance | Evidence or scope |
 | --- | --- | --- | --- |
-| P05-01 Private source report import and persistence | Verified | Maintain viewer/origin denial, conflict handling and cold-boot persistence. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53189034438) |
+| P05-01 Private source report import and persistence | Verified | Maintain viewer/origin denial, conflict handling and cold-boot persistence. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53243130859) |
 | P05-02 Continuous monitoring and persistent events | In progress | Implement independent sampling, retention, searchable event/audit store, dedup, severity and escalation. | [Link](RC1.md) |
 | P05-03 Reports and notifications | Not complete | CSV/JSON/PDF schedules; SMTP, syslog, SNMP, optional authenticated webhooks/Teams/Slack/Discord. Keep others optional and test delivery safely. | [Link](RC1-SCOPE.md) |
 | P05-04 Network diagnostics and support bundle | In progress | Complete bounded ping, trace, DNS, capture, states, routes, neighbors, bandwidth, service control and redacted export. | [Link](RC1.md) |
@@ -107,7 +107,7 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 | Task | Status | Remaining work / maintenance | Evidence or scope |
 | --- | --- | --- | --- |
 | P08-01 WireGuard profiles and peer status | In progress | Complete multiple site/remote instances, split/full routing, QR and config download, permissions, live peer stats, reconnect/revocation tests. | [Link](RC1.md) |
-| P08-02 OpenVPN and IPsec | In progress | Exact IKE identity matching, credential preflight and VICI readiness passed 35-test source CI. Bounded regular-file IKE credential reads passed 37-test hosted source CI; not packaged or interoperably qualified. OpenVPN local key/certificate matching and expiry preflight added; all 39 hosted source regressions passed; installed-image test pending. Complete wizards, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53236917357) |
+| P08-02 OpenVPN and IPsec | In progress | Build 43 packages bounded credential reads, IKE identity matching/readiness and OpenVPN key/certificate/expiry preflight. Installed local certificate enrollment and repeat fingerprint passed both firmware paths. Complete routed credential failure/rollback, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53237479615) |
 | P08-03 Authentication and operator security | In progress | Complete web RBAC, TOTP recovery, FIDO2, LDAP/RADIUS/Entra optional, API tokens, session management and lockout tests. | [Link](RC1.md) |
 | P08-04 Certificate and system administration | Not complete | Import/generate CA/certs, ACME auto-renewal, rotation, timezone/NTP, scheduler, storage, services and power/reset controls. | [Link](RC1-SCOPE.md) |
 
@@ -115,7 +115,7 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 
 | Task | Status | Remaining work / maintenance | Evidence or scope |
 | --- | --- | --- | --- |
-| P09-01 Invalid update signature leaves installed slots unchanged | Verified | Maintain negative update test; this does not establish positive signed upgrades. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53189034371) |
+| P09-01 Invalid update signature leaves installed slots unchanged | Verified | Maintain negative update test; this does not establish positive signed upgrades. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53243130587) |
 | P09-02 GitHub and local update workflow | In progress | Complete authenticated discovery, channels, progress, scheduling, prebackup, compatibility, notes and history; test actual success and failure. | [Link](appliance/BUILD-41.md) |
 | P09-03 Signing continuity and authenticated upgrade/rollback | Blocked | Owner-controlled signing authority, compatible signed .p0u, positive GitHub/local A/B upgrade, retained settings/MFA and rollback. Build 42 rejects invalid signatures. Original signer unavailable. A new owner key only supports a separately provisioned trust cohort. | [Link](RC1.md) |
 | P09-04 Encrypted backups and migration | In progress | Scheduled off-device backups, full identity-aware restore, NIC remapping, pfSense/OPNsense mapping/diffs and isolated restore verification. | [Link](RC1.md) |
@@ -137,7 +137,7 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 
 | Task | Status | Remaining work / maintenance | Evidence or scope |
 | --- | --- | --- | --- |
-| P11-01 Independent exact-image artifact re-download and trust comparison | Verified | Maintain exact binary hash, embedded source verification and inherited trust. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53203302389) |
+| P11-01 Independent exact-image artifact re-download and trust comparison | Verified | Maintain exact binary hash, embedded source verification and inherited trust. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53243130610) |
 | P11-02 High availability and failover | In progress | Complete sync, quorum/fencing, split-brain, VIP/state replication, automatic failback and disaster recovery. | [Link](RC1.md) |
 | P11-03 Performance, soak and interoperability | Not complete | Dedicated multi-NIC throughput/latency, IDS/QoS/IPv6, sustained load, ISP failover, storage exhaustion and interop evidence. | [Link](RC1.md) |
 | P11-04 Physical hardware, Secure Boot and independent review | Blocked | Physical test systems, signed boot qualification, independent security assessor and artifact provenance; no self-approval. | [Link](RC1.md) |

@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "asOf": "2027-01-01",
-  "qualifiedBuild": 42,
+  "qualifiedBuild": 43,
   "imageChecks": {
     "passed": 8,
     "total": 8,
-    "evidence": "appliance/BUILD-42.md"
+    "evidence": "appliance/BUILD-43.md"
   },
   "historicalGateway": {
     "verified": 95,
@@ -23,7 +23,7 @@
           "title": "Private HTTPS login, certificate fingerprint, TLS 1.2/1.3 and legacy rejection",
           "state": "verified",
           "next": "Maintain exact-image regression; actual Windows clients are separate gates.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53182436809"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53237479615"
         },
         {
           "id": "P01-02",
@@ -37,7 +37,7 @@
           "title": "Dual-NIC DHCP/static setup, rollback and cold-boot persistence",
           "state": "verified",
           "next": "Maintain both BIOS and UEFI regression.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034383"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53243130590"
         },
         {
           "id": "P01-04",
@@ -64,21 +64,21 @@
           "title": "Optical installation and slot/disk readback",
           "state": "verified",
           "next": "Keep BIOS and non-Secure-Boot UEFI evidence current.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53182436809"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53237479615"
         },
         {
           "id": "P02-02",
           "title": "Installer consent, nonblank disk refusal and cancellation",
           "state": "verified",
           "next": "Maintain eight exact-image safety cases.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034367"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53243130599"
         },
         {
           "id": "P02-03",
           "title": "Default VGA console, enrollment and keyboard/menu navigation",
           "state": "verified",
           "next": "Maintain both firmware paths and clean shutdown.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034391"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53243130597"
         },
         {
           "id": "P02-04",
@@ -119,7 +119,7 @@
           "title": "IPv4 default-deny, NAT and blacklist observe/block/restore packets",
           "state": "verified",
           "next": "Maintain independent endpoint receipts and exact-image regression.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034382"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53243130713"
         },
         {
           "id": "P03-02",
@@ -187,7 +187,7 @@
           "title": "Private source report import and persistence",
           "state": "verified",
           "next": "Maintain viewer/origin denial, conflict handling and cold-boot persistence.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034438"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53243130859"
         },
         {
           "id": "P05-02",
@@ -281,8 +281,8 @@
           "id": "P08-02",
           "title": "OpenVPN and IPsec",
           "state": "partial",
-          "next": "Exact IKE identity matching, credential preflight and VICI readiness passed 35-test source CI. Bounded regular-file IKE credential reads passed 37-test hosted source CI; not packaged or interoperably qualified. OpenVPN local key/certificate matching and expiry preflight added; all 39 hosted source regressions passed; installed-image test pending. Complete wizards, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53236917357"
+          "next": "Build 43 packages bounded credential reads, IKE identity matching/readiness and OpenVPN key/certificate/expiry preflight. Installed local certificate enrollment and repeat fingerprint passed both firmware paths. Complete routed credential failure/rollback, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53237479615"
         },
         {
           "id": "P08-03",
@@ -309,7 +309,7 @@
           "title": "Invalid update signature leaves installed slots unchanged",
           "state": "verified",
           "next": "Maintain negative update test; this does not establish positive signed upgrades.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53189034371"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53243130587"
         },
         {
           "id": "P09-02",
@@ -405,7 +405,7 @@
           "title": "Independent exact-image artifact re-download and trust comparison",
           "state": "verified",
           "next": "Maintain exact binary hash, embedded source verification and inherited trust.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53203302389"
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53243130610"
         },
         {
           "id": "P11-02",

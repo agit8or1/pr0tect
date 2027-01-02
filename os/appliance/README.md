@@ -10,7 +10,15 @@ A Windows 10 target client completed TLS 1.2 and received HTTP 200 headers, but 
 
 Build 41 limits the dedicated Linux IPv4 management listener's TCP MSS to 1,200 bytes before listen, permits only conntrack-related ICMP fragmentation-needed feedback matching an authorized TCP 8443 management flow, and retains existing management source scope, authentication, TLS, forwarding and update trust. This is not a global interface MTU change. [Routed namespace regression](https://github.com/agit8or1/pr0tect/actions/runs/53181824565) initial run failed on test-only nftables syntax; [corrected routed regression](https://github.com/agit8or1/pr0tect/actions/runs/53182010056) passed all 26 tests and verified both recovery mechanisms. [Build 41](BUILD-41.md) passed both installed firmware paths and the reduced-MTU routed test. Actual Windows desktop evidence remains required. Build 40 is unchanged. If diagnosing an existing deployment, use a small unauthenticated HTTPS request and DF pings from the client, or test on the same management LAN; never enter credentials while certificate verification is bypassed.
 
-## Latest qualified development ISO — Build 42
+## Latest standard-qualified development ISO — Build 43
+
+**[Download pr0tect-os-43.iso](https://github.com/agit8or1/pr0tect/actions/runs/53237479615/artifacts/18441448657)** · [SHA256SUMS-43](https://github.com/agit8or1/pr0tect/actions/runs/53237479615/artifacts/18440963941) · [Download index](../downloads/README.md)
+
+Size: 1,113,653,248 bytes. SHA-256: `161622c2ae34308a09f2d2fc00515b07ca3efb94b240fc09c6bb69609fbec157`. Exact source: [42df949](https://github.com/agit8or1/pr0tect/commit/42df94928d876ea822def7c9a490974253f99e47). All eight standard exact-image workflows passed. [Independent readback](https://github.com/agit8or1/pr0tect/actions/runs/53243130610) · [Publication workflow](https://github.com/agit8or1/pr0tect/actions/runs/53249058639). Original authenticated Actions artifacts expire April 2, 2027 UTC; permanent publication is not yet confirmed. Build 42 is the previous permanent public download. Unsigned installer for isolated blank lab disks only; no compatible signed update.
+
+[Exact source and test evidence](BUILD-43.md). Both BIOS and non-Secure-Boot UEFI passed installation, disk readback, authenticated TLS 1.2/1.3, desktop/mobile Chromium, routed HTTPS, dual-NIC lifecycle, firewall/NAT/blacklist, VGA, signature rejection, report lifecycle and disk safety. Build 43 includes VPN credential preflight hardening and local OpenVPN enrollment. Actual routed VPN credential failure/rollback, authenticated peer traffic, external interoperability and native Windows 10/11 desktop evidence remain open.
+
+## Build 42 — previous qualified development ISO
 
 **[Download pr0tect-os-42.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-42/pr0tect-os-42.iso)** · [SHA256SUMS-42](https://github.com/agit8or1/pr0tect/releases/download/os-build-42/SHA256SUMS-42) · [Permanent prerelease](https://github.com/agit8or1/pr0tect/releases/tag/os-build-42)
 
