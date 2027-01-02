@@ -188,10 +188,17 @@ def read_ike_key(path):
     """Read only a bounded regular credential file, without following links."""
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, 'rb') as handle:
-            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
                 raise ValueError('Invalid IKE credential file')
-            data = handle.read(65)
+            data = b''
+            while len(data) < 65:
+                chunk = os.read(fd, 65 - len(data))
+                if not chunk:
+                    break
+                data += chunk
+        finally:
+            os.close(fd)
     except FileNotFoundError:
         raise ValueError('Set IKE key on console 17') from None
     except OSError:
