@@ -343,7 +343,7 @@ jobs:
                           script=r'''
           set -euo pipefail
           mount -t tmpfs -o mode=0755 tmpfs /run
-          /usr/lib/ipsec/charon --debug-ike 1 --debug-knl 1 --debug-net 1 &
+          stdbuf -oL -eL /usr/lib/ipsec/charon --debug-ike 1 --debug-knl 1 --debug-net 1 &
           daemon=$!
           trap 'kill "$daemon" 2>/dev/null || true; wait "$daemon" || true' EXIT
           trap 'exit 143' TERM INT
@@ -355,7 +355,7 @@ jobs:
           test -S /var/run/charon.vici
           timeout 15 swanctl --load-all --file "$1"
           touch "$2"
-          timeout 25 swanctl --initiate --child link --timeout 20 || true
+          timeout 25 swanctl --initiate --ike peer --child link --timeout 20 || echo "initiate-status-$?"
           while kill -0 "$daemon" 2>/dev/null; do timeout 3 swanctl --list-sas || true; sleep 2; done
           exit 1
           '''
@@ -389,7 +389,7 @@ jobs:
                               'no shared key','authentication failed','auth_failed','no matching peer config',
                               'failed to establish','failed to install','unable to install','not supported',
                               'invalid syntax','no acceptable','no private key','no ike config','ts_unacceptable',
-                              'established, ikev2','installed, tunnel','child_sa','no response','giving up')
+                              'established, ikev2','installed, tunnel','initiate-status-', 'failed', 'error', 'timeout', 'unable', 'not found','no config','not established','not supported','no socket','no route','unreachable','no private','no matching','no peer','not available','rejected','invalid','not usable','not configured','cannot','no acceptable','loaded connection','loaded ike','installing trap','no trusted','no proposal','no key','no provider','no algorithm','unable to resolve','no local','initiating ike_sa','generating ike_sa_init','parsed ike_sa_init','no rng','no dh','no such','plugin','connecting','created','no ike','no socket implementation','no usable','no proposal found','no config named','failed to initiate','failed to create','not supported by kernel','could not','failed to load','unable to create','no proposal chosen','no shared','child_sa','no response','giving up')
                           print('Peer diagnostics:',[(m,diagnostic.count(m)) for m in markers if m in diagnostic],flush=True)
                           print('Appliance state:',info()['peerState'],flush=True)
                           raise AssertionError('Appliance did not observe authenticated IKEv2 and installed CHILD_SA')
