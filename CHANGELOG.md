@@ -2,6 +2,12 @@
 
 Development versions identify test builds. Production approval is still on hold.
 
+## 0.1.0-dev.18 · 2027-01-02
+
+- An unconfirmed update or restart now requires a read-only build status refresh before another selection. Report possible fallback and scheduled restart separately, with no automatic resubmission.
+- Suppress duplicate selection and restart requests once a managed restart is scheduled in the running dashboard process.
+- Existing package, dependency, saved-service and startup verification stay in place. Installation remains on hold.
+
 ## 0.1.0-dev.2 · 2026-12-16
 
 - Software updates distinguishes the running revision, the selected next-start revision and an unavailable launcher. An invalid rollback package no longer prevents dashboard access.

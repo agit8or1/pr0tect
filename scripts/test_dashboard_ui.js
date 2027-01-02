@@ -269,6 +269,17 @@ view=softwareView({state:'unavailable'},{restart:false,previous_unavailable:true
 assert.match(view,/Do not restart/);
 assert.match(view,/Previous package unavailable/);
 assert.doesNotMatch(view,/Review rollback|Check GitHub|Restart to switch builds/);
+assert.match(view,/Refresh build status/);
+view=softwareView({state:'staged',revision:'d'.repeat(40),launcher:'trial',version:'0.1.0-dev.2'},
+ {restart:true,restart_pending:true,ui_restart:true});
+assert.match(view,/Restart requested/);
+assert.match(view,/Refresh build status/);
+assert.doesNotMatch(view,/Restart now|Check GitHub/);
+view=softwareView({state:'running',revision:'a'.repeat(40),launcher:'run',version:'0.1.0-dev.2'},
+ {restart:false,restart_pending:false,previous_unavailable:false,
+ history:[{action:'different',at:'2027-01-02',revision:'a'.repeat(40),version:'0.1.0-dev.2'}]});
+assert.match(view,/last startup selected a different build/);
+assert.match(view,/Check GitHub/);
 
 context.window.fetch=()=>{throw Error('Unexpected network access')};
 for(const host of [null,{cpu:0,ram:0},{cpu:2,ram:4},{cpu:40,ram:128}]){

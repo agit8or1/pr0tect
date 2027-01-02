@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.1.0-dev.18",
+      "date": "2027-01-02",
+      "title": "Resolve uncertain software update outcomes",
+      "changes": [
+        "If a managed update or restart response is lost, refresh the running and next-start build status before another selection. The read-only refresh does not trigger a service restart.",
+        "Show scheduled restart and possible fallback explicitly, suppress duplicate restart and selection requests for the current dashboard process, and retain the existing package and startup verification."
+      ]
+    },
+    {
       "version": "0.1.0-dev.17",
       "date": "2027-01-01",
       "title": "Safe startup trials for managed rollback",

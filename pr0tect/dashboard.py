@@ -76,6 +76,7 @@ class Dashboard(LocalHTTP):
         self.updates = None
         self.software = None
         self.restart_service = None
+        self.restart_pending = False
         self.web = None
         self.service_plan = None
         self.community = None
@@ -253,12 +254,15 @@ class Dashboard(LocalHTTP):
         return sorted(items + assets(gateway.inventory), key=lambda x: x['expires'])
 
     def software_status(self):
-        return dict(self.software.status(), ui_restart=bool(self.restart_service and self.authorization))
+        return dict(self.software.status(), ui_restart=bool(self.restart_service and self.authorization),
+                    restart_pending=self.restart_pending)
 
     def schedule_restart(self):
         # Allow the control response to leave before the normal shutdown path
         # drains listeners. systemd's existing Restart=always starts the trial.
-        asyncio.get_running_loop().call_later(2, self.restart_service)
+        if not self.restart_pending:
+            asyncio.get_running_loop().call_later(2, self.restart_service)
+            self.restart_pending = True
 
     def snapshot(self):
         cert = self.gateway.tls.status()
@@ -326,6 +330,8 @@ class Dashboard(LocalHTTP):
                 if key is None:
                     raise Refused(403)
                 options['browser_session'] = key
+            if browser and self.restart_pending:
+                return 'application/json', json.dumps(dict(state='restarting', software=self.software_status())).encode()
             if operation == 'restart':
                 if not browser or self.software.lock.locked() or self.software.next_launch()['state'] != 'staged':
                     raise Refused(409)
@@ -343,9 +349,11 @@ class Dashboard(LocalHTTP):
                 result = await self.software.request(operation, code[0] if code else b'', **options)
             if 'software' in result:
                 result['software']['ui_restart'] = browser
+                result['software']['restart_pending'] = self.restart_pending
             if browser and operation in ('install', 'rollback') and result.get('state') == 'restart' and result.get('revision'):
                 self.schedule_restart()
                 result['state'] = 'restarting'
+                result['software'] = self.software_status()
             return 'application/json', json.dumps(result).encode()
         if self.updates and head.target in (b'/api/updates/preview', b'/api/updates/confirm', b'/api/updates/recovery'):
             if head.target.endswith(b'/preview'):

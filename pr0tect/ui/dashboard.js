@@ -430,15 +430,25 @@ function launchPanel(s){
   <b>${esc(next.version?'v'+next.version:'Unversioned')}</b><code>${esc(next.revision)}</code>
   <p>${next.launcher==='trial'?'Startup trial. The preceding launcher is selected until the candidate passes startup checks.':'Selected launcher metadata. Startup has not been verified by this status check.'}</p></div>`;
 }
+function softwareNotice(s){
+ const last=s.history?.[0];
+ if(last?.action==='different')
+  return '<p role="alert">The last startup selected a different build from the one staged. A trial may have fallen back. Verify the running revision and service status before retrying.</p>';
+ return '';
+}
 function softwarePage(){
  const s=data.software, r=softwareResult;
  const title=`<div class="titlebar"><div><h1>Software updates</h1><p>Standalone Linux preview · v${esc(appVersion)}</p></div></div>`;
  if(!s)return title+'<section class="surface"><h2>Installer required</h2><p>Run the installed preview as a regular user to manage builds. Source checkouts are read-only here.</p></section>';
  let panel='';
- if(!s.next_launch||s.next_launch.state==='unavailable'){
-  panel='<h2>Check the next-start build</h2><p>Do not restart until the launcher is available. Reload this page after correcting it. The running version is unchanged.</p>';
- }else if(r?.state==='restarting'){
-  panel='<h2>Restart requested</h2><p role="status">The dashboard and protected services may briefly disconnect. Wait about 30 seconds, then reload and sign in. Check the running revision and service status before sending traffic.</p>';
+ if(r?.state==='busy'){
+  panel='<p role="status">'+(r.operation==='status'?'Refreshing build status…':'Checking the selected build…')+'</p>';
+ }else if(r?.state==='unknown'){
+  panel='<h2>Update outcome unconfirmed</h2><p role="alert">'+esc(r.message)+'</p><p>Refresh the running and next-start status before another update or restart. This does not select a build or change services.</p>'+button('software:status','Refresh build status','primary');
+ }else if(!s.next_launch||s.next_launch.state==='unavailable'){
+  panel='<h2>Check the next-start build</h2><p>Do not restart until the launcher is available. The running version is unchanged.</p>'+button('software:status','Refresh build status','primary');
+ }else if(r?.state==='restarting'||s.restart_pending){
+  panel='<h2>Restart requested</h2><p role="status">The dashboard and protected services may briefly disconnect. Wait about 30 seconds, then reload and sign in. Check the running revision and service status before sending traffic.</p>'+button('software:status','Refresh build status');
  }else if(s.restart||r?.state==='restart'){
   if(s.ui_restart)panel='<h2>Restart to switch builds</h2><p>A verified change is staged. Restarting briefly interrupts protected services. If the new build fails its startup trial, the preceding build remains selected.</p>'+button('software:restart','Restart now','primary');
   else
@@ -450,19 +460,18 @@ function softwarePage(){
    ${data.managed?'<p>Saved indicator rules and paused services require a compatible build. Once a change is staged, adding services, pausing, resuming and selected rule edits wait until the next build starts. Mode changes and removal remain available. Check protection after restart.</p>':''}
    ${!s.ui_restart?(data.managed?'<p>Read the code with <code>sudo journalctl -u pr0tect -n 10 --no-pager</code></p>':'')+'<label>One-time terminal code <input type="password" autocomplete="off" id="buildCode" maxlength="12"></label>':''}
    <div class="actions">${button('software:cancel','Cancel')}${button('software:'+r.operation,r.operation==='install'?'Install update':'Confirm rollback','primary')}</div>`;
- }else if(r?.state==='busy'){
-  panel='<p role="status">Checking the selected build…</p>';
  }else{
-  panel=`<p role="status">${r?.state==='current'?'Installed files match the GitHub preview.':['error','limited'].includes(r?.state)?esc(r.message):''}</p>
+  panel=`<p role="status">${r?.state==='current'?'Installed files match the GitHub preview.':['error','limited','observed'].includes(r?.state)?esc(r.message):''}</p>
    <div class="actions">${button('software:check','Check GitHub','primary')}${s.rollback?button('software:previous','Review rollback · '+s.rollback.slice(0,10)):''}</div>`;
  }
  return title+button('versions','Version and revision history')+`<section class="surface softwarePanel"><h2>Installed software</h2>
- <div class="buildId"><small>Running build</small><b>v${esc(appVersion)}</b><code>${esc(s.current)}</code></div>
- ${launchPanel(s)}
+ <div class="buildId"><small>${r?.state==='unknown'?'Last reported running build':'Running build'}</small><b>v${esc(appVersion)}</b><code>${esc(s.current)}</code></div>
+ ${r?.state==='unknown'?'<p>Displayed launch metadata may be out of date.</p>':''}${launchPanel(s)}
+ ${softwareNotice(s)}
  ${s.previous_unavailable?'<p role="alert">Previous package unavailable. Rollback cannot be selected.</p>':''}
  <p>agit8or1/pr0tect · ${esc(s.channel)}</p>
  <p>Manual updates trust this development branch. These builds have no independent release signature. New dependencies require a fresh installer.</p></section>
- <section class="surface softwarePanel">${panel}</section>`;
+ <section class="surface softwarePanel">${r?.state==='observed'&&(s.restart_pending||s.restart||s.next_launch?.state==='unavailable')?'<p role="status">'+esc(r.message)+'</p>':''}${panel}</section>`;
 }
 async function softwareAction(key){
  if(!live||softwareResult?.state==='busy')return;
@@ -474,23 +483,34 @@ async function softwareAction(key){
   if(!/^[0-9a-f]{12}$/.test(code||''))return toast(data.software?.ui_restart?'Review expired. Check GitHub again.':'Enter the 12-character code from the terminal.');
   headers['X-Pr0tect-Code']=code;
  }
- softwareResult={state:'busy'};render();
+ const statusOnly=key==='status';
+ const mayChange=['install','rollback','restart'].includes(key);
+ softwareResult={state:'busy',operation:key};render();
  try{
-  const res=await fetch('/api/software/'+key,{method:'POST',headers,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(150000)});
+  const url=statusOnly?'/api/state':'/api/software/'+key;
+  const res=await fetch(url,{method:statusOnly?'GET':'POST',headers,credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(statusOnly?10000:150000)});
   if(res.ok){
-   softwareResult=await res.json();
+   const result=await res.json();
+   if(statusOnly){
+    if(!result.software||!['running','staged','unavailable'].includes(result.software.next_launch?.state)
+      ||!/^[a-f0-9]{40}$/.test(result.software.current||''))throw Error('Build status unavailable');
+    softwareResult={state:'observed',software:result.software,message:'Build status refreshed. This observation does not prove the outcome of the earlier request.'};
+   }else{
+    if(!result||typeof result.state!=='string')throw Error('Update response unavailable');
+    softwareResult=result;
+   }
    if(softwareResult.software)data.software=softwareResult.software;
    if(data.software&&softwareResult.history){
     data.software.history=softwareResult.history;
     data.software.history_error=softwareResult.history_error;
    }
   }
-  else softwareResult={state:'error',message:({
+  else softwareResult={state:mayChange||statusOnly?'unknown':'error',message:({
    401:'Session expired. Reload and sign in again.',
    403:'Access denied. Reload the dashboard and check the admin security policy.',
    429:'Too many requests. Wait one minute and retry.'
-  })[res.status]||'Update service returned HTTP '+res.status+'. Reload and check the running build.'};
- }catch{softwareResult={state:'error',message:'Lost contact with the dashboard. Reload to confirm the running build.'};}
+  })[res.status]||'Update service returned HTTP '+res.status+'. The request outcome is not confirmed.'};
+ }catch{softwareResult={state:mayChange||statusOnly?'unknown':'error',message:statusOnly?'Build status is unavailable. Check connectivity and retry.':'Lost contact with the dashboard. The request outcome is not confirmed.'};}
  if(page==='software')render();
 }
 function action(value){

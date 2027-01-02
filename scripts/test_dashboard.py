@@ -201,3 +201,30 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         self.app.software.next_launch.return_value = {'state': 'staged'}
         self.assertEqual((await self.call('/api/software/restart', 'POST', headers))[0], 200)
         self.app.schedule_restart.assert_called_once()
+
+    async def test_restart_pending_is_read_only_and_does_not_repeat_selector(self):
+        from unittest.mock import AsyncMock, Mock
+        from pr0tect.management import COOKIE
+        stopped = asyncio.Event()
+        self.app.authorization = Mock(guard=AsyncMock(return_value=None))
+        self.app.restart_service = Mock(side_effect=stopped.set)
+        self.app.software = Mock()
+        self.app.software.lock.locked.return_value = False
+        self.app.software.next_launch.return_value = {'state': 'staged'}
+        self.app.software.status.return_value = dict(
+            current='a'*40, next_launch={'state':'staged','revision':'b'*40}, restart=True)
+        self.app.software.request = AsyncMock()
+        headers = dict(self.auth, Cookie=COOKIE+'=fixture')
+        status, _, raw = await self.call('/api/software/restart', 'POST', headers)
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(raw)['software']['restart_pending'])
+        for action in ('restart','check','install','rollback'):
+            status, _, raw = await self.call('/api/software/'+action, 'POST', headers)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(raw)['state'], 'restarting')
+        status, _, raw = await self.call('/api/state', headers=headers)
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(raw)['software']['restart_pending'])
+        self.app.software.request.assert_not_awaited()
+        await asyncio.wait_for(stopped.wait(), 4)
+        self.app.restart_service.assert_called_once()
