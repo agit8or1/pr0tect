@@ -2,9 +2,9 @@
 
 As of 2027-01-02 · standalone appliance · RC1 remains on hold.
 
-**10/53 task groups verified** · 23 in progress · 16 open · 4 blocked
+**11/53 task groups verified** · 23 in progress · 16 open · 3 blocked
 
-`█░░░░░░░░░` 18% verified by group count.
+`██░░░░░░░░` 20% verified by group count.
 
 **0/11 RC1 phases closed.** Build 43: [8/8 exact-image qualification checks passed](appliance/BUILD-43.md).
 
@@ -26,14 +26,13 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 | P08 VPN, accounts and certificates | 0/4 | `░░░░░░░░░░` | 3 | 1 | 0 |
 | P09 Updates, backup, failsafe and OS hardening | 1/7 | `█░░░░░░░░░` | 4 | 1 | 1 |
 | P10 Gateway protection and optional integration | 0/5 | `░░░░░░░░░░` | 1 | 4 | 0 |
-| P11 Availability and release qualification | 2/7 | `██░░░░░░░░` | 1 | 2 | 2 |
+| P11 Availability and release qualification | 3/7 | `████░░░░░░` | 1 | 2 | 1 |
 
 ## Current blockers
 
 - **P01-02 Windows 10/11 Schannel, Edge and Chrome from permitted routed networks:** Build 41 passed actual BIOS/UEFI authenticated HTTPS on a 1,400-byte routed TAP path with upstream PMTU feedback suppressed. Native Windows 10/11 desktop browser verification remains pending. [Evidence / scope](https://github.com/agit8or1/pr0tect/actions/runs/53182436809)
 - **P09-03 Signing continuity and authenticated upgrade/rollback:** Owner-controlled signing authority, compatible signed .p0u, positive GitHub/local A/B upgrade, retained settings/MFA and rollback. Build 42 rejects invalid signatures. Original signer unavailable. A new owner key only supports a separately provisioned trust cohort. [Evidence / scope](RC1.md)
 - **P11-04 Physical hardware, Secure Boot and independent review:** Physical test systems, signed boot qualification, independent security assessor and artifact provenance; no self-approval. [Evidence / scope](RC1.md)
-- **P11-06 Public front-page download and tracker:** Main now displays Build 41 via merged PR #28, while Build 43 is permanently published and indexed on development. Main still needs a reviewed current download link; PR #26 is closed unmerged and exact historical disposition PR #27 remains draft. Do not self-approve or bypass required checks. [Evidence / scope](https://github.com/agit8or1/pr0tect/pull/28)
 
 ## Complete task list
 
@@ -142,7 +141,7 @@ The earlier gateway application had [95/103 historical acceptance criteria verif
 | P11-03 Performance, soak and interoperability | Not complete | Dedicated multi-NIC throughput/latency, IDS/QoS/IPv6, sustained load, ISP failover, storage exhaustion and interop evidence. | [Link](RC1.md) |
 | P11-04 Physical hardware, Secure Boot and independent review | Blocked | Physical test systems, signed boot qualification, independent security assessor and artifact provenance; no self-approval. | [Link](RC1.md) |
 | P11-05 Permanent latest development ISO publication | Verified | Build 43 permanent public prerelease and both asset digests verified; maintain the latest download index for every subsequent qualified ISO. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53249058639) |
-| P11-06 Public front-page download and tracker | Blocked | Main now displays Build 41 via merged PR #28, while Build 43 is permanently published and indexed on development. Main still needs a reviewed current download link; PR #26 is closed unmerged and exact historical disposition PR #27 remains draft. Do not self-approve or bypass required checks. | [Link](https://github.com/agit8or1/pr0tect/pull/28) |
+| P11-06 Public front-page download and tracker | Verified | Main now displays Build 43 as primary development ISO; PR #29 merged after five successful CI workflows, and the default-branch README, download index and manifest were read back. Maintain current links and tracker for future verified releases. Independent historical disposition PR #27 remains separate and draft. | [Link](https://github.com/agit8or1/pr0tect/actions/runs/53297087537) |
 | P11-07 Final RC1 and release acceptance | Not complete | All 11 phases and exit gates, two verified builds, production signing, support/recovery docs, maintainer approval and user installation authorization. | [Link](RC1.md) |
 
 ## Maintenance
