@@ -178,6 +178,48 @@ class IKEKeyEnrollment(unittest.TestCase):
             self.assertEqual(key.read_text(), old)
             self.assertEqual(list(key.parent.iterdir()), [key])
 
+class IKEKeyRead(unittest.TestCase):
+    def test_bounded_regular_file_and_exact_encoding(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            key = Path(directory) / 'ike.hex'
+            valid = b'aB' * 32
+            key.write_bytes(valid)
+            self.assertEqual(tunnels.read_ike_key(key), valid.decode('ascii'))
+            for data in (b'', b'a' * 63, b'a' * 65, b'a' * 100000,
+                         bytes([255]) * 64, b'a' * 64 + b'\n'):
+                with self.subTest(length=len(data)):
+                    key.write_bytes(data)
+                    with self.assertRaisesRegex(ValueError, 'Invalid IKE credential'):
+                        tunnels.read_ike_key(key)
+
+    def test_missing_symlink_fifo_and_directory_rejected(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import os
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            key = root / 'ike.hex'
+            target = root / 'other'
+            target.write_bytes(b'a' * 64)
+            with self.assertRaisesRegex(ValueError, 'Set IKE key'):
+                tunnels.read_ike_key(key)
+            key.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, 'Cannot read IKE credential'):
+                tunnels.read_ike_key(key)
+            key.unlink()
+            os.mkfifo(key)
+            with self.assertRaisesRegex(ValueError, 'Invalid IKE credential file'):
+                tunnels.read_ike_key(key)
+            key.unlink()
+            key.mkdir()
+            with self.assertRaisesRegex(ValueError, 'Invalid IKE credential file'):
+                tunnels.read_ike_key(key)
+
+
 class TunnelStartup(unittest.TestCase):
     def test_all_credentials_checked_before_mutations(self):
         from pathlib import Path

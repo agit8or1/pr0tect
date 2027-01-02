@@ -3,6 +3,7 @@ import ipaddress as ip
 from pathlib import Path
 import os
 import re
+import stat
 import subprocess as sp
 import tempfile
 import time
@@ -183,6 +184,23 @@ def wait_ike_ready(process, socket_path=Path('/var/run/charon.vici'), attempts=1
     raise ValueError('IKE control socket did not become ready')
 
 
+def read_ike_key(path):
+    """Read only a bounded regular credential file, without following links."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'rb') as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                raise ValueError('Invalid IKE credential file')
+            data = handle.read(65)
+    except FileNotFoundError:
+        raise ValueError('Set IKE key on console 17') from None
+    except OSError:
+        raise ValueError('Cannot read IKE credential file') from None
+    if not re.fullmatch(b'[0-9a-fA-F]{64}', data):
+        raise ValueError('Invalid IKE credential')
+    return data.decode('ascii')
+
+
 def start(c):
     local=str(ip.IPv4Interface(c['wanIP']).ip)
     a=c.get('advanced',{})
@@ -192,11 +210,7 @@ def start(c):
         raise ValueError('Create OpenVPN certificate on console 17')
     secret=None
     if 'ipsec' in a:
-        if not PSK.is_file():
-            raise ValueError('Set IKE key on console 17')
-        secret=PSK.read_text(encoding='ascii')
-        if not re.fullmatch('[0-9a-fA-F]{64}',secret):
-            raise ValueError('Invalid IKE credential')
+        secret=read_ike_key(PSK)
     if 'openvpn' in a:
         PROCS['openvpn']=sp.Popen(ovpn(a['openvpn'],local),stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL)
     if 'ipsec' in a:

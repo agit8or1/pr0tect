@@ -281,8 +281,8 @@
           "id": "P08-02",
           "title": "OpenVPN and IPsec",
           "state": "partial",
-          "next": "Credential preflight and bounded VICI readiness passed 34-test source CI; exact local and remote IKE identity matching added in source, pending hosted regression. Complete wizards, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53217353463"
+          "next": "Exact IKE identity matching, credential preflight and VICI readiness passed 35-test source CI. Bounded regular-file IKE credential reads added; local isolated read checks passed, hosted regression pending. Complete wizards, real interoperable clients, site/remote tunnels, pools, routing, status/history, failure and revocation acceptance.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53224100096"
         },
         {
           "id": "P08-03",
