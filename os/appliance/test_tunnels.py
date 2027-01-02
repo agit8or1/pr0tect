@@ -258,7 +258,7 @@ class TunnelStartup(unittest.TestCase):
         sock=Mock()
         child.poll.return_value=None
         sock.is_socket.side_effect=[False,True]
-        with patch.object(tunnels.time,'sleep') as sleep:
+        with patch.object(tunnels.time,'sleep') as sleep, patch.object(tunnels,'ike_listener',return_value=True):
             tunnels.wait_ike_ready(child,sock,attempts=2)
             sleep.assert_called_once_with(.05)
 
@@ -276,6 +276,21 @@ class TunnelStartup(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'did not become ready'):
                 tunnels.wait_ike_ready(child,sock,attempts=3)
             self.assertEqual(sleep.call_count,3)
+
+    def test_live_vici_listener_and_stale_inode(self):
+        import os, socket, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as root:
+            path=Path(root)/'charon.vici'
+            self.assertFalse(tunnels.ike_listener(path, os.getpid()))
+            with socket.socket(socket.AF_UNIX) as listener:
+                listener.bind(str(path))
+                self.assertFalse(tunnels.ike_listener(path, os.getpid()))
+                listener.listen(4)
+                self.assertFalse(tunnels.ike_listener(path, os.getpid()+1))
+                self.assertTrue(tunnels.ike_listener(path, os.getpid()))
+            self.assertTrue(path.is_socket())
+            self.assertFalse(tunnels.ike_listener(path, os.getpid()))
 
 class OpenVPNCredentialPreflight(unittest.TestCase):
     def test_real_openssl_keypair_and_malformed_credentials(self):

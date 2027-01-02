@@ -4,6 +4,8 @@ from pathlib import Path
 import os
 import re
 import stat
+import socket
+import struct
 import subprocess as sp
 import tempfile
 import time
@@ -173,12 +175,24 @@ def load_ike_config(profile, local, secret, runtime_dir='/run'):
             path.unlink(missing_ok=True)
 
 
+def ike_listener(path, pid):
+    """A stale socket inode may survive daemon shutdown on reapply."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            probe.settimeout(.1)
+            probe.connect(os.fspath(path))
+            credentials = probe.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize('3i'))
+            return struct.unpack('3i', credentials)[0] == pid
+    except (FileNotFoundError, ConnectionRefusedError, TimeoutError, BlockingIOError):
+        return False
+
+
 def wait_ike_ready(process, socket_path=Path('/var/run/charon.vici'), attempts=100):
     """Require a live child and a real VICI socket within the startup budget."""
     for _ in range(attempts):
         if process.poll() is not None:
             raise ValueError('IKE daemon exited before readiness')
-        if socket_path.is_socket():
+        if socket_path.is_socket() and ike_listener(socket_path, process.pid):
             return
         time.sleep(.05)
     raise ValueError('IKE control socket did not become ready')
