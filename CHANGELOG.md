@@ -1,5 +1,10 @@
 # Changelog
 
+## Build 44 development candidate — 2027-01-02
+
+- Boot-time XFRM module loading uses the fixed packaged dependency closure with bounded decompression and a private temporary file; module lockdown and firewall defaults remain unchanged.
+- Verify real XFRM link creation and removal before declaring the capability. Four local dependency-loader regression tests passed; [installed candidate qualification](https://github.com/agit8or1/pr0tect/actions/runs/53297613670) is pending. Build 43 remains the primary verified development ISO, and IPsec is not yet qualified.
+
 ## Unreleased — appliance source after Build 42 candidate
 
 - Validate the enrolled OpenVPN certificate and local key pair using OpenSSL public-key comparison and certificate expiry preflight before starting VPN processes or creating tunnel interfaces. Reject missing, symlinked, malformed or mismatched credentials with a generic operator recovery message. Add real ephemeral key-pair tests and an isolated expiry-failure/no-mutation regression. Existing dependencies only; three bounded local OpenSSL commands per OpenVPN apply. [39 hosted source regressions passed](https://github.com/agit8or1/pr0tect/actions/runs/53236917357), including both added tests; installed interoperability pending; no existing enrolled credential or update trust changed. Not included in Build 42.
