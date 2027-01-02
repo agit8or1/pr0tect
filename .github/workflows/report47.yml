@@ -1,0 +1,57 @@
+name: Build 47 installed source report lifecycle
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/report47.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  report:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install isolated VM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf python3-pexpect
+      - name: Download and verify the exact candidate ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/report47"
+          cd "$RUNNER_TEMP/report47"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18470825318/zip" > download
+          python3 - <<'PY'
+          import shutil,zipfile
+          from pathlib import Path
+          if zipfile.is_zipfile('download'):
+              with zipfile.ZipFile('download') as z:
+                  assert z.namelist()==['pr0tect-os-47.iso']
+                  assert z.infolist()[0].file_size==1112997888
+                  with z.open('pr0tect-os-47.iso') as src,open('pr0tect-os-47.iso','xb') as out:
+                      shutil.copyfileobj(src,out)
+              Path('download').unlink()
+          else:
+              shutil.move('download','pr0tect-os-47.iso')
+          assert Path('pr0tect-os-47.iso').stat().st_size==1112997888
+          PY
+          echo 'f26575e76324fe74e25b91640cd775254a8ae65654e2a092eb29761072d2227b  pr0tect-os-47.iso' | sha256sum -c -
+      - name: Verify installed report import, viewer denial and cold-boot persistence
+        env:
+          MODE: ${{ matrix.firmware }}
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -m py_compile os/appliance/installed_report47.py
+          cd "$RUNNER_TEMP/report47"
+          /usr/bin/python3 "$GITHUB_WORKSPACE/os/appliance/installed_report47.py" --mode "$MODE" --iso pr0tect-os-47.iso --sha f26575e76324fe74e25b91640cd775254a8ae65654e2a092eb29761072d2227b --firmware-dir /usr/share/qemu --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd --workdir vm --port 18443

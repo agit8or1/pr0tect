@@ -1,0 +1,444 @@
+name: Build 47 isolated IPsec fixed-peer traffic
+on:
+  push:
+    branches: [dev/rc1-operator-experience-33]
+    paths: [.github/workflows/ipsec47.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  traffic:
+    if: github.repository == 'agit8or1/pr0tect' && github.ref == 'refs/heads/dev/rc1-operator-experience-33'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - name: Install isolated VM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 seabios ovmf python3-pexpect iproute2 util-linux xorriso mtools strongswan-charon strongswan-swanctl libstrongswan-standard-plugins iputils-ping
+          if pgrep -x charon >/dev/null; then echo 'Unexpected host IKE daemon; refusing lab'; exit 1; fi
+      - name: Download and verify exact Build 47 media
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/ipsec47"
+          cd "$RUNNER_TEMP/ipsec47"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18470825318/zip" > download
+          python3 - <<'PY'
+          import shutil,zipfile
+          from pathlib import Path
+          if zipfile.is_zipfile('download'):
+              with zipfile.ZipFile('download') as z:
+                  assert z.namelist()==['pr0tect-os-47.iso']
+                  assert z.infolist()[0].file_size==1112997888
+                  with z.open('pr0tect-os-47.iso') as src,open('pr0tect-os-47.iso','xb') as out:
+                      shutil.copyfileobj(src,out)
+              Path('download').unlink()
+          else:
+              shutil.move('download','pr0tect-os-47.iso')
+          assert Path('pr0tect-os-47.iso').stat().st_size==1112997888
+          PY
+          echo 'f26575e76324fe74e25b91640cd775254a8ae65654e2a092eb29761072d2227b  pr0tect-os-47.iso' | sha256sum -c -
+      - name: Inspect exact installed kernel and XFRM module inventory
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ipsec47"
+          mkdir -m 700 inspection
+          cd inspection
+          xorriso -osirrox on -indev ../pr0tect-os-47.iso -extract /boot/disk.gz disk.gz
+          gzip -dc disk.gz | dd of=disk.raw bs=1M conv=sparse status=none
+          mcopy -i disk.raw@@1048576 ::/A/initrd initrd
+          python3 - <<'PY'
+          import gzip, re
+          wanted = re.compile(r'(^|/)(xfrm[-_](interface|user|algo)|esp4|ah4|gcm|ghash[-_]generic|seqiv)(\.ko(?:\.(?:xz|zst|gz))?)?$')
+          found = []
+          indexes = {}
+          with gzip.open('initrd', 'rb') as f:
+              while True:
+                  h = f.read(110)
+                  assert len(h) == 110 and h[:6] == b'070701', 'Invalid newc header'
+                  n, size = int(h[94:102], 16), int(h[54:62], 16)
+                  assert 1 <= n <= 4096
+                  raw = f.read(n)
+                  assert len(raw) == n and raw[-1:] == b'\0'
+                  name = raw[:-1].decode().removeprefix('./')
+                  f.read(-(110+n)%4)
+                  data = f.read(size)
+                  assert len(data) == size
+                  f.read(-size%4)
+                  if name == 'TRAILER!!!':
+                      break
+                  if wanted.search(name) or (name.startswith('modules/') and 'xfrm' in name):
+                      found.append(name)
+                  if name.endswith(('/modules.dep', '/modules.builtin', '/modules.alias')):
+                      indexes[name] = data.decode(errors='replace')
+                  if name in ('init', 'hardware-init.sh'):
+                      print('Boot module-loading statements:', name)
+                      for line in data.decode(errors='replace').splitlines():
+                          if any(t in line for t in ('modprobe', 'insmod', 'modules_disabled', 'xfrm', 'hardware-init')):
+                              print(line)
+          print('Packaged XFRM/crypto module paths:', *sorted(found), sep='\n')
+          for name, data in sorted(indexes.items()):
+              print('Relevant index entries:', name)
+              for line in data.splitlines():
+                  if re.search(r'xfrm[-_](interface|user|algo)|(?:/|alias )esp4(?:[. _]|$)|rtnl-link-xfrm', line):
+                      print(line)
+          print('Inventory only; module files do not prove successful loading.')
+          PY
+          cd ..
+          rm -rf inspection
+      - name: Verify authenticated IKEv2 traffic, policy and wrong-key rejection
+        env:
+          MODE: ${{ matrix.firmware }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ipsec47"
+          cleanup() {
+            for ns in p0isp p0client; do
+              for pid in $(sudo ip netns pids "$ns" 2>/dev/null); do sudo kill "$pid" 2>/dev/null || true; done
+              sudo ip netns del "$ns" 2>/dev/null || true
+            done
+            for dev in p0wan p0lan p0bridgew p0bridgel; do sudo ip link del "$dev" 2>/dev/null || true; done
+          }
+          trap cleanup EXIT
+          # Each bridge has exactly one isolated endpoint and one unprivileged guest tap. No physical interfaces or host IPs.
+          segment() {
+            local ns="$1" br="$2" tap="$3" peer="$4" endpoint="$5" addr="$6"
+            sudo ip netns add "$ns"
+            sudo ip link add "$br" type bridge
+            sudo ip tuntap add dev "$tap" mode tap user "$(id -un)"
+            sudo ip link add "$peer" type veth peer name "$endpoint" netns "$ns"
+            sudo ip link set "$peer" master "$br"
+            sudo ip link set "$tap" master "$br"
+            sudo ip link set "$br" up
+            sudo ip link set "$peer" up
+            sudo ip link set "$tap" up
+            sudo ip -n "$ns" link set lo up
+            sudo ip -n "$ns" addr add "$addr" dev "$endpoint"
+            sudo ip -n "$ns" link set "$endpoint" up
+          }
+          segment p0isp p0bridgew p0wan p0hostw p0provider 10.203.36.2/24
+          segment p0client p0bridgel p0lan p0hostl p0endpoint 192.168.10.2/24
+          sudo ip -n p0client route add 10.203.36.0/24 via 192.168.10.1
+          test -z "$(sudo ip -n p0isp route show default)"
+          test -z "$(sudo ip -n p0client route show default)"
+          sudo ip -n p0client route add 172.18.1.0/30 via 192.168.10.1
+          /usr/bin/python3 - <<'PY'
+          """IKEv2 peer data-plane test through an exact installed appliance and isolated endpoint namespaces."""
+          import copy, hashlib, json, os, pexpect, re, secrets, shutil, subprocess as sp, time
+          from pathlib import Path
+          from urllib.parse import urlencode
+          
+          mode=os.environ['MODE']
+          assert mode in ('bios','uefi')
+          iso=Path('pr0tect-os-47.iso').resolve()
+          with iso.open('rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest()=='f26575e76324fe74e25b91640cd775254a8ae65654e2a092eb29761072d2227b'
+          work=Path('vm').resolve();work.mkdir(mode=0o700)
+          disk=work/'fresh.raw'
+          with disk.open('xb') as f:f.truncate(2*1024**3)
+          pw=secrets.token_urlsafe(24)
+          shared_key=secrets.token_hex(32)
+          # The independent peer has no default route or physical links.
+          sp.run(['sudo','ip','-n','p0isp','link','add','ipsec9','type','xfrm','if_id','31'],check=True)
+          sp.run(['sudo','ip','-n','p0isp','addr','add','172.18.1.2/30','dev','ipsec9'],check=True)
+          sp.run(['sudo','ip','-n','p0isp','link','set','ipsec9','up'],check=True)
+          sp.run(['sudo','ip','-n','p0isp','route','add','192.168.10.0/24','dev','ipsec9'],check=True)
+          wanmac='52:54:00:36:00:01';lanmac='52:54:00:36:00:02'
+          opts=['-machine',('q35' if mode=='uefi' else 'pc')+',accel=tcg','-cpu','max','-m','2048','-smp','2','-display','none','-serial','stdio','-monitor','none','-drive',f'if=virtio,format=raw,file={disk}','-no-reboot','-L','/usr/share/qemu',
+                '-netdev','tap,id=wan,ifname=p0wan,script=no,downscript=no','-device',f'virtio-net-pci,netdev=wan,mac={wanmac},romfile=',
+                '-netdev','tap,id=lan,ifname=p0lan,script=no,downscript=no','-device',f'e1000,netdev=lan,mac={lanmac},romfile=']
+          if mode=='uefi':
+              shutil.copyfile('/usr/share/OVMF/OVMF_VARS_4M.fd',work/'vars.fd')
+              opts+=['-drive','if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd','-drive',f'if=pflash,format=raw,file={work/"vars.fd"}']
+          def ns(name):
+              return ['sudo','ip','netns','exec',name,'setpriv','--reuid',str(os.getuid()),'--regid',str(os.getgid()),'--clear-groups','/usr/bin/python3']
+          server_code = """
+          import socket,sys
+          from pathlib import Path
+          root=Path(sys.argv[1])
+          with socket.socket() as listener:
+              listener.bind(('192.168.10.2',8100))
+              listener.listen(10)
+              listener.settimeout(600)
+              (root/'ready').touch()
+              while True:
+                  conn,peer=listener.accept()
+                  with conn:
+                      conn.settimeout(2)
+                      data=conn.recv(128)
+                      if data:
+                          with (root/'receipts').open('a') as f: f.write(peer[0]+' '+data.decode('ascii')+'\\n')
+                          conn.sendall(peer[0].encode()+b'|'+data)
+          """
+          probe_code = """
+          import socket,sys
+          try:
+              with socket.create_connection(('192.168.10.2',8100),timeout=3) as s:
+                  s.settimeout(3)
+                  s.sendall(sys.argv[1].encode('ascii'))
+                  print(s.recv(128).decode('ascii'))
+          except (OSError,TimeoutError):
+              sys.exit(2)
+          """
+          http_code = """
+          import hashlib,http.client,json,ssl,sys
+          q=json.load(sys.stdin)
+          conn=http.client.HTTPSConnection('192.168.10.1',8443,context=ssl._create_unverified_context(),timeout=35)
+          conn.connect()
+          assert hashlib.sha256(conn.sock.getpeercert(binary_form=True)).hexdigest()==q['fingerprint']
+          conn.request(q['method'],q['path'],q.get('body'),q['headers'])
+          r=conn.getresponse()
+          print(json.dumps([r.status,dict(r.getheaders()),r.read().decode()]))
+          conn.close()
+          """
+          def probe(allowed):
+              token=secrets.token_hex(12)
+              result=sp.run(ns('p0isp')+['-c',probe_code,token],capture_output=True,text=True,timeout=10)
+              hits=[s for s in (work/'receipts').read_text().splitlines() if s.endswith(' '+token)] if (work/'receipts').exists() else []
+              if allowed:
+                  assert result.returncode==0 and result.stdout.strip()=='172.18.1.2|'+token and hits==['172.18.1.2 '+token],(result.returncode,hits)
+              else:
+                  assert result.returncode==2 and not hits,(result.returncode,hits)
+          def request(method,path,body=None,extra=None):
+              headers={'Host':'192.168.10.1:8443'}
+              headers.update(extra or {})
+              result=sp.run(ns('p0client')+['-c',http_code],input=json.dumps(dict(method=method,path=path,body=body,headers=headers,fingerprint=fingerprint)),text=True,capture_output=True,timeout=45)
+              assert result.returncode==0,'Private HTTPS transport failed'
+              return json.loads(result.stdout)
+          def shutdown(v):
+              send('Select option: ','4');send('Power off this appliance [y/N]: ','y')
+              send('Press Enter to power off','');v.expect(pexpect.EOF,timeout=60)
+          for install in (True,False):
+              with pexpect.spawn('qemu-system-x86_64',opts+(['-cdrom',str(iso),'-boot','d'] if install else []),encoding='utf-8',codec_errors='replace',timeout=360) as v:
+                  def send(q,value):v.expect_exact(q);v.sendline(value)
+                  v.expect_exact('serial 115200');v.send('\x1b[B\r')
+                  if install:
+                      send('Proceed with installation? [y/N]: ','y')
+                      v.expect_exact('Installation verified')
+                      send('Press Enter to power off','')
+                      v.expect(pexpect.EOF,timeout=60)
+                      print('PASS',mode,'optical install and disk readback',flush=True)
+                      continue
+                  v.expect_exact('build 47 | slot A | stable A')
+                  # Only pre-credential boot diagnostics; never log the interactive transcript.
+                  for line in v.before.splitlines():
+                      if re.search(r'Module unavailable|xfrm|Unknown symbol|module verification|invalid module', line, re.I):
+                          print('BOOT MODULE DIAGNOSTIC:', line[:500], flush=True)
+                  send('New password: ',pw);send('Confirm password: ',pw)
+                  send('pr0tect login: ','admin');send('Password: ',pw)
+                  send('Select option: ','17')
+                  send('1 OpenVPN certificate and fingerprint   2 Set IPsec key   Enter Back: ','2')
+                  send('Paste a random 32-byte key as 64 hex digits: ',shared_key)
+                  send('Repeat key: ',shared_key)
+                  send('Replace IKE key on next network apply or reboot? [y/N] ','y')
+                  send('Select option: ','9')
+                  v.expect_exact('WAN / upstream adapter');v.expect_exact(': ');v.sendline(wanmac)
+                  v.expect_exact('LAN / private adapter');v.expect_exact(': ');v.sendline(lanmac)
+                  v.expect(r'WAN mode \[1\] \(q to cancel\): ');v.sendline('2')
+                  send('WAN IPv4 address or CIDR: ','10.203.36.20/24')
+                  send('WAN gateway: ','10.203.36.2')
+                  v.expect_exact('LAN IPv4 address or CIDR: ');v.expect_exact('] ');v.sendline('192.168.10.1/24')
+                  send('Enable private LAN DHCP server? [y/N]: ','n')
+                  send('Apply this configuration for a 120-second trial [y/N]: ','y')
+                  v.expect_exact('Active WAN: 10.203.36.20/24');v.expect_exact('Active LAN: 192.168.10.1/24')
+                  send('Keep this configuration before the trial expires [y/N]: ','y')
+                  v.expect_exact('Configuration saved.')
+                  send('Press Enter to return to the menu: ','')
+                  server=sp.Popen(ns('p0client')+['-c',server_code,str(work)],stdout=sp.DEVNULL,stderr=sp.DEVNULL)
+                  try:
+                      for _ in range(50):
+                          if (work/'ready').exists():break
+                          assert server.poll() is None
+                          time.sleep(.1)
+                      assert (work/'ready').exists()
+                      # Confirm the independent destination is reachable on its own segment.
+                      benign=sp.run(ns('p0client')+['-c',probe_code,'selfcheck'],capture_output=True,text=True,timeout=10)
+                      assert benign.returncode==0 and benign.stdout.strip()=='192.168.10.2|selfcheck'
+                      send('Select option: ','3')
+                      v.expect(r'sha256 Fingerprint=((?:[0-9A-F]{2}:){31}[0-9A-F]{2})')
+                      fingerprint=v.match.group(1).replace(':','').lower()
+                      v.expect_exact('https://192.168.10.1:8443/')
+                      status,h,html=request('GET','/')
+                      assert status==200 and 'Sign in to management' in html
+                      csrf=re.search(r'name="csrf" value="([0-9a-f]+)"',html)[1]
+                      status,h,_=request('POST','/login',urlencode(dict(username='admin',password=pw,csrf=csrf)),{'Origin':'https://192.168.10.1:8443','Content-Type':'application/x-www-form-urlencoded'})
+                      assert status==303
+                      cookie=h['Set-Cookie'].split(';')[0]
+                      status,h,html=request('GET','/',extra={'Cookie':cookie})
+                      assert status==200 and 'Development build 47' in html
+                      token=re.search(r"'X-Token':'([a-f0-9]{48})'",html)[1]
+                      headers={'Cookie':cookie,'Origin':'https://192.168.10.1:8443','X-Token':token,'Content-Type':'application/json'}
+                      def rpc(op,**kw):
+                          status,_,data=request('POST','/api',json.dumps(dict(op=op,**kw)),headers)
+                          result=json.loads(data)
+                          assert status==200 and 'error' not in result,(op,status,result.get('error'))
+                          return result
+                      state=rpc('state')
+                      c=copy.deepcopy(state['config'])
+                      assert c['rules']==[] and c['nat'] is True and state['forward']
+                      assert not state['remaining']
+                      def configure(config, baseline):
+                          rpc('preview',revision=baseline['revision'],config=config)
+                          trial=rpc('apply',revision=baseline['revision'],config=config)
+                          assert trial['remaining']>0
+                          committed=rpc('confirm',revision=trial['revision'])
+                          assert committed['remaining']==0 and committed['forward']
+                          assert committed['config']==config
+                          return committed
+                      c.setdefault('advanced',{})['ipsec']=dict(address='172.18.1.1/30',endpoint='10.203.36.2')
+                      state=configure(c,state)
+                      def start_peer(label,key):
+                          conf=work/(label+'.conf')
+                          log=work/(label+'.log')
+                          ready_path=work/(label+'.ready')
+                          # Keep credentials out of argv, logs and artifacts. Only the
+                          # disposable runner's private workspace contains this file.
+                          with os.fdopen(os.open(conf,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as out:
+                              out.write('''
+          connections {
+            peer {
+              version = 2
+              local_addrs = 10.203.36.2
+              remote_addrs = 10.203.36.20
+              proposals = aes256gcm16-prfsha256-ecp256
+              mobike = no
+              local {
+                auth = psk
+                id = 172.18.1.2
+              }
+              remote {
+                auth = psk
+                id = 172.18.1.1
+              }
+              children {
+                link {
+                  if_id_in = 31
+                  if_id_out = 31
+                  local_ts = 0.0.0.0/0
+                  remote_ts = 0.0.0.0/0
+                  esp_proposals = aes256gcm16-ecp256
+                  start_action = trap
+                }
+              }
+            }
+          }
+          secrets {
+            ike-link {
+              id-1 = 172.18.1.2
+              id-2 = 172.18.1.1
+              secret = 0x'''+key+'''
+            }
+          }
+          ''')
+                          # The peer has its own network AND mount namespace. A
+                          # private /run prevents collisions with host PID/VICI
+                          # sockets. The host service is never used.
+                          script=r'''
+          set -euo pipefail
+          mount -t tmpfs -o mode=0755 tmpfs /run
+          /usr/lib/ipsec/charon &
+          daemon=$!
+          trap 'kill "$daemon" 2>/dev/null || true; wait "$daemon" || true' EXIT
+          trap 'exit 143' TERM INT
+          for i in $(seq 1 100); do
+            kill -0 "$daemon"
+            test ! -S /var/run/charon.vici || break
+            sleep .1
+          done
+          test -S /var/run/charon.vici
+          timeout 15 swanctl --load-all --file "$1"
+          touch "$2"
+          timeout 25 swanctl --initiate --child link --timeout 20 || true
+          while kill -0 "$daemon" 2>/dev/null; do sleep 1; done
+          exit 1
+          '''
+                          command=['sudo','ip','netns','exec','p0isp','unshare','--mount','--propagation','private',
+                                   '/bin/bash','-c',script,'peer',str(conf),str(ready_path)]
+                          with log.open('xb') as output:
+                              p=sp.Popen(command,stdin=sp.DEVNULL,stdout=output,stderr=sp.STDOUT)
+                          for _ in range(100):
+                              assert p.poll() is None,'Independent IKE daemon exited during setup'
+                              if ready_path.exists():return p,log,conf
+                              time.sleep(.2)
+                          p.terminate()
+                          raise AssertionError('Independent IKE peer did not load its profile')
+                      def stop_peer(p,conf):
+                          p.terminate()
+                          try:p.wait(15)
+                          except sp.TimeoutExpired:p.kill();p.wait(10)
+                          conf.unlink(missing_ok=True)
+                      def info():
+                          value=rpc('state')['edge']['vpnEngines']['ipsec']
+                          assert value['configured'] and value['running']
+                          return value
+                      def ready(p):
+                          for _ in range(40):
+                              assert p.poll() is None,'Independent IKE peer exited'
+                              if info()['peerState']=='established':return
+                              time.sleep(1)
+                          raise AssertionError('Appliance did not observe authenticated IKEv2 and installed CHILD_SA')
+                      def ping_peer():
+                          result=sp.run(['sudo','ip','netns','exec','p0isp','ping','-I','ipsec9','-c','3','-W','2','172.18.1.1'],
+                                        stdout=sp.PIPE,stderr=sp.PIPE,timeout=12)
+                          assert result.returncode==0,'Authenticated XFRM tunnel ping failed'
+                          counters=info()
+                          assert counters['peerState']=='established' and counters['rx']>0 and counters['tx']>0
+                      p,log,conf=start_peer('initial',shared_key)
+                      try:
+                          ready(p)
+                          ping_peer()
+                          probe(False)
+                          print('PASS',mode,'authenticated IKEv2 CHILD_SA and counters; IPSEC-to-LAN default deny',flush=True)
+                      finally:stop_peer(p,conf)
+                      c=copy.deepcopy(state['config'])
+                      c['rules'].append(dict(zone='IPSEC',to='LAN',proto='tcp',source='172.18.1.2/32',
+                          dest='192.168.10.2/32',port=8100,action='accept',log=True))
+                      state=configure(c,state)
+                      p,log,conf=start_peer('allowed',shared_key)
+                      try:
+                          ready(p)
+                          ping_peer()
+                          probe(True)
+                          print('PASS',mode,'explicit IPSEC-to-LAN allow; independent application receipt',flush=True)
+                      finally:stop_peer(p,conf)
+                      # Clear the old SA through the real authorized configuration
+                      # lifecycle before testing a distinct wrong key.
+                      disabled=copy.deepcopy(state['config'])
+                      disabled['advanced'].pop('ipsec')
+                      # The policy references the tunnel zone; remove it only
+                      # during the disabled-profile transition.
+                      disabled['rules']=[]
+                      state=configure(disabled,state)
+                      assert not rpc('state')['edge']['vpnEngines']['ipsec']['configured']
+                      state=configure(c,state)
+                      p,log,conf=start_peer('untrusted',secrets.token_hex(32))
+                      try:
+                          rejected=False
+                          for _ in range(40):
+                              assert p.poll() is None,'Independent wrong-key daemon exited'
+                              assert info()['peerState']!='established'
+                              output=log.read_text(errors='replace')
+                              if re.search(r'AUTHENTICATION_FAILED|verification of AUTH payload.*failed|authentication of.*failed',output,re.I):
+                                  rejected=True
+                                  break
+                              time.sleep(1)
+                          assert rejected,'No explicit independent authentication refusal observed'
+                          probe(False)
+                          assert info()['peerState']!='established' and rpc('state')['config']==c
+                          print('PASS',mode,'wrong key explicitly rejected; application denied with allow policy retained',flush=True)
+                      finally:stop_peer(p,conf)
+                      rpc('logout')
+                  finally:
+                      server.terminate()
+                      try:server.wait(10)
+                      except sp.TimeoutExpired:server.kill();server.wait(10)
+                  send('pr0tect login: ','admin');send('Password: ',pw)
+                  shutdown(v)
+          PY
