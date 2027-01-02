@@ -1,11 +1,11 @@
 # Download pr0tect OS — lab development
 
 <!-- BEGIN VERIFIED DEVELOPMENT DOWNLOAD -->
-## Latest verified development ISO — Build 42
+## Latest verified development ISO — Build 43
 
-**[Download pr0tect-os-42.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-42/pr0tect-os-42.iso)** · [SHA256SUMS-42](https://github.com/agit8or1/pr0tect/releases/download/os-build-42/SHA256SUMS-42) · [Release and test evidence](https://github.com/agit8or1/pr0tect/releases/tag/os-build-42)
+**[Download pr0tect-os-43.iso](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/pr0tect-os-43.iso)** · [SHA256SUMS-43](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/SHA256SUMS-43) · [Release and test evidence](https://github.com/agit8or1/pr0tect/releases/tag/os-build-43)
 
-Size: 1,113,653,248 bytes. SHA-256: `f7b1dd01b98340193a0a1066c7725b3230ff3c94f06ef49a9bb58929b096c4db`.
+Size: 1,113,653,248 bytes. SHA-256: `161622c2ae34308a09f2d2fc00515b07ca3efb94b240fc09c6bb69609fbec157`.
 
 Unsigned development installer; isolated disposable blank lab disks only. Not RC1, production, or an in-place update. Runtime update signature verification remains mandatory.
 <!-- END VERIFIED DEVELOPMENT DOWNLOAD -->
