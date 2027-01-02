@@ -243,84 +243,8 @@ def ipsec_peer_state(output, profile):
             continue
         # Both identities must belong to the same parent SA. Reject
         # missing or ambiguous identity lines rather than reporting a peer up.
-        local_lines = re.findall(r'(?m)^  local [^\r\n]*
-        observed = True
-        if re.search(r'(?m)^  link: #\d+, reqid \d+, INSTALLED, TUNNEL, ESP:', block):
-            return 'established'
-    if observed:
-        return 'ike-only'
-    # An unexpected output format is not evidence of a disconnected peer.
-    if output.strip() and not any(re.match(r'^peer: #\d+,', b) for b in blocks):
-        return 'unavailable'
-    return 'not-observed'
-
-
-def live_status(kind, profile, running):
-    """Fresh local telemetry; no active probes, secrets or new listeners."""
-    state = {'peerState': 'unavailable', 'rx': None, 'tx': None}
-    if not running:
-        state['peerState'] = 'stopped'
-        return state
-    device = DEV[kind][1]
-    for key, counter in (('rx', 'rx_bytes'), ('tx', 'tx_bytes')):
-        try:
-            value = (Path('/sys/class/net') / device / 'statistics' / counter).read_text().strip()
-            if re.fullmatch(r'[0-9]{1,20}', value) and int(value) < 2**64:
-                state[key] = int(value)
-        except (OSError, ValueError):
-            pass
-    if kind == 'ipsec':
-        try:
-            response = sp.run(['swanctl', '--list-sas', '--ike', 'peer'],
-                              check=True, timeout=2, stdin=sp.DEVNULL,
-                              stdout=sp.PIPE, stderr=sp.DEVNULL,
-                              env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C'})
-            state['peerState'] = ipsec_peer_state(response.stdout.decode('ascii', errors='strict'), profile)
-        except (OSError, ValueError, sp.SubprocessError):
-            pass
-    # OpenVPN fixed-peer mode does not expose a verified session status here.
-    # Interface totals are not proof of peer authentication or reachability.
-    return state
-, block)
-        remote_lines = re.findall(r'(?m)^  remote [^\r\n]*
-        observed = True
-        if re.search(r'(?m)^  link: #\d+, reqid \d+, INSTALLED, TUNNEL, ESP:', block):
-            return 'established'
-    if observed:
-        return 'ike-only'
-    # An unexpected output format is not evidence of a disconnected peer.
-    if output.strip() and not any(re.match(r'^peer: #\d+,', b) for b in blocks):
-        return 'unavailable'
-    return 'not-observed'
-
-
-def live_status(kind, profile, running):
-    """Fresh local telemetry; no active probes, secrets or new listeners."""
-    state = {'peerState': 'unavailable', 'rx': None, 'tx': None}
-    if not running:
-        state['peerState'] = 'stopped'
-        return state
-    device = DEV[kind][1]
-    for key, counter in (('rx', 'rx_bytes'), ('tx', 'tx_bytes')):
-        try:
-            value = (Path('/sys/class/net') / device / 'statistics' / counter).read_text().strip()
-            if re.fullmatch(r'[0-9]{1,20}', value) and int(value) < 2**64:
-                state[key] = int(value)
-        except (OSError, ValueError):
-            pass
-    if kind == 'ipsec':
-        try:
-            response = sp.run(['swanctl', '--list-sas', '--ike', 'peer'],
-                              check=True, timeout=2, stdin=sp.DEVNULL,
-                              stdout=sp.PIPE, stderr=sp.DEVNULL,
-                              env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C'})
-            state['peerState'] = ipsec_peer_state(response.stdout.decode('ascii', errors='strict'), profile)
-        except (OSError, ValueError, sp.SubprocessError):
-            pass
-    # OpenVPN fixed-peer mode does not expose a verified session status here.
-    # Interface totals are not proof of peer authentication or reachability.
-    return state
-, block)
+        local_lines = re.findall(r'(?m)^  local [^\r\n]*$', block)
+        remote_lines = re.findall(r'(?m)^  remote [^\r\n]*$', block)
         if len(local_lines) != 1 or len(remote_lines) != 1:
             continue
         if not re.fullmatch(r"  local +'" + re.escape(local_id) + r"' @ [0-9.]+\[(?:500|4500)\][ \t]*", local_lines[0]):
