@@ -353,7 +353,14 @@ jobs:
             sleep .1
           done
           test -S /var/run/charon.vici
-          timeout 15 swanctl --load-all --file "$1"
+          # Keep the peer configuration in the private runtime namespace.
+          install -d -m 700 /run/p0peer
+          install -m 600 "$1" /run/p0peer/swanctl.conf
+          cd /run/p0peer
+          timeout 15 swanctl --load-creds --file /run/p0peer/swanctl.conf
+          timeout 15 swanctl --load-conns --file /run/p0peer/swanctl.conf
+          timeout 5 swanctl --list-conns | grep -q '^peer:'
+          echo peer-profile-verified
           touch "$2"
           timeout 25 swanctl --initiate --ike peer --child link --timeout 20 || echo "initiate-status-$?"
           while kill -0 "$daemon" 2>/dev/null; do timeout 3 swanctl --list-sas 2>/dev/null || true; sleep 5; done
@@ -364,7 +371,11 @@ jobs:
                           with log.open('xb') as output:
                               p=sp.Popen(command,stdin=sp.DEVNULL,stdout=output,stderr=sp.STDOUT)
                           for _ in range(100):
-                              assert p.poll() is None,'Independent IKE daemon exited during setup'
+                              if p.poll() is not None:
+                                  text=log.read_bytes()[-30000:].decode('utf-8','replace').lower()
+                                  labels=('no connections found','loaded connection','loading connection','unknown option','failed to load connection','permission denied','no such file','invalid value','failed to load config','parsing','error','no files found','no authorities found','no pools found','cannot open','no matches','unable to open','not supported','no connections','failed to connect','peer-profile-verified','no shared key')
+                                  print('Peer setup checks:',[item for item in labels if item in text], flush=True)
+                                  raise AssertionError('Independent IKE peer did not prove profile loading')
                               if ready_path.exists():return p,log,conf
                               time.sleep(.2)
                           p.terminate()
