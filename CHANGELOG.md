@@ -2,7 +2,7 @@
 
 ## Unreleased — appliance source after Build 42 candidate
 
-- Bound IKE credential reads to 65 bytes, reject links and non-regular files before parsing, and reject incorrect length/encoding without exposing values. Isolated local valid/invalid input checks passed; full source CI and installed-image qualification pending. No change to enrolled keys or update trust. Source-only, not included in Build 42.
+- Bound IKE credential reads to 65 bytes, reject links and non-regular files before parsing, and reject incorrect length/encoding without exposing values. Isolated local valid/invalid input checks and all 37 hosted source tests passed ([run 53230680866](https://github.com/agit8or1/pr0tect/actions/runs/53230680866)); an initial directory-descriptor test failure was corrected by checking the descriptor type before reading. Installed-image qualification pending. No change to enrolled keys or update trust. Source-only, not included in Build 42.
 
 - Require both configured IKE identities in one authenticated parent SA before reporting installed IPsec child status; reject missing or duplicate identity lines. Eight isolated parser fixtures and the 35-test hosted source regression passed; installed interoperability remains outstanding. Credential preflight and bounded daemon readiness passed the previous 34-test source CI. Source-only, not in Build 42.
 
