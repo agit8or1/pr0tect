@@ -281,8 +281,8 @@
           "id": "P08-02",
           "title": "OpenVPN and IPsec",
           "state": "partial",
-          "next": "Build 43 packages credential and identity preflight hardening. Both firmware paths passed local certificate enrollment and routed missing-credential refusal/rollback with independent endpoint receipts for committed deny and allow policy. Complete authenticated peer traffic, daemon failure and revocation recovery, interoperable clients, site/remote tunnels, pools, routing and status/history.",
-          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53255246927"
+          "next": "Build 43 passed fixed-peer OpenVPN TLS 1.3 authentication, live counters, default deny, explicit allow with independent application receipt, and replacement-certificate traffic rejection on BIOS and UEFI. Complete authenticated IPsec traffic, OpenVPN authenticated peer status, daemon failure/reconnect and broader client interoperability, site/remote tunnels, pools, routing and status/history.",
+          "evidence": "https://github.com/agit8or1/pr0tect/actions/runs/53279422267"
         },
         {
           "id": "P08-03",
