@@ -1,0 +1,9 @@
+# Build 43 development candidate — not qualified
+
+Build 42 remains the latest qualified public development prerelease. This candidate is intentionally not downloadable or recommended until the exact-image gates pass. No signed update or RC1 claim.
+
+Pinned VPN source: [c0b5e07](https://github.com/agit8or1/pr0tect/commit/c0b5e072098fcbb82d40f5a2218713d280cfc333); [39 successful hosted source regression tests](https://github.com/agit8or1/pr0tect/actions/runs/53236917357). Build 43 derives from the exact Build 42 ISO (1,113,653,248 bytes, SHA-256 `f7b1dd01b98340193a0a1066c7725b3230ff3c94f06ef49a9bb58929b096c4db`) and replaces only the existing `tunnels.py`, `edge.py` and version entries. The derivation must compare every other archive entry and preserve the installed trust and boot chain. This is not a full reproducible source rebuild.
+
+The candidate adds the accumulated fixed-peer VPN hardening: private atomic IKE credential staging, bounded reads, daemon readiness, authenticated local/remote SA identity matching, and OpenVPN certificate/key matching and expiry preflight. It does not establish broad VPN client or native Windows interoperability. The qualification workflow must pass both isolated optical installations, exact disk readback, installed TLS/HTTPS/browser checks, local OpenVPN certificate enrollment and repeat fingerprint, and routed HTTPS. A repeat public certificate fingerprint is not evidence of VPN authentication.
+
+Before publication obtain independent exact artifact readback and all remaining exact-image network, traffic, VGA/serial safety, invalid-signature and report/persistence checks. Also exercise routed VPN credential preflight failure and rollback with the actual installed image and independent receipts; keep external VPN client interoperability open until tested. Do not modify Build 42 or existing installations. No change to trust, release keys, update channels or main.
