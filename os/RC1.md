@@ -2,7 +2,7 @@
 
 ## Build 43 qualification — January 2, 2027 UTC
 
-[All eight standard exact-image suites passed](appliance/BUILD-43.md). [Permanent unsigned development ISO](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/pr0tect-os-43.iso) · [SHA256SUMS](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/SHA256SUMS-43) · [Verified publication](https://github.com/agit8or1/pr0tect/actions/runs/53249058639). Both release asset digests match the qualified manifest. Native Windows desktop, routed VPN credential failure/rollback, peer interoperability, signed upgrades and other RC1 gates remain open. Isolated blank lab disks only; no main or appliance change.
+[All eight standard exact-image suites passed](appliance/BUILD-43.md). [Permanent unsigned development ISO](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/pr0tect-os-43.iso) · [SHA256SUMS](https://github.com/agit8or1/pr0tect/releases/download/os-build-43/SHA256SUMS-43) · [Verified publication](https://github.com/agit8or1/pr0tect/actions/runs/53249058639). Both release asset digests match the qualified manifest. [Routed VPN credential refusal/rollback](https://github.com/agit8or1/pr0tect/actions/runs/53255246927) and [isolated WireGuard authenticated traffic and peer revocation](https://github.com/agit8or1/pr0tect/actions/runs/53267188977) passed on both firmware paths. Native Windows desktop, OpenVPN/IPsec authenticated tunnels, broader peer interoperability, signed upgrades and other RC1 gates remain open. Isolated blank lab disks only; no main or appliance change.
 
 ## Build 42 qualification
 
